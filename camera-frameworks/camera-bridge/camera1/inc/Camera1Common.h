@@ -1,0 +1,106 @@
+/* Copyright (c) 2019 The Linux Foundation. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are
+ * met:
+ *     * Redistributions of source code must retain the above copyright
+ *       notice, this list of conditions and the following disclaimer.
+ *     * Redistributions in binary form must reproduce the above
+ *       copyright notice, this list of conditions and the following
+ *       disclaimer in the documentation and/or other materials provided
+ *       with the distribution.
+ *     * Neither the name of The Linux Foundation nor the names of its
+ *       contributors may be used to endorse or promote products derived
+ *       from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+ * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+ * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+ * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+ * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ */
+
+#ifndef __CAMERA_COMMON_H__
+#define __CAMERA_COMMON_H__
+
+#include <stdlib.h>
+#include <stdint.h>
+#include <string>
+#include <sstream>
+#include <vector>
+
+#include <utils/Log.h>
+#include <utils/Errors.h>
+#include <utils/Timers.h>
+#include <utils/Vector.h>
+
+#include <camera/Camera.h>
+#include <camera/CameraParameters.h>
+
+using namespace std;
+using namespace android;
+
+namespace camera1_if
+{
+
+#ifdef LOG_TAG
+#undef LOG_TAG
+#endif
+#define LOG_TAG "CAM_BRIDGE"
+
+#ifdef LOG_NIDEBUG
+#undef LOG_NIDEBUG
+#endif
+#define LOG_NIDEBUG 0
+
+#define CAM_ERR(fmt, args...) do { \
+    ALOGE(fmt, ##args); \
+} while (0)
+
+#define CAM_INFO(fmt, args...) do { \
+    ALOGI(fmt, ##args); \
+} while (0)
+
+#define CAM_DBG(fmt, args...) do { \
+    ALOGD(fmt, ##args); \
+} while (0)
+
+#define CAM_PRINT(fmt, args...) do { \
+    ALOGI(fmt, ##args);  \
+    printf(fmt, ##args); \
+} while (0)
+
+
+/**
+ * Structure for storing values for ranged parameters such as
+ * brightness, contrast, fps etc.
+ */
+struct Range
+{
+    int min;    /*!< minimum value */
+    int max;    /*!< maximum value */
+    int step;    /*!< step increment for intermediate values */
+
+    Range() : min(0), max(0), step(0) {}
+    Range(int m, int x, int s) : min(m), max(x), step(s) {}
+};
+
+struct Range64
+{
+    uint64_t min;     /*!< minimum value */
+    uint64_t max;     /*!< maximum value */
+    uint64_t step;     /*!< step increment for intermediate values */
+
+    Range64() : min(0), max(0), step(0) {}
+    Range64(uint64_t m, uint64_t x, uint64_t s) : min(m), max(x), step(s) {}
+};
+
+}
+#endif

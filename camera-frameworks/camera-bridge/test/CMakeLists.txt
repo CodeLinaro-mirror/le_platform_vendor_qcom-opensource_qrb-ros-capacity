@@ -1,0 +1,31 @@
+# User Variables
+set (SUPPORT_FUNCTION_CALL_TRACE 1)
+
+include (${CMAKE_CURRENT_LIST_DIR}/../common.cmake)
+
+add_executable( camera1-test
+     camera1_test.cpp
+)
+
+add_executable( camera1-concurrency-test
+     camera1_concurrency_test.cpp
+)
+
+target_link_libraries (camera1-test cutils)
+target_link_libraries (camera1-test utils)
+target_link_libraries (camera1-test log)
+target_link_libraries (camera1-test camera1_bridge)
+
+target_link_libraries (camera1-concurrency-test cutils)
+target_link_libraries (camera1-concurrency-test utils)
+target_link_libraries (camera1-concurrency-test log)
+target_link_libraries (camera1-concurrency-test camera1_bridge)
+
+include_directories (.)
+include_directories (../camera1/inc/)
+include_directories (../camera1/src/camera_hal1)
+
+#add_definitions( -Wl,--allow-shlib-undefined )
+
+install(TARGETS camera1-test RUNTIME DESTINATION /usr/bin/ )
+install(TARGETS camera1-concurrency-test RUNTIME DESTINATION /usr/bin/ )
