@@ -1097,9 +1097,9 @@ static int setDefaultConfig(TestConfig &cfg) {
 
     switch (cfg.func) {
     case CAM_FUNC_HIRES:
-        cfg.pSize        = FHDSize;
+        cfg.pSize        = HDSize;
         cfg.vSize        = HDSize;
-        cfg.picSize      = FHDSize;
+        cfg.picSize      = HDSize;
         break;
     case CAM_FUNC_TRACKING:
         cfg.pSize        = VGASize;
@@ -1442,15 +1442,29 @@ static void setLogMask(TestConfig config)
     openlog(NULL, LOG_NDELAY, LOG_DAEMON);
 }
 
+template <typename TYPE, void(TYPE::*run)()>
+void *thread_rounter(void * param)
+{
+    TYPE *p=(TYPE*)param;
+
+    p->run();
+
+    return NULL;
+}
+
 int main(int argc, char* argv[])
 {
     TestConfig config = parseCommandline(argc, argv);
 
     setLogMask(config);
 
-    Camera1Test test(config);
+    Camera1Test *test = new Camera1Test(config);
+    pthread_t testthread;
+    int testthread_ret ;
 
-    test.run();
+    testthread_ret = pthread_create( &testthread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(test));
+
+    pthread_join( testthread, (void**)&testthread_ret );
 
     return EXIT_SUCCESS;
 }

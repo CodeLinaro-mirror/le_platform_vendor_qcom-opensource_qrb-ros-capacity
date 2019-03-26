@@ -232,7 +232,8 @@ struct CameraFpsInfo
 enum OutputFormatType{
     YUV_FORMAT,
     RAW_FORMAT,
-    JPEG_FORMAT
+    JPEG_FORMAT,
+    DEPTH_Y16_FORMAT
 };
 
 enum CamFunction {
@@ -241,7 +242,7 @@ enum CamFunction {
     CAM_FUNC_STEREO       = 2,   // _todo, stereo
     CAM_FUNC_LEFT_SENSOR  = 3,   //left ov
     CAM_FUNC_RIGHT_SENSOR = 4,   //right ov
-    //CAM_FUNC_TOF          = 5,
+    CAM_FUNC_DEPTH        = 5,   //depth image module
     CAM_FUNC_MAX,
 };
 
@@ -320,10 +321,13 @@ public:
 
 private:
 
-	int dumpToFile(void* data, uint32_t size, char* name, uint64_t timestamp);
+    int dumpToFile(void* data, uint32_t size, char* name, uint64_t timestamp);
     void queryCapabilities();
     void printCapabilities();
     void setSnapshotParameters();
+    int setHiresCameraParameters();
+    int setTrackingCameraParameters();
+    int setDepthCameraParameters();
     int setParameters();
     int setPostParameters();
     int takePicture();
@@ -348,6 +352,7 @@ private:
             case CAM_FUNC_STEREO:       return "stereo";
             case CAM_FUNC_LEFT_SENSOR:  return "left";
             case CAM_FUNC_RIGHT_SENSOR: return "right";
+            case CAM_FUNC_DEPTH:        return "depth";
             default: 
             printf("error: unknown camera type \n");
             break;
