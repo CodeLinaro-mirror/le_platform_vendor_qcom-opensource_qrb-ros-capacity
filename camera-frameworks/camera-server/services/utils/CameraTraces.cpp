@@ -39,6 +39,7 @@ static CameraTracesImpl gImpl;
 CameraTracesImpl& CameraTraces::sImpl = gImpl;
 
 void CameraTraces::saveTrace() {
+#if 0
     ALOGV("%s: begin", __FUNCTION__);
     ATRACE_BEGIN("CameraTraces::saveTrace");
     Mutex::Autolock al(sImpl.tracesLock);
@@ -62,10 +63,12 @@ void CameraTraces::saveTrace() {
     ALOGD("Process trace saved. Use dumpsys media.camera to view.");
 
     ATRACE_END();
+#endif
 }
 
 status_t CameraTraces::dump(int fd, const Vector<String16> &args __attribute__((unused))) {
-    ALOGV("%s: fd = %d", __FUNCTION__, fd);
+#if 0
+	ALOGV("%s: fd = %d", __FUNCTION__, fd);
     Mutex::Autolock al(sImpl.tracesLock);
     List<ProcessCallStack>& pcsList = sImpl.pcsList;
 
@@ -86,7 +89,7 @@ status_t CameraTraces::dump(int fd, const Vector<String16> &args __attribute__((
         const ProcessCallStack& pcs = *it;
         pcs.dump(fd, DUMP_INDENT);
     }
-
+#endif
     return OK;
 }
 

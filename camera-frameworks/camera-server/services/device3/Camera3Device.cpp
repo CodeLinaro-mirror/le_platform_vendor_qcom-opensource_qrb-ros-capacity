@@ -16,8 +16,8 @@
 
 #define LOG_TAG "Camera3-Device"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
-//#define LOG_NNDEBUG 0  // Per-frame verbose logging
+#define LOG_NDEBUG 0
+#define LOG_NNDEBUG 0  // Per-frame verbose logging
 
 #ifdef LOG_NNDEBUG
 #define ALOGVV(...) ALOGV(__VA_ARGS__)
@@ -42,10 +42,11 @@
 #include <utils/Log.h>
 #include <utils/Trace.h>
 #include <utils/Timers.h>
+#include <cutils/trace.h>
 
 #include "CameraService.h"
-#include "utils/CameraTraces.h"
-#include "mediautils/SchedulingPolicyService.h"
+//#include "utils/CameraTraces.h"
+//#include "mediautils/SchedulingPolicyService.h"
 #include "device3/Camera3Device.h"
 #include "device3/Camera3OutputStream.h"
 #include "device3/Camera3InputStream.h"
@@ -541,6 +542,7 @@ status_t Camera3Device::convertMetadataListToRequestListLocked(
         CLOGE("requestList cannot be NULL.");
         return BAD_VALUE;
     }
+	ALOGV("Camera3Device::%s E",__FUNCTION__);
 
     int32_t burstId = 0;
     for (List<const CameraMetadata>::const_iterator it = metadataList.begin();
@@ -579,6 +581,7 @@ status_t Camera3Device::convertMetadataListToRequestListLocked(
             }
         }
     }
+	ALOGE("Camera3Device::%s X",__FUNCTION__);
 
     return OK;
 }
@@ -598,6 +601,7 @@ status_t Camera3Device::submitRequestsHelper(
     ATRACE_CALL();
     Mutex::Autolock il(mInterfaceLock);
     Mutex::Autolock l(mLock);
+	ALOGE("Camera3Device::%s E",__FUNCTION__);
 
     status_t res = checkStatusOkToCaptureLocked();
     if (res != OK) {
@@ -631,6 +635,7 @@ status_t Camera3Device::submitRequestsHelper(
         CLOGE("Cannot queue request. Impossible.");
         return BAD_VALUE;
     }
+	ALOGE("Camera3Device::%s X",__FUNCTION__);
 
     return res;
 }
@@ -648,12 +653,14 @@ status_t Camera3Device::setStreamingRequest(const CameraMetadata &request,
 
     List<const CameraMetadata> requests;
     requests.push_back(request);
+	ALOGE("Camera3Device::%s ",__FUNCTION__);
     return setStreamingRequestList(requests, /*lastFrameNumber*/NULL);
 }
 
 status_t Camera3Device::setStreamingRequestList(const List<const CameraMetadata> &requests,
                                                 int64_t *lastFrameNumber) {
     ATRACE_CALL();
+	ALOGE("Camera3Device::%s ",__FUNCTION__);
 
     return submitRequestsHelper(requests, /*repeating*/true, lastFrameNumber);
 }
@@ -661,9 +668,12 @@ status_t Camera3Device::setStreamingRequestList(const List<const CameraMetadata>
 sp<Camera3Device::CaptureRequest> Camera3Device::setUpRequestLocked(
         const CameraMetadata &request) {
     status_t res;
+	ALOGE("Camera3Device::%s E",__FUNCTION__);
 
     if (mStatus == STATUS_UNCONFIGURED || mNeedConfig) {
+		ALOGE("Camera3Device::%s before configureStreamsLocked()",__FUNCTION__);
         res = configureStreamsLocked();
+		ALOGE("Camera3Device::%s done configureStreamsLocked()",__FUNCTION__);
         // Stream configuration failed due to unsupported configuration.
         // Device back to unconfigured state. Client might try other configuraitons
         if (res == BAD_VALUE && mStatus == STATUS_UNCONFIGURED) {
@@ -683,6 +693,7 @@ sp<Camera3Device::CaptureRequest> Camera3Device::setUpRequestLocked(
     }
 
     sp<CaptureRequest> newRequest = createCaptureRequest(request);
+	ALOGE("Camera3Device::%s X",__FUNCTION__);
     return newRequest;
 }
 
@@ -724,7 +735,7 @@ status_t Camera3Device::createInputStream(
     ATRACE_CALL();
     Mutex::Autolock il(mInterfaceLock);
     Mutex::Autolock l(mLock);
-    ALOGV("Camera %d: Creating new input stream %d: %d x %d, format %d",
+    ALOGE("Camera %d: Creating new input stream %d: %d x %d, format %d",
             mId, mNextStreamId, width, height, format);
 
     status_t res;
@@ -871,7 +882,7 @@ status_t Camera3Device::createStream(sp<Surface> consumer,
     ATRACE_CALL();
     Mutex::Autolock il(mInterfaceLock);
     Mutex::Autolock l(mLock);
-    ALOGV("Camera %d: Creating new stream %d: %d x %d, format %d, dataspace %d rotation %d",
+    ALOGE("Camera %d: Creating new stream %d: %d x %d, format %d, dataspace %d rotation %d",
             mId, mNextStreamId, width, height, format, dataSpace, rotation);
 
     status_t res;
@@ -927,6 +938,7 @@ status_t Camera3Device::createStream(sp<Surface> consumer,
     }
     newStream->setStatusTracker(mStatusTracker);
 
+    ALOGE("%s: mNextStreamId %d, mBufferHandler %p",__FUNCTION__,mNextStreamId,newStream->mBufferHandler);
     res = mOutputStreams.add(mNextStreamId, newStream);
     if (res < 0) {
         SET_ERR_L("Can't add new stream to set: %s (%d)", strerror(-res), res);
@@ -997,6 +1009,19 @@ status_t Camera3Device::getStreamInfo(int id,
     return OK;
 }
 
+BufferHandler* Camera3Device::getbufferhandler(int id) {
+	ssize_t outputStreamIdx = mOutputStreams.indexOfKey(id);
+    if (outputStreamIdx == NAME_NOT_FOUND) {
+        CLOGE("Stream %d is unknown", id);
+        return NULL;
+    }
+    ALOGE("%s: outputStreamIdx %d", __FUNCTION__,outputStreamIdx);
+	sp<Camera3StreamInterface> CurStream = mOutputStreams.editValueAt(outputStreamIdx);
+    ALOGE("%s: outputStreamIdx %d, BufferManager %p", __FUNCTION__,outputStreamIdx,CurStream->mBufferHandler);
+	return (CurStream->mBufferHandler);
+}
+
+
 status_t Camera3Device::setStreamTransform(int id,
         int transform) {
     ATRACE_CALL();
@@ -1029,6 +1054,28 @@ status_t Camera3Device::setStreamTransform(int id,
 
     return mOutputStreams.editValueAt(idx)->setTransform(transform);
 }
+
+BufferHandlerInfo* Camera3Device::getBufferInfoFromStream(int id){
+
+	sp<Camera3StreamInterface> currentStream;
+    ssize_t outputStreamIdx = mOutputStreams.indexOfKey(id);
+	currentStream = mOutputStreams.editValueAt(outputStreamIdx);
+	ALOGE("%s: before currentStream->mBufferHandler->GetBusy() Camera %d stream %d", __FUNCTION__, mId, id);
+	buffer_handle_t* busybuffer = currentStream->mBufferHandler->GetOneBusyBuffer();
+	if (NULL == busybuffer) {
+		ALOGE("%s: No Busy buffer for Camera %d stream %d", __FUNCTION__, mId, id);
+		return NULL;
+	}
+	ALOGE("%s: -done- currentStream->mBufferHandler->GetBusy() Camera %d stream %d", __FUNCTION__, mId, id);
+	BufferHandlerInfo* bufferinfo = currentStream->mBufferHandler->getBufferHandlerInfo(busybuffer);
+	if (NULL == bufferinfo) {
+		ALOGE("%s: Get Busy buffer info failed for Camera %d stream %d", __FUNCTION__, mId, id);
+		return NULL;
+	}
+	ALOGE("%s: -done- currentStream->mBufferHandler->getBufferInfo(buffer) Camera %d stream %d", __FUNCTION__, mId, id);
+	return bufferinfo;
+}
+
 
 status_t Camera3Device::deleteStream(int id) {
     ATRACE_CALL();
@@ -1412,7 +1459,7 @@ status_t Camera3Device::pushReprocessBuffer(int reprocessStreamId,
 
 status_t Camera3Device::flush(int64_t *frameNumber) {
     ATRACE_CALL();
-    ALOGV("%s: Camera %d: Flushing all requests", __FUNCTION__, mId);
+    ALOGE("%s: E Camera %d: Flushing all requests", __FUNCTION__, mId);
     Mutex::Autolock il(mInterfaceLock);
 
     NotificationListener* listener;
@@ -1420,7 +1467,7 @@ status_t Camera3Device::flush(int64_t *frameNumber) {
         Mutex::Autolock l(mOutputLock);
         listener = mListener;
     }
-
+    ALOGE("%s: E Camera %d: Flushing all requests", __FUNCTION__, mId);
     {
         Mutex::Autolock l(mLock);
         mRequestThread->clear(listener, /*out*/frameNumber);
@@ -1428,11 +1475,14 @@ status_t Camera3Device::flush(int64_t *frameNumber) {
 
     status_t res;
     if (mHal3Device->common.version >= CAMERA_DEVICE_API_VERSION_3_1) {
+		ALOGE("%s: Camera %d: before mRequestThread->flush()", __FUNCTION__, mId);
         res = mRequestThread->flush();
+		ALOGE("%s: Camera %d: -done- mRequestThread->flush()", __FUNCTION__, mId);
     } else {
         Mutex::Autolock l(mLock);
         res = waitUntilDrainedLocked();
     }
+	ALOGE("%s: Camera %d: X", __FUNCTION__, mId);
 
     return res;
 }
@@ -1547,6 +1597,7 @@ sp<Camera3Device::CaptureRequest> Camera3Device::createCaptureRequest(
         const CameraMetadata &request) {
     ATRACE_CALL();
     status_t res;
+	ALOGE("Camera3Device::%s: E", __FUNCTION__);
 
     sp<CaptureRequest> newRequest = new CaptureRequest;
     newRequest->mSettings = request;
@@ -1554,6 +1605,7 @@ sp<Camera3Device::CaptureRequest> Camera3Device::createCaptureRequest(
     camera_metadata_entry_t inputStreams =
             newRequest->mSettings.find(ANDROID_REQUEST_INPUT_STREAMS);
     if (inputStreams.count > 0) {
+		ALOGE("Camera3Device::%s: !!!!inputStreams.count > 0!!!!!!!!", __FUNCTION__);
         if (mInputStream == NULL ||
                 mInputStream->getId() != inputStreams.data.i32[0]) {
             CLOGE("Request references unknown input stream %d",
@@ -1587,6 +1639,7 @@ sp<Camera3Device::CaptureRequest> Camera3Device::createCaptureRequest(
         CLOGE("Zero output streams specified!");
         return NULL;
     }
+	ALOGE("Camera3Device::%s: !!!!OutputStreams. count %d!!!!!!!!", __FUNCTION__,streams.count);
 
     for (size_t i = 0; i < streams.count; i++) {
         int idx = mOutputStreams.indexOfKey(streams.data.i32[i]);
@@ -1601,6 +1654,7 @@ sp<Camera3Device::CaptureRequest> Camera3Device::createCaptureRequest(
         // Lazy completion of stream configuration (allocation/registration)
         // on first use
         if (stream->isConfiguring()) {
+			ALOGE("Camera3Device::%s: before stream->finishConfiguration() ", __FUNCTION__);
             res = stream->finishConfiguration(mHal3Device);
             if (res != OK) {
                 SET_ERR_L("Unable to finish configuring stream %d: %s (%d)",
@@ -1618,6 +1672,7 @@ sp<Camera3Device::CaptureRequest> Camera3Device::createCaptureRequest(
     }
     newRequest->mSettings.erase(ANDROID_REQUEST_OUTPUT_STREAMS);
     newRequest->mBatchSize = 1;
+	ALOGE("Camera3Device::%s: X newRequest->mBatchSize %d ", __FUNCTION__,newRequest->mBatchSize);
 
     return newRequest;
 }
@@ -1702,10 +1757,12 @@ status_t Camera3Device::configureStreamsLocked() {
     // Do the HAL configuration; will potentially touch stream
     // max_buffers, usage, priv fields.
     ATRACE_BEGIN("camera3->configure_streams");
+	ALOGV("%s: Camera %d: mHal3Device->ops->configure_streams()", __FUNCTION__, mId);
     res = mHal3Device->ops->configure_streams(mHal3Device, &config);
     ATRACE_END();
 
     if (res == BAD_VALUE) {
+		ALOGV("%s: Camera %d: mHal3Device->ops->configure_streams(), ERROR HAPPENED res %d", __FUNCTION__, mId,res);
         // HAL rejected this set of streams as unsupported, clean up config
         // attempt and return to unconfigured state
         if (mInputStream != NULL && mInputStream->isConfiguring()) {
@@ -1763,7 +1820,9 @@ status_t Camera3Device::configureStreamsLocked() {
         sp<Camera3OutputStreamInterface> outputStream =
             mOutputStreams.editValueAt(i);
         if (outputStream->isConfiguring()) {
+			ALOGV("Camera3Device::%s: Camera %d: before finishConfiguration()", __FUNCTION__, mId);
             res = outputStream->finishConfiguration(mHal3Device);
+			ALOGV("Camera3Device::%s: Camera %d: done finishConfiguration() streamId %d ", __FUNCTION__, mId,outputStream->getId());
             if (res != OK) {
                 SET_ERR_L("Can't finish configuring output stream %d: %s (%d)",
                         outputStream->getId(), strerror(-res), res);
@@ -1774,8 +1833,10 @@ status_t Camera3Device::configureStreamsLocked() {
 
     // Request thread needs to know to avoid using repeat-last-settings protocol
     // across configure_streams() calls
+    ALOGV("%s: Camera %d: mRequestThread->configurationComplete()", __FUNCTION__, mId);
     mRequestThread->configurationComplete();
 
+#if 0
     // Boost priority of request thread for high speed recording to SCHED_FIFO
     if (mIsConstrainedHighSpeedConfiguration) {
         pid_t requestThreadTid = mRequestThread->getTid();
@@ -1790,7 +1851,7 @@ status_t Camera3Device::configureStreamsLocked() {
     } else {
         // TODO: Set/restore normal priority for normal use cases
     }
-
+#endif
     // Update device state
 
     mNeedConfig = false;
@@ -1911,10 +1972,11 @@ void Camera3Device::setErrorStateLockedV(const char *fmt, va_list args) {
         mListener->notifyError(ICameraDeviceCallbacks::ERROR_CAMERA_DEVICE,
                 CaptureResultExtras());
     }
-
+#if 0
     // Save stack trace. View by dumping it later.
     CameraTraces::saveTrace();
     // TODO: consider adding errorCause and client pid/procname
+#endif
 }
 
 /**
@@ -2108,9 +2170,19 @@ bool Camera3Device::insert3AResult(CameraMetadata& result, int32_t tag,
 void Camera3Device::returnOutputBuffers(
         const camera3_stream_buffer_t *outputBuffers, size_t numBuffers,
         nsecs_t timestamp) {
+
+    ALOGE("%s,numBuffers %d",__FUNCTION__,numBuffers);
+    for (size_t i = 0; i < numBuffers; i++) {
+		
+	    ALOGE("%s: [%d] camera3_stream::usage %d width %d width %d format 0x%x",__FUNCTION__,
+		      i,outputBuffers[i].stream->usage,outputBuffers[i].stream->width,
+		      outputBuffers[i].stream->height,outputBuffers[i].stream->format);
+	}
+	
     for (size_t i = 0; i < numBuffers; i++)
     {
         Camera3Stream *stream = Camera3Stream::cast(outputBuffers[i].stream);
+		/*[ADD] ==3.0.0==. return buffer from HAL*/
         status_t res = stream->returnBuffer(outputBuffers[i], timestamp);
         // Note: stream may be deallocated at this point, if this buffer was
         // the last reference to it.
@@ -2139,7 +2211,7 @@ void Camera3Device::removeInFlightRequestIfReadyLocked(int idx) {
     if (request.numBuffersLeft == 0 &&
             (request.requestStatus != OK ||
             (request.haveResultMetadata && shutterTimestamp != 0))) {
-        ATRACE_ASYNC_END("frame capture", frameNumber);
+        //ATRACE_ASYNC_END("frame capture", frameNumber);
 
         // Sanity check - if sensor timestamp matches shutter timestamp
         if (request.requestStatus == OK &&
@@ -2153,12 +2225,14 @@ void Camera3Device::removeInFlightRequestIfReadyLocked(int idx) {
         // return.
         assert(request.requestStatus != OK ||
                request.pendingOutputBuffers.size() == 0);
+		ALOGV("%s: before $$$returnOutputBuffers()$$$,framenumber %d",__FUNCTION__,frameNumber);
         returnOutputBuffers(request.pendingOutputBuffers.array(),
             request.pendingOutputBuffers.size(), 0);
+		ALOGV("%s: -done- $$$returnOutputBuffers()$$$,framenumber %d",__FUNCTION__,frameNumber);
 
         mInFlightMap.removeItemsAt(idx, 1);
 
-        ALOGVV("%s: removed frame %d from InFlightMap", __FUNCTION__, frameNumber);
+        ALOGV("%s: removed frame %d from InFlightMap", __FUNCTION__, frameNumber);
      }
 
     // Sanity check - if we have too many in-flight frames, something has
@@ -2255,12 +2329,14 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
     ATRACE_CALL();
 
     status_t res;
-
+    
     uint32_t frameNumber = result->frame_number;
+	ALOGE("Camera3Device::%s, E framenumber %d metadata %p",__FUNCTION__,frameNumber,result->result);
     if (result->result == NULL && result->num_output_buffers == 0 &&
             result->input_buffer == NULL) {
         SET_ERR("No result data provided by HAL for frame %d",
                 frameNumber);
+		ALOGE("Camera3Device::%s, No result data provided by HAL for frame %d",__FUNCTION__,frameNumber);
         return;
     }
 
@@ -2295,10 +2371,11 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
         if (idx == NAME_NOT_FOUND) {
             SET_ERR("Unknown frame number for capture result: %d",
                     frameNumber);
+			ALOGE("Camera3Device::%s, Unknown frame number for capture result: %d",__FUNCTION__,frameNumber);
             return;
         }
         InFlightRequest &request = mInFlightMap.editValueAt(idx);
-        ALOGVV("%s: got InFlightRequest requestId = %" PRId32
+        ALOGE("%s: got InFlightRequest requestId = %" PRId32
                 ", frameNumber = %" PRId64 ", burstId = %" PRId32
                 ", partialResultCount = %d",
                 __FUNCTION__, request.resultExtras.requestId,
@@ -2397,14 +2474,61 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
         // If shutter event isn't received yet, append the output buffers to
         // the in-flight request. Otherwise, return the output buffers to
         // streams.
-        if (shutterTimestamp == 0) {
+#if 0
+        //if (shutterTimestamp == 0) {
+			ALOGE("Camera3Device::%s, before shutterTimestamp == 0, request.pendingOutputBuffers %p  frameNumber %d",__FUNCTION__,request.pendingOutputBuffers, frameNumber);
             request.pendingOutputBuffers.appendArray(result->output_buffers,
                 result->num_output_buffers);
+			ALOGE("Camera3Device::%s, -done- shutterTimestamp == 0, request.pendingOutputBuffers %p  frameNumber %d",__FUNCTION__,request.pendingOutputBuffers, frameNumber);
         } else {
+		    /*[ADD] ==3.0==. return buffer from HAL*/
+		    ALOGE("Camera3Device::%s, before >>>returnOutputBuffers()<<< %d",__FUNCTION__,frameNumber);
             returnOutputBuffers(result->output_buffers,
                 result->num_output_buffers, shutterTimestamp);
+			ALOGE("Camera3Device::%s, -done- >>>returnOutputBuffers()<<< %d",__FUNCTION__,frameNumber);
         }
-
+		ALOGE("Camera3Device::%s, buffer deal with done  %d",__FUNCTION__,frameNumber);
+#endif 
+#if 1
+        if ((shutterTimestamp == 0) && (NULL != result->output_buffers) &&
+            (0 < result->num_output_buffers)) {
+			ALOGE("Camera3Device::%s, before shutterTimestamp == 0, request.pendingOutputBuffers %p  frameNumber %d",__FUNCTION__,request.pendingOutputBuffers, frameNumber);
+            request.pendingOutputBuffers.appendArray(result->output_buffers,
+                result->num_output_buffers);
+			ALOGE("Camera3Device::%s, -done- shutterTimestamp == 0, request.pendingOutputBuffers %p  frameNumber %d",__FUNCTION__,request.pendingOutputBuffers, frameNumber);
+        } else {
+		    /*[ADD] ==3.0==. return buffer from HAL*/
+		    ALOGE("Camera3Device::%s, before >>>returnOutputBuffers()<<< %d",__FUNCTION__,frameNumber);
+            returnOutputBuffers(result->output_buffers,
+                result->num_output_buffers, shutterTimestamp);
+			ALOGE("Camera3Device::%s, -done- >>>returnOutputBuffers()<<< %d",__FUNCTION__,frameNumber);
+        }
+		ALOGE("Camera3Device::%s, buffer deal with done  %d",__FUNCTION__,frameNumber);
+#endif
+#if 0
+		if ((shutterTimestamp == 0) && (NULL != result->output_buffers) &&
+			(0 < result->num_output_buffers)) {
+		  request.pendingBuffers.appendArray(result->output_buffers,
+											 result->num_output_buffers);
+		}
+		
+		if (result->result != NULL && !isPartialResult) {
+		  if (shutterTimestamp == 0) {
+			request.pendingMetadata = result->result;
+			request.partialResult.composedResult = collectedPartialResult;
+		  } else {
+			CameraMetadata metadata;
+			metadata = result->result;
+			SendCaptureResult(metadata, request.resultExtras, collectedPartialResult,
+							  frameNumber);
+		  }
+		}
+		
+		if (0 < shutterTimestamp) {
+		  ReturnOutputBuffers(result->output_buffers, result->num_output_buffers,
+							  shutterTimestamp, result->frame_number);
+		}
+#endif
         if (result->result != NULL && !isPartialResult) {
             if (shutterTimestamp == 0) {
                 request.pendingMetadata = result->result;
@@ -2425,7 +2549,9 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
         if (hasInputBufferInRequest) {
             Camera3Stream *stream =
                 Camera3Stream::cast(result->input_buffer->stream);
+			ALOGE("Camera3Device::%s, before ***returnInputBuffer()*** frameNumber %d",__FUNCTION__,frameNumber);
             res = stream->returnInputBuffer(*(result->input_buffer));
+			ALOGE("Camera3Device::%s, before ***returnInputBuffer()*** frameNumber %d",__FUNCTION__,frameNumber);
             // Note: stream may be deallocated at this point, if this buffer was the
             // last reference to it.
             if (res != OK) {
@@ -2551,7 +2677,7 @@ void Camera3Device::notifyShutter(const camera3_shutter_msg_t &msg,
         idx = mInFlightMap.indexOfKey(msg.frame_number);
         if (idx >= 0) {
             InFlightRequest &r = mInFlightMap.editValueAt(idx);
-
+            
             // Verify ordering of shutter notifications
             {
                 Mutex::Autolock l(mOutputLock);
@@ -2575,25 +2701,33 @@ void Camera3Device::notifyShutter(const camera3_shutter_msg_t &msg,
                 }
             }
 
-            ALOGVV("Camera %d: %s: Shutter fired for frame %d (id %d) at %" PRId64,
+            ALOGV("Camera %d: %s: Shutter fired for frame %d (id %d) at %" PRId64,
                     mId, __FUNCTION__,
                     msg.frame_number, r.resultExtras.requestId, msg.timestamp);
             // Call listener, if any
             if (listener != NULL) {
+				ALOGV("%s: before listener->notifyShutter(r.resultExtras, msg.timestamp)",__FUNCTION__);
                 listener->notifyShutter(r.resultExtras, msg.timestamp);
+				ALOGV("%s: -done- listener->notifyShutter(r.resultExtras, msg.timestamp)",__FUNCTION__);
             }
 
             r.shutterTimestamp = msg.timestamp;
 
             // send pending result and buffers
+            ALOGV("%s: before sendCaptureResult() framenumber %d",__FUNCTION__,msg.frame_number);
             sendCaptureResult(r.pendingMetadata, r.resultExtras,
                 r.partialResult.collectedResult, msg.frame_number,
                 r.hasInputBuffer, r.aeTriggerCancelOverride);
+			ALOGV("%s: before ###returnOutputBuffers()###,framenumber %d",__FUNCTION__,msg.frame_number);
             returnOutputBuffers(r.pendingOutputBuffers.array(),
                 r.pendingOutputBuffers.size(), r.shutterTimestamp);
+			ALOGV("%s: -done- ###returnOutputBuffers()### msg.frame_number %d",__FUNCTION__,msg.frame_number);
+			ALOGV("%s: InFlightRequest r.pendingOutputBuffers(%p)->clear() framenumber %d",__FUNCTION__,r.pendingOutputBuffers, msg.frame_number);
             r.pendingOutputBuffers.clear();
 
+			ALOGV("%s: before removeInFlightRequestIfReadyLocked(idx),framenumber %d",__FUNCTION__,msg.frame_number);
             removeInFlightRequestIfReadyLocked(idx);
+			ALOGV("%s: -done- removeInFlightRequestIfReadyLocked(idx),framenumber %d",__FUNCTION__,msg.frame_number);
         }
     }
     if (idx < 0) {
@@ -2817,10 +2951,14 @@ status_t Camera3Device::RequestThread::clear(
 
 status_t Camera3Device::RequestThread::flush() {
     ATRACE_CALL();
+	ALOGE("%s: cameraId %d E ", __FUNCTION__,mId);
     Mutex::Autolock l(mFlushLock);
 
+	ALOGE("%s: cameraId %d before  mHal3Device->ops->flush(mHal3Device)", __FUNCTION__,mId);
     if (mHal3Device->common.version >= CAMERA_DEVICE_API_VERSION_3_1) {
-        return mHal3Device->ops->flush(mHal3Device);
+		int res = mHal3Device->ops->flush(mHal3Device);
+		ALOGE("%s: cameraId %d -done-  mHal3Device->ops->flush(mHal3Device)", __FUNCTION__,mId);
+		return res;
     }
 
     return -ENOTSUP;
@@ -2918,18 +3056,22 @@ void Camera3Device::overrideResultForPrecaptureCancel(
 bool Camera3Device::RequestThread::threadLoop() {
     ATRACE_CALL();
     status_t res;
+	ALOGE("%s: dCamera3Device::RequestThread::threadLoop() E ", __FUNCTION__);
 
     // Handle paused state.
     if (waitIfPaused()) {
         return true;
     }
+	ALOGE("%s: done waitIfPaused()", __FUNCTION__);
 
     // Wait for the next batch of requests.
     waitForNextRequestBatch();
     if (mNextRequests.size() == 0) {
+		ALOGE("%s: mNextRequests.size() == 0, return directly", __FUNCTION__);
         return true;
     }
-
+    
+	ALOGE("%s: done waitForNextRequestBatch(),mNextRequests.size %d ", __FUNCTION__,mNextRequests.size());
     // Get the latest request ID, if any
     int latestRequestId;
     camera_metadata_entry_t requestIdEntry = mNextRequests[mNextRequests.size() - 1].
@@ -2940,14 +3082,21 @@ bool Camera3Device::RequestThread::threadLoop() {
         ALOGW("%s: Did not have android.request.id set in the request.", __FUNCTION__);
         latestRequestId = NAME_NOT_FOUND;
     }
+	ALOGE("%s: done Get the latest request ID %d", __FUNCTION__,latestRequestId);
 
     // Prepare a batch of HAL requests and output buffers.
+
+	/*[ADD] ==2.x==. prepare hal request by prepareHalRequests()*/
+	
     res = prepareHalRequests();
+	ALOGE("%s: done prepareHalRequests()", __FUNCTION__);
     if (res == TIMED_OUT) {
         // Not a fatal error if getting output buffers time out.
+        ALOGE("%s: prepareHalRequests() TIMED_OUT", __FUNCTION__);
         cleanUpFailedRequests(/*sendRequestError*/ true);
         return true;
     } else if (res != OK) {
+    	ALOGE("%s: prepareHalRequests() res != OK", __FUNCTION__);
         cleanUpFailedRequests(/*sendRequestError*/ false);
         return false;
     }
@@ -2959,6 +3108,7 @@ bool Camera3Device::RequestThread::threadLoop() {
         mLatestRequestId = latestRequestId;
         mLatestRequestSignal.signal();
     }
+	ALOGE("%s: mLatestRequestSignal.signal()", __FUNCTION__);
 
     // Submit a batch of requests to HAL.
     // Use flush lock only when submitting multilple requests in a batch.
@@ -2973,13 +3123,16 @@ bool Camera3Device::RequestThread::threadLoop() {
         mFlushLock.lock();
     }
 
-    ALOGVV("%s: %d: submitting %d requests in a batch.", __FUNCTION__, __LINE__,
+    ALOGV("%s: %d: submitting %d requests in a batch.", __FUNCTION__, __LINE__,
             mNextRequests.size());
     for (auto& nextRequest : mNextRequests) {
         // Submit request and block until ready for next one
-        ATRACE_ASYNC_BEGIN("frame capture", nextRequest.halRequest.frame_number);
+        //ATRACE_ASYNC_BEGIN("frame capture", nextRequest.halRequest.frame_number);
         ATRACE_BEGIN("camera3->process_capture_request");
+		/*[ADD] ==2.x==. send hal request into hal by mHal3Device->ops->process_capture_request()*/
+		ALOGE("%s: before ops->process_capture_request(), framenumber %d", __FUNCTION__,nextRequest.halRequest.frame_number);
         res = mHal3Device->ops->process_capture_request(mHal3Device, &nextRequest.halRequest);
+		ALOGE("%s: done ops->process_capture_request(), framnumber %d", __FUNCTION__,nextRequest.halRequest.frame_number);
         ATRACE_END();
 
         if (res != OK) {
@@ -3118,7 +3271,11 @@ status_t Camera3Device::RequestThread::prepareHalRequests() {
         outputBuffers->insertAt(camera3_stream_buffer_t(), 0,
                 captureRequest->mOutputStreams.size());
         halRequest->output_buffers = outputBuffers->array();
+		ALOGE("%s: RequestThread: captureRequest->mOutputStreams.size() %d",__FUNCTION__,captureRequest->mOutputStreams.size()); 
         for (size_t i = 0; i < captureRequest->mOutputStreams.size(); i++) {
+			
+			/*[ADD] ==2.x==. get request buffer by mOutputStreams->getBuffer()*/
+			
             res = captureRequest->mOutputStreams.editItemAt(i)->
                     getBuffer(&outputBuffers->editItemAt(i));
             if (res != OK) {
@@ -3145,7 +3302,7 @@ status_t Camera3Device::RequestThread::prepareHalRequests() {
                 totalNumBuffers, captureRequest->mResultExtras,
                 /*hasInput*/halRequest->input_buffer != NULL,
                 captureRequest->mAeTriggerCancelOverride);
-        ALOGVV("%s: registered in flight requestId = %" PRId32 ", frameNumber = %" PRId64
+        ALOGV("%s: registered in flight requestId = %" PRId32 ", frameNumber = %" PRId64
                ", burstId = %" PRId32 ".",
                 __FUNCTION__,
                 captureRequest->mResultExtras.requestId, captureRequest->mResultExtras.frameNumber,
@@ -3639,7 +3796,7 @@ Camera3Device::PreparerThread::~PreparerThread() {
     Thread::requestExitAndWait();
     if (mCurrentStream != nullptr) {
         mCurrentStream->cancelPrepare();
-        ATRACE_ASYNC_END("stream prepare", mCurrentStream->getId());
+        //ATRACE_ASYNC_END("stream prepare", mCurrentStream->getId());
         mCurrentStream.clear();
     }
     clear();
@@ -3724,11 +3881,11 @@ bool Camera3Device::PreparerThread::threadLoop() {
             auto it = mPendingStreams.begin();
             mCurrentStream = *it;
             mPendingStreams.erase(it);
-            ATRACE_ASYNC_BEGIN("stream prepare", mCurrentStream->getId());
+            //ATRACE_ASYNC_BEGIN("stream prepare", mCurrentStream->getId());
             ALOGV("%s: Preparing stream %d", __FUNCTION__, mCurrentStream->getId());
         } else if (mCancelNow) {
             mCurrentStream->cancelPrepare();
-            ATRACE_ASYNC_END("stream prepare", mCurrentStream->getId());
+            //ATRACE_ASYNC_END("stream prepare", mCurrentStream->getId());
             ALOGV("%s: Cancelling stream %d prepare", __FUNCTION__, mCurrentStream->getId());
             mCurrentStream.clear();
             mCancelNow = false;
@@ -3754,7 +3911,7 @@ bool Camera3Device::PreparerThread::threadLoop() {
         mListener->notifyPrepared(mCurrentStream->getId());
     }
 
-    ATRACE_ASYNC_END("stream prepare", mCurrentStream->getId());
+    //ATRACE_ASYNC_END("stream prepare", mCurrentStream->getId());
     mCurrentStream.clear();
 
     return true;

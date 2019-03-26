@@ -27,6 +27,7 @@
 
 #include <inttypes.h>
 #include <utils/Log.h>
+#include <cutils/trace.h>
 #include <utils/Trace.h>
 #include <utils/Timers.h>
 #include "Camera2Device.h"

@@ -120,15 +120,17 @@ class RingBufferConsumer : public ConsumerBase,
 
     struct PinnedBufferItem : public LightRefBase<PinnedBufferItem> {
         PinnedBufferItem(wp<RingBufferConsumer> consumer,
-                         const BufferItem& item) :
-                mConsumer(consumer),
-                mBufferItem(item) {
+                         const BufferItem& item)
+                //:
+                //mConsumer(consumer),
+                //mBufferItem(item) 
+        {
         }
 
         ~PinnedBufferItem() {
             sp<RingBufferConsumer> consumer = mConsumer.promote();
             if (consumer != NULL) {
-                consumer->unpinBuffer(mBufferItem);
+                //consumer->unpinBuffer(mBufferItem);
             }
         }
 

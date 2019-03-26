@@ -153,7 +153,7 @@ private:
         ssize_t removeItem(const KeyT& key) {
             size_t vectorIdx = (size_t) indexOfKey(key);
 
-            if (vectorIdx < 0) {
+            if ((int)vectorIdx < 0) {
                 return vectorIdx;
             }
 

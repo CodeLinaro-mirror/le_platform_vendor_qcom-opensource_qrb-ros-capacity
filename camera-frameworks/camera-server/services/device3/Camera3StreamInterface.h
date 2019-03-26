@@ -39,6 +39,11 @@ class Camera3StreamInterface : public virtual RefBase {
         ALLOCATE_PIPELINE_MAX = 0, // Allocate max buffers used by a given surface
     };
 
+	/**
+     * stream's buffer manager
+     */
+	BufferHandler*	 mBufferHandler;
+
     /**
      * Get the stream's ID
      */

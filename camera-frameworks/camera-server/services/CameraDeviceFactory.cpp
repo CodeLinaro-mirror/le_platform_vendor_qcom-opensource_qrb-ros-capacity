@@ -43,7 +43,9 @@ sp<CameraDeviceBase> CameraDeviceFactory::createDevice(int cameraId) {
     switch (deviceVersion) {
         case CAMERA_DEVICE_API_VERSION_2_0:
         case CAMERA_DEVICE_API_VERSION_2_1:
-            device = new Camera2Device(cameraId);
+            ALOGE("%s: Camera %d: not support HAL device version %d in LE platform",
+                  __FUNCTION__, cameraId, deviceVersion);
+			//device = new Camera2Device(cameraId);
             break;
         case CAMERA_DEVICE_API_VERSION_3_0:
         case CAMERA_DEVICE_API_VERSION_3_1:
@@ -65,7 +67,7 @@ sp<CameraDeviceBase> CameraDeviceFactory::createDevice(int cameraId) {
 }
 
 void CameraDeviceFactory::registerService(wp<CameraService> service) {
-    ALOGV("%s: Registered service %p", __FUNCTION__,
+    ALOGI("%s: Registered service %p", __FUNCTION__,
           service.promote().get());
 
     sService = service;

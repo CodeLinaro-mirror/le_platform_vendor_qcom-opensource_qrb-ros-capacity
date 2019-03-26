@@ -18,6 +18,7 @@
 #define ATRACE_TAG ATRACE_TAG_CAMERA
 //#define LOG_NDEBUG 0
 
+#include <cutils/trace.h>
 #include <utils/Trace.h>
 
 #include "CameraModule.h"

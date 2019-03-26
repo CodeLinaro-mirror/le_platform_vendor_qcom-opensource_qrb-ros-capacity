@@ -24,6 +24,7 @@
 #include <utils/List.h>
 
 #include "hardware/camera3.h"
+#include <bufferhandler/bufferhandler.h>
 
 #include "Camera3StreamBufferListener.h"
 #include "Camera3StreamInterface.h"
@@ -136,6 +137,7 @@ class Camera3Stream :
     uint32_t          getHeight() const;
     int               getFormat() const;
     android_dataspace getDataSpace() const;
+
 
     /**
      * Start the stream configuration process. Returns a handle to the stream's

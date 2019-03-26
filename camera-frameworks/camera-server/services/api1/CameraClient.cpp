@@ -258,9 +258,11 @@ void CameraClient::disconnect() {
     // Turn off all messages.
     disableMsgType(CAMERA_MSG_ALL_MSGS);
     mHardware->stopPreview();
+#if 0
     mCameraService->updateProxyDeviceState(
         ICameraServiceProxy::CAMERA_STATE_IDLE,
         String8::format("%d", mCameraId));
+#endif
     mHardware->cancelPicture();
     // Release the hardware resources.
     mHardware->release();
@@ -338,7 +340,7 @@ status_t CameraClient::setPreviewTarget(
         // Using controlledByApp flag to ensure that the buffer queue remains in
         // async mode for the old camera API, where many applications depend
         // on that behavior.
-        window = new Surface(bufferProducer, /*controlledByApp*/ true);
+        //window = new Surface(bufferProducer, /*controlledByApp*/ true);
     }
     return setPreviewWindow(binder, window);
 }
@@ -420,9 +422,11 @@ status_t CameraClient::startPreviewMode() {
     mHardware->setPreviewWindow(mPreviewWindow);
     result = mHardware->startPreview();
     if (result == NO_ERROR) {
+#if 0
         mCameraService->updateProxyDeviceState(
             ICameraServiceProxy::CAMERA_STATE_ACTIVE,
             String8::format("%d", mCameraId));
+#endif
     }
     return result;
 }
@@ -463,9 +467,11 @@ void CameraClient::stopPreview() {
 
     disableMsgType(CAMERA_MSG_PREVIEW_FRAME);
     mHardware->stopPreview();
+#if 0
     mCameraService->updateProxyDeviceState(
         ICameraServiceProxy::CAMERA_STATE_IDLE,
         String8::format("%d", mCameraId));
+#endif
     mPreviewBuffer.clear();
 }
 
@@ -762,7 +768,7 @@ void CameraClient::notifyCallback(int32_t msgType, int32_t ext1,
 void CameraClient::dataCallback(int32_t msgType,
         const sp<IMemory>& dataPtr, camera_frame_metadata_t *metadata, void* user) {
     LOG2("dataCallback(%d)", msgType);
-
+    ALOGE("CameraClient::%s: E ",__FUNCTION__);
     sp<CameraClient> client = static_cast<CameraClient*>(getClientFromCookie(user).get());
     if (client.get() == nullptr) return;
 
@@ -790,11 +796,13 @@ void CameraClient::dataCallback(int32_t msgType,
             client->handleGenericData(msgType, dataPtr, metadata);
             break;
     }
+	ALOGE("CameraClient::%s: X ",__FUNCTION__);
 }
 
 void CameraClient::dataCallbackTimestamp(nsecs_t timestamp,
         int32_t msgType, const sp<IMemory>& dataPtr, void* user) {
     LOG2("dataCallbackTimestamp(%d)", msgType);
+	ALOGE("CameraClient::%s: E ",__FUNCTION__);
 
     sp<CameraClient> client = static_cast<CameraClient*>(getClientFromCookie(user).get());
     if (client.get() == nullptr) return;
@@ -808,6 +816,7 @@ void CameraClient::dataCallbackTimestamp(nsecs_t timestamp,
     }
 
     client->handleGenericDataTimestamp(timestamp, msgType, dataPtr);
+	ALOGE("CameraClient::%s: X ",__FUNCTION__);
 }
 
 // snapshot taken callback
@@ -828,10 +837,11 @@ void CameraClient::handleShutter(void) {
 
     // Shutters only happen in response to takePicture, so mark device as
     // idle now, until preview is restarted
+#if 0
     mCameraService->updateProxyDeviceState(
         ICameraServiceProxy::CAMERA_STATE_IDLE,
         String8::format("%d", mCameraId));
-
+#endif
     mLock.unlock();
 }
 
@@ -841,6 +851,7 @@ void CameraClient::handlePreviewData(int32_t msgType,
                                               camera_frame_metadata_t *metadata) {
     ssize_t offset;
     size_t size;
+	ALOGE("CameraClient::%s: E ",__FUNCTION__);
     sp<IMemoryHeap> heap = mem->getMemory(&offset, &size);
 
     // local copy of the callback flags
@@ -870,15 +881,18 @@ void CameraClient::handlePreviewData(int32_t msgType,
         // Is the received frame copied out or not?
         if (flags & CAMERA_FRAME_CALLBACK_FLAG_COPY_OUT_MASK) {
             LOG2("frame is copied");
+			ALOGE("CameraClient::%s: frame is copied ",__FUNCTION__);
             copyFrameAndPostCopiedFrame(msgType, c, heap, offset, size, metadata);
         } else {
             LOG2("frame is forwarded");
+			ALOGE("CameraClient::%s: frame is forwarded ",__FUNCTION__);
             mLock.unlock();
             c->dataCallback(msgType, mem, metadata);
         }
     } else {
         mLock.unlock();
     }
+	ALOGE("CameraClient::%s: X ",__FUNCTION__);
 }
 
 // picture callback - postview image ready

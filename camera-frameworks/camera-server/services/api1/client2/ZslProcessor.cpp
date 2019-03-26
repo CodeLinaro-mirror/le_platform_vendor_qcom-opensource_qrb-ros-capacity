@@ -134,6 +134,7 @@ status_t ZslProcessor::updateStream(const Parameters &params) {
         // Create CPU buffer queue endpoint
         sp<IGraphicBufferProducer> producer;
         sp<IGraphicBufferConsumer> consumer;
+#if 0
         BufferQueue::createBufferQueue(&producer, &consumer);
         mZslConsumer = new BufferItemConsumer(consumer,
             GRALLOC_USAGE_HW_CAMERA_ZSL,
@@ -141,6 +142,7 @@ status_t ZslProcessor::updateStream(const Parameters &params) {
         mZslConsumer->setFrameAvailableListener(this);
         mZslConsumer->setName(String8("Camera2-ZslConsumer"));
         mZslWindow = new Surface(producer);
+#endif
     }
 
     if (mZslStreamId != NO_STREAM) {
@@ -388,7 +390,9 @@ status_t ZslProcessor::clearZslQueue() {
 status_t ZslProcessor::clearZslQueueLocked() {
     for (size_t i = 0; i < mZslQueue.size(); i++) {
         if (mZslQueue[i].buffer.mTimestamp != 0) {
+#if 0
             mZslConsumer->releaseBuffer(mZslQueue[i].buffer);
+#endif
         }
         mZslQueue.replaceAt(i);
     }
@@ -440,6 +444,7 @@ status_t ZslProcessor::processNewZslBuffer() {
         zslConsumer = mZslConsumer;
     }
     ALOGVV("Trying to get next buffer");
+#if 0
     BufferItem item;
     res = zslConsumer->acquireBuffer(&item, 0);
     if (res != OK) {
@@ -456,8 +461,10 @@ status_t ZslProcessor::processNewZslBuffer() {
     Mutex::Autolock l(mInputMutex);
 
     if (mState == LOCKED) {
+#if 0
         ALOGVV("In capture, discarding new ZSL buffers");
         zslConsumer->releaseBuffer(item);
+#endif
         return OK;
     }
 
@@ -465,7 +472,10 @@ status_t ZslProcessor::processNewZslBuffer() {
 
     if ( (mZslQueueHead + 1) % kZslBufferDepth == mZslQueueTail) {
         ALOGVV("Releasing oldest buffer");
-        zslConsumer->releaseBuffer(mZslQueue[mZslQueueTail].buffer);
+#if 0
+		zslConsumer->releaseBuffer(mZslQueue[mZslQueueTail].buffer);
+#endif
+
         mZslQueue.replaceAt(mZslQueueTail);
         mZslQueueTail = (mZslQueueTail + 1) % kZslBufferDepth;
     }
@@ -474,6 +484,7 @@ status_t ZslProcessor::processNewZslBuffer() {
 
     queueHead.buffer = item;
     queueHead.frame.release();
+#endif
 
     mZslQueueHead = (mZslQueueHead + 1) % kZslBufferDepth;
 

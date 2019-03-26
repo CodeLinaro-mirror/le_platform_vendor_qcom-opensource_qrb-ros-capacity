@@ -17,12 +17,14 @@
 #ifndef ANDROiD_SERVERS_CAMERA_CAMERA2HEAP_H
 #define ANDROiD_SERVERS_CAMERA_CAMERA2HEAP_H
 
+#include <stdio.h>
 #include <binder/MemoryBase.h>
 #include <binder/MemoryHeapBase.h>
 
 namespace android {
 namespace camera2 {
 
+typedef unsigned int        uint_t;
 // Utility class for managing a set of IMemory blocks
 class Camera2Heap : public RefBase {
   public:

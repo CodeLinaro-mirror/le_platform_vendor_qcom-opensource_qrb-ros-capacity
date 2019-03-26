@@ -30,8 +30,8 @@
 #include "Parameters.h"
 #include "system/camera.h"
 #include "hardware/camera_common.h"
-#include <media/MediaProfiles.h>
-#include <media/mediarecorder.h>
+//#include <media/MediaProfiles.h>
+//#include <media/mediarecorder.h>
 
 namespace android {
 namespace camera2 {
@@ -64,10 +64,11 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
 
     const Size MAX_PREVIEW_SIZE = { MAX_PREVIEW_WIDTH, MAX_PREVIEW_HEIGHT };
     // Treat the H.264 max size as the max supported video size.
-    MediaProfiles *videoEncoderProfiles = MediaProfiles::getInstance();
-    Vector<video_encoder> encoders = videoEncoderProfiles->getVideoEncoders();
+    //MediaProfiles *videoEncoderProfiles = MediaProfiles::getInstance();
+    //Vector<video_encoder> encoders = videoEncoderProfiles->getVideoEncoders();
     int32_t maxVideoWidth = 0;
     int32_t maxVideoHeight = 0;
+	#if 0
     for (size_t i = 0; i < encoders.size(); i++) {
         int width = videoEncoderProfiles->getVideoEncoderParamByName(
                 "enc.vid.width.max", encoders[i]);
@@ -82,6 +83,11 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             maxVideoHeight = height;
         }
     }
+	#endif
+	
+	maxVideoWidth = MAX_VIDEO_WIDTH;
+	maxVideoHeight = MAX_VIDEO_HEIGHT;
+	ALOGE("%s: configure the maxVideoWidth %d maxVideoHeight %d!", __FUNCTION__,maxVideoWidth,maxVideoHeight);
     // This is just an upper bound and may not be an actually valid video size
     const Size VIDEO_SIZE_UPPER_BOUND = {maxVideoWidth, maxVideoHeight};
 
@@ -202,7 +208,12 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             case HAL_PIXEL_FORMAT_BLOB:
                 addComma = false;
                 break;
-
+            case HAL_PIXEL_FORMAT_Y16:
+                supportedPreviewFormats +=
+                    CameraParameters::PIXEL_FORMAT_DEPTH_Y16;
+                ALOGV("%s: Supported preview frame format: --HAL_PIXEL_FORMAT_Y16: %s",
+                    __FUNCTION__, CameraParameters::PIXEL_FORMAT_DEPTH_Y16);
+                break;
             default:
                 ALOGW("%s: Camera %d: Unknown preview format: %x",
                         __FUNCTION__, cameraId, outputFormats[i]);
@@ -893,7 +904,9 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     int64_t minFrameDurationNs = getJpegStreamMinFrameDurationNs(maxJpegSize);
 
     slowJpegMode = false;
-    if (minFrameDurationNs > kSlowJpegModeThreshold) {
+	ALOGI("%s: minFrameDurationNs: %llu kSlowJpegModeThreshold: %llu", __FUNCTION__, minFrameDurationNs, kSlowJpegModeThreshold);
+    //if (minFrameDurationNs > kSlowJpegModeThreshold) {
+    if (1) {
         slowJpegMode = true;
         // Slow jpeg devices does not support video snapshot without
         // slowing down preview.
@@ -1316,6 +1329,7 @@ status_t Parameters::set(const String8& paramString) {
     // PREVIEW_FORMAT
     validatedParams.previewFormat =
             formatStringToEnum(newParams.getPreviewFormat());
+	ALOGE("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
     if (validatedParams.previewFormat != previewFormat) {
         if (state >= PREVIEW) {
             ALOGE("%s: Preview format cannot be updated when preview "
@@ -1342,7 +1356,7 @@ status_t Parameters::set(const String8& paramString) {
             }
         }
     }
-
+    ALOGE("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
     // PREVIEW_FRAME_RATE Deprecated
     // - Use only if the single FPS value was set later than the FPS range
     if (fpsUseSingleValue) {

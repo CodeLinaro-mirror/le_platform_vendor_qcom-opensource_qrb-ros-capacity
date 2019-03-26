@@ -15,7 +15,7 @@
 ** limitations under the License.
 */
 
-//#define LOG_NDEBUG 0
+#define LOG_NDEBUG 0
 #define LOG_TAG "ICamera"
 #include <utils/Log.h>
 #include <stdint.h>
@@ -288,9 +288,9 @@ status_t BnCamera::onTransact(
         case SET_PREVIEW_TARGET: {
             ALOGV("SET_PREVIEW_TARGET");
             CHECK_INTERFACE(ICamera, data, reply);
-            sp<IGraphicBufferProducer> st =
-                interface_cast<IGraphicBufferProducer>(data.readStrongBinder());
-            reply->writeInt32(setPreviewTarget(st));
+            //sp<IGraphicBufferProducer> st =
+            //    interface_cast<IGraphicBufferProducer>(data.readStrongBinder());
+            //reply->writeInt32(setPreviewTarget(st));
             return NO_ERROR;
         } break;
         case SET_PREVIEW_CALLBACK_FLAG: {
@@ -303,9 +303,9 @@ status_t BnCamera::onTransact(
         case SET_PREVIEW_CALLBACK_TARGET: {
             ALOGV("SET_PREVIEW_CALLBACK_TARGET");
             CHECK_INTERFACE(ICamera, data, reply);
-            sp<IGraphicBufferProducer> cp =
-                interface_cast<IGraphicBufferProducer>(data.readStrongBinder());
-            reply->writeInt32(setPreviewCallbackTarget(cp));
+            //sp<IGraphicBufferProducer> cp =
+            //    interface_cast<IGraphicBufferProducer>(data.readStrongBinder());
+            //reply->writeInt32(setPreviewCallbackTarget(cp));
             return NO_ERROR;
         }
         case START_PREVIEW: {

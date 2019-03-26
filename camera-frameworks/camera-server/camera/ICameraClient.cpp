@@ -15,12 +15,16 @@
 ** limitations under the License.
 */
 
-//#define LOG_NDEBUG 0
+#define LOG_NDEBUG 0
 #define LOG_TAG "ICameraClient"
 #include <utils/Log.h>
 #include <stdint.h>
 #include <sys/types.h>
 #include <camera/ICameraClient.h>
+
+
+#define __ALOGV(...) ((void)ALOG(LOG_ERROR, LOG_TAG, __VA_ARGS__))
+#define ALOGV(...) do { if (1) { __ALOGV(__VA_ARGS__); } } while (0)
 
 namespace android {
 
@@ -41,7 +45,7 @@ public:
     // generic callback from camera service to app
     void notifyCallback(int32_t msgType, int32_t ext1, int32_t ext2)
     {
-        ALOGV("notifyCallback");
+        ALOGE("notifyCallback E");
         Parcel data, reply;
         data.writeInterfaceToken(ICameraClient::getInterfaceDescriptor());
         data.writeInt32(msgType);
@@ -52,15 +56,18 @@ public:
         } else {
             data.writeInt32(ext2);
         }
+		ALOGE("before remote()->transact(NOTIFY_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY)");
         remote()->transact(NOTIFY_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY);
+		ALOGE("notifyCallback X");
     }
 
     // generic data callback from camera service to app with image data
     void dataCallback(int32_t msgType, const sp<IMemory>& imageData,
                       camera_frame_metadata_t *metadata)
     {
-        ALOGV("dataCallback");
+        ALOGE("dataCallback E");
         Parcel data, reply;
+		int res = -1;
         data.writeInterfaceToken(ICameraClient::getInterfaceDescriptor());
         data.writeInt32(msgType);
         data.writeStrongBinder(IInterface::asBinder(imageData));
@@ -68,19 +75,22 @@ public:
             data.writeInt32(metadata->number_of_faces);
             data.write(metadata->faces, sizeof(camera_face_t) * metadata->number_of_faces);
         }
-        remote()->transact(DATA_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY);
+		ALOGE("before remote()->transact(DATA_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY)");
+        res = remote()->transact(DATA_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY);
+		ALOGE("dataCallback X, res %d",res);
     }
 
     // generic data callback from camera service to app with image data
     void dataCallbackTimestamp(nsecs_t timestamp, int32_t msgType, const sp<IMemory>& imageData)
     {
-        ALOGV("dataCallback");
+        ALOGE("dataCallbackTimestamp E");
         Parcel data, reply;
         data.writeInterfaceToken(ICameraClient::getInterfaceDescriptor());
         data.writeInt64(timestamp);
         data.writeInt32(msgType);
         data.writeStrongBinder(IInterface::asBinder(imageData));
         remote()->transact(DATA_CALLBACK_TIMESTAMP, data, &reply, IBinder::FLAG_ONEWAY);
+		ALOGE("dataCallbackTimestamp X");
     }
 };
 
@@ -91,7 +101,9 @@ IMPLEMENT_META_INTERFACE(CameraClient, "android.hardware.ICameraClient");
 status_t BnCameraClient::onTransact(
     uint32_t code, const Parcel& data, Parcel* reply, uint32_t flags)
 {
-    switch(code) {
+	ALOGV("BnCameraClient::onTransact E");
+	
+	switch(code) {
         case NOTIFY_CALLBACK: {
             ALOGV("NOTIFY_CALLBACK");
             CHECK_INTERFACE(ICameraClient, data, reply);
@@ -109,6 +121,7 @@ status_t BnCameraClient::onTransact(
         } break;
         case DATA_CALLBACK: {
             ALOGV("DATA_CALLBACK");
+			ALOG(LOG_ERROR, LOG_TAG, "DATA_CALLBACK E");
             CHECK_INTERFACE(ICameraClient, data, reply);
             int32_t msgType = data.readInt32();
             sp<IMemory> imageData = interface_cast<IMemory>(data.readStrongBinder());
@@ -121,20 +134,26 @@ status_t BnCameraClient::onTransact(
             }
             dataCallback(msgType, imageData, metadata);
             if (metadata) delete metadata;
+			ALOGV("DATA_CALLBACK X ");
+			ALOG(LOG_ERROR, LOG_TAG, "DATA_CALLBACK X");
             return NO_ERROR;
         } break;
         case DATA_CALLBACK_TIMESTAMP: {
-            ALOGV("DATA_CALLBACK_TIMESTAMP");
+            ALOGE("DATA_CALLBACK_TIMESTAMP E");
             CHECK_INTERFACE(ICameraClient, data, reply);
             nsecs_t timestamp = data.readInt64();
             int32_t msgType = data.readInt32();
             sp<IMemory> imageData = interface_cast<IMemory>(data.readStrongBinder());
             dataCallbackTimestamp(timestamp, msgType, imageData);
+			ALOGE("DATA_CALLBACK_TIMESTAMP X");
             return NO_ERROR;
         } break;
         default:
+			ALOGE("BBinder::onTransact Default E");
             return BBinder::onTransact(code, data, reply, flags);
     }
+	ALOGV("BnCameraClient::onTransact X");
+	ALOG(LOG_ERROR, LOG_TAG, "BnCameraClient::onTransact X");
 }
 
 // ----------------------------------------------------------------------------

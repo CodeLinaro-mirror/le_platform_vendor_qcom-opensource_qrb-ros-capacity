@@ -16,7 +16,7 @@
 */
 
 #define LOG_TAG "CameraParams2"
-// #define LOG_NDEBUG 0
+#define LOG_NDEBUG 0
 #include <utils/Log.h>
 
 #include <string.h>
@@ -314,7 +314,9 @@ void CameraParameters2::setPreviewFormat(const char *format)
 
 const char *CameraParameters2::getPreviewFormat() const
 {
-    return get(CameraParameters::KEY_PREVIEW_FORMAT);
+    const char * s = get(CameraParameters::KEY_PREVIEW_FORMAT);
+	ALOGE("%s: get Preview format : %s",__FUNCTION__,s);
+    return s;
 }
 
 void CameraParameters2::setPictureSize(int width, int height)

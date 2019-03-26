@@ -120,10 +120,10 @@ Camera3ZslStream::Camera3ZslStream(int id, uint32_t width, uint32_t height,
 
     sp<IGraphicBufferProducer> producer;
     sp<IGraphicBufferConsumer> consumer;
-    BufferQueue::createBufferQueue(&producer, &consumer);
-    mProducer = new RingBufferConsumer(consumer, GRALLOC_USAGE_HW_CAMERA_ZSL, bufferCount);
-    mProducer->setName(String8("Camera2-ZslRingBufferConsumer"));
-    mConsumer = new Surface(producer);
+    //BufferQueue::createBufferQueue(&producer, &consumer);
+    //mProducer = new RingBufferConsumer(consumer, GRALLOC_USAGE_HW_CAMERA_ZSL, bufferCount);
+    //mProducer->setName(String8("Camera2-ZslRingBufferConsumer"));
+    //mConsumer = new Surface(producer);
 }
 
 Camera3ZslStream::~Camera3ZslStream() {
@@ -285,7 +285,7 @@ void Camera3ZslStream::dump(int fd, const Vector<String16> &args) const {
 status_t Camera3ZslStream::enqueueInputBufferByTimestamp(
         nsecs_t timestamp,
         nsecs_t* actualTimestamp) {
-
+#if 0
     Mutex::Autolock l(mLock);
 
     TimestampFinder timestampFinder = TimestampFinder(timestamp);
@@ -313,7 +313,7 @@ status_t Camera3ZslStream::enqueueInputBufferByTimestamp(
     if (actualTimestamp != NULL) {
         *actualTimestamp = actual;
     }
-
+#endif
     return OK;
 }
 
@@ -324,13 +324,14 @@ status_t Camera3ZslStream::clearInputRingBuffer(nsecs_t* latestTimestamp) {
 }
 
 status_t Camera3ZslStream::clearInputRingBufferLocked(nsecs_t* latestTimestamp) {
-
+#if 0
     if (latestTimestamp) {
         *latestTimestamp = mProducer->getLatestTimestamp();
     }
     mInputBufferQueue.clear();
 
     return mProducer->clear();
+#endif
 }
 
 status_t Camera3ZslStream::disconnectLocked() {

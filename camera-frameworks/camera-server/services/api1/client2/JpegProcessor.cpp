@@ -84,11 +84,13 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
         // Create CPU buffer queue endpoint
         sp<IGraphicBufferProducer> producer;
         sp<IGraphicBufferConsumer> consumer;
-        BufferQueue::createBufferQueue(&producer, &consumer);
+#if 0
+		BufferQueue::createBufferQueue(&producer, &consumer);
         mCaptureConsumer = new CpuConsumer(consumer, 1);
         mCaptureConsumer->setFrameAvailableListener(this);
         mCaptureConsumer->setName(String8("Camera2-JpegConsumer"));
         mCaptureWindow = new Surface(producer);
+#endif
     }
 
     // Since ashmem heaps are rounded up to page size, don't reallocate if
@@ -223,7 +225,7 @@ status_t JpegProcessor::processNewCapture() {
             ALOGW("%s: Camera %d: No stream is available", __FUNCTION__, mId);
             return INVALID_OPERATION;
         }
-
+#if 0
         res = mCaptureConsumer->lockNextBuffer(&imgBuffer);
         if (res != OK) {
             if (res != BAD_VALUE) {
@@ -233,10 +235,10 @@ status_t JpegProcessor::processNewCapture() {
             }
             return res;
         }
-
+#endif
         ALOGV("%s: Camera %d: Still capture available", __FUNCTION__,
                 mId);
-
+#if 0
         if (imgBuffer.format != HAL_PIXEL_FORMAT_BLOB) {
             ALOGE("%s: Camera %d: Unexpected format for still image: "
                     "%x, expected %x", __FUNCTION__, mId,
@@ -245,6 +247,7 @@ status_t JpegProcessor::processNewCapture() {
             mCaptureConsumer->unlockBuffer(imgBuffer);
             return OK;
         }
+#endif
 
         // Find size of JPEG image
         size_t jpegSize = findJpegSize(imgBuffer.data, imgBuffer.width);
@@ -258,13 +261,14 @@ status_t JpegProcessor::processNewCapture() {
                     __FUNCTION__, jpegSize, heapSize);
             jpegSize = heapSize;
         }
-
+#if 0
         // TODO: Optimize this to avoid memcopy
         captureBuffer = new MemoryBase(mCaptureHeap, 0, jpegSize);
         void* captureMemory = mCaptureHeap->getBase();
         memcpy(captureMemory, imgBuffer.data, jpegSize);
 
         mCaptureConsumer->unlockBuffer(imgBuffer);
+#endif
     }
 
     sp<CaptureSequencer> sequencer = mSequencer.promote();

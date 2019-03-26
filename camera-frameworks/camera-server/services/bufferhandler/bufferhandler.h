@@ -1,0 +1,144 @@
+/* Copyright (c) 2019, The Linux Foundation. All rights reserved.
+
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are
+ * met:
+ *    * Redistributions of source code must retain the above copyright
+ *      notice, this list of conditions and the following disclaimer.
+ *    * Redistributions in binary form must reproduce the above
+ *      copyright notice, this list of conditions and the following
+ *      disclaimer in the documentation and/or other materials provided
+ *      with the distribution.
+ *    * Neither the name of The Linux Foundation nor the names of its
+ *      contributors may be used to endorse or promote products derived
+ *      from this software without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+ * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+ * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+ * ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+ * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+ * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+ * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+ * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+
+#ifndef __BUFFER_MANAGER__
+#define __BUFFER_MANAGER__
+
+#include <cutils/native_handle.h>
+#include <deque>
+#include <stddef.h>
+#include <linux/ion.h>
+#include <linux/msm_ion.h>
+#include <condition_variable>
+#include <mutex>
+#include <utils/RefBase.h>
+
+#include <utils/Log.h>
+#include <utils/Timers.h>
+
+#define  BUFFER_QUEUE_DEPTH  24
+
+namespace android {
+
+typedef const native_handle_t* buffer_handle_t;
+
+typedef struct _BufferInfo{
+    void*   vaddr;
+    int     size;
+    int     fd;
+    uint32_t width;
+    uint32_t height;
+    uint32_t format;
+    buffer_handle_t* handle;
+    nsecs_t timestamp;
+    struct ion_allocation_data allocData;
+}BufferHandlerInfo;
+
+class BufferHandler {
+public:
+    struct CallbackFrameAvailableListener : public virtual RefBase {
+    public:
+        
+        virtual void onFrameAvailable() = 0;
+        virtual void onFrameReplaced() {}
+    };
+    BufferHandler();
+    ~BufferHandler();
+
+    // Initializes the instance
+    int HandlerInitialize();
+    // Destroys an instance of the class
+    void HandlerDestroy();
+    // Pre allocate the max number of buffers the buffer manager needs to manage
+    int AllocateIONBufferList(uint32_t numBuffers,
+        uint32_t width,
+        uint32_t height,
+        uint32_t format,
+        uint64_t producerFlags,
+        uint64_t consumerFlags,
+        uint32_t isVideoMeta = 0,
+        uint32_t isUBWC = 0);
+
+    // release all buffers
+    void ReleaseAllBuffers();
+    // Get a free buffer
+    buffer_handle_t* GetOneFreeBuffer();
+
+    void PutOneFreeBuffer(buffer_handle_t* buffer);
+
+    buffer_handle_t* GetOneBusyBuffer();
+
+    void PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp);
+
+    size_t FreeBufferListSize();
+
+    BufferHandlerInfo* getBufferHandlerInfo(buffer_handle_t* buffer);
+
+    int updateBufferInfo(buffer_handle_t* buffer, nsecs_t timestamp);
+
+    void setFrameAvailableListener(
+         const wp<CallbackFrameAvailableListener>& listener);
+private:
+
+    buffer_handle_t     mBuffersList[BUFFER_QUEUE_DEPTH];
+    BufferHandlerInfo   mBufferinfo[BUFFER_QUEUE_DEPTH];
+    uint32_t            mNumTotalBuffers;
+    uint32_t            mBufferStrideValue;
+    std::deque<buffer_handle_t*> mFreeBuffersList;
+    std::deque<buffer_handle_t*> mBusyBuffersList;
+    uint32_t            mIsMetadataBuf;
+    uint32_t            mIsUBWCBuf;
+    std::mutex          mBufInfoMutex;
+    std::mutex          mFreeBufMutex;
+    std::mutex          mBusyBufMutex;
+    std::condition_variable  mBufListCv;
+    std::condition_variable  mBufCvBusy;
+    std::mutex          mFrameAvailableMutex;
+    wp<CallbackFrameAvailableListener> mFrameAvailableListener;
+
+    int                 mIonBufFd;
+
+    // Do not support the copy constructor or assignment operator
+    BufferHandler(const BufferHandler&) = delete;
+    BufferHandler& operator= (const BufferHandler&) = delete;
+
+    // Allocate one ION buffer
+    int AllocateOneIONBuffer(uint32_t           width,
+        uint32_t           height,
+        uint32_t           format,
+        uint64_t           producerUsageFlags,
+        uint64_t           consumerUsageFlags,
+        buffer_handle_t* pAllocatedBuffer,
+        uint32_t*          pStride,
+        uint32_t           index);
+
+};
+};
+
+#endif //__BUFFER_MANAGER__
+

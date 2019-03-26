@@ -151,6 +151,8 @@ void Camera3IOStreamBase::handoutBufferLocked(camera3_stream_buffer &buffer,
      * Note that all fences are now owned by HAL.
      */
 
+	/*[ADD] ==2.x==. deal with handout buffer count in Camera3IOStreamBase::handoutBufferLocked()*/
+
     // Handing out a raw pointer to this object. Increment internal refcount.
     incStrong(this);
     buffer.stream = this;
@@ -229,8 +231,11 @@ status_t Camera3IOStreamBase::returnAnyBufferLocked(
     }
 
     sp<Fence> releaseFence;
+	/*[ADD] ==3.2==. return buffer in  Camera3IOStreamBase*/
+	ALOGE("%s: before returnBufferCheckedLocked buffer %p", __FUNCTION__,buffer);
     res = returnBufferCheckedLocked(buffer, timestamp, output,
                                     &releaseFence);
+	ALOGE("%s: done returnBufferCheckedLocked buffer %p", __FUNCTION__,buffer);
     // Res may be an error, but we still want to decrement our owned count
     // to enable clean shutdown. So we'll just return the error but otherwise
     // carry on
@@ -258,7 +263,8 @@ status_t Camera3IOStreamBase::returnAnyBufferLocked(
             statusTracker->markComponentIdle(mStatusId, mCombinedFence);
         }
     }
-
+    /*[ADD] ==2.3==. return buffer in output stream*/
+	ALOGE("%s: mBufferReturnedSignal.signal()", __FUNCTION__);
     mBufferReturnedSignal.signal();
 
     if (output) {

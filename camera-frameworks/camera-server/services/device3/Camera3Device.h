@@ -114,6 +114,9 @@ class Camera3Device :
             uint32_t *format, android_dataspace *dataSpace);
     virtual status_t setStreamTransform(int id, int transform);
 
+	virtual BufferHandlerInfo* getBufferInfoFromStream(int id);
+	virtual BufferHandler* getbufferhandler(int id) ;
+
     virtual status_t deleteStream(int id);
     virtual status_t deleteReprocessStream(int id);
 

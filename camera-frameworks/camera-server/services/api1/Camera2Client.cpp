@@ -36,7 +36,9 @@
 
 #define ALOG1(...) ALOGD_IF(gLogLevel >= 1, __VA_ARGS__);
 #define ALOG2(...) ALOGD_IF(gLogLevel >= 2, __VA_ARGS__);
-
+typedef unsigned int        uint_t;
+#define ATRACE_ASYNC_BEGIN(name, cookie)
+#define ATRACE_ASYNC_END(name, cookie)
 namespace android {
 using namespace camera2;
 
@@ -539,7 +541,7 @@ status_t Camera2Client::setPreviewTarget(
         // Using controlledByApp flag to ensure that the buffer queue remains in
         // async mode for the old camera API, where many applications depend
         // on that behavior.
-        window = new Surface(bufferProducer, /*controlledByApp*/ true);
+        //window = new Surface(bufferProducer, /*controlledByApp*/ true);
     }
     return setPreviewWindowL(binder, window);
 }
@@ -672,7 +674,7 @@ status_t Camera2Client::setPreviewCallbackTarget(
 
     sp<Surface> window;
     if (callbackProducer != 0) {
-        window = new Surface(callbackProducer);
+        //window = new Surface(callbackProducer);
     }
 
     res = mCallbackProcessor->setCallbackWindow(window);
@@ -746,21 +748,25 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
                 Parameters::getStateName(params.state));
         return INVALID_OPERATION;
     }
-
+	
+	ALOGE("****LE platform: ingore haveValidPreviewWindow()***");
+#if 0
     if (!mStreamingProcessor->haveValidPreviewWindow()) {
         params.state = Parameters::WAITING_FOR_PREVIEW_WINDOW;
         return OK;
     }
+#endif
     params.state = Parameters::STOPPED;
     int lastPreviewStreamId = mStreamingProcessor->getPreviewStreamId();
 
+#if 0
     res = mStreamingProcessor->updatePreviewStream(params);
     if (res != OK) {
         ALOGE("%s: Camera %d: Unable to update preview stream: %s (%d)",
                 __FUNCTION__, mCameraId, strerror(-res), res);
         return res;
     }
-
+#endif
     bool previewStreamChanged = mStreamingProcessor->getPreviewStreamId() != lastPreviewStreamId;
 
     // We could wait to create the JPEG output stream until first actual use
@@ -792,7 +798,7 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
             CAMERA_FRAME_CALLBACK_FLAG_ENABLE_MASK) ||
             params.previewCallbackSurface;
 
-    if (callbacksEnabled) {
+    if (1) {
         // Can't have recording stream hanging around when enabling callbacks,
         // since it exceeds the max stream count on some devices.
         if (mStreamingProcessor->getRecordingStreamId() != NO_STREAM) {
@@ -854,10 +860,13 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
         mZslProcessor->deleteStream();
     }
 
+#if 0
     outputStreams.push(getPreviewStreamId());
+#endif
 
     if (!params.recordingHint) {
         if (!restart) {
+            #if 0
             res = mStreamingProcessor->updatePreviewRequest(params);
             if (res != OK) {
                 ALOGE("%s: Camera %d: Can't set up preview request: "
@@ -865,9 +874,12 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
                         strerror(-res), res);
                 return res;
             }
+            #endif
         }
+		ALOGE("Camera3Device::%s before mStreamingProcessor::startStream(StreamingProcessor::PREVIEW)",__FUNCTION__);
         res = mStreamingProcessor->startStream(StreamingProcessor::PREVIEW,
                 outputStreams);
+		ALOGE("Camera3Device::%s done mStreamingProcessor::startStream(StreamingProcessor::PREVIEW)",__FUNCTION__);
     } else {
         if (!restart) {
             res = mStreamingProcessor->updateRecordingRequest(params);
@@ -888,6 +900,7 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     }
 
     params.state = Parameters::PREVIEW;
+	ALOGE("Camera3Device::%s X",__FUNCTION__);
     return OK;
 }
 
@@ -895,20 +908,28 @@ void Camera2Client::stopPreview() {
     ATRACE_CALL();
     ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
+	ALOGV("%s: mBinderSerializationLock DONE", __FUNCTION__);
     status_t res;
-    if ( (res = checkPid(__FUNCTION__) ) != OK) return;
+    if ( (res = checkPid(__FUNCTION__) ) != OK) {
+   		ALOGV("%s: checkPid(__FUNCTION__) != ok, RETURN DIRECTLY", __FUNCTION__);
+		return;
+	}
     stopPreviewL();
 }
 
 void Camera2Client::stopPreviewL() {
     ATRACE_CALL();
+	ALOGV("%s: E", __FUNCTION__);
     status_t res;
     const nsecs_t kStopCaptureTimeout = 3000000000LL; // 3 seconds
     Parameters::State state;
     {
+		ALOGV("%s: before SharedParameters::Lock l(mParameters)", __FUNCTION__, state);
         SharedParameters::Lock l(mParameters);
+		ALOGV("%s: done SharedParameters::Lock l(mParameters)", __FUNCTION__, state);
         state = l.mParameters.state;
     }
+	ALOGV("%s: current state %d", __FUNCTION__, state);
 
     switch (state) {
         case Parameters::DISCONNECTED:
@@ -921,7 +942,9 @@ void Camera2Client::stopPreviewL() {
             // no break
         case Parameters::RECORD:
         case Parameters::PREVIEW:
+			ALOGV("%s: syncWithDevice()", __FUNCTION__);
             syncWithDevice();
+			ALOGV("%s: stopStream()", __FUNCTION__);
             res = stopStream();
             if (res != OK) {
                 ALOGE("%s: Camera %d: Can't stop streaming: %s (%d)",
@@ -930,11 +953,13 @@ void Camera2Client::stopPreviewL() {
 
             // Flush all in-process captures and buffer in order to stop
             // preview faster.
+            ALOGV("%s: mDevice->flush()", __FUNCTION__);
             res = mDevice->flush();
             if (res != OK) {
                 ALOGE("%s: Camera %d: Unable to flush pending requests: %s (%d)",
                         __FUNCTION__, mCameraId, strerror(-res), res);
             }
+			ALOGV("%s: mDevice->waitUntilDrained()", __FUNCTION__);
 
             res = mDevice->waitUntilDrained();
             if (res != OK) {
@@ -942,6 +967,7 @@ void Camera2Client::stopPreviewL() {
                         __FUNCTION__, mCameraId, strerror(-res), res);
             }
             // Clean up recording stream
+            ALOGV("%s: mStreamingProcessor->deleteRecordingStream()", __FUNCTION__);
             res = mStreamingProcessor->deleteRecordingStream();
             if (res != OK) {
                 ALOGE("%s: Camera %d: Unable to delete recording stream before "
@@ -959,6 +985,7 @@ void Camera2Client::stopPreviewL() {
             ALOGE("%s: Camera %d: Unknown state %d", __FUNCTION__, mCameraId,
                     state);
     }
+	ALOGV("%s: X", __FUNCTION__);
 }
 
 bool Camera2Client::previewEnabled() {
@@ -1739,6 +1766,7 @@ status_t Camera2Client::commandSetVideoFormatL(int format,
 
 void Camera2Client::notifyError(ICameraDeviceCallbacks::CameraErrorCode errorCode,
         const CaptureResultExtras& resultExtras) {
+#if 0
     int32_t err = CAMERA_ERROR_UNKNOWN;
     switch(errorCode) {
         case ICameraDeviceCallbacks::ERROR_CAMERA_DISCONNECTED:
@@ -1766,6 +1794,7 @@ void Camera2Client::notifyError(ICameraDeviceCallbacks::CameraErrorCode errorCod
     if (l.mRemoteCallback != nullptr) {
         l.mRemoteCallback->notifyCallback(CAMERA_MSG_ERROR, err, 0);
     }
+#endif
 }
 
 
@@ -1911,11 +1940,15 @@ void Camera2Client::notifyShutter(const CaptureResultExtras& resultExtras,
     (void)resultExtras;
     (void)timestamp;
 
-    ALOGV("%s: Shutter notification for request id %" PRId32 " at time %" PRId64,
+    ALOGV("%s: E Shutter notification for request id %" PRId32 " at time %" PRId64,
             __FUNCTION__, resultExtras.requestId, timestamp);
     mCaptureSequencer->notifyShutter(resultExtras, timestamp);
+    ALOGV("%s: -done- mCaptureSequencer->notifyShutter Shutter notification for request id %" PRId32 " at time %" PRId64,
+            __FUNCTION__, resultExtras.requestId, timestamp);
 
     Camera2ClientBase::notifyShutter(resultExtras, timestamp);
+	ALOGV("%s: X Shutter notification for request id %" PRId32 " at time %" PRId64,
+            __FUNCTION__, resultExtras.requestId, timestamp);
 }
 
 camera2::SharedParameters& Camera2Client::getParameters() {
@@ -2039,6 +2072,8 @@ status_t Camera2Client::updateRequests(Parameters &params) {
             return res;
         }
     }
+	
+	ALOGV("%s: Camera %d: state = %d X", __FUNCTION__, getCameraId(), params.state);
     return res;
 }
 
@@ -2063,6 +2098,8 @@ size_t Camera2Client::calculateBufferSize(int width, int height,
         case HAL_PIXEL_FORMAT_RGBA_8888:
             return width * height * 4;
         case HAL_PIXEL_FORMAT_RAW16:
+            return width * height * 2;
+        case HAL_PIXEL_FORMAT_Y16:
             return width * height * 2;
         default:
             ALOGE("%s: Unknown preview format: %x",

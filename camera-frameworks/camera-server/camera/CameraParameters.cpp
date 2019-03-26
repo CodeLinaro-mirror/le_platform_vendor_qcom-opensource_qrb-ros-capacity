@@ -158,6 +158,7 @@ const char CameraParameters::PIXEL_FORMAT_RGB565[] = "rgb565";
 const char CameraParameters::PIXEL_FORMAT_RGBA8888[] = "rgba8888";
 const char CameraParameters::PIXEL_FORMAT_JPEG[] = "jpeg";
 const char CameraParameters::PIXEL_FORMAT_BAYER_RGGB[] = "bayer-rggb";
+const char CameraParameters::PIXEL_FORMAT_DEPTH_Y16[] = "depth-y16";
 const char CameraParameters::PIXEL_FORMAT_ANDROID_OPAQUE[] = "android-opaque";
 
 // Values for focus mode settings.
@@ -319,7 +320,7 @@ static int parse_pair(const char *str, int *first, int *second, char delim,
     return 0;
 }
 
-static void parseSizesList(const char *sizesStr, Vector<Size> &sizes)
+static void  parseSizesList(const char *sizesStr, Vector<Size> &sizes)
 {
     if (sizesStr == 0) {
         return;
@@ -527,6 +528,8 @@ int CameraParameters::previewFormatToEnum(const char* format) {
             HAL_PIXEL_FORMAT_RGBA_8888 :    // RGB8888
         !strcmp(format, PIXEL_FORMAT_BAYER_RGGB) ?
             HAL_PIXEL_FORMAT_RAW16 :   // Raw sensor data
+        !strcmp(format, PIXEL_FORMAT_DEPTH_Y16) ?
+            HAL_PIXEL_FORMAT_Y16 :   // Depth sensor data
         -1;
 }
 

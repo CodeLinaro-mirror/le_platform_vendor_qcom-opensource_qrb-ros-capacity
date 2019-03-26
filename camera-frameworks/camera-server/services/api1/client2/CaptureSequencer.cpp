@@ -213,12 +213,12 @@ bool CaptureSequencer::threadLoop() {
     Mutex::Autolock l(mStateMutex);
     if (currentState != mCaptureState) {
         if (mCaptureState != IDLE) {
-            ATRACE_ASYNC_END(kStateNames[mCaptureState], mStateTransitionCount);
+            //ATRACE_ASYNC_END(kStateNames[mCaptureState], mStateTransitionCount);
         }
         mCaptureState = currentState;
         mStateTransitionCount++;
         if (mCaptureState != IDLE) {
-            ATRACE_ASYNC_BEGIN(kStateNames[mCaptureState], mStateTransitionCount);
+            //ATRACE_ASYNC_BEGIN(kStateNames[mCaptureState], mStateTransitionCount);
         }
         ALOGV("Camera %d: New capture state %s",
                 client->getCameraId(), kStateNames[mCaptureState]);
@@ -304,7 +304,7 @@ CaptureSequencer::CaptureState CaptureSequencer::manageDone(sp<Camera2Client> &c
      * Fire the jpegCallback in Camera#takePicture(..., jpegCallback)
      */
     if (mCaptureBuffer != 0 && res == OK) {
-        ATRACE_ASYNC_END(Camera2Client::kTakepictureLabel, takePictureCounter);
+        //ATRACE_ASYNC_END(Camera2Client::kTakepictureLabel, takePictureCounter);
 
         Camera2Client::SharedCameraCallbacks::Lock
             l(client->mSharedCameraCallbacks);

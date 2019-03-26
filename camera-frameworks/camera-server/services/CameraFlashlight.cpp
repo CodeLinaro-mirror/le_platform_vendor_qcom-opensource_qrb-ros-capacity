@@ -381,7 +381,8 @@ CameraDeviceClientFlashControl::~CameraDeviceClientFlashControl() {
 status_t CameraDeviceClientFlashControl::initializeSurface(
         sp<CameraDeviceBase> &device, int32_t width, int32_t height) {
     status_t res;
-    BufferQueue::createBufferQueue(&mProducer, &mConsumer);
+#if 0
+	BufferQueue::createBufferQueue(&mProducer, &mConsumer);
 
     mSurfaceTexture = new GLConsumer(mConsumer, 0, GLConsumer::TEXTURE_EXTERNAL,
             true, true);
@@ -413,7 +414,7 @@ status_t CameraDeviceClientFlashControl::initializeSurface(
     if (res) {
         return res;
     }
-
+#endif
     return res;
 }
 
@@ -796,7 +797,8 @@ status_t CameraHardwareInterfaceFlashControl::getSmallestSurfaceSize(
 status_t CameraHardwareInterfaceFlashControl::initializePreviewWindow(
         sp<CameraHardwareInterface> device, int32_t width, int32_t height) {
     status_t res;
-    BufferQueue::createBufferQueue(&mProducer, &mConsumer);
+#if 0
+	BufferQueue::createBufferQueue(&mProducer, &mConsumer);
 
     mSurfaceTexture = new GLConsumer(mConsumer, 0, GLConsumer::TEXTURE_EXTERNAL,
             true, true);
@@ -826,6 +828,7 @@ status_t CameraHardwareInterfaceFlashControl::initializePreviewWindow(
     }
 
     return device->setPreviewWindow(mSurface);
+#endif
 }
 
 status_t CameraHardwareInterfaceFlashControl::connectCameraDevice(

@@ -73,9 +73,9 @@ status_t CaptureRequest::readFromParcel(Parcel* parcel) {
         sp<Surface> surface;
 
         if (binder != NULL) {
-            sp<IGraphicBufferProducer> gbp =
-                    interface_cast<IGraphicBufferProducer>(binder);
-            surface = new Surface(gbp);
+            //sp<IGraphicBufferProducer> gbp =
+            //        interface_cast<IGraphicBufferProducer>(binder);
+            //surface = new Surface(gbp);
         }
 
         mSurfaceList.push_back(surface);
@@ -113,7 +113,7 @@ status_t CaptureRequest::writeToParcel(Parcel* parcel) const {
 
         sp<IBinder> binder;
         if (surface != 0) {
-            binder = IInterface::asBinder(surface->getIGraphicBufferProducer());
+            //binder = IInterface::asBinder(surface->getIGraphicBufferProducer());
         }
 
         // not sure if readParcelableArray does this, hard to tell from source

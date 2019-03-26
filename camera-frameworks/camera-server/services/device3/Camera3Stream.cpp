@@ -19,9 +19,10 @@
 //#define LOG_NDEBUG 0
 
 #include <utils/Log.h>
-#include <utils/Trace.h>
+#include <cutils/trace.h>
 #include "device3/Camera3Stream.h"
 #include "device3/StatusTracker.h"
+#include <utils/Trace.h>
 
 #include <cutils/properties.h>
 
@@ -33,7 +34,10 @@ Camera3Stream::~Camera3Stream() {
     sp<StatusTracker> statusTracker = mStatusTracker.promote();
     if (statusTracker != 0 && mStatusId != StatusTracker::NO_STATUS_ID) {
         statusTracker->removeComponent(mStatusId);
-    }
+		
+        /* free all buffer */
+	    //mBufferHandler->FreeAllBuffers();
+    }	
 }
 
 Camera3Stream* Camera3Stream::cast(camera3_stream *stream) {
@@ -65,6 +69,37 @@ Camera3Stream::Camera3Stream(int id,
     camera3_stream::usage = 0;
     camera3_stream::max_buffers = 0;
     camera3_stream::priv = NULL;
+
+	ALOGE("Camera3Stream::%s: ********************************** mId %d**************************",__FUNCTION__, mId);
+	ALOGE("Camera3Stream::%s: camera3_stream::usage %d",__FUNCTION__,camera3_stream::usage);
+	ALOGE("Camera3Stream::%s: camera3_stream::width %d",__FUNCTION__,camera3_stream::width);
+	ALOGE("Camera3Stream::%s: camera3_stream::height %d",__FUNCTION__,camera3_stream::height);
+	ALOGE("Camera3Stream::%s: camera3_stream::format 0x%x",__FUNCTION__,camera3_stream::format);
+	ALOGE("Camera3Stream::%s: camera3_stream::data_space 0x%x",__FUNCTION__,camera3_stream::data_space);
+	ALOGE("Camera3Stream::%s: camera3_stream::max_buffers %d",__FUNCTION__,camera3_stream::max_buffers);
+	ALOGE("Camera3Stream::%s: maxSize %d",__FUNCTION__,maxSize);
+	ALOGE("Camera3Stream::%s: ************************************************************",__FUNCTION__);
+
+	BufferHandler* Bufferhandler = new BufferHandler();
+	mBufferHandler = Bufferhandler;
+	ALOGE("Camera3Stream::%s: *************mBufferManager %p*******************************",__FUNCTION__,mBufferHandler);
+	/*fix buffer max number is 24, equal to the value of mTotalBufferCount in configureQueueLocked()*/
+	int StreamBufferNumMax = 24; 
+	if (format == HAL_PIXEL_FORMAT_BLOB) {
+		//ssize_t size = getJpegBufferSize(width, height);
+		mBufferHandler->AllocateIONBufferList(StreamBufferNumMax,
+			maxSize,//size
+			1,
+			format,
+			0,0);
+	} else {
+		mBufferHandler->AllocateIONBufferList(StreamBufferNumMax,
+			width,
+			height,
+			0,
+			usage,
+			0);
+	}
 
     if (format == HAL_PIXEL_FORMAT_BLOB && maxSize == 0) {
         ALOGE("%s: BLOB format with size == 0", __FUNCTION__);
@@ -123,13 +158,14 @@ camera3_stream* Camera3Stream::startConfiguration() {
 
     oldUsage = camera3_stream::usage;
     oldMaxBuffers = camera3_stream::max_buffers;
-
+    ALOGV("%s: usage %d", __FUNCTION__,oldUsage);
     res = getEndpointUsage(&(camera3_stream::usage));
     if (res != OK) {
         ALOGE("%s: Cannot query consumer endpoint usage!",
                 __FUNCTION__);
         return NULL;
     }
+	ALOGV("%s: getEndpointUsage() done camera3_stream::usage %d ", __FUNCTION__,camera3_stream::usage);
 
     // Stop tracking if currently doing so
     if (mStatusId != StatusTracker::NO_STATUS_ID) {
@@ -139,6 +175,7 @@ camera3_stream* Camera3Stream::startConfiguration() {
         }
         mStatusId = StatusTracker::NO_STATUS_ID;
     }
+	ALOGV("%s: check statusTracker done", __FUNCTION__,oldUsage);
 
     if (mState == STATE_CONSTRUCTED) {
         mState = STATE_IN_CONFIG;
@@ -146,6 +183,7 @@ camera3_stream* Camera3Stream::startConfiguration() {
         LOG_ALWAYS_FATAL_IF(mState != STATE_CONFIGURED, "Invalid state: 0x%x", mState);
         mState = STATE_IN_RECONFIG;
     }
+	ALOGV("%s: X", __FUNCTION__);
 
     return this;
 }
@@ -197,7 +235,9 @@ status_t Camera3Stream::finishConfiguration(camera3_device *hal3Device) {
     mStreamUnpreparable = false;
 
     status_t res;
+	ALOGE("Camera3Stream::%s: before configureQueueLocked()", __FUNCTION__);
     res = configureQueueLocked();
+	ALOGE("Camera3Stream::%s: done configureQueueLocked()", __FUNCTION__);
     if (res != OK) {
         ALOGE("%s: Unable to configure stream %d queue: %s (%d)",
                 __FUNCTION__, mId, strerror(-res), res);
@@ -418,8 +458,9 @@ status_t Camera3Stream::tearDown() {
     }
 
     mState = STATE_IN_CONFIG;
-
+	ALOGE("Camera3Stream::%s: before configureQueueLocked()", __FUNCTION__);
     res = configureQueueLocked();
+	ALOGE("Camera3Stream::%s: done configureQueueLocked()", __FUNCTION__);
     if (res != OK) {
         ALOGE("%s: Unable to configure stream %d queue: %s (%d)",
                 __FUNCTION__, mId, strerror(-res), res);
@@ -448,6 +489,9 @@ status_t Camera3Stream::getBuffer(camera3_stream_buffer *buffer) {
         return INVALID_OPERATION;
     }
 
+	
+	/*[ADD] ==2.x==. in mOutputStreams->getBuffer(),wait new buffer if running into the limit*/	
+
     // Wait for new buffer returned back if we are running into the limit.
     if (getHandoutOutputBufferCountLocked() == camera3_stream::max_buffers) {
         ALOGV("%s: Already dequeued max output buffers (%d), wait for next returned one.",
@@ -463,6 +507,9 @@ status_t Camera3Stream::getBuffer(camera3_stream_buffer *buffer) {
         }
     }
 
+	
+	/*[ADD] ==2.x==. in mOutputStreams->getBuffer() by get request buffer getBufferLocked()*/
+	
     res = getBufferLocked(buffer);
     if (res == OK) {
         fireBufferListenersLocked(*buffer, /*acquired*/true, /*output*/true);
@@ -484,13 +531,17 @@ status_t Camera3Stream::returnBuffer(const camera3_stream_buffer &buffer,
      *
      * Do this for getBuffer as well.
      */
+     /*****[ADD] ==3.0.1==. return buffer from HAL Camera3Stream, update buffer listener list in camera3stream***** */
+	ALOGE("%s: before returnBufferLocked", __FUNCTION__);
     status_t res = returnBufferLocked(buffer, timestamp);
+	ALOGE("%s: done returnBufferLocked", __FUNCTION__);
     if (res == OK) {
         fireBufferListenersLocked(buffer, /*acquired*/false, /*output*/true);
     }
 
     // Even if returning the buffer failed, we still want to signal whoever is waiting for the
     // buffer to be returned.
+    /*****[ADD] ==3.0.1==. return buffer from HAL Camera3Stream, update buffer listener list in camera3stream in order to make others can get buffer success******/
     mOutputBufferReturnedSignal.signal();
 
     return res;

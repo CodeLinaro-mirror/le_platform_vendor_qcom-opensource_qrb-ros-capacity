@@ -15,7 +15,7 @@
 ** limitations under the License.
 */
 
-//#define LOG_NDEBUG 0
+#define LOG_NDEBUG 0
 #define LOG_TAG "Camera"
 #include <utils/Log.h>
 #include <utils/threads.h>
@@ -31,6 +31,11 @@
 
 #include <gui/IGraphicBufferProducer.h>
 #include <gui/Surface.h>
+
+#define __ALOGV(...) ((void)ALOG(LOG_ERROR, LOG_TAG, __VA_ARGS__))
+
+#define ALOGV(...) do { if (1) { __ALOGV(__VA_ARGS__); } } while (0)
+
 
 namespace android {
 

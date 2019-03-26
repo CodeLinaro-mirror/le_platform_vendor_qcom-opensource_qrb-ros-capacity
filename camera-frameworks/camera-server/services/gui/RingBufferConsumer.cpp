@@ -36,33 +36,35 @@
 typedef android::RingBufferConsumer::PinnedBufferItem PinnedBufferItem;
 
 namespace android {
-
+	BufferItem::BufferItem(){}
+	BufferItem::~BufferItem(){}
 RingBufferConsumer::RingBufferConsumer(const sp<IGraphicBufferConsumer>& consumer,
         uint32_t consumerUsage,
-        int bufferCount) :
-    ConsumerBase(consumer),
-    mBufferCount(bufferCount),
-    mLatestTimestamp(0)
-{
-    mConsumer->setConsumerUsageBits(consumerUsage);
+        int bufferCount) {
+#if 0
+	mConsumer->setConsumerUsageBits(consumerUsage);
     mConsumer->setMaxAcquiredBufferCount(bufferCount);
 
     assert(bufferCount > 0);
+#endif
 }
 
 RingBufferConsumer::~RingBufferConsumer() {
 }
 
 void RingBufferConsumer::setName(const String8& name) {
-    Mutex::Autolock _l(mMutex);
+#if 0
+	Mutex::Autolock _l(mMutex);
     mName = name;
     mConsumer->setConsumerName(name);
+#endif
+
 }
 
 sp<PinnedBufferItem> RingBufferConsumer::pinSelectedBuffer(
         const RingBufferComparator& filter,
         bool waitForFence) {
-
+#if 0
     sp<PinnedBufferItem> pinnedBuffer;
 
     {
@@ -115,10 +117,11 @@ sp<PinnedBufferItem> RingBufferConsumer::pinSelectedBuffer(
     }
 
     return pinnedBuffer;
+#endif
 }
 
 status_t RingBufferConsumer::clear() {
-
+#if 0
     status_t err;
     Mutex::Autolock _l(mMutex);
 
@@ -149,19 +152,22 @@ status_t RingBufferConsumer::clear() {
         }
 
     } while(true);
-
-    return OK;
+#endif
+	return OK;
 }
 
 nsecs_t RingBufferConsumer::getLatestTimestamp() {
+#if 0
     Mutex::Autolock _l(mMutex);
     if (mBufferItemList.size() == 0) {
         return 0;
     }
     return mLatestTimestamp;
+#endif
 }
 
 void RingBufferConsumer::pinBufferLocked(const BufferItem& item) {
+#if 0
     List<RingBufferItem>::iterator it, end;
 
     for (it = mBufferItemList.begin(), end = mBufferItemList.end();
@@ -182,11 +188,12 @@ void RingBufferConsumer::pinBufferLocked(const BufferItem& item) {
         BI_LOGV("Pinned buffer (frame %" PRIu64 ", timestamp %" PRId64 ")",
                 item.mFrameNumber, item.mTimestamp);
     }
+#endif
 }
 
 status_t RingBufferConsumer::releaseOldestBufferLocked(size_t* pinnedFrames) {
     status_t err = OK;
-
+#if 0
     List<RingBufferItem>::iterator it, end, accIt;
 
     it = mBufferItemList.begin();
@@ -264,13 +271,13 @@ status_t RingBufferConsumer::releaseOldestBufferLocked(size_t* pinnedFrames) {
         return NO_BUFFER_AVAILABLE;
 
     }
-
+#endif
     return OK;
 }
 
 void RingBufferConsumer::onFrameAvailable(const BufferItem& item) {
     status_t err;
-
+#if 0
     {
         Mutex::Autolock _l(mMutex);
 
@@ -322,9 +329,11 @@ void RingBufferConsumer::onFrameAvailable(const BufferItem& item) {
     } // end of mMutex lock
 
     ConsumerBase::onFrameAvailable(item);
+#endif
 }
 
 void RingBufferConsumer::unpinBuffer(const BufferItem& item) {
+#if 0
     Mutex::Autolock _l(mMutex);
 
     List<RingBufferItem>::iterator it, end, accIt;
@@ -358,21 +367,28 @@ void RingBufferConsumer::unpinBuffer(const BufferItem& item) {
         BI_LOGV("Unpinned buffer (timestamp %" PRId64 ", framenumber %" PRIu64 ")",
                  item.mTimestamp, item.mFrameNumber);
     }
+#endif
 }
 
 status_t RingBufferConsumer::setDefaultBufferSize(uint32_t w, uint32_t h) {
-    Mutex::Autolock _l(mMutex);
+#if 0
+	Mutex::Autolock _l(mMutex);
     return mConsumer->setDefaultBufferSize(w, h);
+#endif
 }
 
 status_t RingBufferConsumer::setDefaultBufferFormat(uint32_t defaultFormat) {
+#if 0
     Mutex::Autolock _l(mMutex);
     return mConsumer->setDefaultBufferFormat(defaultFormat);
+#endif
 }
 
 status_t RingBufferConsumer::setConsumerUsage(uint32_t usage) {
+#if 0
     Mutex::Autolock _l(mMutex);
     return mConsumer->setConsumerUsageBits(usage);
+#endif
 }
 
 } // namespace android

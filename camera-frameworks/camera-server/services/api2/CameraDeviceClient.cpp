@@ -171,9 +171,9 @@ status_t CameraDeviceClient::submitRequestList(List<sp<CaptureRequest> > request
         for (size_t i = 0; i < request->mSurfaceList.size(); ++i) {
             sp<Surface> surface = request->mSurfaceList[i];
             if (surface == 0) continue;
-
-            sp<IGraphicBufferProducer> gbp = surface->getIGraphicBufferProducer();
-            int idx = mStreamMap.indexOfKey(IInterface::asBinder(gbp));
+#if 0
+            //sp<IGraphicBufferProducer> gbp = surface->getIGraphicBufferProducer();
+            //int idx = mStreamMap.indexOfKey(IInterface::asBinder(gbp));
 
             // Trying to submit request with surface that wasn't created
             if (idx == NAME_NOT_FOUND) {
@@ -187,6 +187,7 @@ status_t CameraDeviceClient::submitRequestList(List<sp<CaptureRequest> > request
             outputStreamIds.push_back(streamId);
             ALOGV("%s: Camera %d: Appending output stream %d to request",
                   __FUNCTION__, mCameraId, streamId);
+#endif
         }
 
         metadata.update(ANDROID_REQUEST_OUTPUT_STREAMS, &outputStreamIds[0],
@@ -411,12 +412,12 @@ status_t CameraDeviceClient::createStream(const OutputConfiguration &outputConfi
             (consumerUsage & allowedFlags) != 0;
 
     sp<IBinder> binder = IInterface::asBinder(bufferProducer);
-    sp<Surface> surface = new Surface(bufferProducer, useAsync);
-    ANativeWindow *anw = surface.get();
+    //sp<Surface> surface = new Surface(bufferProducer, useAsync);
+    //ANativeWindow *anw = surface.get();
 
     int width, height, format;
     android_dataspace dataSpace;
-
+#if 0
     if ((res = anw->query(anw, NATIVE_WINDOW_WIDTH, &width)) != OK) {
         ALOGE("%s: Camera %d: Failed to query Surface width", __FUNCTION__,
               mCameraId);
@@ -438,7 +439,7 @@ status_t CameraDeviceClient::createStream(const OutputConfiguration &outputConfi
               mCameraId);
         return res;
     }
-
+#endif
     // FIXME: remove this override since the default format should be
     //       IMPLEMENTATION_DEFINED. b/9487482
     if (format >= HAL_PIXEL_FORMAT_RGBA_8888 &&
@@ -457,11 +458,12 @@ status_t CameraDeviceClient::createStream(const OutputConfiguration &outputConfi
     }
 
     int streamId = -1;
-    res = mDevice->createStream(surface, width, height, format, dataSpace,
+#if 0
+	res = mDevice->createStream(surface, width, height, format, dataSpace,
                                 static_cast<camera3_stream_rotation_t>
                                         (outputConfiguration.getRotation()),
                                 &streamId);
-
+#endif
     if (res == OK) {
         mStreamMap.add(binder, streamId);
 
@@ -940,12 +942,15 @@ bool CameraDeviceClient::enforceRequestPermissions(CameraMetadata& metadata) {
     if (entry.count > 0 && entry.data.u8[0] != ANDROID_LED_TRANSMIT_ON) {
         String16 permissionString =
             String16("android.permission.CAMERA_DISABLE_TRANSMIT_LED");
+		ALOGV("****LE platform: ingore permision check of android.permission.CAMERA_DISABLE_TRANSMIT_LED***");
+#if 0
         if (!checkCallingPermission(permissionString)) {
             const int uid = IPCThreadState::self()->getCallingUid();
             ALOGE("Permission Denial: "
                   "can't disable transmit LED pid=%d, uid=%d", pid, uid);
             return false;
         }
+#endif
     }
 
     return true;

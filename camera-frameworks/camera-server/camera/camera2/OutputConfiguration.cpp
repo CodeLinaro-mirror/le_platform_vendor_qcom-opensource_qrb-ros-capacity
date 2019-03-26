@@ -54,7 +54,7 @@ OutputConfiguration::OutputConfiguration(const Parcel& parcel) {
         mRotation = INVALID_ROTATION;
         return;
     }
-
+#if 0
     String16 name = readMaybeEmptyString16(parcel);
     const sp<IGraphicBufferProducer>& gbp =
             interface_cast<IGraphicBufferProducer>(parcel.readStrongBinder());
@@ -63,6 +63,7 @@ OutputConfiguration::OutputConfiguration(const Parcel& parcel) {
 
     ALOGV("%s: OutputConfiguration: bp = %p, name = %s", __FUNCTION__,
           gbp.get(), String8(name).string());
+#endif
 }
 
 OutputConfiguration::OutputConfiguration(sp<IGraphicBufferProducer>& gbp, int rotation) {

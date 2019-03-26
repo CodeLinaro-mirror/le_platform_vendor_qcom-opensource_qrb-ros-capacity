@@ -24,9 +24,10 @@
 #include "Camera3InputStream.h"
 
 namespace android {
+	BufferItem::BufferItem(){}
+	BufferItem::~BufferItem(){}
 
 namespace camera3 {
-
 Camera3InputStream::Camera3InputStream(int id,
         uint32_t width, uint32_t height, int format) :
         Camera3IOStreamBase(id, CAMERA3_STREAM_INPUT, width, height, /*maxSize*/0,
@@ -63,7 +64,7 @@ status_t Camera3InputStream::getInputBufferLocked(
     int fenceFd;
 
     assert(mConsumer != 0);
-
+#if 0
     BufferItem bufferItem;
 
     res = mConsumer->acquireBuffer(&bufferItem, /*waitForFence*/false);
@@ -77,6 +78,7 @@ status_t Camera3InputStream::getInputBufferLocked(
     assert(anb != NULL);
     fenceFd = bufferItem.mFence->dup();
 
+
     /**
      * FenceFD now owned by HAL except in case of error,
      * in which case we reassign it to acquire_fence
@@ -84,6 +86,7 @@ status_t Camera3InputStream::getInputBufferLocked(
     handoutBufferLocked(*buffer, &(anb->handle), /*acquireFence*/fenceFd,
                         /*releaseFence*/-1, CAMERA3_BUFFER_STATUS_OK, /*output*/false);
     mBuffersInFlight.push_back(bufferItem);
+#endif
 
     return OK;
 }
@@ -102,6 +105,7 @@ status_t Camera3InputStream::returnBufferCheckedLocked(
     status_t res;
 
     bool bufferFound = false;
+	#if 0
     BufferItem bufferItem;
     {
         // Find the buffer we are returning
@@ -124,7 +128,7 @@ status_t Camera3InputStream::returnBufferCheckedLocked(
               __FUNCTION__, mId);
         return INVALID_OPERATION;
     }
-
+#endif
     if (buffer.status == CAMERA3_BUFFER_STATUS_ERROR) {
         if (buffer.release_fence != -1) {
             ALOGE("%s: Stream %d: HAL should not set release_fence(%d) when "
@@ -144,12 +148,13 @@ status_t Camera3InputStream::returnBufferCheckedLocked(
      * - Fwk takes over the release_fence ownership
      */
     sp<Fence> releaseFence = new Fence(buffer.release_fence);
-    res = mConsumer->releaseBuffer(bufferItem, releaseFence);
+#if 0
+	res = mConsumer->releaseBuffer(bufferItem, releaseFence);
     if (res != OK) {
         ALOGE("%s: Stream %d: Error releasing buffer back to buffer queue:"
                 " %s (%d)", __FUNCTION__, mId, strerror(-res), res);
     }
-
+#endif
     *releaseFenceOut = releaseFence;
 
     return res;
@@ -186,9 +191,9 @@ status_t Camera3InputStream::disconnectLocked() {
     }
 
     assert(mBuffersInFlight.size() == 0);
-
+#if 0
     mConsumer->abandon();
-
+#endif
     /**
      *  no-op since we can't disconnect the producer from the consumer-side
      */
@@ -209,6 +214,7 @@ void Camera3InputStream::dump(int fd, const Vector<String16> &args) const {
 
 status_t Camera3InputStream::configureQueueLocked() {
     status_t res;
+#if 0
 
     if ((res = Camera3IOStreamBase::configureQueueLocked()) != OK) {
         return res;
@@ -223,7 +229,11 @@ status_t Camera3InputStream::configureQueueLocked() {
     if (mConsumer.get() == 0) {
         sp<IGraphicBufferProducer> producer;
         sp<IGraphicBufferConsumer> consumer;
+#endif
+#if 0
         BufferQueue::createBufferQueue(&producer, &consumer);
+#endif
+#if 0
 
         int minUndequeuedBuffers = 0;
         res = producer->query(NATIVE_WINDOW_MIN_UNDEQUEUED_BUFFERS, &minUndequeuedBuffers);
@@ -273,7 +283,7 @@ status_t Camera3InputStream::configureQueueLocked() {
               __FUNCTION__, mId, camera3_stream::format);
         return res;
     }
-
+#endif
     return OK;
 }
 

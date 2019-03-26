@@ -25,7 +25,7 @@
 #include "common/CameraDeviceBase.h"
 #include "api1/Camera2Client.h"
 #include "api1/client2/CallbackProcessor.h"
-
+#include "device3/Camera3StreamInterface.h"
 #define ALIGN(x, mask) ( ((x) + (mask) - 1) & ~((mask) - 1) )
 
 namespace android {
@@ -46,20 +46,28 @@ CallbackProcessor::~CallbackProcessor() {
     deleteStream();
 }
 
-void CallbackProcessor::onFrameAvailable(const BufferItem& /*item*/) {
-    Mutex::Autolock l(mInputMutex);
+void CallbackProcessor::onFrameAvailable() {
+
+	ALOGV("%s: Enter", __FUNCTION__);
+	ALOGV("%s: before Mutex::Autolock l(mInputMutex)", __FUNCTION__);
+	Mutex::Autolock l(mInputMutex);
+	ALOGV("%s: done Mutex::Autolock l(mInputMutex)", __FUNCTION__);
     if (!mCallbackAvailable) {
         mCallbackAvailable = true;
+		ALOGV("%s: mCallbackAvailable = true", __FUNCTION__);
         mCallbackAvailableSignal.signal();
+		ALOGV("%s: mCallbackAvailableSignal done", __FUNCTION__);
     }
+	ALOGV("%s: X", __FUNCTION__);
 }
 
 status_t CallbackProcessor::setCallbackWindow(
         sp<Surface> callbackWindow) {
     ATRACE_CALL();
     status_t res;
-
+    ALOGV("%s: before Mutex::Autolock l(mInputMutex)", __FUNCTION__);
     Mutex::Autolock l(mInputMutex);
+	ALOGV("%s: done Mutex::Autolock l(mInputMutex)", __FUNCTION__);
 
     sp<Camera2Client> client = mClient.promote();
     if (client == 0) return OK;
@@ -106,17 +114,21 @@ status_t CallbackProcessor::updateStream(const Parameters &params) {
              params.previewFormat == HAL_PIXEL_FORMAT_YV12) ) {
         callbackFormat = HAL_PIXEL_FORMAT_YCbCr_420_888;
     }
-
+	
+    ALOGV("%s: callbackFormat %d, params.previewFormat %d", __FUNCTION__,callbackFormat, params.previewFormat);
+	
     if (!mCallbackToApp && mCallbackConsumer == 0) {
         // Create CPU buffer queue endpoint, since app hasn't given us one
         // Make it async to avoid disconnect deadlocks
         sp<IGraphicBufferProducer> producer;
         sp<IGraphicBufferConsumer> consumer;
+#if 0
         BufferQueue::createBufferQueue(&producer, &consumer);
         mCallbackConsumer = new CpuConsumer(consumer, kCallbackHeapCount);
         mCallbackConsumer->setFrameAvailableListener(this);
         mCallbackConsumer->setName(String8("Camera2-CallbackConsumer"));
         mCallbackWindow = new Surface(producer);
+#endif
     }
 
     if (mCallbackStreamId != NO_STREAM) {
@@ -153,15 +165,31 @@ status_t CallbackProcessor::updateStream(const Parameters &params) {
         ALOGV("Creating callback stream: %d x %d, format 0x%x, API format 0x%x",
                 params.previewWidth, params.previewHeight,
                 callbackFormat, params.previewFormat);
-        res = device->createStream(mCallbackWindow,
-                params.previewWidth, params.previewHeight, callbackFormat,
-                HAL_DATASPACE_JFIF, CAMERA3_STREAM_ROTATION_0, &mCallbackStreamId);
-        if (res != OK) {
-            ALOGE("%s: Camera %d: Can't create output stream for callbacks: "
+        if ( callbackFormat == HAL_PIXEL_FORMAT_Y16 ) {
+		   res = device->createStream(mCallbackWindow,
+                 params.previewWidth, params.previewHeight, callbackFormat,
+                 HAL_DATASPACE_DEPTH, CAMERA3_STREAM_ROTATION_0, &mCallbackStreamId);
+           if (res != OK) {
+               ALOGE("%s: Camera %d: Can't create output stream for callbacks: "
                     "%s (%d)", __FUNCTION__, mId,
                     strerror(-res), res);
-            return res;
-        }
+               return res;
+           }
+		} else {
+		  res = device->createStream(mCallbackWindow,
+                params.previewWidth, params.previewHeight, callbackFormat,
+                HAL_DATASPACE_JFIF, CAMERA3_STREAM_ROTATION_0, &mCallbackStreamId);
+          if (res != OK) {
+              ALOGE("%s: Camera %d: Can't create output stream for callbacks: "
+                    "%s (%d)", __FUNCTION__, mId,
+                    strerror(-res), res);
+              return res;
+          }
+		}
+
+		BufferHandler* mBufferHandler = device->getbufferhandler(mCallbackStreamId);
+		ALOGV("%s: mBufferHandler %p, mCallbackStreamId %d", __FUNCTION__,mBufferHandler, mCallbackStreamId);
+		mBufferHandler->setFrameAvailableListener(this);
     }
 
     return OK;
@@ -219,13 +247,18 @@ void CallbackProcessor::dump(int /*fd*/, const Vector<String16>& /*args*/) const
 
 bool CallbackProcessor::threadLoop() {
     status_t res;
+	//ALOGV("%s: CallbackProcessor::threadLoop() E", __FUNCTION__);
 
     {
+		ALOGV("%s: E before mInputMutex", __FUNCTION__);
         Mutex::Autolock l(mInputMutex);
         while (!mCallbackAvailable) {
             res = mCallbackAvailableSignal.waitRelative(mInputMutex,
                     kWaitDuration);
-            if (res == TIMED_OUT) return true;
+            if (res == TIMED_OUT) {
+				ALOGW("%s: wait CallbackAvailableSignal TIMED_OUT mId %d ===>", __FUNCTION__,mId);
+				return true;
+			}
         }
         mCallbackAvailable = false;
     }
@@ -238,14 +271,14 @@ bool CallbackProcessor::threadLoop() {
             res = processNewCallback(client);
         }
     } while (res == OK);
-
     return true;
 }
 
 status_t CallbackProcessor::discardNewCallback() {
     ATRACE_CALL();
     status_t res;
-    CpuConsumer::LockedBuffer imgBuffer;
+#if 0
+	CpuConsumer::LockedBuffer imgBuffer;
     res = mCallbackConsumer->lockNextBuffer(&imgBuffer);
     if (res != OK) {
         if (res != BAD_VALUE) {
@@ -255,6 +288,9 @@ status_t CallbackProcessor::discardNewCallback() {
         return res;
     }
     mCallbackConsumer->unlockBuffer(imgBuffer);
+#endif
+	ALOGE("%s: X", __FUNCTION__);
+
     return OK;
 }
 
@@ -266,53 +302,68 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
     bool useFlexibleYuv = false;
     int32_t previewFormat = 0;
     size_t heapIdx;
-
+    nsecs_t timestamp; 
+	
     {
         /* acquire SharedParameters before mMutex so we don't dead lock
             with Camera2Client code calling into StreamingProcessor */
         SharedParameters::Lock l(client->getParameters());
         Mutex::Autolock m(mInputMutex);
-        CpuConsumer::LockedBuffer imgBuffer;
+        //CpuConsumer::LockedBuffer imgBuffer;
+		sp<CameraDeviceBase> device = mDevice.promote();
+	    BufferHandlerInfo* bufferinfo = device->getBufferInfoFromStream(mCallbackStreamId);
+		if ( NULL == bufferinfo ) {
+			ALOGE("%s: Camera %d stream %d : -failed- to get busy buffer info, return INVALID_OPERATION ",
+                  __FUNCTION__, mId,mCallbackStreamId);
+			return INVALID_OPERATION;
+		}
+		
+		BufferHandler* mBufferHandler = device->getbufferhandler(mCallbackStreamId);
+
+		BufferHandlerInfo imgBuffer = *bufferinfo;
+		timestamp = bufferinfo->timestamp;
+		
         if (mCallbackStreamId == NO_STREAM) {
-            ALOGV("%s: Camera %d:No stream is available"
+            ALOGE("%s: Camera %d:No stream is available"
                     , __FUNCTION__, mId);
             return INVALID_OPERATION;
         }
 
-        ALOGV("%s: Getting buffer", __FUNCTION__);
-        res = mCallbackConsumer->lockNextBuffer(&imgBuffer);
-        if (res != OK) {
-            if (res != BAD_VALUE) {
+        ALOGV("%s: camera %d, stream %d, Get buffer info done, timestamp %llu",
+               __FUNCTION__,mId, mCallbackStreamId, timestamp);
+
+        if (bufferinfo == NULL) {
                 ALOGE("%s: Camera %d: Error receiving next callback buffer: "
                         "%s (%d)", __FUNCTION__, mId, strerror(-res), res);
-            }
-            return res;
+            return INVALID_OPERATION;
         }
-        ALOGV("%s: Camera %d: Preview callback available", __FUNCTION__,
-                mId);
 
         if ( l.mParameters.state != Parameters::PREVIEW
                 && l.mParameters.state != Parameters::RECORD
                 && l.mParameters.state != Parameters::VIDEO_SNAPSHOT) {
-            ALOGV("%s: Camera %d: No longer streaming",
+            ALOGI("%s: Camera %d: No longer streaming",
                     __FUNCTION__, mId);
-            mCallbackConsumer->unlockBuffer(imgBuffer);
+			mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+            return OK;
+        }
+#if 0
+        if (! (l.mParameters.previewCallbackFlags &
+                CAMERA_FRAME_CALLBACK_FLAG_ENABLE_MASK) ) {
+            ALOGI("%s: No longer enabled, dropping", __FUNCTION__);
+            //mCallbackConsumer->unlockBuffer(imgBuffer);
+            mBufferHandler->PutBuffer(bufferinfo->handle);
             return OK;
         }
 
-        if (! (l.mParameters.previewCallbackFlags &
-                CAMERA_FRAME_CALLBACK_FLAG_ENABLE_MASK) ) {
-            ALOGV("%s: No longer enabled, dropping", __FUNCTION__);
-            mCallbackConsumer->unlockBuffer(imgBuffer);
-            return OK;
-        }
         if ((l.mParameters.previewCallbackFlags &
                         CAMERA_FRAME_CALLBACK_FLAG_ONE_SHOT_MASK) &&
                 !l.mParameters.previewCallbackOneShot) {
             ALOGV("%s: One shot mode, already sent, dropping", __FUNCTION__);
-            mCallbackConsumer->unlockBuffer(imgBuffer);
+            //mCallbackConsumer->unlockBuffer(imgBuffer);
+            mBufferHandler->PutBuffer(bufferinfo->handle);
             return OK;
         }
+#endif
 
         if (imgBuffer.width != static_cast<uint32_t>(l.mParameters.previewWidth) ||
                 imgBuffer.height != static_cast<uint32_t>(l.mParameters.previewHeight)) {
@@ -320,7 +371,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                     " no longer valid, dropping",__FUNCTION__,
                     l.mParameters.previewWidth, l.mParameters.previewHeight,
                     imgBuffer.width, imgBuffer.height);
-            mCallbackConsumer->unlockBuffer(imgBuffer);
+			mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
             return OK;
         }
 
@@ -331,22 +382,24 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
 
         int32_t expectedFormat = useFlexibleYuv ?
                 HAL_PIXEL_FORMAT_YCbCr_420_888 : previewFormat;
-
+#if 0
         if (imgBuffer.format != expectedFormat) {
             ALOGE("%s: Camera %d: Unexpected format for callback: "
                     "0x%x, expected 0x%x", __FUNCTION__, mId,
                     imgBuffer.format, expectedFormat);
-            mCallbackConsumer->unlockBuffer(imgBuffer);
+            //mCallbackConsumer->unlockBuffer(imgBuffer);
+            mBufferHandler->PutBuffer(bufferinfo->handle);
             return INVALID_OPERATION;
         }
 
         // In one-shot mode, stop sending callbacks after the first one
         if (l.mParameters.previewCallbackFlags &
                 CAMERA_FRAME_CALLBACK_FLAG_ONE_SHOT_MASK) {
-            ALOGV("%s: clearing oneshot", __FUNCTION__);
+            ALOGI("%s: clearing oneshot", __FUNCTION__);
             l.mParameters.previewCallbackOneShot = false;
         }
-
+#endif
+         /*check if frame format can match, if not, convert it*/
         uint32_t destYStride = 0;
         uint32_t destCStride = 0;
         if (useFlexibleYuv) {
@@ -362,7 +415,9 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                 destCStride = destYStride / 2;
             }
         } else {
-            destYStride = imgBuffer.stride;
+            //destYStride = imgBuffer.stride;
+            destYStride = ALIGN(imgBuffer.width, 16); //for HAL_PIXEL_FORMAT_YV12.
+			ALOGE("%s: ****useFlexibleYuv == false****", __FUNCTION__);
             // don't care about cStride
         }
 
@@ -371,14 +426,16 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                 previewFormat, destYStride);
         size_t currentBufferSize = (mCallbackHeap == 0) ?
                 0 : (mCallbackHeap->mHeap->getSize() / kCallbackHeapCount);
-        if (bufferSize != currentBufferSize) {
+
+        /*check if the Imomery heap size changed or not, if yes, create a new heap to load frame*/
+		if (bufferSize != currentBufferSize) {
             mCallbackHeap.clear();
             mCallbackHeap = new Camera2Heap(bufferSize, kCallbackHeapCount,
                     "Camera2Client::CallbackHeap");
             if (mCallbackHeap->mHeap->getSize() == 0) {
                 ALOGE("%s: Camera %d: Unable to allocate memory for callbacks",
                         __FUNCTION__, mId);
-                mCallbackConsumer->unlockBuffer(imgBuffer);
+                mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
                 return INVALID_OPERATION;
             }
 
@@ -389,12 +446,12 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
         if (mCallbackHeapFree == 0) {
             ALOGE("%s: Camera %d: No free callback buffers, dropping frame",
                     __FUNCTION__, mId);
-            mCallbackConsumer->unlockBuffer(imgBuffer);
+			mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
             return OK;
         }
-
+		/*get the heapidx from callback heap head*/
         heapIdx = mCallbackHeapHead;
-
+        /*callback heap head increase*/
         mCallbackHeapHead = (mCallbackHeapHead + 1) % kCallbackHeapCount;
         mCallbackHeapFree--;
 
@@ -403,27 +460,37 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
 
         ssize_t offset;
         size_t size;
+		/*get the Imomery by heapidx*/
         sp<IMemoryHeap> heap =
                 mCallbackHeap->mBuffers[heapIdx]->getMemory(&offset,
                         &size);
         uint8_t *data = (uint8_t*)heap->getBase() + offset;
 
-        if (!useFlexibleYuv) {
+        if (1) {
             // Can just memcpy when HAL format matches API format
-            memcpy(data, imgBuffer.data, bufferSize);
+            // copy image buffer data into Imemory
+
+			//memcpy(data, imgBuffer.data, bufferSize);
+			ALOGI("%s: camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
+                  __FUNCTION__,mId,mCallbackStreamId,imgBuffer.vaddr,bufferSize);
+            memcpy(data, imgBuffer.vaddr, bufferSize); /*copy the frame data to Imomery dataspace*/
         } else {
+#if 0
+        	// change the image format and then copy image data into Imemory
             res = convertFromFlexibleYuv(previewFormat, data, imgBuffer,
                     destYStride, destCStride);
             if (res != OK) {
                 ALOGE("%s: Camera %d: Can't convert between 0x%x and 0x%x formats!",
                         __FUNCTION__, mId, imgBuffer.format, previewFormat);
-                mCallbackConsumer->unlockBuffer(imgBuffer);
+                //mCallbackConsumer->unlockBuffer(imgBuffer);
+                mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
                 return BAD_VALUE;
             }
+#endif
         }
 
-        ALOGV("%s: Freeing buffer", __FUNCTION__);
-        mCallbackConsumer->unlockBuffer(imgBuffer);
+        ALOGI("%s: Freeing buffer", __FUNCTION__);
+		mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
 
         // mCallbackHeap may get freed up once input mutex is released
         callbackHeap = mCallbackHeap;
@@ -433,18 +500,17 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
     {
         Camera2Client::SharedCameraCallbacks::Lock
             l(client->mSharedCameraCallbacks);
-        if (l.mRemoteCallback != 0) {
-            ALOGV("%s: Camera %d: Invoking client data callback",
-                    __FUNCTION__, mId);
-            l.mRemoteCallback->dataCallback(CAMERA_MSG_PREVIEW_FRAME,
-                    callbackHeap->mBuffers[heapIdx], NULL);
-        }
+  
+        ALOGV("%s: Camera %d: Invoking client data callback timestamp %llu",__FUNCTION__, mId,timestamp);
+
+        l.mRemoteCallback->dataCallbackTimestamp(timestamp,
+                CAMERA_MSG_VIDEO_FRAME,
+                callbackHeap->mBuffers[heapIdx]);
+        ALOGV("%s: Camera %d: done Invoking client data callback",__FUNCTION__, mId);
     }
 
     // Only increment free if we're still using the same heap
     mCallbackHeapFree++;
-
-    ALOGV("%s: exit", __FUNCTION__);
 
     return OK;
 }

@@ -71,6 +71,8 @@ typedef void (*data_callback_timestamp)(nsecs_t timestamp,
  * provided in a data callback must be copied if it's needed after returning.
  */
 
+typedef unsigned int        uint_t;
+
 class CameraHardwareInterface : public virtual RefBase {
 public:
     CameraHardwareInterface(const char *name)

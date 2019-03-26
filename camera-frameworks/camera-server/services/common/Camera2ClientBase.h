@@ -19,7 +19,7 @@
 
 #include "common/CameraDeviceBase.h"
 #include "common/CameraModule.h"
-#include "camera/CaptureResult.h"
+#include <camera/CaptureResult.h>
 
 namespace android {
 

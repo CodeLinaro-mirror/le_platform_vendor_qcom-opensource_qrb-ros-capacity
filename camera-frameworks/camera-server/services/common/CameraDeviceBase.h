@@ -31,6 +31,8 @@
 #include "camera/CaptureResult.h"
 #include "common/CameraModule.h"
 #include "gui/IGraphicBufferProducer.h"
+#include "bufferhandler/bufferhandler.h"
+//#include "device3/Camera3StreamInterface.h"
 
 namespace android {
 
@@ -135,6 +137,10 @@ class CameraDeviceBase : public virtual RefBase {
      * Set stream gralloc buffer transform
      */
     virtual status_t setStreamTransform(int id, int transform) = 0;
+
+	virtual BufferHandlerInfo* getBufferInfoFromStream(int id) = 0;
+
+	virtual BufferHandler* getbufferhandler(int id) = 0;
 
     /**
      * Delete stream. Must not be called if there are requests in flight which

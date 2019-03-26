@@ -263,7 +263,7 @@ public:
         if (result != OK) {
             return result;
         }
-
+#if 0
         sp<IGraphicBufferProducer> bp = NULL;
         if (reply.readInt32() != 0) {
             String16 name = readMaybeEmptyString16(reply);
@@ -272,7 +272,7 @@ public:
         }
 
         *producer = bp;
-
+#endif
         return *producer == NULL ? INVALID_OPERATION : OK;
     }
 

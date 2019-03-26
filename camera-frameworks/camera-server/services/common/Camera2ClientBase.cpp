@@ -237,9 +237,11 @@ void Camera2ClientBase<TClientBase>::notifyError(
 template <typename TClientBase>
 void Camera2ClientBase<TClientBase>::notifyIdle() {
     if (mDeviceActive) {
+#if 0
         getCameraService()->updateProxyDeviceState(
             ICameraServiceProxy::CAMERA_STATE_IDLE,
             String8::format("%d", TClientBase::mCameraId));
+#endif
     }
     mDeviceActive = false;
 
@@ -253,9 +255,11 @@ void Camera2ClientBase<TClientBase>::notifyShutter(const CaptureResultExtras& re
     (void)timestamp;
 
     if (!mDeviceActive) {
+        #if 0
         getCameraService()->updateProxyDeviceState(
             ICameraServiceProxy::CAMERA_STATE_ACTIVE,
             String8::format("%d", TClientBase::mCameraId));
+        #endif
     }
     mDeviceActive = true;
 

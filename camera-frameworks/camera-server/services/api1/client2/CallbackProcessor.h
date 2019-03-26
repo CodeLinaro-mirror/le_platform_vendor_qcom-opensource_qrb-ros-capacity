@@ -24,6 +24,8 @@
 #include <utils/Condition.h>
 #include <gui/CpuConsumer.h>
 
+#include <bufferhandler/bufferhandler.h>
+
 #include "api1/client2/Camera2Heap.h"
 
 namespace android {
@@ -39,12 +41,15 @@ class Parameters;
  * Still image capture output image processing
  */
 class CallbackProcessor:
-            public Thread, public CpuConsumer::FrameAvailableListener {
+            public Thread, public BufferHandler::CallbackFrameAvailableListener {
   public:
+
+	typedef BufferHandler::CallbackFrameAvailableListener CallbackFrameAvailableListener; 
+
     CallbackProcessor(sp<Camera2Client> client);
     ~CallbackProcessor();
 
-    void onFrameAvailable(const BufferItem& item);
+    virtual void onFrameAvailable();
 
     // Set to NULL to disable the direct-to-app callback window
     status_t setCallbackWindow(sp<Surface> callbackWindow);
