@@ -1,0 +1,20 @@
+/*
+ * CameraName      : Hires camera(Id, 0), tracking camera(Id, 1).
+ * PreviewSize     : 4k, 1080p, 720p, VGA, QVGA, stereoVGA, stereoQVGA.
+ * VideoSize       : 4k, 1080p, 720p, VGA, QVGA, stereoVGA, stereoQVGA, disable.
+ * SnapshotSize    : all serials of size that sensor support, MAX, 5M, 4K, eg.
+ * FPS             : 15, 30(default), 60, 90, eg.
+ * AFMode          : None (Not to operate auto focus[default]), Off (Disable Auto focus),
+ *                 : AUTO (Auto Focus), MACRO (Macro Focus Mode),CVAF (Continuous-video ),
+ *                 : CPAF (Continuous-picture), EDOF (EDOF Mode).
+ * RunnigTime      : Working Time duration in second.
+ * DumpFrames      : Dump frames if it is true.
+ */
+ 
+CameraName        : hires
+PreviewSize       : 1080p
+VideoSize         : disable
+FPS               : 30
+RunnigTime        : 10
+DumpFrames        : true
+DumpFrames        : true

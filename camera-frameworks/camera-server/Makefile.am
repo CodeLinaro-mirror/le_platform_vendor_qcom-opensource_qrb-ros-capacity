@@ -1,0 +1,7 @@
+BUILD_COMPONENTS :=
+
+BUILD_COMPONENTS += camera
+BUILD_COMPONENTS += services
+BUILD_COMPONENTS += camera/cameraserver
+
+SUBDIRS := $(BUILD_COMPONENTS)
