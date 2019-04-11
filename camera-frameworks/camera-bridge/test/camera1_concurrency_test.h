@@ -80,6 +80,7 @@ using namespace camera1_if;
 
 Size UHDSize(3840,2160);
 Size FIVEMegaSize(2592,1944);
+Size TWOMegaSize(1600,1200);
 Size FHDSize(1920,1080);
 Size HDSize(1280,720);
 Size VGASize(640,480);
