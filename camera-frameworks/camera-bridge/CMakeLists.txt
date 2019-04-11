@@ -19,6 +19,14 @@ add_library( camera1_bridge SHARED
     camera1/src/Camera1FWI.cpp
 )
 
+add_library( camera1_instance SHARED
+    camera1/src/Camera1Instance.cpp
+)
+
+add_library( camera_app_interface SHARED
+    camera1/src/CameraAPPInterface.cpp
+)
+
 # Libraries to compile
 target_link_libraries (camera1_bridge cutils)
 target_link_libraries (camera1_bridge utils)
@@ -26,6 +34,19 @@ target_link_libraries (camera1_bridge glib-2.0)
 target_link_libraries (camera1_bridge stdc++)
 target_link_libraries (camera1_bridge camera1_client)
 target_link_libraries (camera1_bridge binder)
+
+# Libraries to compile
+target_link_libraries (camera1_instance cutils)
+target_link_libraries (camera1_instance utils)
+target_link_libraries (camera1_instance log)
+target_link_libraries (camera1_instance camera1_bridge)
+
+# Libraries to compile
+target_link_libraries (camera_app_interface cutils)
+target_link_libraries (camera_app_interface utils)
+target_link_libraries (camera_app_interface log)
+target_link_libraries (camera_app_interface camera1_bridge)
+target_link_libraries (camera_app_interface camera1_instance)
 
 # Include Paths
 include_directories (.)
@@ -39,6 +60,8 @@ include_directories (${WORKSPACE}/frameworks/binder/include)
 add_definitions( -g )
 
 install(TARGETS camera1_bridge LIBRARY DESTINATION /usr/lib/ )
+install(TARGETS camera1_instance LIBRARY DESTINATION /usr/lib/ )
+install(TARGETS camera_app_interface LIBRARY DESTINATION /usr/lib/ )
 
 #######################################camera1_test##########################################################
 add_subdirectory (${CAMERA_TEST_PATH} ${CAMERA_API_OUT_PATH}/test)
