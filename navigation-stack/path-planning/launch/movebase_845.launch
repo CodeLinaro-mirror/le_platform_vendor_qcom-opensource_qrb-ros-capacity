@@ -30,16 +30,6 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.-->
 <launch>
   <param name="use_sim_time" value="false" />
 
-  <node pkg="depthimage_to_laserscan" type="depthimage_to_laserscan" name="depthimage_to_laserscan" output="screen">
-    <remap from="image" to="/kinect2/qhd/image_depth_rect"/>
-    <remap from="camera_info" to="/kinect2/qhd/camera_info" />
-    <remap from="scan" to="/scan" /> 
-    <param name="output_frame_id" value="/kinect2_depth_frame"/>
-    <param name="scan_height" value="30"/>
-    <param name="range_min" value="0.45"/>
-    <param name="range_max" value="8.00"/>
-  </node>
-
   <node name="map_server" pkg="map_server" type="map_server" args="/data/pathplan/map/mymap.yaml"/>
 
   <node pkg="move_base" type="move_base" respawn="false" name="move_base" output="screen" clear_params="true">
@@ -57,6 +47,4 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.-->
     <!-- static_transform_publisher x y z yaw pitch roll frame_id child_frame_id period_in_ms -->  
   <node pkg="tf" type="static_transform_publisher" name="base_footprint_to_base_link" args="0 0 0.5 0 0 0 base_footprint base_link 50" />
   <node pkg="tf" type="static_transform_publisher" name="base_link_to_laser" args="0 0 0.5 0 0 0 base_link laser 50" />
-  <node pkg="tf" type="static_transform_publisher" name="base_link_to_kinect2laser" args="0 0 0.5 0 0 0 base_link kinect2_depth_frame 50" />
-  <node pkg="tf" type="static_transform_publisher" name="base_link_to_kinect2_link" args="0 0 0.5 -1.57 0 -1.57 base_link kinect2_link 50" />
 </launch>
