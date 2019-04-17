@@ -41,13 +41,15 @@ class Parameters;
  * Still image capture output image processing
  */
 class JpegProcessor:
-            public Thread, public CpuConsumer::FrameAvailableListener {
+            public Thread, public BufferHandler::CallbackFrameAvailableListener {
   public:
     JpegProcessor(sp<Camera2Client> client, wp<CaptureSequencer> sequencer);
     ~JpegProcessor();
 
-    // CpuConsumer listener implementation
-    void onFrameAvailable(const BufferItem& item);
+    typedef BufferHandler::CallbackFrameAvailableListener CallbackFrameAvailableListener;
+
+    // buffer handler listener implementation
+    virtual void onFrameAvailable();
 
     status_t updateStream(const Parameters &params);
     status_t deleteStream();

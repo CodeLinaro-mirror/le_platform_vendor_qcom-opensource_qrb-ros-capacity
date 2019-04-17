@@ -375,6 +375,14 @@ int Camera1Test::takePicture()
             mIsPicTaking = false;
         }
     }
+    rc = mCameraIF->stopPreview();
+    if (NO_ERROR != rc) {
+        CAM_PRINT("CamId[%d], stopPreview failed \n",getCameraId());
+    }
+    rc = mCameraIF->startPreview();
+    if (NO_ERROR != rc) {
+        CAM_PRINT("CamId[%d], startPreview failed \n",getCameraId());
+    }
     pthread_mutex_unlock(&mLock);
     return rc;
 }
@@ -938,15 +946,16 @@ int Camera1Test::setPostParameters()
             {
                 mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeValue);
                 mCameraIF->mParams.setString(KEY_QC_ISO_MODE, mConfig.isoMode);
-                CAM_PRINT("Setting exposure time value = %d , iso value = %s\n",
-                    mConfig.expTimeValue, mConfig.isoMode.c_str());
+                CAM_PRINT("camera[%d] Setting exposure time value = %d , iso value = %s\n",
+                    getCameraId(),mConfig.expTimeValue, mConfig.isoMode.c_str());
             }
             break;
         case CAM_FUNC_TRACKING:
             {
                  mCameraIF->mParams.set(KEY_QC_EXPOSURE_MANUAL, mConfig.exposureValue);
                  mCameraIF->mParams.set(KEY_QC_GAIN_MANUAL, mConfig.gainValue);
-                 CAM_PRINT("Setting exposure value =  %d , gain value = %d \n", mConfig.exposureValue, mConfig.gainValue );
+                 CAM_PRINT("camera[%d] Setting exposure value =  %d , gain value = %d \n",
+                     getCameraId(),mConfig.exposureValue, mConfig.gainValue );
             }
             break;
         case CAM_FUNC_STEREO:
@@ -957,15 +966,15 @@ int Camera1Test::setPostParameters()
                  mCameraIF->mParams.set(KEY_QC_GAIN_MANUAL, mConfig.gainValue);
                  mCameraIF->mParams.set(KEY_QC_VERTICAL_FLIP, (int)true);
                  mCameraIF->mParams.set(KEY_QC_HORIZONTAL_MIRROR, (int)true);
-                 CAM_PRINT("Setting exposure value =  %d , gain value = %d \n",
-                     mConfig.exposureValue, mConfig.gainValue);
+                 CAM_PRINT("camera[%d] Setting exposure value =  %d , gain value = %d \n",
+                     getCameraId(),mConfig.exposureValue, mConfig.gainValue);
             }
             break;
         case CAM_FUNC_DEPTH:
             break;
         default:
             {
-                CAM_PRINT("Invalid camera cofig type \n");
+                CAM_PRINT("camera[%d] Invalid camera cofig type \n");
                 return -EINVAL;
             }
             break;

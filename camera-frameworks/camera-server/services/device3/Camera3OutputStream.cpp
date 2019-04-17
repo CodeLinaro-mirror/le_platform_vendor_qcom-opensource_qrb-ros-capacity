@@ -56,7 +56,7 @@ Camera3OutputStream::Camera3OutputStream(int id,
         android_dataspace dataSpace, camera3_stream_rotation_t rotation) :
         Camera3IOStreamBase(id, CAMERA3_STREAM_OUTPUT, width, height, maxSize,
                             format, dataSpace, rotation),
-        mConsumer(consumer),
+        //mConsumer(consumer),
         mTransform(0),
         mTraceFirstBuffer(true) {
 
@@ -66,10 +66,7 @@ Camera3OutputStream::Camera3OutputStream(int id,
         mState = STATE_ERROR;
     }
 
-    if (mConsumer == NULL) {
-        ALOGE("%s: Consumer is NULL!", __FUNCTION__);
-        mState = STATE_ERROR;
-    }
+    ALOGV("%s:BLOB: NOT to check Surface consumer since we not to use! ", __FUNCTION__);
 }
 
 Camera3OutputStream::Camera3OutputStream(int id, camera3_stream_type_t type,
@@ -237,9 +234,9 @@ status_t Camera3OutputStream::returnBufferCheckedLocked(
     /**
      * Return buffer back to buffermanager busybuffer list
      */
-    ALOGE("%s: before mBufferHandler %mBufferHandler->PutBusy(), timestamp %llu", __FUNCTION__,mBufferHandler,timestamp);
-	mBufferHandler->PutOneBusyBuffer(buffer.buffer,timestamp);
-	ALOGE("%s: done mBufferHandler %p mBufferHandler->PutBusy(), timestamp %llu", __FUNCTION__,mBufferHandler,timestamp);
+    ALOGV("%s: before mBufferHandler %m BufferHandler->PutBusy(), timestamp %llu", __FUNCTION__,mBufferHandler,timestamp);
+    mBufferHandler->PutOneBusyBuffer(buffer.buffer,timestamp);
+    ALOGV("%s: done mBufferHandler %p mBufferHandler->PutBusy(), timestamp %llu", __FUNCTION__,mBufferHandler,timestamp);
 
     mLock.lock();
 

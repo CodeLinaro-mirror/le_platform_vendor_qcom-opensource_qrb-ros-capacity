@@ -31,6 +31,7 @@
 #include "api1/client2/Camera2Heap.h"
 #include "api1/client2/CaptureSequencer.h"
 #include "api1/client2/JpegProcessor.h"
+#include "device3/Camera3StreamInterface.h"
 
 namespace android {
 namespace camera2 {
@@ -51,7 +52,7 @@ JpegProcessor::~JpegProcessor() {
     deleteStream();
 }
 
-void JpegProcessor::onFrameAvailable(const BufferItem& /*item*/) {
+void JpegProcessor::onFrameAvailable() {
     Mutex::Autolock l(mInputMutex);
     if (!mCaptureAvailable) {
         mCaptureAvailable = true;
@@ -156,6 +157,9 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
             return res;
         }
 
+        BufferHandler* jpegBufferHandler = device->getbufferhandler(mCaptureStreamId);
+        ALOGV("%s: jpegBufferHandler %p, mCaptureStreamId %d", __FUNCTION__,jpegBufferHandler, mCaptureStreamId);
+        jpegBufferHandler->setFrameAvailableListener(this);
     }
     return OK;
 }
@@ -185,6 +189,8 @@ status_t JpegProcessor::deleteStream() {
 
 int JpegProcessor::getStreamId() const {
     Mutex::Autolock l(mInputMutex);
+    ALOGV("%s: Camera %d: capture stream id %d", __FUNCTION__, mId,mCaptureStreamId);
+
     return mCaptureStreamId;
 }
 
@@ -217,7 +223,17 @@ status_t JpegProcessor::processNewCapture() {
     sp<Camera2Heap> captureHeap;
     sp<MemoryBase> captureBuffer;
 
-    CpuConsumer::LockedBuffer imgBuffer;
+    sp<CameraDeviceBase> device = mDevice.promote();
+    BufferHandlerInfo* bufferinfo = device->getBufferInfoFromStream(mCaptureStreamId);
+    if ( NULL == bufferinfo ) {
+        ALOGE("%s: Camera %d stream %d : -failed- to get busy buffer info, return INVALID_OPERATION ",
+                 __FUNCTION__, mId, mCaptureStreamId);
+        return INVALID_OPERATION;
+    }
+
+    BufferHandler* mBufferHandler = device->getbufferhandler(mCaptureStreamId);
+
+    BufferHandlerInfo imgBuffer = *bufferinfo;
 
     {
         Mutex::Autolock l(mInputMutex);
@@ -250,7 +266,7 @@ status_t JpegProcessor::processNewCapture() {
 #endif
 
         // Find size of JPEG image
-        size_t jpegSize = findJpegSize(imgBuffer.data, imgBuffer.width);
+        size_t jpegSize = findJpegSize(imgBuffer.vaddr, imgBuffer.width);
         if (jpegSize == 0) { // failed to find size, default to whole buffer
             jpegSize = imgBuffer.width;
         }
@@ -261,14 +277,12 @@ status_t JpegProcessor::processNewCapture() {
                     __FUNCTION__, jpegSize, heapSize);
             jpegSize = heapSize;
         }
-#if 0
         // TODO: Optimize this to avoid memcopy
         captureBuffer = new MemoryBase(mCaptureHeap, 0, jpegSize);
         void* captureMemory = mCaptureHeap->getBase();
-        memcpy(captureMemory, imgBuffer.data, jpegSize);
+        memcpy(captureMemory, imgBuffer.vaddr, jpegSize);
 
-        mCaptureConsumer->unlockBuffer(imgBuffer);
-#endif
+        mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
     }
 
     sp<CaptureSequencer> sequencer = mSequencer.promote();
