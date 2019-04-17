@@ -34,10 +34,10 @@ Camera3Stream::~Camera3Stream() {
     sp<StatusTracker> statusTracker = mStatusTracker.promote();
     if (statusTracker != 0 && mStatusId != StatusTracker::NO_STATUS_ID) {
         statusTracker->removeComponent(mStatusId);
-		
+
         /* free all buffer */
-	    //mBufferHandler->FreeAllBuffers();
-    }	
+        //mBufferHandler->FreeAllBuffers();
+    }
 }
 
 Camera3Stream* Camera3Stream::cast(camera3_stream *stream) {
@@ -70,36 +70,36 @@ Camera3Stream::Camera3Stream(int id,
     camera3_stream::max_buffers = 0;
     camera3_stream::priv = NULL;
 
-	ALOGE("Camera3Stream::%s: ********************************** mId %d**************************",__FUNCTION__, mId);
-	ALOGE("Camera3Stream::%s: camera3_stream::usage %d",__FUNCTION__,camera3_stream::usage);
-	ALOGE("Camera3Stream::%s: camera3_stream::width %d",__FUNCTION__,camera3_stream::width);
-	ALOGE("Camera3Stream::%s: camera3_stream::height %d",__FUNCTION__,camera3_stream::height);
-	ALOGE("Camera3Stream::%s: camera3_stream::format 0x%x",__FUNCTION__,camera3_stream::format);
-	ALOGE("Camera3Stream::%s: camera3_stream::data_space 0x%x",__FUNCTION__,camera3_stream::data_space);
-	ALOGE("Camera3Stream::%s: camera3_stream::max_buffers %d",__FUNCTION__,camera3_stream::max_buffers);
-	ALOGE("Camera3Stream::%s: maxSize %d",__FUNCTION__,maxSize);
-	ALOGE("Camera3Stream::%s: ************************************************************",__FUNCTION__);
+    ALOGI("Camera3Stream::%s: ********************************** mId %d**************************",__FUNCTION__, mId);
+    ALOGI("Camera3Stream::%s: camera3_stream::usage %d",__FUNCTION__,camera3_stream::usage);
+    ALOGI("Camera3Stream::%s: camera3_stream::width %d",__FUNCTION__,camera3_stream::width);
+    ALOGI("Camera3Stream::%s: camera3_stream::height %d",__FUNCTION__,camera3_stream::height);
+    ALOGI("Camera3Stream::%s: camera3_stream::format 0x%x",__FUNCTION__,camera3_stream::format);
+    ALOGI("Camera3Stream::%s: camera3_stream::data_space 0x%x",__FUNCTION__,camera3_stream::data_space);
+    ALOGI("Camera3Stream::%s: camera3_stream::max_buffers %d",__FUNCTION__,camera3_stream::max_buffers);
+    ALOGI("Camera3Stream::%s: maxSize %d",__FUNCTION__,maxSize);
+    ALOGI("Camera3Stream::%s: ************************************************************",__FUNCTION__);
 
-	BufferHandler* Bufferhandler = new BufferHandler();
-	mBufferHandler = Bufferhandler;
-	ALOGE("Camera3Stream::%s: *************mBufferManager %p*******************************",__FUNCTION__,mBufferHandler);
-	/*fix buffer max number is 24, equal to the value of mTotalBufferCount in configureQueueLocked()*/
-	int StreamBufferNumMax = 24; 
-	if (format == HAL_PIXEL_FORMAT_BLOB) {
-		//ssize_t size = getJpegBufferSize(width, height);
-		mBufferHandler->AllocateIONBufferList(StreamBufferNumMax,
-			maxSize,//size
-			1,
-			format,
-			0,0);
-	} else {
-		mBufferHandler->AllocateIONBufferList(StreamBufferNumMax,
-			width,
-			height,
-			0,
-			usage,
-			0);
-	}
+    BufferHandler* Bufferhandler = new BufferHandler();
+    mBufferHandler = Bufferhandler;
+    ALOGI("Camera3Stream::%s: *************mBufferManager %p*******************************",__FUNCTION__,mBufferHandler);
+    /*fix buffer max number is 24, equal to the value of mTotalBufferCount in configureQueueLocked()*/
+    int StreamBufferNumMax = 24;
+    if (format == HAL_PIXEL_FORMAT_BLOB) {
+        ALOGV("%s: jpeg buffer size %d",__FUNCTION__, maxSize);
+        mBufferHandler->AllocateIONBufferList(8/*SNAPSHOT_STREAM_BUFFER_MAX*/,
+            maxSize /*jpeg blob size*/,
+            1,
+            format,
+            0,0);
+    } else {
+        mBufferHandler->AllocateIONBufferList(StreamBufferNumMax,
+            width,
+            height,
+            0,
+            usage,
+            0);
+    }
 
     if (format == HAL_PIXEL_FORMAT_BLOB && maxSize == 0) {
         ALOGE("%s: BLOB format with size == 0", __FUNCTION__);
@@ -131,7 +131,7 @@ camera3_stream* Camera3Stream::startConfiguration() {
     ATRACE_CALL();
     Mutex::Autolock l(mLock);
     status_t res;
-
+    ALOGI("%s: startConfiguration enter mState %d", __FUNCTION__,mState);
     switch (mState) {
         case STATE_ERROR:
             ALOGE("%s: In error state", __FUNCTION__);
@@ -235,9 +235,9 @@ status_t Camera3Stream::finishConfiguration(camera3_device *hal3Device) {
     mStreamUnpreparable = false;
 
     status_t res;
-	ALOGE("Camera3Stream::%s: before configureQueueLocked()", __FUNCTION__);
+    ALOGV("Camera3Stream::%s: before configureQueueLocked()", __FUNCTION__);
     res = configureQueueLocked();
-	ALOGE("Camera3Stream::%s: done configureQueueLocked()", __FUNCTION__);
+    ALOGV("Camera3Stream::%s: done configureQueueLocked()", __FUNCTION__);
     if (res != OK) {
         ALOGE("%s: Unable to configure stream %d queue: %s (%d)",
                 __FUNCTION__, mId, strerror(-res), res);

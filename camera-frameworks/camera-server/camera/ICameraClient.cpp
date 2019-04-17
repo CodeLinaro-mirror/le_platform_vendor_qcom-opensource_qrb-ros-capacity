@@ -45,7 +45,7 @@ public:
     // generic callback from camera service to app
     void notifyCallback(int32_t msgType, int32_t ext1, int32_t ext2)
     {
-        ALOGE("notifyCallback E");
+        ALOGE("notifyCallback E msgType 0x%x", msgType);
         Parcel data, reply;
         data.writeInterfaceToken(ICameraClient::getInterfaceDescriptor());
         data.writeInt32(msgType);
@@ -56,9 +56,9 @@ public:
         } else {
             data.writeInt32(ext2);
         }
-		ALOGE("before remote()->transact(NOTIFY_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY)");
+        ALOGV("before remote()->transact(NOTIFY_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY)");
         remote()->transact(NOTIFY_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY);
-		ALOGE("notifyCallback X");
+        ALOGV("notifyCallback X msgType 0x%x", msgType);
     }
 
     // generic data callback from camera service to app with image data
@@ -67,7 +67,8 @@ public:
     {
         ALOGE("dataCallback E");
         Parcel data, reply;
-		int res = -1;
+        int res = -1;
+
         data.writeInterfaceToken(ICameraClient::getInterfaceDescriptor());
         data.writeInt32(msgType);
         data.writeStrongBinder(IInterface::asBinder(imageData));
@@ -75,22 +76,22 @@ public:
             data.writeInt32(metadata->number_of_faces);
             data.write(metadata->faces, sizeof(camera_face_t) * metadata->number_of_faces);
         }
-		ALOGE("before remote()->transact(DATA_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY)");
+        ALOGV("before remote()->transact(DATA_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY)");
         res = remote()->transact(DATA_CALLBACK, data, &reply, IBinder::FLAG_ONEWAY);
-		ALOGE("dataCallback X, res %d",res);
+        ALOGV("dataCallback X, res %d",res);
     }
 
     // generic data callback from camera service to app with image data
     void dataCallbackTimestamp(nsecs_t timestamp, int32_t msgType, const sp<IMemory>& imageData)
     {
-        ALOGE("dataCallbackTimestamp E");
+        ALOGV("dataCallbackTimestamp E");
         Parcel data, reply;
         data.writeInterfaceToken(ICameraClient::getInterfaceDescriptor());
         data.writeInt64(timestamp);
         data.writeInt32(msgType);
         data.writeStrongBinder(IInterface::asBinder(imageData));
         remote()->transact(DATA_CALLBACK_TIMESTAMP, data, &reply, IBinder::FLAG_ONEWAY);
-		ALOGE("dataCallbackTimestamp X");
+        ALOGV("dataCallbackTimestamp X");
     }
 };
 

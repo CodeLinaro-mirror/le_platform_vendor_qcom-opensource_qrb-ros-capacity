@@ -207,7 +207,7 @@ bool CaptureSequencer::threadLoop() {
         Mutex::Autolock l(mStateMutex);
         currentState = mCaptureState;
     }
-
+    ALOGV("%s: call currentState %s func", __FUNCTION__, kStateNames[currentState]);
     currentState = (this->*kStateManagers[currentState])(client);
 
     Mutex::Autolock l(mStateMutex);
@@ -503,7 +503,9 @@ CaptureSequencer::CaptureState CaptureSequencer::manageStandardCapture(
      *  - callback (if preview callbacks enabled)
      *  - recording (if recording enabled)
      */
-    outputStreams.push(client->getPreviewStreamId());
+
+    //outputStreams.push(client->getPreviewStreamId());
+    outputStreams.push(client->getCallbackStreamId());
 
     int captureStreamId = client->getCaptureStreamId();
     if (captureStreamId == Camera2Client::NO_STREAM) {
@@ -516,7 +518,7 @@ CaptureSequencer::CaptureState CaptureSequencer::manageStandardCapture(
     }
 
     outputStreams.push(client->getCaptureStreamId());
-
+    ALOGV("%s: capture stream id %d, preview stream id %d",__FUNCTION__,captureStreamId,client->getCallbackStreamId());
     if (l.mParameters.previewCallbackFlags &
             CAMERA_FRAME_CALLBACK_FLAG_ENABLE_MASK) {
         outputStreams.push(client->getCallbackStreamId());
@@ -580,6 +582,8 @@ CaptureSequencer::CaptureState CaptureSequencer::manageStandardCapture(
     }
 
     mTimeoutCount = kMaxTimeoutsForCaptureEnd;
+    ALOGV("%s: exit STANDARD_CAPTURE_WAIT",__FUNCTION__);
+
     return STANDARD_CAPTURE_WAIT;
 }
 
@@ -625,6 +629,8 @@ CaptureSequencer::CaptureState CaptureSequencer::manageStandardCaptureWait(
 
     // Wait until jpeg was captured by JpegProcessor
     while (mNewFrameReceived && !mNewCaptureReceived) {
+        ALOGV("%s: Wait until jpeg was captured by JpegProcessor mNewFrameReceived %d mNewCaptureReceived %d",
+              __FUNCTION__,mNewFrameReceived,mNewCaptureReceived);
         res = mNewCaptureSignal.waitRelative(mInputMutex, kWaitDuration);
         if (res == TIMED_OUT) {
             mTimeoutCount--;

@@ -930,6 +930,7 @@ status_t Camera3Device::createStream(sp<Surface> consumer,
                 return BAD_VALUE;
             }
         }
+        ALOGV("%s: new output stream for blob stream", __FUNCTION__);
         newStream = new Camera3OutputStream(mNextStreamId, consumer,
                 width, height, blobBufferSize, format, dataSpace, rotation);
     } else {
@@ -1639,10 +1640,11 @@ sp<Camera3Device::CaptureRequest> Camera3Device::createCaptureRequest(
         CLOGE("Zero output streams specified!");
         return NULL;
     }
-	ALOGE("Camera3Device::%s: !!!!OutputStreams. count %d!!!!!!!!", __FUNCTION__,streams.count);
+    ALOGV("Camera3Device::%s: !!!!OutputStreams. count %d!!!!!!!!", __FUNCTION__,streams.count);
 
     for (size_t i = 0; i < streams.count; i++) {
         int idx = mOutputStreams.indexOfKey(streams.data.i32[i]);
+        ALOGV("Camera3Device::%s: idx %d", __FUNCTION__,streams.count);
         if (idx == NAME_NOT_FOUND) {
             CLOGE("Request references unknown stream %d",
                     streams.data.u8[i]);
@@ -1722,9 +1724,10 @@ status_t Camera3Device::configureStreamsLocked() {
 
     Vector<camera3_stream_t*> streams;
     streams.setCapacity(config.num_streams);
-
+    ALOGV("%s: Camera %d: config.num_streams %d", __FUNCTION__, mId,config.num_streams);
     if (mInputStream != NULL) {
         camera3_stream_t *inputStream;
+        ALOGV("%s: Camera %d: Start input stream configuration", __FUNCTION__, mId);
         inputStream = mInputStream->startConfiguration();
         if (inputStream == NULL) {
             SET_ERR_L("Can't start input stream configuration");
@@ -1744,6 +1747,7 @@ status_t Camera3Device::configureStreamsLocked() {
         }
 
         camera3_stream_t *outputStream;
+        ALOGV("%s: Camera %d: Start output stream configuration, totally stream num %d, i %d", __FUNCTION__, mId,config.num_streams,i);
         outputStream = mOutputStreams.editValueAt(i)->startConfiguration();
         if (outputStream == NULL) {
             SET_ERR_L("Can't start output stream configuration");

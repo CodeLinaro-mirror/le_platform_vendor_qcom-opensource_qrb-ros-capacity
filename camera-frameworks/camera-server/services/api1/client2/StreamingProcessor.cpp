@@ -151,6 +151,7 @@ status_t StreamingProcessor::updatePreviewStream(const Parameters &params) {
         ALOGE("%s: Camera %d: Device does not exist", __FUNCTION__, mId);
         return INVALID_OPERATION;
     }
+    ALOGV("%s: Camera %d: enter", __FUNCTION__, mId);
 
     if (mPreviewStreamId != NO_STREAM) {
         // Check if stream parameters have to change
@@ -244,6 +245,8 @@ status_t StreamingProcessor::deletePreviewStream() {
 
 int StreamingProcessor::getPreviewStreamId() const {
     Mutex::Autolock m(mMutex);
+    ALOGV("%s: preview stream id %d",__FUNCTION__,mPreviewStreamId);
+
     return mPreviewStreamId;
 }
 
