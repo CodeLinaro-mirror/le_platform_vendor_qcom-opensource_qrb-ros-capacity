@@ -863,7 +863,7 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
 #if 0
     outputStreams.push(getPreviewStreamId());
 #endif
-
+    ALOGV("%s recordingHint = %d",__func__, params.recordingHint);
     if (!params.recordingHint) {
         if (!restart) {
             #if 0
@@ -1091,6 +1091,7 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
                     __FUNCTION__, mCameraId);
             return res;
         }
+        #if 0
         res = mCallbackProcessor->deleteStream();
         if (res != OK) {
             ALOGE("%s: Camera %d: Unable to delete callback stream before "
@@ -1098,6 +1099,7 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
                     strerror(-res), res);
             return res;
         }
+        #endif
     }
 
     // On current HALs, clean up ZSL before transitioning into recording
@@ -1189,9 +1191,9 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
             return res;
         }
     }
-
     Vector<int32_t> outputStreams;
-    outputStreams.push(getPreviewStreamId());
+    //outputStreams.push(getPreviewStreamId());
+    outputStreams.push(getCallbackStreamId());
     outputStreams.push(getRecordingStreamId());
 
     res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
@@ -1215,7 +1217,6 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
     if (params.state < Parameters::RECORD) {
         params.state = Parameters::RECORD;
     }
-
     return OK;
 }
 

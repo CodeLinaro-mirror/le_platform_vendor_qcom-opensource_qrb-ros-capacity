@@ -682,7 +682,13 @@ int Camera1Test::setHiresCameraParameters()
     CAM_PRINT("Camera[%d] setting antibanding: %s \n", getCameraId(),mConfig.antibanding.c_str());
     mCameraIF->mParams.setString(CameraParameters::KEY_ANTIBANDING, mConfig.antibanding);
 
+    CAM_PRINT("Camera[%d] setting log mask: 0x%x \n", getCameraId(), mConfig.statsLogMask);
     mCameraIF->mParams.set(KEY_QC_STATS_LOGGING_MASK, mConfig.statsLogMask);
+
+    if (mConfig.testVideo  == true) {
+        CAM_PRINT("Camera[%d] setting RECORDING_HINT: true \n", getCameraId());
+        mCameraIF->mParams.set(CameraParameters::KEY_RECORDING_HINT, CameraParameters::TRUE);
+    }
 
     return mCameraIF->setParameters(mCameraIF->mParams);
 }
@@ -770,7 +776,13 @@ int Camera1Test::setTrackingCameraParameters()
     CAM_PRINT("Camera[%d] setting antibanding: %s \n", getCameraId(),mConfig.antibanding.c_str());
     mCameraIF->mParams.setString(CameraParameters::KEY_ANTIBANDING, mConfig.antibanding);
 
+    CAM_PRINT("Camera[%d] setting log mask: 0x%x \n", getCameraId(), mConfig.statsLogMask);
     mCameraIF->mParams.set(KEY_QC_STATS_LOGGING_MASK, mConfig.statsLogMask);
+
+    if (mConfig.testVideo  == true) {
+        CAM_PRINT("Camera[%d] setting RECORDING_HINT: true \n", getCameraId());
+        mCameraIF->mParams.set(CameraParameters::KEY_RECORDING_HINT, CameraParameters::TRUE);
+    }
 
     return mCameraIF->setParameters(mCameraIF->mParams);
 }
@@ -859,6 +871,7 @@ int Camera1Test::setDepthCameraParameters()
     CAM_PRINT("Camera[%d][Depth]: setting antibanding: %s \n", getCameraId(),mConfig.antibanding.c_str());
     mCameraIF->mParams.setString(CameraParameters::KEY_ANTIBANDING, mConfig.antibanding);
 
+    CAM_PRINT("Camera[%d][Depth]: setting log mask: 0x%x \n", getCameraId(), mConfig.statsLogMask);
     mCameraIF->mParams.set(KEY_QC_STATS_LOGGING_MASK, mConfig.statsLogMask);
 
     return mCameraIF->setParameters(mCameraIF->mParams);
@@ -975,7 +988,7 @@ void Camera1Test::run()
 
     // 2. get initial parameters
     mCameraIF->mParams = mCameraIF->getParameters();
-    mCameraIF->mParams.dump();
+    //mCameraIF->mParams.dump();
     CAM_PRINT("Camera[%d] getParameters done \n",getCameraId());
 
     // 3. Query and print Capabilities
@@ -994,6 +1007,8 @@ void Camera1Test::run()
         printUsageExit(0);
         goto del_camera;
     }
+    //mCameraIF->mParams = mCameraIF->getParameters();
+    mCameraIF->mParams.dump();
     CAM_PRINT("Camera[%d] setParameters done \n",getCameraId());
 
     // 5. starts the preview stream. At every preview frame onPreviewFrame( ) callback is invoked
