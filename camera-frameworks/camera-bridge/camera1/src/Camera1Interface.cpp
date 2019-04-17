@@ -89,8 +89,8 @@ void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
                 }
                 case CAMERA_MSG_VIDEO_FRAME:
                 {
-                    //onVideoFrame(frame);
-                    onPreviewFrame(frame);
+                    onVideoFrame(frame);
+                    //onPreviewFrame(frame);
                     break;
                 }
                 case CAMERA_MSG_COMPRESSED_IMAGE:

@@ -38,7 +38,7 @@ class Camera2Heap;
  * Management and processing for preview and recording streams
  */
 class StreamingProcessor:
-            public Thread, public BufferItemConsumer::FrameAvailableListener {
+            public Thread, public BufferHandler::CallbackFrameAvailableListener {
   public:
     StreamingProcessor(sp<Camera2Client> client);
     ~StreamingProcessor();
@@ -82,7 +82,7 @@ class StreamingProcessor:
     status_t incrementStreamingIds();
 
     // Callback for new recording frames from HAL
-    virtual void onFrameAvailable(const BufferItem& item);
+    virtual void onFrameAvailable();
     // Callback from stagefright which returns used recording frames
     void releaseRecordingFrame(const sp<IMemory>& mem);
 
@@ -144,6 +144,7 @@ class StreamingProcessor:
     virtual bool threadLoop();
 
     status_t processRecordingFrame();
+    status_t processNewRecordingFrame();
 
     // Unilaterally free any buffers still outstanding to stagefright
     void releaseAllRecordingFramesLocked();
