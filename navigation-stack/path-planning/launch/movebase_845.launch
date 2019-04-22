@@ -30,7 +30,12 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.-->
 <launch>
   <param name="use_sim_time" value="false" />
 
-  <node name="map_server" pkg="map_server" type="map_server" args="/data/pathplan/map/mymap.yaml"/>
+  <!--node name="map_server" pkg="map_server" type="map_server" args="/data/pathplan/map/mymap.yaml"/-->
+
+  <node pkg="hls_lfcd_lds_driver" type="hlds_laser_publisher" name="turtlebot3_lds" output="screen">
+    <param name="port" value="/dev/lidar"/>
+    <param name="frame_id" value="laser"/>
+  </node>
 
   <node pkg="move_base" type="move_base" respawn="false" name="move_base" output="screen" clear_params="true">
     <param name="controller_frequency" value="10.0"/>
@@ -44,6 +49,40 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.-->
     <rosparam file="/data/pathplan/nav_config/base_local_planner_params.yaml" command="load" />
   </node>
   
+    <!--start gmapping node -->
+    <node pkg="gmapping" type="slam_gmapping" name="simple_gmapping" output="screen">
+        <param name="map_update_interval" value="5.0"/>
+        <param name="maxUrange" value="5.0"/>
+        <param name="maxRange" value="6.0"/>
+        <param name="sigma" value="0.05"/>
+        <param name="kernelSize" value="1"/>
+        <param name="lstep" value="0.05"/>
+        <param name="astep" value="0.05"/>
+        <param name="iterations" value="5"/>
+        <param name="lsigma" value="0.075"/>
+        <param name="ogain" value="3.0"/>
+        <param name="lskip" value="0"/>
+        <param name="minimumScore" value="50"/>
+        <param name="srr" value="0.1"/>
+        <param name="srt" value="0.2"/>
+        <param name="str" value="0.1"/>
+        <param name="stt" value="0.2"/>
+        <param name="linearUpdate" value="1.0"/>
+        <param name="angularUpdate" value="0.5"/>
+        <param name="temporalUpdate" value="3.0"/>
+        <param name="resampleThreshold" value="0.5"/>
+        <param name="particles" value="50"/>
+        <param name="xmin" value="-5.0"/>
+        <param name="ymin" value="-5.0"/>
+        <param name="xmax" value="5.0"/>
+        <param name="ymax" value="5.0"/>
+        <param name="delta" value="0.05"/>
+        <param name="llsamplerange" value="0.01"/>
+        <param name="llsamplestep" value="0.01"/>
+        <param name="lasamplerange" value="0.005"/>
+        <param name="lasamplestep" value="0.005"/>
+    </node>
+
     <!-- static_transform_publisher x y z yaw pitch roll frame_id child_frame_id period_in_ms -->  
   <node pkg="tf" type="static_transform_publisher" name="base_footprint_to_base_link" args="0 0 0.5 0 0 0 base_footprint base_link 50" />
   <node pkg="tf" type="static_transform_publisher" name="base_link_to_laser" args="0 0 0.5 0 0 0 base_link laser 50" />
