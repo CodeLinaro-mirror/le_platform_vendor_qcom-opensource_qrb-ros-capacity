@@ -102,6 +102,7 @@ int Camera1FWI::startPreview()
 {
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
+        CAM_ERR("%s: native camera is NULL",__FUNCTION__);
         return -EPERM;
     }
 
@@ -112,6 +113,7 @@ int Camera1FWI::stopPreview()
 {
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
+        CAM_ERR("%s: native camera is NULL",__FUNCTION__);
         return -EPERM;
     }
 
@@ -123,6 +125,7 @@ int Camera1FWI::takePicture()
 {
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
+        CAM_ERR("%s: native camera is NULL",__FUNCTION__);
         return -EPERM;
     }
     int msgType = CAMERA_MSG_COMPRESSED_IMAGE | CAMERA_MSG_SHUTTER;
@@ -133,6 +136,7 @@ int Camera1FWI::startRecording()
 {
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
+        CAM_ERR("%s: native camera is NULL",__FUNCTION__);
         return -EPERM;
     }
 
@@ -143,6 +147,7 @@ int Camera1FWI::stopRecording()
 {
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
+        CAM_ERR("%s: native camera is NULL",__FUNCTION__);
         return -EPERM;
     }
 
@@ -156,6 +161,7 @@ const Camera1Params Camera1FWI::getParameters()
 
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
+        CAM_ERR("%s: native camera is NULL",__FUNCTION__);
         return param;
     }
 
@@ -170,6 +176,7 @@ int Camera1FWI::setParameters(Camera1Params& params)
 {
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
+        CAM_ERR("%s: native camera is NULL",__FUNCTION__);
         return -EPERM;
     }
 
@@ -181,6 +188,7 @@ int Camera1FWI::setCallbacks(Camera1Callbacks* cb)
     sp<Camera> camera = get_native_camera();
 
     if (camera == NULL || cb == NULL) {
+        CAM_ERR("%s: native camera or callback is NULL",__FUNCTION__);
         return -EPERM;
     }
 
