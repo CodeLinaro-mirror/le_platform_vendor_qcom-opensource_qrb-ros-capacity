@@ -27,7 +27,6 @@
  *
  */
 
-#include "Camera1Common.h"
 #include "Camera1FWI.h"
 
 namespace camera1_if
@@ -132,12 +131,17 @@ int Camera1FWI::takePicture()
     return camera->takePicture(msgType);
 }
 
-int Camera1FWI::startRecording()
+int Camera1FWI::startRecording(VideoConfig videoConfig)
 {
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
         CAM_ERR("%s: native camera is NULL",__FUNCTION__);
         return -EPERM;
+    }
+
+    CreateVideoEncoder(videoConfig);
+    if (mVideoEncoderIF) {
+        mVideoEncoderIF->run();
     }
 
     return camera->startRecording();;
@@ -151,7 +155,13 @@ int Camera1FWI::stopRecording()
         return -EPERM;
     }
 
+    if (mVideoEncoderIF) {
+        mVideoEncoderIF->stop();
+        ReleaseVideoEncoder();
+    }
+
     camera->stopRecording();
+
     return NO_ERROR;
 }
 

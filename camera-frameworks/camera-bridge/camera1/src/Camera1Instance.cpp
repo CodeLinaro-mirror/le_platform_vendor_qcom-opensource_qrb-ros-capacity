@@ -72,7 +72,7 @@ int Camera1Instance::dumpToFile(void* data, uint32_t size, char* name, uint64_t 
  * @param frame
  *
  */
-void Camera1Instance::onPreviewFrame(Camera1Frame frame)
+void Camera1Instance::onPreviewFrame(CameraFrame frame)
 {
     uint64_t diff;
     int ret;
@@ -167,7 +167,7 @@ void Camera1Instance::onPreviewFrame(Camera1Frame frame)
  * @param frame
  *
  */
-void Camera1Instance::onVideoFrame(Camera1Frame frame)
+void Camera1Instance::onVideoFrame(CameraFrame frame)
 {
     static uint64_t vFrameCount     = 0;
     static uint64_t vTimeStampPrev  = 0;
@@ -211,7 +211,7 @@ void Camera1Instance::onVideoFrame(Camera1Frame frame)
  * @param frame
  *
  */
-void Camera1Instance::onPictureFrame(Camera1Frame frame)
+void Camera1Instance::onPictureFrame(CameraFrame frame)
 {
     char imageName[MAX_BUF_SIZE];
 
@@ -264,7 +264,7 @@ void Camera1Instance::onPictureFrame(Camera1Frame frame)
  * @param frame
  *
  */
-void Camera1Instance::onMetadataFrame(Camera1Frame frame)
+void Camera1Instance::onMetadataFrame(CameraFrame frame)
 {
 
 }
@@ -1163,7 +1163,7 @@ int Camera1Instance::startCameraInstance(AppCallbacks* cb)
     // 7. starts video stream. At every video frame onVideoFrame( )  callback is invoked
     if (mConfig.testVideo  == true) {
         CAM_PRINT("Camera[%d] start recording \n",getCameraId());
-        mCameraIF->startRecording();
+        //mCameraIF->startRecording();
     }
 
     // 8. snapshot
