@@ -27,7 +27,6 @@
  *
  */
 
-#include "Camera1Common.h"
 #include "Camera1Interface.h"
 #include "Camera1FWI.h"
 
@@ -77,7 +76,7 @@ void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
         sp<IMemoryHeap> heap = dataPtr->getMemory(&offset, &size);
         uint8_t *heapBase = (uint8_t*)heap->base();
         if (NULL != heapBase) {
-            Camera1Frame frame;
+            CameraFrame frame;
             frame.data = (void *)(heapBase + offset);
             frame.size = size;
             frame.timeStamp = (uint64_t)timestamp;
@@ -90,7 +89,6 @@ void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
                 case CAMERA_MSG_VIDEO_FRAME:
                 {
                     onVideoFrame(frame);
-                    //onPreviewFrame(frame);
                     break;
                 }
                 case CAMERA_MSG_COMPRESSED_IMAGE:
@@ -390,6 +388,28 @@ void Camera1Interface::deleteInstance(Camera1Interface** cameraIF)
 
     delete *cameraIF;
     *cameraIF = NULL;
+}
+
+void Camera1Interface::CreateVideoEncoder(VideoConfig config)
+{
+    if (NULL == mVideoEncoderIF) {
+        mVideoEncoderIF = new VideoEncoderInterface(config);
+    }
+}
+
+void Camera1Interface::ReleaseVideoEncoder()
+{
+    if (NULL != mVideoEncoderIF) {
+        delete mVideoEncoderIF;
+        mVideoEncoderIF = NULL;
+    }
+}
+
+void Camera1Interface::GenerateVideoByFrame(CameraFrame frame)
+{
+    if (mVideoEncoderIF) {
+        mVideoEncoderIF->EnqueueFrameBuffer(frame);
+    }
 }
 
 } /* namespace camera */

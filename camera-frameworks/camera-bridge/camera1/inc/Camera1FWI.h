@@ -50,7 +50,7 @@ public:
     virtual int startPreview();
     virtual int stopPreview();
     virtual int takePicture();
-    virtual int startRecording();
+    virtual int startRecording(VideoConfig videoConfig);
     virtual int stopRecording();
     virtual const Camera1Params getParameters();
     virtual int setParameters(Camera1Params& params);
