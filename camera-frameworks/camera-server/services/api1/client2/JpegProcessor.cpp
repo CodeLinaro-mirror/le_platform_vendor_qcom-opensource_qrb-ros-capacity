@@ -81,19 +81,6 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
         return INVALID_OPERATION;
     }
 
-    if (mCaptureConsumer == 0) {
-        // Create CPU buffer queue endpoint
-        sp<IGraphicBufferProducer> producer;
-        sp<IGraphicBufferConsumer> consumer;
-#if 0
-		BufferQueue::createBufferQueue(&producer, &consumer);
-        mCaptureConsumer = new CpuConsumer(consumer, 1);
-        mCaptureConsumer->setFrameAvailableListener(this);
-        mCaptureConsumer->setName(String8("Camera2-JpegConsumer"));
-        mCaptureWindow = new Surface(producer);
-#endif
-    }
-
     // Since ashmem heaps are rounded up to page size, don't reallocate if
     // the capture heap isn't exactly the same size as the required JPEG buffer
     const size_t HEAP_SLACK_FACTOR = 2;
@@ -113,7 +100,6 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
     }
     ALOGV("%s: Camera %d: JPEG capture heap now %d bytes; requested %d bytes",
             __FUNCTION__, mId, mCaptureHeap->getSize(), maxJpegSize);
-
     if (mCaptureStreamId != NO_STREAM) {
         // Check if stream parameters have to change
         uint32_t currentWidth, currentHeight;
@@ -146,19 +132,32 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
 
     if (mCaptureStreamId == NO_STREAM) {
         // Create stream for HAL production
-        res = device->createStream(mCaptureWindow,
-                params.pictureWidth, params.pictureHeight,
-                HAL_PIXEL_FORMAT_BLOB, HAL_DATASPACE_JFIF,
-                CAMERA3_STREAM_ROTATION_0, &mCaptureStreamId);
-        if (res != OK) {
-            ALOGE("%s: Camera %d: Can't create output stream for capture: "
-                    "%s (%d)", __FUNCTION__, mId,
-                    strerror(-res), res);
-            return res;
+        if (params.zslMode && !params.recordingHint) {
+            res = device->createStream(mCaptureWindow,
+                    params.pictureWidth, params.pictureHeight,
+                    HAL_PIXEL_FORMAT_BLOB, HAL_DATASPACE_JFIF,
+                    CAMERA3_STREAM_ROTATION_0, true /* ZSL snapshot stream*/,
+                    &mCaptureStreamId);
+            if (res != OK) {
+                 ALOGE("%s: Camera %d: Can't create output stream for capture: "
+                      "%s (%d)", __FUNCTION__, mId,
+                       strerror(-res), res);
+                  return res;
+            }
+        } else {
+            res = device->createStream(mCaptureWindow,
+                    params.pictureWidth, params.pictureHeight,
+                    HAL_PIXEL_FORMAT_BLOB, HAL_DATASPACE_JFIF,
+                    CAMERA3_STREAM_ROTATION_0, &mCaptureStreamId);
+            if (res != OK) {
+                 ALOGE("%s: Camera %d: Can't create output stream for capture: "
+                      "%s (%d)", __FUNCTION__, mId,
+                       strerror(-res), res);
+                  return res;
+            }
         }
 
         BufferHandler* jpegBufferHandler = device->getbufferhandler(mCaptureStreamId);
-        ALOGV("%s: jpegBufferHandler %p, mCaptureStreamId %d", __FUNCTION__,jpegBufferHandler, mCaptureStreamId);
         jpegBufferHandler->setFrameAvailableListener(this);
     }
     return OK;
@@ -241,29 +240,17 @@ status_t JpegProcessor::processNewCapture() {
             ALOGW("%s: Camera %d: No stream is available", __FUNCTION__, mId);
             return INVALID_OPERATION;
         }
-#if 0
-        res = mCaptureConsumer->lockNextBuffer(&imgBuffer);
-        if (res != OK) {
-            if (res != BAD_VALUE) {
-                ALOGE("%s: Camera %d: Error receiving still image buffer: "
-                        "%s (%d)", __FUNCTION__,
-                        mId, strerror(-res), res);
-            }
-            return res;
-        }
-#endif
         ALOGV("%s: Camera %d: Still capture available", __FUNCTION__,
                 mId);
-#if 0
+
         if (imgBuffer.format != HAL_PIXEL_FORMAT_BLOB) {
             ALOGE("%s: Camera %d: Unexpected format for still image: "
                     "%x, expected %x", __FUNCTION__, mId,
                     imgBuffer.format,
                     HAL_PIXEL_FORMAT_BLOB);
-            mCaptureConsumer->unlockBuffer(imgBuffer);
+            //mCaptureConsumer->unlockBuffer(imgBuffer);
             return OK;
         }
-#endif
 
         // Find size of JPEG image
         size_t jpegSize = findJpegSize(imgBuffer.vaddr, imgBuffer.width);

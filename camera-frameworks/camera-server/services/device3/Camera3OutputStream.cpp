@@ -39,8 +39,8 @@ Camera3OutputStream::Camera3OutputStream(int id,
                             /*maxSize*/0, format, dataSpace, rotation),
         //mConsumer(consumer),
         mTransform(0),
-        mTraceFirstBuffer(true) {
-        /*[ADD] ==1==. new buffer manage and allocate framebuffer for each output stream when construct stream.*/
+        mTraceFirstBuffer(true),
+        mOutputZslSnapshotStream(false) {
     ALOGE("%s:NOT to check Surface consumer since we not to use!!! ", __FUNCTION__);
 #if 0
     if (mConsumer == NULL) {
@@ -58,7 +58,8 @@ Camera3OutputStream::Camera3OutputStream(int id,
                             format, dataSpace, rotation),
         //mConsumer(consumer),
         mTransform(0),
-        mTraceFirstBuffer(true) {
+        mTraceFirstBuffer(true),
+        mOutputZslSnapshotStream(false) {
 
     if (format != HAL_PIXEL_FORMAT_BLOB) {
         ALOGE("%s: Bad format for size-only stream: %d", __FUNCTION__,
@@ -68,6 +69,27 @@ Camera3OutputStream::Camera3OutputStream(int id,
 
     ALOGV("%s:BLOB: NOT to check Surface consumer since we not to use! ", __FUNCTION__);
 }
+
+Camera3OutputStream::Camera3OutputStream(int id,
+        sp<Surface> consumer,
+        uint32_t width, uint32_t height, size_t maxSize, int format,
+        android_dataspace dataSpace, camera3_stream_rotation_t rotation, bool zslSnapshotStream) :
+        Camera3IOStreamBase(id, CAMERA3_STREAM_OUTPUT, width, height, maxSize,
+                            format, dataSpace, rotation),
+        //mConsumer(consumer),
+        mTransform(0),
+        mTraceFirstBuffer(true),
+        mOutputZslSnapshotStream(zslSnapshotStream) {
+
+    if (format != HAL_PIXEL_FORMAT_BLOB) {
+        ALOGE("%s: Bad format for size-only stream: %d", __FUNCTION__,
+                format);
+        mState = STATE_ERROR;
+    }
+
+    ALOGV("%s:output stream usage inited %d ", __FUNCTION__, usage);
+}
+
 
 Camera3OutputStream::Camera3OutputStream(int id, camera3_stream_type_t type,
                                          uint32_t width, uint32_t height,
@@ -457,14 +479,13 @@ status_t Camera3OutputStream::disconnectLocked() {
 status_t Camera3OutputStream::getEndpointUsage(uint32_t *usage) const {
 
     status_t res;
-    int32_t u = GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN;
+    uint32_t u;
 
-	ALOGE("%s: ***FIX usage to %d (GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN) for preview streaming",__FUNCTION__,u);
-
-	
-    //res = static_cast<ANativeWindow*>(mConsumer.get())->query(mConsumer.get(),
-    //        NATIVE_WINDOW_CONSUMER_USAGE_BITS, &u);
-
+    if (mOutputZslSnapshotStream) {
+        u = GRALLOC_USAGE_HW_COMPOSER | GRALLOC_USAGE_HW_TEXTURE;
+    } else {
+        u = GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN;
+    }
     // If an opaque output stream's endpoint is ImageReader, add
     // GRALLOC_USAGE_HW_CAMERA_ZSL to the usage so HAL knows it will be used
     // for the ZSL use case.
@@ -480,6 +501,8 @@ status_t Camera3OutputStream::getEndpointUsage(uint32_t *usage) const {
     }
 
     *usage = u;
+    ALOGV("%s: configure stream usage to 0x%x",__FUNCTION__,u);
+
     return res;
 }
 

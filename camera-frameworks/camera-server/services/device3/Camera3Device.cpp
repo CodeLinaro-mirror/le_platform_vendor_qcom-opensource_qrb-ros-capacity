@@ -960,7 +960,101 @@ status_t Camera3Device::createStream(sp<Surface> consumer,
         }
         internalResumeLocked();
     }
-    ALOGV("Camera %d: Created new stream", mId);
+    ALOGV("%s: Camera %d: Created new stream", __FUNCTION__, mId);
+    return OK;
+}
+
+status_t Camera3Device::createStream(sp<Surface> consumer,
+        uint32_t width, uint32_t height, int format, android_dataspace dataSpace,
+        camera3_stream_rotation_t rotation, bool zslSnapshotStream, int *id) {
+    ATRACE_CALL();
+    Mutex::Autolock il(mInterfaceLock);
+    Mutex::Autolock l(mLock);
+    ALOGE("Camera %d: Creating new stream %d: %d x %d, format %d, dataspace %d rotation %d",
+            mId, mNextStreamId, width, height, format, dataSpace, rotation);
+
+    status_t res;
+    bool wasActive = false;
+
+    switch (mStatus) {
+        case STATUS_ERROR:
+            CLOGE("Device has encountered a serious error");
+            return INVALID_OPERATION;
+        case STATUS_UNINITIALIZED:
+            CLOGE("Device not initialized");
+            return INVALID_OPERATION;
+        case STATUS_UNCONFIGURED:
+        case STATUS_CONFIGURED:
+            // OK
+            break;
+        case STATUS_ACTIVE:
+            ALOGV("%s: Stopping activity to reconfigure streams", __FUNCTION__);
+            res = internalPauseAndWaitLocked();
+            if (res != OK) {
+                SET_ERR_L("Can't pause captures to reconfigure streams!");
+                return res;
+            }
+            wasActive = true;
+            break;
+        default:
+            SET_ERR_L("Unexpected status: %d", mStatus);
+            return INVALID_OPERATION;
+    }
+    assert(mStatus != STATUS_ACTIVE);
+
+    sp<Camera3OutputStream> newStream;
+    if (format == HAL_PIXEL_FORMAT_BLOB) {
+        ssize_t blobBufferSize;
+        if (dataSpace != HAL_DATASPACE_DEPTH) {
+            blobBufferSize = getJpegBufferSize(width, height);
+            if (blobBufferSize <= 0) {
+                SET_ERR_L("Invalid jpeg buffer size %zd", blobBufferSize);
+                return BAD_VALUE;
+            }
+        } else {
+            blobBufferSize = getPointCloudBufferSize();
+            if (blobBufferSize <= 0) {
+                SET_ERR_L("Invalid point cloud buffer size %zd", blobBufferSize);
+                return BAD_VALUE;
+            }
+        }
+        ALOGV("%s: new output stream for blob stream %d", __FUNCTION__,zslSnapshotStream);
+        if (zslSnapshotStream) {
+           newStream = new Camera3OutputStream(mNextStreamId, consumer,
+                width, height, blobBufferSize, format, dataSpace, rotation,zslSnapshotStream);
+        } else {
+           newStream = new Camera3OutputStream(mNextStreamId, consumer,
+                width, height, blobBufferSize, format, dataSpace, rotation);
+        }
+
+    } else {
+        newStream = new Camera3OutputStream(mNextStreamId, consumer,
+                width, height, format, dataSpace, rotation);
+    }
+    newStream->setStatusTracker(mStatusTracker);
+
+    ALOGE("%s: mNextStreamId %d, mBufferHandler %p",__FUNCTION__,mNextStreamId,newStream->mBufferHandler);
+    res = mOutputStreams.add(mNextStreamId, newStream);
+    if (res < 0) {
+        SET_ERR_L("Can't add new stream to set: %s (%d)", strerror(-res), res);
+        return res;
+    }
+
+    *id = mNextStreamId++;
+    mNeedConfig = true;
+
+    // Continue captures if active at start
+    if (wasActive) {
+        ALOGV("%s: Restarting activity to reconfigure streams", __FUNCTION__);
+        res = configureStreamsLocked();
+        if (res != OK) {
+            CLOGE("Can't reconfigure device for new stream %d: %s (%d)",
+                    mNextStreamId, strerror(-res), res);
+            return res;
+        }
+        internalResumeLocked();
+    }
+    ALOGV("%s: Camera %d: Created new stream", __FUNCTION__, mId);
     return OK;
 }
 
@@ -1271,7 +1365,6 @@ status_t Camera3Device::internalPauseAndWaitLocked() {
 // Resume after internalPauseAndWaitLocked
 status_t Camera3Device::internalResumeLocked() {
     status_t res;
-
     mRequestThread->setPaused(false);
 
     res = waitUntilStateThenRelock(/*active*/ true, kActiveTimeout);
@@ -1761,12 +1854,10 @@ status_t Camera3Device::configureStreamsLocked() {
     // Do the HAL configuration; will potentially touch stream
     // max_buffers, usage, priv fields.
     ATRACE_BEGIN("camera3->configure_streams");
-	ALOGV("%s: Camera %d: mHal3Device->ops->configure_streams()", __FUNCTION__, mId);
     res = mHal3Device->ops->configure_streams(mHal3Device, &config);
     ATRACE_END();
 
     if (res == BAD_VALUE) {
-		ALOGV("%s: Camera %d: mHal3Device->ops->configure_streams(), ERROR HAPPENED res %d", __FUNCTION__, mId,res);
         // HAL rejected this set of streams as unsupported, clean up config
         // attempt and return to unconfigured state
         if (mInputStream != NULL && mInputStream->isConfiguring()) {
@@ -1938,7 +2029,6 @@ void Camera3Device::setErrorState(const char *fmt, ...) {
     Mutex::Autolock l(mLock);
     va_list args;
     va_start(args, fmt);
-
     setErrorStateLockedV(fmt, args);
 
     va_end(args);
@@ -1952,7 +2042,6 @@ void Camera3Device::setErrorStateV(const char *fmt, va_list args) {
 void Camera3Device::setErrorStateLocked(const char *fmt, ...) {
     va_list args;
     va_start(args, fmt);
-
     setErrorStateLockedV(fmt, args);
 
     va_end(args);
@@ -1961,13 +2050,11 @@ void Camera3Device::setErrorStateLocked(const char *fmt, ...) {
 void Camera3Device::setErrorStateLockedV(const char *fmt, va_list args) {
     // Print out all error messages to log
     String8 errorCause = String8::formatV(fmt, args);
-    ALOGE("Camera %d: %s", mId, errorCause.string());
 
     // But only do error state transition steps for the first error
     if (mStatus == STATUS_ERROR || mStatus == STATUS_UNINITIALIZED) return;
 
     mErrorCause = errorCause;
-
     mRequestThread->setPaused(true);
     internalUpdateStatusLocked(STATUS_ERROR);
 
@@ -1976,11 +2063,9 @@ void Camera3Device::setErrorStateLockedV(const char *fmt, va_list args) {
         mListener->notifyError(ICameraDeviceCallbacks::ERROR_CAMERA_DEVICE,
                 CaptureResultExtras());
     }
-#if 0
     // Save stack trace. View by dumping it later.
-    CameraTraces::saveTrace();
+    //CameraTraces::saveTrace();
     // TODO: consider adding errorCause and client pid/procname
-#endif
 }
 
 /**

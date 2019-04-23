@@ -335,13 +335,16 @@ int Camera1Test::takePicture()
             mIsPicTaking = false;
         }
     }
-    rc = mCameraIF->stopPreview();
-    if (NO_ERROR != rc) {
-        CAM_PRINT("CamId[%d], stopPreview failed \n",getCameraId());
-    }
-    rc = mCameraIF->startPreview();
-    if (NO_ERROR != rc) {
-        CAM_PRINT("CamId[%d], startPreview failed \n",getCameraId());
+    if (!mConfig.testVideo) {
+       rc = mCameraIF->stopPreview();
+       if (NO_ERROR != rc) {
+          CAM_PRINT("CamId[%d], stopPreview failed \n",getCameraId());
+       }
+
+       rc = mCameraIF->startPreview();
+       if (NO_ERROR != rc) {
+          CAM_PRINT("CamId[%d], startPreview failed \n",getCameraId());
+       }
     }
     pthread_mutex_unlock(&mLock);
     return rc;
@@ -991,19 +994,26 @@ void Camera1Test::run()
     }
     CAM_PRINT("Camera[%d] start preview done \n",getCameraId());
 
-#if 0
     // 6. set camera parameters after preview is ready
     rc = setPostParameters();
     if (NO_ERROR != rc) {
         CAM_PRINT("setPostParameters failed \n");
         printUsageExit(0);
         goto del_camera;
+    } else {
+       CAM_PRINT("Camera[%d] set post parameters done \n",getCameraId());
     }
-#endif
+
     // 7. starts video stream. At every video frame onVideoFrame( )  callback is invoked
     if (mConfig.testVideo  == true) {
         CAM_PRINT("Camera[%d] start recording \n",getCameraId());
-        mCameraIF->startRecording(mConfig.videoConfig);
+        rc = mCameraIF->startRecording(mConfig.videoConfig);
+        if (NO_ERROR != rc) {
+            CAM_PRINT("Camera[%d] recording failed \n",getCameraId());
+            goto del_camera;
+        } else {
+          CAM_PRINT("Camera[%d] start recording done \n",getCameraId());
+        }
     }
 
     // 8. snapshot
@@ -1028,7 +1038,7 @@ void Camera1Test::run()
 
     // 9. After the sleep interval stop preview stream, stop video stream and end application
     if (mConfig.testVideo  == true) {
-        CAM_PRINT("Camera[%d] stop recording \n",getCameraId());
+        CAM_PRINT("Camera[%d] stoping recording \n",getCameraId());
         mCameraIF->stopRecording();
     }
 

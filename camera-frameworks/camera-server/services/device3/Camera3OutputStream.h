@@ -50,6 +50,10 @@ class Camera3OutputStream :
             uint32_t width, uint32_t height, size_t maxSize, int format,
             android_dataspace dataSpace, camera3_stream_rotation_t rotation);
 
+    Camera3OutputStream(int id,
+        sp<Surface> consumer,
+        uint32_t width, uint32_t height, size_t maxSize, int format,
+        android_dataspace dataSpace, camera3_stream_rotation_t rotation, bool zslSnapshotStream);
     virtual ~Camera3OutputStream();
 
     /**
@@ -93,6 +97,7 @@ class Camera3OutputStream :
     virtual status_t  setTransformLocked(int transform);
 
     bool mTraceFirstBuffer;
+    bool mOutputZslSnapshotStream;
 
     // Name of Surface consumer
     String8           mConsumerName;
