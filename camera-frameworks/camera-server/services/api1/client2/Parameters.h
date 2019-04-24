@@ -165,6 +165,10 @@ struct Parameters {
     bool previewCallbackOneShot;
     bool previewCallbackSurface;
 
+    // Whether ZSL reprocess is supported by the device.
+    bool isZslReprocessPresent;
+    // Whether the device supports enableZsl.
+    bool isDeviceZslSupported;
     bool zslMode;
     // Whether the jpeg stream is slower than 30FPS and can slow down preview.
     // When slowJpegMode is true, zslMode must be false to avoid slowing down preview.
@@ -201,6 +205,8 @@ struct Parameters {
     // Full static camera info, object owned by someone else, such as
     // Camera2Device.
     const CameraMetadata *info;
+
+    static const int32_t FPS_MARGIN = 1;
 
     // Fast-access static device information; this is a subset of the
     // information available through the staticInfo() method, used for

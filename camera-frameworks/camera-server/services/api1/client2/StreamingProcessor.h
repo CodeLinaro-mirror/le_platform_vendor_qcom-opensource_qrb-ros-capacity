@@ -23,6 +23,8 @@
 
 #include "camera/CameraMetadata.h"
 
+#include <bufferhandler/bufferhandler.h>
+
 namespace android {
 
 class Camera2Client;

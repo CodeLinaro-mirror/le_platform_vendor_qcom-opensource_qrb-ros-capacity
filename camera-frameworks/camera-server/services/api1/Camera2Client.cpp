@@ -69,6 +69,21 @@ Camera2Client::Camera2Client(const sp<CameraService>& cameraService,
     mLegacyMode = legacyMode;
 }
 
+bool Camera2Client::isZslEnabled() {
+    bool zslEnabled = false;
+    CameraMetadata stillTemplate;
+    status_t res = mDevice->createDefaultRequest(CAMERA2_TEMPLATE_STILL_CAPTURE, &stillTemplate);
+    if (res == OK) {
+        camera_metadata_entry_t enableZsl = stillTemplate.find(ANDROID_CONTROL_ENABLE_ZSL);
+        if (enableZsl.count == 1) {
+            zslEnabled = (enableZsl.data.u8[0] == ANDROID_CONTROL_ENABLE_ZSL_TRUE);
+            ALOGV("%s: camera %d zslEnabled %d", __FUNCTION__, mCameraId,zslEnabled);
+        }
+    }
+
+    return zslEnabled;
+}
+
 status_t Camera2Client::initialize(CameraModule *module)
 {
     ATRACE_CALL();
@@ -89,6 +104,8 @@ status_t Camera2Client::initialize(CameraModule *module)
                     __FUNCTION__, mCameraId, strerror(-res), res);
             return NO_INIT;
         }
+
+        l.mParameters.isDeviceZslSupported = isZslEnabled();
     }
 
     String8 threadName;
@@ -769,29 +786,6 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
 #endif
     bool previewStreamChanged = mStreamingProcessor->getPreviewStreamId() != lastPreviewStreamId;
 
-    // We could wait to create the JPEG output stream until first actual use
-    // (first takePicture call). However, this would substantially increase the
-    // first capture latency on HAL3 devices, and potentially on some HAL2
-    // devices. So create it unconditionally at preview start. As a drawback,
-    // this increases gralloc memory consumption for applications that don't
-    // ever take a picture. Do not enter this mode when jpeg stream will slow
-    // down preview.
-    // TODO: Find a better compromise, though this likely would involve HAL
-    // changes.
-    int lastJpegStreamId = mJpegProcessor->getStreamId();
-    // If jpeg stream will slow down preview, make sure we remove it before starting preview
-    if (params.slowJpegMode) {
-        mJpegProcessor->deleteStream();
-    } else {
-        res = updateProcessorStream(mJpegProcessor, params);
-        if (res != OK) {
-            ALOGE("%s: Camera %d: Can't pre-configure still image "
-                    "stream: %s (%d)",
-                    __FUNCTION__, mCameraId, strerror(-res), res);
-            return res;
-        }
-    }
-    bool jpegStreamChanged = mJpegProcessor->getStreamId() != lastJpegStreamId;
 
     Vector<int32_t> outputStreams;
     bool callbacksEnabled = (params.previewCallbackFlags &
@@ -841,6 +835,32 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
         }
     }
 
+    // We could wait to create the JPEG output stream until first actual use
+    // (first takePicture call). However, this would substantially increase the
+    // first capture latency on HAL3 devices, and potentially on some HAL2
+    // devices. So create it unconditionally at preview start. As a drawback,
+    // this increases gralloc memory consumption for applications that don't
+    // ever take a picture. Do not enter this mode when jpeg stream will slow
+    // down preview.
+    // TODO: Find a better compromise, though this likely would involve HAL
+    // changes.
+    int lastJpegStreamId = mJpegProcessor->getStreamId();
+    // If jpeg stream will slow down preview, make sure we remove it before starting preview
+    if (params.slowJpegMode) {
+        mJpegProcessor->deleteStream();
+    } else {
+        res = updateProcessorStream(mJpegProcessor, params);
+        if (res != OK) {
+            ALOGE("%s: Camera %d: Can't pre-configure still image "
+                    "stream: %s (%d)",
+                    __FUNCTION__, mCameraId, strerror(-res), res);
+            return res;
+        }
+    }
+    bool jpegStreamChanged = mJpegProcessor->getStreamId() != lastJpegStreamId;
+
+    /* The ZSL implement in Camx, so avoid to use this ZSL stream */
+#if 0
     if (params.zslMode && !params.recordingHint &&
             getRecordingStreamId() == NO_STREAM) {
         res = updateProcessorStream(mZslProcessor, params);
@@ -859,11 +879,11 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     } else {
         mZslProcessor->deleteStream();
     }
-
+#endif
 #if 0
     outputStreams.push(getPreviewStreamId());
 #endif
-    ALOGV("%s recordingHint = %d",__func__, params.recordingHint);
+
     if (!params.recordingHint) {
         if (!restart) {
             #if 0
@@ -1490,7 +1510,7 @@ status_t Camera2Client::takePicture(int msgType) {
                 return INVALID_OPERATION;
         }
 
-        ALOGV("%s: Camera %d: Starting picture capture", __FUNCTION__, mCameraId);
+        ALOGV("%s: Camera %d: Starting picture capture, current state %d", __FUNCTION__, mCameraId,l.mParameters.state);
         int lastJpegStreamId = mJpegProcessor->getStreamId();
         // slowJpegMode will create jpeg stream in CaptureSequencer before capturing
         if (!l.mParameters.slowJpegMode) {
