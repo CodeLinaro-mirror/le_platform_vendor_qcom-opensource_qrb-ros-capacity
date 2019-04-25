@@ -78,6 +78,7 @@ using namespace camera1_if;
 #define SNAPSHOT_HEIGHT_ALIGN       64
 #define TAKEPICTURE_TIMEOUT_MS      5000
 
+Size TwentyOneMegaSize(5488,4112);
 Size UHDSize(3840,2160);
 Size FIVEMegaSize(2592,1944);
 Size TWOMegaSize(1600,1200);

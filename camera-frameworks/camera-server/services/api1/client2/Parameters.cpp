@@ -208,6 +208,12 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             case HAL_PIXEL_FORMAT_BLOB:
                 addComma = false;
                 break;
+            case HAL_PIXEL_FORMAT_RAW10:
+                supportedPreviewFormats +=
+                    CameraParameters::PIXEL_FORMAT_BAYER_RAW10;
+                ALOGV("%s: Supported preview frame format: --HAL_PIXEL_FORMAT_RAW10: %s",
+                    __FUNCTION__, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
+                break;
             case HAL_PIXEL_FORMAT_Y16:
                 supportedPreviewFormats +=
                     CameraParameters::PIXEL_FORMAT_DEPTH_Y16;
@@ -2327,8 +2333,12 @@ const char* Parameters::formatEnumToString(int format) {
             fmt = CameraParameters::PIXEL_FORMAT_RGBA8888;
             break;
         case HAL_PIXEL_FORMAT_RAW16:
-            ALOGW("Raw sensor preview format requested.");
+            ALOGW("Raw sensor preview raw16 format requested.");
             fmt = CameraParameters::PIXEL_FORMAT_BAYER_RGGB;
+            break;
+        case HAL_PIXEL_FORMAT_RAW10:
+            ALOGW("Raw sensor preview raw10 format requested.");
+            fmt = CameraParameters::PIXEL_FORMAT_BAYER_RAW10;
             break;
         default:
             ALOGE("%s: Unknown preview format: %x",
@@ -2785,7 +2795,10 @@ status_t Parameters::getFilteredSizes(Size limit, Vector<Size> *sizes) {
         for (size_t i=0; i < scs.size(); i++) {
             const StreamConfiguration &sc = scs[i];
             if (sc.isInput == ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT &&
+//Raw and depth Y16 format also need to be supported in Preview mode.
+#if 0
                     sc.format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED &&
+#endif
                     sc.width <= limit.width && sc.height <= limit.height) {
                 Size sz = {sc.width, sc.height};
                 sizes->push(sz);

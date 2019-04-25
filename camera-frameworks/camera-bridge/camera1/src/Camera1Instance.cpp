@@ -803,7 +803,7 @@ int Camera1Instance::setHiresCameraParameters()
         /* Do not turn on videostream for tracking camera in RAW format */
         mConfig.testVideo = false;
         CAM_PRINT("Camera[%d] Setting output = RAW_FORMAT for camera\n", getCameraId());
-        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RGGB);
+        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
     }
 
     CAM_PRINT("Camera[%d] setting preview size: %dx%d\n", getCameraId(), mConfig.pSize.width, mConfig.pSize.height);
@@ -891,7 +891,7 @@ int Camera1Instance::setTrackingCameraParameters()
         /* Do not turn on videostream for tracking camera in RAW format */
         mConfig.testVideo = false;
         CAM_PRINT("Camera[%d] Setting output = RAW_FORMAT for camera\n", getCameraId());
-        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RGGB);
+        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
     }
 
     CAM_PRINT("Camera[%d] setting preview size: %dx%d\n", getCameraId(), mConfig.pSize.width, mConfig.pSize.height);

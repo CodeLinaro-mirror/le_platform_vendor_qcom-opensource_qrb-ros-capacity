@@ -623,8 +623,10 @@ public:
     // Raw bayer format used for images, which is 10 bit precision samples
     // stored in 16 bit words. The filter pattern is RGGB.
     static const char PIXEL_FORMAT_BAYER_RGGB[];
-	// Depth format for altelk al6100
-	static const char PIXEL_FORMAT_DEPTH_Y16[];
+    // Raw bayer format used for RAW10 images.
+    static const char PIXEL_FORMAT_BAYER_RAW10[];
+    // Depth format for altelk al6100
+    static const char PIXEL_FORMAT_DEPTH_Y16[];
     // Pixel format is not known to the framework
     static const char PIXEL_FORMAT_ANDROID_OPAQUE[];
 
