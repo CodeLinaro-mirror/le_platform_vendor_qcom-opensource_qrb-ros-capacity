@@ -81,7 +81,7 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
     if (EBUSY == ret) {
         CAM_PRINT("taking picture, return\n");
         return;
-    } else if(true == mIsPicTaking) {
+    } else if ((true == mIsPicTaking) && (mConfig.previewFormat != RAW_FORMAT)) {
         CAM_PRINT("is taking picture, return\n");
         pthread_mutex_unlock(&mLock);
         return;
@@ -96,7 +96,8 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
     //CAM_PRINT("Camera[%d] onPreviewFrame: mFrameCount %" PRIu64 ", mTimeStampPrev %" PRIu64 ",diff %" PRIu64 ", FpsAvg %.2f, dump %d\n",
     //          this->getCameraId(),this->mFrameCount,mTimeStampPrev,diff,mPreviewFpsAvg, this->mConfig.dumpFrames);
 
-    if (mFrameCount % 30 == 0) {
+    if ((mConfig.previewFormat == RAW_FORMAT) ||
+        (mFrameCount % 30 == 0)) {
         char name[MAX_BUF_SIZE];
         if (mConfig.previewFormat == RAW_FORMAT) {
             snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
@@ -622,7 +623,7 @@ int Camera1Test::setHiresCameraParameters()
         /* Do not turn on videostream for tracking camera in RAW format */
         mConfig.testVideo = false;
         CAM_PRINT("Camera[%d] Setting output = RAW_FORMAT for camera\n", getCameraId());
-        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RGGB);
+        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
     }
 
     CAM_PRINT("Camera[%d] setting preview size: %dx%d\n", getCameraId(), mConfig.pSize.width, mConfig.pSize.height);
@@ -715,7 +716,7 @@ int Camera1Test::setTrackingCameraParameters()
         /* Do not turn on videostream for tracking camera in RAW format */
         mConfig.testVideo = false;
         CAM_PRINT("Camera[%d] Setting output = RAW_FORMAT for camera\n", getCameraId());
-        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RGGB);
+        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
     }
 
     CAM_PRINT("Camera[%d] setting preview size: %dx%d\n", getCameraId(), mConfig.pSize.width, mConfig.pSize.height);
@@ -1186,8 +1187,12 @@ static TestConfig parseCommandline(int argc, char* argv[])
         case 'p':
             {
                 string str(optarg);
-                if (str == "4k") {
+                if (str == "21M") {
+                    cfg.pSize = TwentyOneMegaSize;
+                } else if (str == "4k") {
                     cfg.pSize = UHDSize;
+                } else if (str == "5M") {
+                    cfg.pSize = FIVEMegaSize;
                 } else if (str == "2M") {
                     cfg.pSize = TWOMegaSize;
                 }else if (str == "1080p") {
@@ -1214,6 +1219,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
                     break;
                 case RAW_FORMAT: // 1
                     if (cfg.func == CAM_FUNC_TRACKING
+                        || cfg.func == CAM_FUNC_HIRES
                         || cfg.func == CAM_FUNC_LEFT_SENSOR
                         || cfg.func == CAM_FUNC_RIGHT_SENSOR) {
                         cfg.previewFormat = RAW_FORMAT;

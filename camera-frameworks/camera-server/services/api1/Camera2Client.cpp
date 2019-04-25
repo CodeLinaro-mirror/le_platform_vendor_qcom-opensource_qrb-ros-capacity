@@ -34,6 +34,8 @@
 #include "api1/client2/ZslProcessor.h"
 #include "api1/client2/ZslProcessor3.h"
 
+#define ALIGN(x, mask) (((x) + (mask) - 1) & ~((mask) - 1))
+
 #define ALOG1(...) ALOGD_IF(gLogLevel >= 1, __VA_ARGS__);
 #define ALOG2(...) ALOGD_IF(gLogLevel >= 2, __VA_ARGS__);
 typedef unsigned int        uint_t;
@@ -1511,6 +1513,17 @@ status_t Camera2Client::takePicture(int msgType) {
         }
 
         ALOGV("%s: Camera %d: Starting picture capture, current state %d", __FUNCTION__, mCameraId,l.mParameters.state);
+
+        if (l.mParameters.previewFormat == HAL_PIXEL_FORMAT_RAW10) {
+            ALOGV("%s: Camera %d: raw10 + jpeg snapshot", __FUNCTION__, mCameraId);
+            res = mCallbackProcessor->updateStream(l.mParameters);
+            if (res != OK) {
+                ALOGE("%s: Camera %d: Unable to update callback stream: %s (%d)",
+                        __FUNCTION__, mCameraId, strerror(-res), res);
+                return res;
+            }
+        }
+
         int lastJpegStreamId = mJpegProcessor->getStreamId();
         // slowJpegMode will create jpeg stream in CaptureSequencer before capturing
         if (!l.mParameters.slowJpegMode) {
@@ -2120,6 +2133,8 @@ size_t Camera2Client::calculateBufferSize(int width, int height,
             return width * height * 4;
         case HAL_PIXEL_FORMAT_RAW16:
             return width * height * 2;
+        case HAL_PIXEL_FORMAT_RAW10:   //Raw10 format real size = align(width*5/4, 16) * height
+            return ALIGN((width * 5 / 4), 16) * height;
         case HAL_PIXEL_FORMAT_Y16:
             return width * height * 2;
         default:
