@@ -208,6 +208,7 @@ const char usageStr[] =
     "                    (use -i to get supported values)                              \n"
     "  -N <value>      set sharpness                                                   \n"
     "                    (use -i to get supported values)                              \n"
+    "  -Z              enable ZSL                                                      \n"
     "  -h              print this message                                              \n"
 ;
 
@@ -266,6 +267,7 @@ typedef struct TestConfig
     bool dumpFrames;
     bool infoMode;
     bool testSnapshot;
+    bool enableZSL;
     bool testVideo;
     int runTime;
     int exposureValue;

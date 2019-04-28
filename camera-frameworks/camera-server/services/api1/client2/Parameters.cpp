@@ -18,6 +18,9 @@
 #define ATRACE_TAG ATRACE_TAG_CAMERA
 // #define LOG_NDEBUG 0
 
+#define __ALOGV(...) ((void)ALOG(LOG_ERROR, LOG_TAG, __VA_ARGS__))
+#define ALOGV(...) do { if (1) { __ALOGV(__VA_ARGS__); } } while (0)
+
 #include <utils/Log.h>
 #include <utils/Trace.h>
 #include <utils/Vector.h>
@@ -867,6 +870,10 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     params.set(CameraParameters::KEY_RECORDING_HINT,
             CameraParameters::FALSE);
 
+    zslForceEnabled = false;
+    params.set(CameraParameters::KEY_ZSL,
+            CameraParameters::FALSE);
+
     params.set(CameraParameters::KEY_VIDEO_SNAPSHOT_SUPPORTED,
             CameraParameters::TRUE);
 
@@ -1268,6 +1275,18 @@ status_t Parameters::set(const String8& paramString) {
         if (recordingHintChanged) {
             ALOGV("%s: Recording hint changed to %d",
                   __FUNCTION__, validatedParams.recordingHint);
+        }
+    }
+
+    // ZSL (always supported)
+    validatedParams.zslForceEnabled = boolFromString(
+        newParams.get(CameraParameters::KEY_ZSL) );
+    IF_ALOGV() { // Avoid unused variable warning
+        bool zslForceChanged =
+                validatedParams.zslForceEnabled!= zslForceEnabled;
+        if (zslForceChanged) {
+            ALOGV("%s: zsl force changed to %d",
+                  __FUNCTION__, validatedParams.zslForceEnabled);
         }
     }
 
@@ -1931,8 +1950,6 @@ status_t Parameters::set(const String8& paramString) {
     slowJpegMode = false;
     Size pictureSize = { pictureWidth, pictureHeight };
     int64_t minFrameDurationNs = getJpegStreamMinFrameDurationNs(pictureSize);
-    ALOGV("%s: pictureWidth %d pictureHeight %d minFrameDurationNs: %llu previewFpsRange[1] %d, 1e9/minFrameDurationNs + FPS_MARGIN: %d",
-		  __FUNCTION__, pictureWidth, pictureHeight, minFrameDurationNs, previewFpsRange[1], (1e9/minFrameDurationNs + FPS_MARGIN));
 
     if (previewFpsRange[1] > (1e9/minFrameDurationNs + FPS_MARGIN)) {
         slowJpegMode = true;
@@ -1943,7 +1960,20 @@ status_t Parameters::set(const String8& paramString) {
     } else {
         zslMode = isZslReprocessPresent;
     }
-    ALOGV("%s: isZslReprocessPresent %d zslMode: %d slowJpegMode %d",
+
+    if (property_get_bool("camera.force_control_zsl", true)) {
+        // ZSL force enabled by application
+        if (zslForceEnabled) {
+            zslMode = true;
+            slowJpegMode = false;
+            ALOGV("%s: zsl enforce enabled",__FUNCTION__);
+        } else {
+            zslMode = false;
+            slowJpegMode = true;
+        }
+    }
+
+    ALOGI("%s: isZslReprocessPresent %d zslMode: %d slowJpegMode %d",
         __FUNCTION__, isZslReprocessPresent, zslMode, slowJpegMode);
 
 

@@ -336,7 +336,7 @@ int Camera1Test::takePicture()
             mIsPicTaking = false;
         }
     }
-    if (!mConfig.testVideo) {
+    if (!mConfig.testVideo && !mConfig.enableZSL) {
        rc = mCameraIF->stopPreview();
        if (NO_ERROR != rc) {
           CAM_PRINT("CamId[%d], stopPreview failed \n",getCameraId());
@@ -661,6 +661,11 @@ int Camera1Test::setHiresCameraParameters()
         mCameraIF->mParams.set(CameraParameters::KEY_RECORDING_HINT, CameraParameters::TRUE);
     }
 
+    if (mConfig.enableZSL) {
+        CAM_PRINT("Camera[%d] setting ZSL: true \n", getCameraId());
+        mCameraIF->mParams.set(CameraParameters::KEY_ZSL, CameraParameters::TRUE);
+    }
+
     return mCameraIF->setParameters(mCameraIF->mParams);
 }
 
@@ -754,6 +759,11 @@ int Camera1Test::setTrackingCameraParameters()
         mCameraIF->mParams.set(CameraParameters::KEY_RECORDING_HINT, CameraParameters::TRUE);
     }
 
+    if (mConfig.enableZSL) {
+        CAM_PRINT("Camera[%d] setting ZSL: true \n", getCameraId());
+        mCameraIF->mParams.set(CameraParameters::KEY_ZSL, CameraParameters::TRUE);
+    }
+
     return mCameraIF->setParameters(mCameraIF->mParams);
 }
 
@@ -842,10 +852,15 @@ int Camera1Test::setDepthCameraParameters()
     mCameraIF->mParams.set(KEY_QC_STATS_LOGGING_MASK, mConfig.statsLogMask);
 
     if (mConfig.testVideo  == true) {
-        CAM_PRINT("Camera[%d] setting video size: %dx%d\n", getCameraId(), mConfig.vSize.width, mConfig.vSize.height);
+        CAM_PRINT("Camera[%d][Depth] setting video size: %dx%d\n", getCameraId(), mConfig.vSize.width, mConfig.vSize.height);
         mCameraIF->mParams.setVideoSize(mConfig.vSize.width, mConfig.vSize.height);
-        CAM_PRINT("Camera[%d] setting RECORDING_HINT: true \n", getCameraId());
+        CAM_PRINT("Camera[%d][Depth] setting RECORDING_HINT: true \n", getCameraId());
         mCameraIF->mParams.set(CameraParameters::KEY_RECORDING_HINT, CameraParameters::TRUE);
+    }
+
+    if (mConfig.enableZSL) {
+        CAM_PRINT("Camera[%d][Depth] setting ZSL: true \n", getCameraId());
+        mCameraIF->mParams.set(CameraParameters::KEY_ZSL, CameraParameters::TRUE);
     }
 
     return mCameraIF->setParameters(mCameraIF->mParams);
@@ -1072,6 +1087,7 @@ static int setDefaultConfig(TestConfig &cfg) {
     cfg.infoMode            = false;
     cfg.testVideo           = false;
     cfg.testSnapshot        = false;
+    cfg.enableZSL           = false;
     cfg.exposureValue       = DEFAULT_EXPOSURE_VALUE;  /* Default exposure value */
     cfg.gainValue           = DEFAULT_GAIN_VALUE;      /* Default gain value */
     cfg.expTimeValue        = DEFAULT_EXPOSURE_TIME_VALUE;
@@ -1150,7 +1166,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
 
     //memset((void *)&cfg, 0, sizeof(cfg));
     cfg.func = CAM_FUNC_HIRES;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:C")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:Z:C")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1179,7 +1195,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:C")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:Z:C")) != -1) {
         switch (c) {
         case 't':
             cfg.runTime = atoi(optarg);
@@ -1411,6 +1427,9 @@ static TestConfig parseCommandline(int argc, char* argv[])
             break;
         case 'N':
             cfg.sharpnessValue = atoi(optarg);
+            break;
+        case 'Z':
+            cfg.enableZSL = atoi(optarg);
             break;
         case 'h':
         case '?':
