@@ -687,6 +687,9 @@ public:
     // High-dynamic range mode
     static const char LIGHTFX_HDR[];
 
+    // Enable Zero Shutter Lag
+    static const char KEY_ZSL[];
+
     /**
      * Returns the the supported preview formats as an enum given in graphics.h
      * corrsponding to the format given in the input string or -1 if no such

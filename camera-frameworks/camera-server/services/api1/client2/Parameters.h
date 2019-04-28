@@ -136,6 +136,9 @@ struct Parameters {
     bool recordingHint;
     bool videoStabilization;
 
+    // zsl force enabled by application
+    bool zslForceEnabled;
+
     enum lightFxMode_t {
         LIGHTFX_NONE = 0,
         LIGHTFX_LOWLIGHT,
