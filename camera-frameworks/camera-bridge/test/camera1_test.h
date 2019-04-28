@@ -127,7 +127,8 @@ const char usageStr[] =
     "                    - stereoQVGA     ( 640x240  : Stereo only )                   \n"
     "                    - disable        ( do not start video stream )                \n"
     "  -V <value>      Video Format                                                    \n"
-    "                    - h264 : h264 format (default)                                \n"
+    "                    - yuv  : yuv  format (default)                                \n"
+    "                    - h264 : h264 format                                          \n"
     "                    - h265 : h265 format                                          \n"
     "  -s <size>       take pickture at set resolution ( disabled by default)          \n"
     "                    - MAX            ( max picture resolution supported by sensor)\n"            
@@ -330,9 +331,11 @@ private:
     void queryCapabilities();
     void printCapabilities();
     void setSnapshotParameters();
-    int setHiresCameraParameters();
-    int setTrackingCameraParameters();
-    int setDepthCameraParameters();
+    void setPreviewVideoParameters();
+    void setAdvanceParameters();
+    void setHiresCameraParameters();
+    void setTrackingCameraParameters();
+    void setDepthCameraParameters();
     int setParameters();
     int setPostParameters();
     int takePicture();

@@ -139,9 +139,11 @@ int Camera1FWI::startRecording(VideoConfig videoConfig)
         return -EPERM;
     }
 
-    CreateVideoEncoder(videoConfig);
-    if (mVideoEncoderIF) {
-        mVideoEncoderIF->run();
+    if (videoConfig.videoFormat != VIDEO_FORMAT_NONE) {
+        CreateVideoEncoder(videoConfig);
+        if (mVideoEncoderIF) {
+            mVideoEncoderIF->run();
+        }
     }
 
     return camera->startRecording();;

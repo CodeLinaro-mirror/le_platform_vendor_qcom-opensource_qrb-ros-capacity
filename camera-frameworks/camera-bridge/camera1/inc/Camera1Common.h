@@ -121,8 +121,9 @@ typedef struct CameraFrame
 } CameraFrame;
 
 typedef enum {
-    VIDEO_FORMAT_H264  = 0,
-    VIDEO_FORMAT_H265  = 1,
+    VIDEO_FORMAT_NONE  = 0,
+    VIDEO_FORMAT_H264  = 1,
+    VIDEO_FORMAT_H265  = 2,
     VIDEO_FORMAT_MAX
 } VideoFormat;
 

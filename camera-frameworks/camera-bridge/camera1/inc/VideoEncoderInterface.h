@@ -64,7 +64,7 @@ public:
     OMX_ERRORTYPE EmptyDone(OMX_BUFFERHEADERTYPE *buf);
     void EnqueueFrameBuffer(CameraFrame frame);
 
-    bool ExistInQueue (CameraFrame item, list<CameraFrame> * list)
+    bool ExistInFrameQueue (CameraFrame item, list<CameraFrame> * list)
     {
         /// std::list
         std::list<CameraFrame>::iterator itr = list->begin();

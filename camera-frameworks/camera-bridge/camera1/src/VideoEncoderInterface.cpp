@@ -91,9 +91,9 @@ VideoEncoderInterface::VideoEncoderInterface(VideoConfig config)
         mConfig.codec    = OMX_VIDEO_CodingHEVC,
         mConfig.eprofile = OMX_VIDEO_HEVCProfileMain,
         mConfig.elevel   = OMX_VIDEO_HEVCHighTierLevel3,
-        sprintf(path,"%s/camera_0.h265",CAMERA_STORAGE_DIR);
+        sprintf(path,"%s/camera_0.h265", CAMERA_STORAGE_DIR);
     } else {
-        sprintf(path,"%s/camera_0.h264",CAMERA_STORAGE_DIR);
+        sprintf(path,"%s/camera_0.h264", CAMERA_STORAGE_DIR);
     }
     mCoder->setConfig(&mConfig, this);
 
@@ -273,15 +273,16 @@ void VideoEncoderInterface::EnqueueFrameBuffer(CameraFrame frame)
 
     pthread_mutex_lock(&mBufferLock);
     /// Need to wait for data copy done.
-    while (ExistInQueue(frame, mFrameQueue)) {
+    while (ExistInFrameQueue(frame, mFrameQueue)) {
         struct timespec tv;
         clock_gettime(CLOCK_MONOTONIC,&tv);
-        tv.tv_sec += TIME_TO_WAIT;//s
+        tv.tv_sec += TIME_TO_WAIT; //s
         if (pthread_cond_timedwait(&mCondBufDone, &mBufferLock, &tv)) {
             /*CallStack e;
               e.update();
               e.log("VideoEncoderInterface");*/
             CAM_ERR("waiting timeout");
+            mFrameQueue->pop_front();
             break;
         }
     }

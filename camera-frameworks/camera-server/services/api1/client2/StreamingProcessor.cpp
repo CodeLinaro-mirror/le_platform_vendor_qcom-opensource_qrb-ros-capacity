@@ -485,6 +485,9 @@ status_t StreamingProcessor::updateRecordingStream(const Parameters &params) {
 
     if (mRecordingStreamId == NO_STREAM) {
         mRecordingFrameCount = 0;
+        if (params.hfrMode >= Parameters::HFR_MODE_60) {
+            device->setHfrMode(params.hfrMode);
+        }
         res = device->createStream(mRecordingWindow,
                 params.videoWidth, params.videoHeight,
                 mRecordingFormat, mRecordingDataSpace,
@@ -535,6 +538,98 @@ status_t StreamingProcessor::deleteRecordingStream() {
 
 int StreamingProcessor::getRecordingStreamId() const {
     return mRecordingStreamId;
+}
+
+status_t StreamingProcessor::startHfrStream(
+    const Vector<int32_t> &outputStreams, int32_t batchSize) {
+
+    ATRACE_CALL();
+    status_t res;
+    ALOGE("Camera3Device::%s E, batchSize %d", __FUNCTION__, batchSize);
+
+    if (batchSize < 1) return INVALID_OPERATION;
+
+    sp<CameraDeviceBase> device = mDevice.promote();
+    if (device == 0) {
+        ALOGE("%s: Camera %d: Device does not exist", __FUNCTION__, mId);
+        return INVALID_OPERATION;
+    }
+
+    Mutex::Autolock m(mMutex);
+
+    // If a recording stream is being started up and no recording
+    // stream is active yet, free up any outstanding buffers left
+    // from the previous recording session. There should never be
+    // any, so if there are, warn about it.
+    bool isRecordingStreamIdle = !isStreamActive(mActiveStreamIds, mRecordingStreamId);
+    bool startRecordingStream = isStreamActive(outputStreams, mRecordingStreamId);
+    if (startRecordingStream && isRecordingStreamIdle) {
+        releaseAllRecordingFramesLocked();
+    }
+
+    ALOGV("%s: Camera %d: %s started, recording heap has %zu free of %zu",
+            __FUNCTION__, mId, "recording", mRecordingHeapFree, mRecordingHeapCount);
+
+    List<const CameraMetadata> requestList;
+    CameraMetadata &request = mRecordingRequest;
+    Vector<int32_t> singleStream;
+
+    // First request with all streams
+    res = request.update(
+        ANDROID_REQUEST_OUTPUT_STREAMS,
+        outputStreams);
+    if (res != OK) {
+        ALOGE("%s %d: Camera %d: Unable to set up request: %s (%d)",
+                __FUNCTION__, __LINE__, mId, strerror(-res), res);
+        return res;
+    }
+
+    res = request.sort();
+    if (res != OK) {
+        ALOGE("%s %d: Camera %d: Error sorting request: %s (%d)",
+                __FUNCTION__, __LINE__, mId, strerror(-res), res);
+        return res;
+    }
+
+    requestList.push_back(request);
+
+    // Advance requests with single stream
+    singleStream.push_back(mRecordingStreamId);
+
+    res = request.update(
+        ANDROID_REQUEST_OUTPUT_STREAMS,
+        singleStream);
+    if (res != OK) {
+        ALOGE("%s %d: Camera %d: Unable to set up request: %s (%d)",
+                __FUNCTION__, __LINE__, mId, strerror(-res), res);
+        return res;
+    }
+
+    res = request.sort();
+    if (res != OK) {
+        ALOGE("%s %d: Camera %d: Error sorting request: %s (%d)",
+                __FUNCTION__, __LINE__, mId, strerror(-res), res);
+        return res;
+    }
+
+    for (uint32_t i = 1; i < batchSize; i++) {
+        requestList.push_back(request);
+    }
+
+    // setStreamingRequestList
+    res = device->setStreamingRequestList(requestList, NULL);
+
+    if (res != OK) {
+        ALOGE("%s: Camera %d: Unable to set request list to start HFR stream: "
+                "%s (%d)",
+                __FUNCTION__, mId, strerror(-res), res);
+        return res;
+    }
+    mActiveRequest = RECORD;
+    mPaused = false;
+    mActiveStreamIds = outputStreams;
+    ALOGE("Camera3Device::%s X",__FUNCTION__);
+    return OK;
 }
 
 status_t StreamingProcessor::startStream(StreamType type,

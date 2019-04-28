@@ -312,6 +312,11 @@ class CameraDeviceBase : public virtual RefBase {
      * Get the HAL device version.
      */
     virtual uint32_t getDeviceVersion() = 0;
+
+    /**
+     * Set HFR Mode which is used for stream configure.
+     */
+    virtual void setHfrMode(uint32_t hfrFpsMode) = 0;
 };
 
 }; // namespace android
