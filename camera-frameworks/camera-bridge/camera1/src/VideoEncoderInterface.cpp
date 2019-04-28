@@ -100,7 +100,7 @@ VideoEncoderInterface::VideoEncoderInterface(VideoConfig config)
     mOutFd = fopen(path,"w+");
 
     mTimeOffset = 0;
-    mFrameQueue= new list<void *>;
+    mFrameQueue= new list<CameraFrame>;
     mIsRunning = false;
 
     pthread_mutex_init(&mLock,       NULL);
@@ -204,14 +204,18 @@ int VideoEncoderInterface::Read(OMX_BUFFERHEADERTYPE *buf)
             return -1;
         }
     }
-    void* data = mFrameQueue->front();
+    CameraFrame frame = mFrameQueue->front();
+    void* data = frame.data;
     if (NULL == data) {
         CAM_ERR("frame data is NULL");
         pthread_mutex_unlock(&mLock);
         return -1;
     }
 
-    memcpy(buf->pBuffer, data, buf->nAllocLen);
+    int size = (frame.size < buf->nAllocLen ? frame.size : buf->nAllocLen);
+    CAM_DBG("memcpy size = %d", size);
+    memcpy(buf->pBuffer, data, size);
+
     buf->nFilledLen = buf->nAllocLen;
     buf->nTimeStamp = mTimeOffset;
     mTimeOffset += mTimeOffsetInc;
@@ -250,7 +254,7 @@ OMX_ERRORTYPE VideoEncoderInterface::EmptyDone(OMX_BUFFERHEADERTYPE *buf)
 ************************************************************************/
 void VideoEncoderInterface::EnqueueFrameBuffer(CameraFrame frame)
 {
-    CAM_DBG("E");
+    CAM_DBG("E data %p size %d", frame.data, frame.size);
     if (NULL == frame.data || NULL == mFrameQueue) {
         CAM_ERR("fail: No frames to Enqueue.");
         return;
@@ -262,22 +266,23 @@ void VideoEncoderInterface::EnqueueFrameBuffer(CameraFrame frame)
     }
 
     pthread_mutex_lock(&mLock);
-    mFrameQueue->push_back(frame.data);
+    mFrameQueue->push_back(frame);
     pthread_cond_signal(&mCondBufSync);
     pthread_mutex_unlock(&mLock);
 
 
     pthread_mutex_lock(&mBufferLock);
     /// Need to wait for data copy done.
-    while (ExistInQueue(frame.data, mFrameQueue)) {
+    while (ExistInFrameQueue(frame, mFrameQueue)) {
         struct timespec tv;
         clock_gettime(CLOCK_MONOTONIC,&tv);
-        tv.tv_sec += TIME_TO_WAIT;//s
+        tv.tv_sec += TIME_TO_WAIT; //s
         if (pthread_cond_timedwait(&mCondBufDone, &mBufferLock, &tv)) {
             /*CallStack e;
               e.update();
               e.log("VideoEncoderInterface");*/
             CAM_ERR("waiting timeout");
+            mFrameQueue->pop_front();
             break;
         }
     }

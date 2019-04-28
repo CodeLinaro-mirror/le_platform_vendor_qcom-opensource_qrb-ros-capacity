@@ -70,6 +70,9 @@ class StreamingProcessor:
         PREVIEW,
         RECORD
     };
+
+    status_t startHfrStream(const Vector<int32_t> &outputStreams, int32_t batchSize);
+
     status_t startStream(StreamType type,
             const Vector<int32_t> &outputStreams);
 

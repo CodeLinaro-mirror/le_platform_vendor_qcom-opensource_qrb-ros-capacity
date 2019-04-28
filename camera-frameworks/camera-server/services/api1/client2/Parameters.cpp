@@ -956,6 +956,9 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
 
     lightFx = LIGHTFX_NONE;
 
+    hfrMode = HFR_MODE_NORMAL;
+    params.set(CameraParameters::KEY_QC_VIDEO_HIGH_FRAME_RATE, HFR_MODE_NORMAL);
+
     state = STOPPED;
 
     paramsFlattened = params.flatten();
@@ -1470,6 +1473,17 @@ status_t Parameters::set(const String8& paramString) {
                 validatedParams.previewFpsRange[1],
                 validatedParams.recordingHint);
         }
+    }
+
+    // VIDEO HFR
+    validatedParams.hfrMode = newParams.getInt(CameraParameters::KEY_QC_VIDEO_HIGH_FRAME_RATE);
+    ALOGV("%s: HFR Mode: %d", __FUNCTION__, validatedParams.hfrMode);
+    if (validatedParams.recordingHint && validatedParams.hfrMode >= HFR_MODE_60) {
+        validatedParams.previewFpsRange[0] = validatedParams.previewFpsRange[1] = hfrMode;
+        ALOGV("%s: HFR mode, reset FPS range: %d, %d",
+                __FUNCTION__,
+                validatedParams.previewFpsRange[0],
+                validatedParams.previewFpsRange[1]);
     }
 
     /**

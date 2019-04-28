@@ -690,6 +690,8 @@ public:
     // Enable Zero Shutter Lag
     static const char KEY_ZSL[];
 
+    // HFR
+    static const char KEY_QC_VIDEO_HIGH_FRAME_RATE[];
     /**
      * Returns the the supported preview formats as an enum given in graphics.h
      * corrsponding to the format given in the input string or -1 if no such

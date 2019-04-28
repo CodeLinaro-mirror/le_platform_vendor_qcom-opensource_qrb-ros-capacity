@@ -64,12 +64,12 @@ public:
     OMX_ERRORTYPE EmptyDone(OMX_BUFFERHEADERTYPE *buf);
     void EnqueueFrameBuffer(CameraFrame frame);
 
-    bool ExistInQueue (void*       item, list<void *> * list)
+    bool ExistInFrameQueue (CameraFrame item, list<CameraFrame> * list)
     {
         /// std::list
-        std::list<void*>::iterator itr = list->begin();
+        std::list<CameraFrame>::iterator itr = list->begin();
         for (; itr != list->end(); itr++) {
-            if (*itr == item) {
+            if (itr->data == item.data) {
                 return true;
             }
         }
@@ -83,7 +83,7 @@ private:
     FILE*                           mOutFd;
     uint64_t                        mTimeOffset;
     uint32_t                        mTimeOffsetInc;
-    list<void *> *                  mFrameQueue;
+    list<CameraFrame> *             mFrameQueue;
     pthread_mutex_t                 mLock;
     pthread_mutex_t                 mBufferLock;
     pthread_cond_t                  mCondBufSync;

@@ -178,6 +178,9 @@ const char CameraParameters::LIGHTFX_HDR[] = "high-dynamic-range";
 // Enable Zero Shutter Lag
 const char CameraParameters::KEY_ZSL[] = "zsl";
 
+// HFR
+const char CameraParameters::KEY_QC_VIDEO_HIGH_FRAME_RATE[] = "video-hfr";
+
 CameraParameters::CameraParameters()
                 : mMap()
 {

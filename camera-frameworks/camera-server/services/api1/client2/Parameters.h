@@ -245,6 +245,16 @@ struct Parameters {
         bool partialResults;
     } quirks;
 
+    // HFR settings
+    enum hfrMode_t {
+        HFR_MODE_NORMAL = 30,
+        HFR_MODE_60     = 60,
+        HFR_MODE_90     = 90,
+        HFR_MODE_120    = 120,
+        HFR_MODE_240    = 240,
+    };
+    hfrMode_t hfrMode;
+
     /**
      * Parameter manipulation and setup methods
      */
