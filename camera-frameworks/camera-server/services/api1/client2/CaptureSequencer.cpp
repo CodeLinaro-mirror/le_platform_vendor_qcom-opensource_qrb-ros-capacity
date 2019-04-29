@@ -273,13 +273,15 @@ CaptureSequencer::CaptureState CaptureSequencer::manageDone(sp<Camera2Client> &c
                 res = INVALID_OPERATION;
                 break;
             case Parameters::STILL_CAPTURE:
-                res = client->getCameraDevice()->waitUntilDrained();
-                if (res != OK) {
-                    ALOGE("%s: Camera %d: Can't idle after still capture: "
-                            "%s (%d)", __FUNCTION__, client->getCameraId(),
-                            strerror(-res), res);
+                if (!l.mParameters.zslMode) {
+                    res = client->getCameraDevice()->waitUntilDrained();
+                    if (res != OK) {
+                        ALOGE("%s: Camera %d: Can't idle after still capture: "
+                               "%s (%d)", __FUNCTION__, client->getCameraId(),
+                               strerror(-res), res);
+                    }
+                    l.mParameters.state = Parameters::STOPPED;
                 }
-                l.mParameters.state = Parameters::STOPPED;
                 break;
             case Parameters::VIDEO_SNAPSHOT:
                 l.mParameters.state = Parameters::RECORD;
@@ -518,7 +520,6 @@ CaptureSequencer::CaptureState CaptureSequencer::manageStandardCapture(
     }
 
     outputStreams.push(client->getCaptureStreamId());
-    ALOGV("%s: capture stream id %d, preview stream id %d",__FUNCTION__,captureStreamId,client->getCallbackStreamId());
     if (l.mParameters.previewCallbackFlags &
             CAMERA_FRAME_CALLBACK_FLAG_ENABLE_MASK) {
         outputStreams.push(client->getCallbackStreamId());
@@ -561,7 +562,7 @@ CaptureSequencer::CaptureState CaptureSequencer::manageStandardCapture(
      * Clear the streaming request for still-capture pictures
      *   (as opposed to i.e. video snapshots)
      */
-    if (l.mParameters.state == Parameters::STILL_CAPTURE) {
+    if (l.mParameters.state == Parameters::STILL_CAPTURE && !l.mParameters.zslMode) {
         // API definition of takePicture() - stop preview before taking pic
         res = client->stopStream();
         if (res != OK) {
