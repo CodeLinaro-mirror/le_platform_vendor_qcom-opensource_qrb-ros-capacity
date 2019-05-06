@@ -1977,14 +1977,8 @@ status_t Parameters::set(const String8& paramString) {
 
     if (property_get_bool("camera.force_control_zsl", true)) {
         // ZSL force enabled by application
-        if (zslForceEnabled) {
-            zslMode = true;
-            slowJpegMode = false;
-            ALOGV("%s: zsl enforce enabled",__FUNCTION__);
-        } else {
-            zslMode = false;
-            slowJpegMode = true;
-        }
+        zslMode = zslForceEnabled;
+        ALOGV("%s: zsl enforced to %d",__FUNCTION__,zslForceEnabled);
     }
 
     ALOGI("%s: isZslReprocessPresent %d zslMode: %d slowJpegMode %d",
