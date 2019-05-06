@@ -47,6 +47,8 @@
 #include <algorithm>
 
 #include <syslog.h>
+#include <cutils/properties.h>
+
 // Note: need undefine LOG_PRI from syslog.h here,
 //       as Log.h will have new definition for it.
 #undef LOG_PRI
@@ -59,6 +61,10 @@ using namespace android;
 using namespace camera1_if;
 
 #define QCAMERA_DUMP_LOCATION       "/data/misc/camera/"
+// Prop to set frequency of YUV data dumping
+#define PROPERTY_VALUE_MAX 200
+#define PROP_DUMP_FRAME_FREQ   "persist.camera1.test.dumpfreq"
+#define DEFAULT_DUMP_FRAME_FREQ  "30"
 
 #define DEFAULT_EXPOSURE_VALUE      250
 #define MIN_EXPOSURE_VALUE          1
@@ -297,6 +303,7 @@ typedef struct TestConfig
     string isoMode;
     string wbMode;
     VideoConfig videoConfig;
+    int dumpFrameFreq;
 }TestConfig;
 
 /**

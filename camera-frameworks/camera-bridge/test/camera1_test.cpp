@@ -97,28 +97,30 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
     //CAM_PRINT("Camera[%d] onPreviewFrame: mFrameCount %" PRIu64 ", mTimeStampPrev %" PRIu64 ",diff %" PRIu64 ", FpsAvg %.2f, dump %d\n",
     //          this->getCameraId(),this->mFrameCount,mTimeStampPrev,diff,mPreviewFpsAvg, this->mConfig.dumpFrames);
 
-    if ((mConfig.previewFormat == RAW_FORMAT) ||
-        (mFrameCount % 30 == 0)) {
-        char name[MAX_BUF_SIZE];
-        if (mConfig.previewFormat == RAW_FORMAT) {
-            snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
-                mConfig.pSize.width,
-                mConfig.pSize.height,
-                mFrameCount,
-                frame.timeStamp,
-                getStringFromEnum(mConfig.func).c_str());
-        } else {
-            snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
-                mConfig.pSize.width,
-                mConfig.pSize.height,
-                mFrameCount,
-                frame.timeStamp,
-                getStringFromEnum(mConfig.func).c_str());
+    if (mConfig.dumpFrames == true) {
+        if ((mConfig.previewFormat == RAW_FORMAT) ||
+            (mFrameCount % mConfig.dumpFrameFreq == 0)) {
+            char name[MAX_BUF_SIZE];
+            if (mConfig.previewFormat == RAW_FORMAT) {
+                snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
+                    mConfig.pSize.width,
+                    mConfig.pSize.height,
+                    mFrameCount,
+                    frame.timeStamp,
+                    getStringFromEnum(mConfig.func).c_str());
+            } else {
+                snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
+                    mConfig.pSize.width,
+                    mConfig.pSize.height,
+                    mFrameCount,
+                    frame.timeStamp,
+                    getStringFromEnum(mConfig.func).c_str());
 
-            frame.size = (mConfig.pSize.width * mConfig.pSize.height * 3) / 2;
+                frame.size = (mConfig.pSize.width * mConfig.pSize.height * 3) / 2;
+           }
+
+           dumpToFile(frame.data, frame.size, name, frame.timeStamp);
         }
-
-        dumpToFile(frame.data, frame.size, name, frame.timeStamp);
     }
     pthread_mutex_unlock(&mLock);
 }
@@ -146,7 +148,7 @@ void Camera1Test::onVideoFrame(CameraFrame frame)
     vFrameCount++;
     vTimeStampPrev  = frame.timeStamp;
 
-    if (mConfig.dumpFrames == true && vFrameCount % 30 == 0) {
+    if (mConfig.dumpFrames == true && vFrameCount % mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
         snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "V_%dx%d_%04d_%llu_%s.yuv",
                   mConfig.vSize.width,
@@ -245,6 +247,10 @@ Camera1Test::Camera1Test(TestConfig config) :
     mConfig = config;
     pthread_cond_init(&cvPicDone, NULL);
     pthread_mutex_init(&mLock, NULL);
+
+    char prop_val[PROPERTY_VALUE_MAX];
+    property_get(PROP_DUMP_FRAME_FREQ, prop_val, DEFAULT_DUMP_FRAME_FREQ);
+    mConfig.dumpFrameFreq = atoi(prop_val);
 }
 
 Camera1Test::~Camera1Test()
