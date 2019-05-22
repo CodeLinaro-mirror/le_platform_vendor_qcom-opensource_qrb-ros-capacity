@@ -30,7 +30,6 @@
 #define __CAMERA1_INTERFACE_H__
 
 #include "Camera1Common.h"
-#include "QCameraParamExt.h"
 #include "VideoEncoderInterface.h"
 
 #ifndef DISALLOW_COPY_AND_ASSIGN

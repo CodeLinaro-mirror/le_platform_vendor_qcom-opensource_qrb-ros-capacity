@@ -73,6 +73,9 @@ using namespace camera1_if;
 #define MIN_GAIN_VALUE              256
 #define MAX_GAIN_VALUE              2048
 #define DEFAULT_EXPOSURE_TIME_VALUE 0
+#define DEFAULT_ISO_VALUE           0
+#define MIN_ISO_VALUE               0
+#define MAX_ISO_VALUE               3200
 
 #define DEFAULT_CAMERA_FPS          30
 #define MS_PER_SEC                  1000
@@ -137,7 +140,7 @@ const char usageStr[] =
     "                    - h264 : h264 format                                          \n"
     "                    - h265 : h265 format                                          \n"
     "  -s <size>       take pickture at set resolution ( disabled by default)          \n"
-    "                    - MAX            ( max picture resolution supported by sensor)\n"            
+    "                    - MAX            ( max picture resolution supported by sensor)\n"
     "                    - 4k             ( 3840x2160 )                                \n"
     "                    - 5M             ( 2592x1944)                                 \n"
     "                    - 1080p          ( 1920x1080 )                                \n"
@@ -157,9 +160,12 @@ const char usageStr[] =
     "  -g <value>      set gain value       (only for raw sensor)                      \n"
     "                     min - 0                                                      \n"
     "                     max - 255                                                    \n"
+    "  -G <value>      set iso value(x100)    manual control                           \n"
+    "                     min - 0                                                      \n"
+    "                     max - 3200                                                   \n"
     "  -E <value>      set exposure time (ms) manual control                           \n"
-    "                     min - 1                                                      \n"
-    "                     max - 1000                                                   \n"
+    "                     min - 0                                                      \n"
+    "                     max - 0xFFFFFFFF                                             \n"
     "  -r <value>      set fps value (Enter supported fps for requested resolution)    \n"
     "                    -  30 (default)                                               \n"
     "                    -  60                                                         \n"
@@ -280,6 +286,7 @@ typedef struct TestConfig
     int exposureValue;
     int gainValue;
     int expTimeValue;
+    int iso;
     int statsLogMask;
     int numSnapshot;
     int sharpnessValue;
