@@ -821,6 +821,16 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     params.set(CameraParameters::KEY_AUTO_WHITEBALANCE_LOCK_SUPPORTED,
             CameraParameters::TRUE);
 
+    exposureTimeNs = 0;
+    params.set(KEY_QC_EXPOSURE_TIME, exposureTimeNs);
+
+    iso = 0;
+    params.set(KEY_QC_ISO_VALUE, iso);
+
+    FrameDuration = -1;
+    params.set(CameraParameters::KEY_FRAME_DURATION,
+            FrameDuration);
+
     meteringAreas.add(Parameters::Area(0, 0, 0, 0, 0));
     params.set(CameraParameters::KEY_MAX_NUM_METERING_AREAS,
             max3aRegions.data.i32[Parameters::REGION_AE]);
@@ -1303,8 +1313,8 @@ status_t Parameters::set(const String8& paramString) {
     {
         const char *fpsRange, *fpsSingle;
 
-        fpsRange = newParams.get(CameraParameters::KEY_PREVIEW_FRAME_RATE);
-        fpsSingle = newParams.get(CameraParameters::KEY_PREVIEW_FPS_RANGE);
+        fpsRange = newParams.get(CameraParameters::KEY_PREVIEW_FPS_RANGE);
+        fpsSingle = newParams.get(CameraParameters::KEY_PREVIEW_FRAME_RATE);
 
         /**
          * Pick either the range or the single key if only one was set.
@@ -1859,6 +1869,18 @@ status_t Parameters::set(const String8& paramString) {
     validatedParams.autoWhiteBalanceLock = boolFromString(
         newParams.get(CameraParameters::KEY_AUTO_WHITEBALANCE_LOCK));
 
+    // EXPOSURE TIME
+    validatedParams.exposureTimeNs =
+        newParams.getInt64(KEY_QC_EXPOSURE_TIME);
+
+    // ISO
+    validatedParams.iso =
+        newParams.getInt(KEY_QC_ISO_VALUE);
+
+    // FRAME DURATION
+    validatedParams.FrameDuration =
+        newParams.getInt64(CameraParameters::KEY_FRAME_DURATION);
+
     // METERING_AREAS
     size_t maxAeRegions = (size_t)staticInfo(ANDROID_CONTROL_MAX_REGIONS,
             Parameters::NUM_REGION, Parameters::NUM_REGION).
@@ -2104,6 +2126,33 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
     res = request->update(ANDROID_CONTROL_AE_LOCK,
             &reqAeLock, 1);
     if (res != OK) return res;
+
+    // exposure/iso/frame_duration metadata set.
+    if (exposureTimeNs) {
+        res = request->update(ANDROID_SENSOR_EXPOSURE_TIME,
+                &exposureTimeNs, 1);
+        if (res != OK) return res;
+    }
+
+    if (iso) {
+        res = request->update(ANDROID_SENSOR_SENSITIVITY,
+                &iso, 1);
+        if (res != OK) return res;
+    }
+
+    if (FrameDuration >= 0) {
+        res = request->update(ANDROID_SENSOR_FRAME_DURATION,
+                &FrameDuration, 1);
+        if (res != OK) return res;
+    }
+
+    // frame duration need to be set correctly or invalid for raw format usecase.
+    if (previewFormat == HAL_PIXEL_FORMAT_RAW10) {
+        int64_t Duration = 0;
+        res = request->update(ANDROID_SENSOR_FRAME_DURATION,
+                &Duration, 1);
+        if (res != OK) return res;
+    }
 
     res = request->update(ANDROID_CONTROL_AWB_MODE,
             &wbMode, 1);

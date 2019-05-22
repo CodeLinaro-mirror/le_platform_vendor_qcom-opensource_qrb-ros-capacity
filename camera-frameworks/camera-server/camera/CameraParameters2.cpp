@@ -139,6 +139,14 @@ int CameraParameters2::getInt(const char *key) const
     return strtol(v, 0, 0);
 }
 
+int64_t CameraParameters2::getInt64(const char *key) const
+{
+    const char *v = get(key);
+    if (v == 0)
+        return -1;
+    return strtoll(v, 0, 0);
+}
+
 float CameraParameters2::getFloat(const char *key) const
 {
     const char *v = get(key);
