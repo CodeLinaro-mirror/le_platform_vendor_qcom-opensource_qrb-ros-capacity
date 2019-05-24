@@ -504,7 +504,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
         ALOGV("%s: Camera %d: Invoking client data callback timestamp %llu",__FUNCTION__, mId,timestamp);
 
         l.mRemoteCallback->dataCallbackTimestamp(timestamp,
-                CAMERA_MSG_VIDEO_FRAME,
+                CAMERA_MSG_PREVIEW_FRAME,
                 callbackHeap->mBuffers[heapIdx]);
         ALOGV("%s: Camera %d: done Invoking client data callback",__FUNCTION__, mId);
     }

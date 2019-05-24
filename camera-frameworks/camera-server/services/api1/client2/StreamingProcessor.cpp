@@ -430,9 +430,10 @@ status_t StreamingProcessor::updateRecordingStream(const Parameters &params) {
         // Create CPU buffer queue endpoint. We need one more buffer here so that we can
         // always acquire and free a buffer when the heap is full; otherwise the consumer
         // will have buffers in flight we'll never clear out.
+        #if 0
         sp<IGraphicBufferProducer> producer;
         sp<IGraphicBufferConsumer> consumer;
-#if 0
+
         BufferQueue::createBufferQueue(&producer, &consumer);
         mRecordingConsumer = new BufferItemConsumer(consumer,
                 mRecordingGrallocUsage,
@@ -441,7 +442,7 @@ status_t StreamingProcessor::updateRecordingStream(const Parameters &params) {
         mRecordingConsumer->setName(String8("Camera2-RecordingConsumer"));
         mRecordingWindow = new Surface(producer);
         newConsumer = true;
-#endif
+        #endif
         // Allocate memory later, since we don't know buffer size until receipt
     }
 
@@ -496,6 +497,9 @@ status_t StreamingProcessor::updateRecordingStream(const Parameters &params) {
         }
     }
 
+    BufferHandler* bufferHandler = device->getbufferhandler(mRecordingStreamId);
+    bufferHandler->setFrameAvailableListener(this);
+
     return OK;
 }
 
@@ -537,7 +541,7 @@ status_t StreamingProcessor::startStream(StreamType type,
         const Vector<int32_t> &outputStreams) {
     ATRACE_CALL();
     status_t res;
-	ALOGE("Camera3Device::%s E",__FUNCTION__);
+    ALOGE("Camera3Device::%s E",__FUNCTION__);
 
     if (type == NONE) return INVALID_OPERATION;
 
@@ -583,9 +587,9 @@ status_t StreamingProcessor::startStream(StreamType type,
                 __FUNCTION__, mId, strerror(-res), res);
         return res;
     }
-	ALOGE("Camera3Device::%s before device->setStreamingRequest()",__FUNCTION__);
+    ALOGE("Camera3Device::%s before device->setStreamingRequest()",__FUNCTION__);
     res = device->setStreamingRequest(request);
-	ALOGE("Camera3Device::%s done device->setStreamingRequest()",__FUNCTION__);
+    ALOGE("Camera3Device::%s done device->setStreamingRequest()",__FUNCTION__);
     if (res != OK) {
         ALOGE("%s: Camera %d: Unable to set preview request to start preview: "
                 "%s (%d)",
@@ -595,7 +599,7 @@ status_t StreamingProcessor::startStream(StreamType type,
     mActiveRequest = type;
     mPaused = false;
     mActiveStreamIds = outputStreams;
-	ALOGE("Camera3Device::%s X",__FUNCTION__);
+    ALOGE("Camera3Device::%s X",__FUNCTION__);
     return OK;
 }
 
@@ -703,7 +707,7 @@ status_t StreamingProcessor::incrementStreamingIds() {
     return OK;
 }
 
-void StreamingProcessor::onFrameAvailable(const BufferItem& /*item*/) {
+void StreamingProcessor::onFrameAvailable() {
     ATRACE_CALL();
     Mutex::Autolock l(mMutex);
     if (!mRecordingFrameAvailable) {
@@ -727,23 +731,138 @@ bool StreamingProcessor::threadLoop() {
     }
 
     do {
-        res = processRecordingFrame();
+        //res = processRecordingFrame();
+        res = processNewRecordingFrame();
     } while (res == OK);
 
     return true;
 }
 
+status_t StreamingProcessor::processNewRecordingFrame() {
+    ATRACE_CALL();
+    sp<Camera2Heap> recordingHeap;
+    size_t heapIdx = 0;
+    nsecs_t timestamp;
+    sp<Camera2Client> client = mClient.promote();
+
+    if (client == 0) {
+        // Discard frames during shutdown
+        return OK;
+    }
+
+    if (mRecordingStreamId == NO_STREAM) {
+        ALOGE("%s: Camera %d:No stream is available"
+                , __FUNCTION__, mId);
+        return INVALID_OPERATION;
+    }
+
+    {
+        /* acquire SharedParameters before mMutex so we don't dead lock
+           with Camera2Client code calling into StreamingProcessor */
+        SharedParameters::Lock l(client->getParameters());
+        Mutex::Autolock m(mMutex);
+        sp<CameraDeviceBase> device = mDevice.promote();
+        BufferHandler* bufferHandler = device->getbufferhandler(mRecordingStreamId);
+
+        //uint32_t stride = ALIGN(imgBuffer.width, 128);
+
+        BufferHandlerInfo* bufferinfo = device->getBufferInfoFromStream(mRecordingStreamId);
+        if ( NULL == bufferinfo ) {
+            ALOGE("%s: Camera %d stream %d : -failed- to get busy buffer info, return INVALID_OPERATION ",
+                  __FUNCTION__, mId,mRecordingStreamId);
+            //bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+            return INVALID_OPERATION;
+        }
+
+        size_t bufferSize = bufferinfo->width * bufferinfo->height * 3 / 2;
+        timestamp = bufferinfo->timestamp;
+        ALOGV("%s: camera %d, stream %d, Get buffer info done, timestamp %llu",
+               __FUNCTION__,mId, mRecordingStreamId, timestamp);
+
+        mRecordingFrameCount++;
+        if ( l.mParameters.state != Parameters::PREVIEW
+            && l.mParameters.state != Parameters::RECORD
+            && l.mParameters.state != Parameters::VIDEO_SNAPSHOT) {
+            ALOGI("%s: Camera %d: No longer streaming",
+                    __FUNCTION__, mId);
+            bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+            return OK;
+        }
+
+        if (mRecordingHeap == 0) {
+            ALOGV("%s: Camera %d: Creating recording heap with %zu buffers of "
+                    "size %zu bytes", __FUNCTION__, mId,
+                    mRecordingHeapCount, bufferSize);
+
+            mRecordingHeap = new Camera2Heap(bufferSize, mRecordingHeapCount,
+                    "Camera2Client::RecordingHeap");
+            if (mRecordingHeap->mHeap->getSize() == 0) {
+                ALOGE("%s: Camera %d: Unable to allocate memory for recording",
+                        __FUNCTION__, mId);
+                bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+                return NO_MEMORY;
+            }
+
+            mRecordingHeapHead = 0;
+            mRecordingHeapFree = mRecordingHeapCount;
+        }
+
+        if (mRecordingHeapFree == 0) {
+            ALOGE("%s: Camera %d: No free recording buffers, dropping frame",
+                    __FUNCTION__, mId);
+            bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+            return NO_MEMORY;
+        }
+        mRecordingHeapFree--;
+
+        heapIdx = mRecordingHeapHead;
+        mRecordingHeapHead = (mRecordingHeapHead + 1) % mRecordingHeapCount;
+        recordingHeap = mRecordingHeap;
+
+        ALOGVV("%s: Camera %d: Timestamp %lld", __FUNCTION__, mId, timestamp);
+
+        ssize_t offset;
+        size_t size;
+        sp<IMemoryHeap> heap =
+            mRecordingHeap->mBuffers[heapIdx]->getMemory(&offset, &size);
+        uint8_t *data = (uint8_t*)heap->getBase() + offset;
+
+
+        ALOGI("%s: camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
+              __FUNCTION__,mId,mRecordingStreamId,bufferinfo->vaddr,bufferSize);
+        memcpy(data, bufferinfo->vaddr, bufferSize); /*copy the frame data to Imomery dataspace*/
+
+        ALOGI("%s: camera %d, Freeing buffer", __FUNCTION__, mId);
+        bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+    }
+
+    // Call outside parameter lock to allow re-entrancy from notification
+    {
+        Camera2Client::SharedCameraCallbacks::Lock
+            l(client->mSharedCameraCallbacks);
+
+        ALOGV("%s: Camera %d: Invoking client data callback timestamp %llu",__FUNCTION__, mId,timestamp);
+
+        l.mRemoteCallback->dataCallbackTimestamp(timestamp,
+                CAMERA_MSG_VIDEO_FRAME,
+                mRecordingHeap->mBuffers[heapIdx]);
+        mRecordingHeapFree++;
+        ALOGV("%s: Camera %d: done Invoking client data callback",__FUNCTION__, mId);
+    }
+
+    return OK;
+}
+
 status_t StreamingProcessor::processRecordingFrame() {
+#if 0
     ATRACE_CALL();
     status_t res;
     sp<Camera2Heap> recordingHeap;
     size_t heapIdx = 0;
     nsecs_t timestamp;
-#if 0
-
     sp<Camera2Client> client = mClient.promote();
 
-	if (client == 0) {
+    if (client == 0) {
         // Discard frames during shutdown
         BufferItem imgBuffer;
         res = mRecordingConsumer->acquireBuffer(&imgBuffer, 0);
@@ -757,8 +876,6 @@ status_t StreamingProcessor::processRecordingFrame() {
         mRecordingConsumer->releaseBuffer(imgBuffer);
         return OK;
     }
-#endif
-#if 0
 
     {
         /* acquire SharedParameters before mMutex so we don't dead lock
@@ -768,7 +885,7 @@ status_t StreamingProcessor::processRecordingFrame() {
 
         BufferItem imgBuffer;
 
-		res = mRecordingConsumer->acquireBuffer(&imgBuffer, 0);
+        res = mRecordingConsumer->acquireBuffer(&imgBuffer, 0);
         if (res != OK) {
             if (res != BufferItemConsumer::NO_BUFFER_AVAILABLE) {
                 ALOGE("%s: Camera %d: Can't acquire recording buffer: %s (%d)",
@@ -781,7 +898,6 @@ status_t StreamingProcessor::processRecordingFrame() {
 
         mRecordingFrameCount++;
         ALOGVV("OnRecordingFrame: Frame %d", mRecordingFrameCount);
-#if 0
 
         if (l.mParameters.state != Parameters::RECORD &&
                 l.mParameters.state != Parameters::VIDEO_SNAPSHOT) {
@@ -791,7 +907,6 @@ status_t StreamingProcessor::processRecordingFrame() {
             mRecordingConsumer->releaseBuffer(imgBuffer);
             return INVALID_OPERATION;
         }
-#endif
 
         if (mRecordingHeap == 0) {
             size_t payloadSize = sizeof(VideoNativeMetadata);
@@ -804,9 +919,9 @@ status_t StreamingProcessor::processRecordingFrame() {
             if (mRecordingHeap->mHeap->getSize() == 0) {
                 ALOGE("%s: Camera %d: Unable to allocate memory for recording",
                         __FUNCTION__, mId);
-				#if 0
-				mRecordingConsumer->releaseBuffer(imgBuffer);
-				#endif
+                #if 0
+                mRecordingConsumer->releaseBuffer(imgBuffer);
+                #endif
                 return NO_MEMORY;
             }
             for (size_t i = 0; i < mRecordingBuffers.size(); i++) {
@@ -827,9 +942,9 @@ status_t StreamingProcessor::processRecordingFrame() {
         if (mRecordingHeapFree == 0) {
             ALOGE("%s: Camera %d: No free recording buffers, dropping frame",
                     __FUNCTION__, mId);
-			#if 0
-			mRecordingConsumer->releaseBuffer(imgBuffer);
-			#endif
+            #if 0
+            mRecordingConsumer->releaseBuffer(imgBuffer);
+            #endif
             return NO_MEMORY;
         }
 
@@ -872,6 +987,7 @@ status_t StreamingProcessor::processRecordingFrame() {
     } else {
         ALOGW("%s: Camera %d: Remote callback gone", __FUNCTION__, mId);
     }
+
 #endif
 
     return OK;
