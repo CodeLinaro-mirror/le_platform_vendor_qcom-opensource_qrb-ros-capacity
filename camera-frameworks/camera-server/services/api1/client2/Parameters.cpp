@@ -1325,15 +1325,8 @@ status_t Parameters::set(const String8& paramString) {
             ALOGV("%s: FPS single not set, using FPS range value",
                   __FUNCTION__);
         } else {
-            int fpsKeyOrder;
-            res = newParams.compareSetOrder(
-                    CameraParameters::KEY_PREVIEW_FRAME_RATE,
-                    CameraParameters::KEY_PREVIEW_FPS_RANGE,
-                    &fpsKeyOrder);
-            LOG_ALWAYS_FATAL_IF(res != OK, "Impossibly bad FPS keys");
-
-            fpsUseSingleValue = (fpsKeyOrder > 0);
-
+            ALOGV("%s: using FPS range value", __FUNCTION__);
+            fpsUseSingleValue = false;
         }
 
         ALOGV("%s: Preview FPS value is used from '%s'",
@@ -1354,9 +1347,9 @@ status_t Parameters::set(const String8& paramString) {
         camera_metadata_ro_entry_t availablePreviewFpsRanges =
             staticInfo(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES, 2);
         for (i = 0; i < availablePreviewFpsRanges.count; i += 2) {
-            if ((availablePreviewFpsRanges.data.i32[i] ==
+            if ((availablePreviewFpsRanges.data.i32[i] <=
                     validatedParams.previewFpsRange[0]) &&
-                (availablePreviewFpsRanges.data.i32[i+1] ==
+                (availablePreviewFpsRanges.data.i32[i+1] >=
                     validatedParams.previewFpsRange[1]) ) {
                 break;
             }
