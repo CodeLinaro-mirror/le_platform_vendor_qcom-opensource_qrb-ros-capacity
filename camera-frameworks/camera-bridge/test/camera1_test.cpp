@@ -89,7 +89,8 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
 
     mTimeStampCurr = frame.timeStamp;
     diff = mTimeStampCurr - mTimeStampPrev;
-    mPreviewFpsAvg = ((mPreviewFpsAvg * mFrameCount) + (1e9 / diff)) / (mFrameCount + 1);
+    if ((mTimeStampCurr > 0) && (diff > 0))
+        mPreviewFpsAvg = ((mPreviewFpsAvg * mFrameCount) + (1e9 / diff)) / (mFrameCount + 1);
     mFrameCount++;
     mTimeStampPrev  = mTimeStampCurr;
 
