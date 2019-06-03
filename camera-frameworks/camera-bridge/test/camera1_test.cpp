@@ -51,11 +51,11 @@ int Camera1Test::dumpToFile(void* data, uint32_t size, char* name, uint64_t time
     FILE* fp;
     fp = fopen(name, "wb");
     if (!fp) {
-        CAM_PRINT("fopen failed for %s\n", name);
+        CAM_PRINT("Camera[%d] fopen failed for %s\n", this->getCameraId(), name);
         return -EPERM;
     }
     fwrite(data, size, 1, fp);
-    CAM_PRINT("saved filename %s\n", name);
+    CAM_PRINT("Camera[%d] saved filename %s\n", this->getCameraId(), name);
     fclose(fp);
     return NO_ERROR;
 }
@@ -157,7 +157,8 @@ void Camera1Test::onVideoFrame(Camera1Frame frame)
     static uint64_t vTimeStampPrev  = 0;
 
     uint64_t diff = frame.timeStamp - vTimeStampPrev;
-    mVideoFpsAvg = ((mVideoFpsAvg * vFrameCount) + (1e9 / diff)) / (vFrameCount + 1);
+    if ((frame.timeStamp > 0) && (diff > 0))
+        mVideoFpsAvg = ((mVideoFpsAvg * vFrameCount) + (1e9 / diff)) / (vFrameCount + 1);
     vFrameCount++;
     vTimeStampPrev  = frame.timeStamp;
 
