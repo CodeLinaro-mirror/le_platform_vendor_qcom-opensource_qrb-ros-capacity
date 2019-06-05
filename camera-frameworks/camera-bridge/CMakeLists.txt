@@ -23,6 +23,7 @@ include_directories (${SYSTEM_INC_PATH}/mm-core)
 include_directories (${SYSTEM_INC_PATH}/hardware/qcom/media/mm-core/inc)
 include_directories (${SYSTEM_INC_PATH}/libstagefrighthw)
 include_directories (${SYSTEM_INC_PATH}/binder)
+include_directories (${WORKSPACE}/vendor/qcom/proprietary/chi-cdk/test/camx-hal3-test)
 
 add_definitions ( -DDISABLE_META_MODE=1 )
 

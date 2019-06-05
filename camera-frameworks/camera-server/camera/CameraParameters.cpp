@@ -181,6 +181,9 @@ const char CameraParameters::KEY_ZSL[] = "zsl";
 // HFR
 const char CameraParameters::KEY_QC_VIDEO_HIGH_FRAME_RATE[] = "video-hfr";
 
+// frame duration
+const char CameraParameters::KEY_FRAME_DURATION[] = "frame-duration";
+
 CameraParameters::CameraParameters()
                 : mMap()
 {
@@ -287,6 +290,14 @@ int CameraParameters::getInt(const char *key) const
     if (v == 0)
         return -1;
     return strtol(v, 0, 0);
+}
+
+int64_t CameraParameters::getInt64(const char *key) const
+{
+    const char *v = get(key);
+    if (v == 0)
+        return -1;
+    return strtoll(v, 0, 0);
 }
 
 float CameraParameters::getFloat(const char *key) const

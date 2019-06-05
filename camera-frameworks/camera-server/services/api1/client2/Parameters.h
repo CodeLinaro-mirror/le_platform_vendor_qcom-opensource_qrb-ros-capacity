@@ -116,8 +116,11 @@ struct Parameters {
     };
 
     int32_t exposureCompensation;
-    bool autoExposureLock;
-    bool autoWhiteBalanceLock;
+    bool    autoExposureLock;
+    bool    autoWhiteBalanceLock;
+    int64_t exposureTimeNs;
+    int64_t FrameDuration;
+    int32_t iso;
 
     // 3A region types, for use with ANDROID_CONTROL_MAX_REGIONS
     enum region_t {

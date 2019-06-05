@@ -19,6 +19,7 @@
 
 #include <utils/KeyedVector.h>
 #include <utils/String8.h>
+#include "QCameraParamExt.h"
 
 namespace android {
 
@@ -52,6 +53,7 @@ public:
     void setFloat(const char *key, float value);
     const char *get(const char *key) const;
     int getInt(const char *key) const;
+    int64_t getInt64(const char *key) const;
     float getFloat(const char *key) const;
 
     void remove(const char *key);
@@ -357,6 +359,8 @@ public:
     // means it is, and "false" or this key not existing means it is
     // not supported.
     static const char KEY_AUTO_WHITEBALANCE_LOCK_SUPPORTED[];
+
+    static const char KEY_FRAME_DURATION[];
 
     // The maximum number of metering areas supported. This is the maximum
     // length of KEY_METERING_AREAS.

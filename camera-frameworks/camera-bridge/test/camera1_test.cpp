@@ -89,7 +89,8 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
 
     mTimeStampCurr = frame.timeStamp;
     diff = mTimeStampCurr - mTimeStampPrev;
-    mPreviewFpsAvg = ((mPreviewFpsAvg * mFrameCount) + (1e9 / diff)) / (mFrameCount + 1);
+    if ((mTimeStampCurr > 0) && (diff > 0))
+        mPreviewFpsAvg = ((mPreviewFpsAvg * mFrameCount) + (1e9 / diff)) / (mFrameCount + 1);
     mFrameCount++;
     mTimeStampPrev  = mTimeStampCurr;
 
@@ -619,6 +620,7 @@ void Camera1Test::setPreviewVideoParameters()
     CAM_PRINT("Camera[%d] setting preview fps range: %d, %d ( idx = %d ) \n",
         getCameraId(), mCaps.previewFpsRanges[pFpsIdx].min,
         mCaps.previewFpsRanges[pFpsIdx].max, pFpsIdx);
+    mCameraIF->mParams.setPreviewFrameRate(mCaps.previewFpsRanges[pFpsIdx].max/1000);
     mCameraIF->mParams.setPreviewFpsRange(mCaps.previewFpsRanges[pFpsIdx].min,
                                mCaps.previewFpsRanges[pFpsIdx].max);
 
@@ -775,30 +777,35 @@ int Camera1Test::setPostParameters()
     {
         case CAM_FUNC_HIRES:
             {
-                mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeValue);
                 mCameraIF->mParams.setString(KEY_QC_ISO_MODE, mConfig.isoMode);
-                CAM_PRINT("camera[%d] Setting exposure time value = %d , iso value = %s\n",
-                    getCameraId(),mConfig.expTimeValue, mConfig.isoMode.c_str());
+                mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeValue);
+                mCameraIF->mParams.set(KEY_QC_ISO_VALUE, mConfig.iso);
+                CAM_PRINT("camera[%d] Setting exposure time value = %d , iso value = %d\n",
+                    getCameraId(),mConfig.expTimeValue, mConfig.iso);
             }
             break;
         case CAM_FUNC_TRACKING:
             {
-                 mCameraIF->mParams.set(KEY_QC_EXPOSURE_MANUAL, mConfig.exposureValue);
-                 mCameraIF->mParams.set(KEY_QC_GAIN_MANUAL, mConfig.gainValue);
-                 CAM_PRINT("camera[%d] Setting exposure value =  %d , gain value = %d \n",
-                     getCameraId(),mConfig.exposureValue, mConfig.gainValue );
+                mCameraIF->mParams.set(KEY_QC_EXPOSURE_MANUAL, mConfig.exposureValue);
+                mCameraIF->mParams.set(KEY_QC_GAIN_MANUAL, mConfig.gainValue);
+                mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeValue);
+                mCameraIF->mParams.set(KEY_QC_ISO_VALUE, mConfig.iso);
+                CAM_PRINT("camera[%d] Setting exposure time value = %d , iso value = %d\n",
+                    getCameraId(),mConfig.expTimeValue, mConfig.iso);
             }
             break;
         case CAM_FUNC_STEREO:
         case CAM_FUNC_LEFT_SENSOR:
         case CAM_FUNC_RIGHT_SENSOR:
             {
-                 mCameraIF->mParams.set(KEY_QC_EXPOSURE_MANUAL, mConfig.exposureValue);
-                 mCameraIF->mParams.set(KEY_QC_GAIN_MANUAL, mConfig.gainValue);
-                 mCameraIF->mParams.set(KEY_QC_VERTICAL_FLIP, (int)true);
-                 mCameraIF->mParams.set(KEY_QC_HORIZONTAL_MIRROR, (int)true);
-                 CAM_PRINT("camera[%d] Setting exposure value =  %d , gain value = %d \n",
-                     getCameraId(),mConfig.exposureValue, mConfig.gainValue);
+                mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeValue);
+                mCameraIF->mParams.set(KEY_QC_ISO_VALUE, mConfig.iso);
+                mCameraIF->mParams.set(KEY_QC_EXPOSURE_MANUAL, mConfig.exposureValue);
+                mCameraIF->mParams.set(KEY_QC_GAIN_MANUAL, mConfig.gainValue);
+                mCameraIF->mParams.set(KEY_QC_VERTICAL_FLIP, (int)true);
+                mCameraIF->mParams.set(KEY_QC_HORIZONTAL_MIRROR, (int)true);
+                CAM_PRINT("camera[%d] Setting exposure value =  %d , gain value = %d \n",
+                    getCameraId(),mConfig.exposureValue, mConfig.gainValue);
             }
             break;
         case CAM_FUNC_DEPTH:
@@ -952,6 +959,7 @@ static int setDefaultConfig(TestConfig &cfg) {
     cfg.focusModeStr        = string(VALUE_OFF);
     cfg.antibanding         = string(VALUE_OFF);
     cfg.isoMode             = string(ISO_AUTO);
+    cfg.iso                 = DEFAULT_ISO_VALUE;
     cfg.wbMode              = string(CameraParameters::WHITE_BALANCE_AUTO);
 
     switch (cfg.func) {
@@ -1016,7 +1024,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
 
     //memset((void *)&cfg, 0, sizeof(cfg));
     cfg.func = CAM_FUNC_HIRES;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:Z:C")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:Z:C")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1045,7 +1053,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:Z:C")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:Z:C")) != -1) {
         switch (c) {
         case 't':
             cfg.runTime = atoi(optarg);
@@ -1211,6 +1219,13 @@ static TestConfig parseCommandline(int argc, char* argv[])
                 cfg.gainValue = DEFAULT_GAIN_VALUE;
             }
             break;
+        case 'G':
+            cfg.iso = atoi(optarg);
+            if (cfg.iso < MIN_ISO_VALUE || cfg.iso > MAX_ISO_VALUE) {
+                CAM_PRINT("Invalid iso value. Using default\n");
+                cfg.iso = DEFAULT_ISO_VALUE;
+            }
+            break;
         case 'I':
             {
                 string str(optarg);
@@ -1239,7 +1254,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
             break;
         case 'E':
             cfg.expTimeValue = atoi(optarg);
-            if (cfg.expTimeValue <= 0 || cfg.expTimeValue > 1000) {
+            if (cfg.expTimeValue <= 0 || cfg.expTimeValue > 0xFFFFFFFF) {
                 CAM_PRINT("Invalid exposure time value. Using default\n");
                 cfg.expTimeValue = DEFAULT_EXPOSURE_TIME_VALUE;
             }
