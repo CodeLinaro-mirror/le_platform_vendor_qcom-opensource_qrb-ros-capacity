@@ -23,6 +23,8 @@
 
 #include "camera/CameraMetadata.h"
 
+#include <bufferhandler/bufferhandler.h>
+
 namespace android {
 
 class Camera2Client;
@@ -68,6 +70,9 @@ class StreamingProcessor:
         PREVIEW,
         RECORD
     };
+
+    status_t startHfrStream(const Vector<int32_t> &outputStreams, int32_t batchSize);
+
     status_t startStream(StreamType type,
             const Vector<int32_t> &outputStreams);
 

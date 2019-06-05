@@ -311,14 +311,14 @@ public:
 
     int initialize();
     int getCameraId() { return mCamId; }
-	TestConfig getTestConfig() { return mConfig; }
-	
+    TestConfig getTestConfig() { return mConfig; }
+
     /* callback methods */
     virtual void onError();
-    virtual void onPreviewFrame(Camera1Frame frame);
-    virtual void onVideoFrame(Camera1Frame frame);
-    virtual void onPictureFrame(Camera1Frame frame);
-    virtual void onMetadataFrame(Camera1Frame frame);
+    virtual void onPreviewFrame(CameraFrame frame);
+    virtual void onVideoFrame(CameraFrame frame);
+    virtual void onPictureFrame(CameraFrame frame);
+    virtual void onMetadataFrame(CameraFrame frame);
 
 private:
 
@@ -367,17 +367,17 @@ private:
     }
 
 private:
+    Camera1Interface*      mCameraIF;
     TestConfig            mConfig;
-    Camera1Interface*     mCameraIF;
     int                   mCamId;
     CameraCaps            mCaps;
     pthread_cond_t        cvPicDone;
     pthread_mutex_t       mLock;
-	uint64_t              mFrameCount;
+    uint64_t              mFrameCount;
     uint64_t              mTimeStampPrev;
-	uint64_t              mTimeStampCurr;
+    uint64_t              mTimeStampCurr;
     float                 mPreviewFpsAvg, mVideoFpsAvg;
-	bool                  mIsPicTaking;
+    bool                  mIsPicTaking;
 };
 
 #endif

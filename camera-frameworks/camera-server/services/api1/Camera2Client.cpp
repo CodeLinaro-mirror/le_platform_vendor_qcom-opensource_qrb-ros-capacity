@@ -18,6 +18,7 @@
 #define ATRACE_TAG ATRACE_TAG_CAMERA
 //#define LOG_NDEBUG 0
 
+#include <math.h>
 #include <inttypes.h>
 #include <utils/Log.h>
 #include <utils/Trace.h>
@@ -33,6 +34,8 @@
 #include "api1/client2/CallbackProcessor.h"
 #include "api1/client2/ZslProcessor.h"
 #include "api1/client2/ZslProcessor3.h"
+
+#define ALIGN(x, mask) (((x) + (mask) - 1) & ~((mask) - 1))
 
 #define ALOG1(...) ALOGD_IF(gLogLevel >= 1, __VA_ARGS__);
 #define ALOG2(...) ALOGD_IF(gLogLevel >= 2, __VA_ARGS__);
@@ -69,6 +72,21 @@ Camera2Client::Camera2Client(const sp<CameraService>& cameraService,
     mLegacyMode = legacyMode;
 }
 
+bool Camera2Client::isZslEnabled() {
+    bool zslEnabled = false;
+    CameraMetadata stillTemplate;
+    status_t res = mDevice->createDefaultRequest(CAMERA2_TEMPLATE_STILL_CAPTURE, &stillTemplate);
+    if (res == OK) {
+        camera_metadata_entry_t enableZsl = stillTemplate.find(ANDROID_CONTROL_ENABLE_ZSL);
+        if (enableZsl.count == 1) {
+            zslEnabled = (enableZsl.data.u8[0] == ANDROID_CONTROL_ENABLE_ZSL_TRUE);
+            ALOGV("%s: camera %d zslEnabled %d", __FUNCTION__, mCameraId,zslEnabled);
+        }
+    }
+
+    return zslEnabled;
+}
+
 status_t Camera2Client::initialize(CameraModule *module)
 {
     ATRACE_CALL();
@@ -89,6 +107,8 @@ status_t Camera2Client::initialize(CameraModule *module)
                     __FUNCTION__, mCameraId, strerror(-res), res);
             return NO_INIT;
         }
+
+        l.mParameters.isDeviceZslSupported = isZslEnabled();
     }
 
     String8 threadName;
@@ -339,6 +359,8 @@ status_t Camera2Client::dumpClient(int fd, const Vector<String16>& args) {
 
     result.appendFormat("    Video stabilization is %s\n",
             p.videoStabilization ? "enabled" : "disabled");
+
+    result.appendFormat("     HFR mode: %d\n", p.hfrMode);
 
     result.appendFormat("    Selected still capture FPS range: %d - %d\n",
             p.fastInfo.bestStillCaptureFpsRange[0],
@@ -748,8 +770,8 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
                 Parameters::getStateName(params.state));
         return INVALID_OPERATION;
     }
-	
-	ALOGE("****LE platform: ingore haveValidPreviewWindow()***");
+
+    ALOGE("****LE platform: ingore haveValidPreviewWindow()***");
 #if 0
     if (!mStreamingProcessor->haveValidPreviewWindow()) {
         params.state = Parameters::WAITING_FOR_PREVIEW_WINDOW;
@@ -769,29 +791,6 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
 #endif
     bool previewStreamChanged = mStreamingProcessor->getPreviewStreamId() != lastPreviewStreamId;
 
-    // We could wait to create the JPEG output stream until first actual use
-    // (first takePicture call). However, this would substantially increase the
-    // first capture latency on HAL3 devices, and potentially on some HAL2
-    // devices. So create it unconditionally at preview start. As a drawback,
-    // this increases gralloc memory consumption for applications that don't
-    // ever take a picture. Do not enter this mode when jpeg stream will slow
-    // down preview.
-    // TODO: Find a better compromise, though this likely would involve HAL
-    // changes.
-    int lastJpegStreamId = mJpegProcessor->getStreamId();
-    // If jpeg stream will slow down preview, make sure we remove it before starting preview
-    if (params.slowJpegMode) {
-        mJpegProcessor->deleteStream();
-    } else {
-        res = updateProcessorStream(mJpegProcessor, params);
-        if (res != OK) {
-            ALOGE("%s: Camera %d: Can't pre-configure still image "
-                    "stream: %s (%d)",
-                    __FUNCTION__, mCameraId, strerror(-res), res);
-            return res;
-        }
-    }
-    bool jpegStreamChanged = mJpegProcessor->getStreamId() != lastJpegStreamId;
 
     Vector<int32_t> outputStreams;
     bool callbacksEnabled = (params.previewCallbackFlags &
@@ -841,6 +840,32 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
         }
     }
 
+    // We could wait to create the JPEG output stream until first actual use
+    // (first takePicture call). However, this would substantially increase the
+    // first capture latency on HAL3 devices, and potentially on some HAL2
+    // devices. So create it unconditionally at preview start. As a drawback,
+    // this increases gralloc memory consumption for applications that don't
+    // ever take a picture. Do not enter this mode when jpeg stream will slow
+    // down preview.
+    // TODO: Find a better compromise, though this likely would involve HAL
+    // changes.
+    int lastJpegStreamId = mJpegProcessor->getStreamId();
+    // If jpeg stream will slow down preview, make sure we remove it before starting preview
+    if (params.slowJpegMode) {
+        mJpegProcessor->deleteStream();
+    } else {
+        res = updateProcessorStream(mJpegProcessor, params);
+        if (res != OK) {
+            ALOGE("%s: Camera %d: Can't pre-configure still image "
+                    "stream: %s (%d)",
+                    __FUNCTION__, mCameraId, strerror(-res), res);
+            return res;
+        }
+    }
+    bool jpegStreamChanged = mJpegProcessor->getStreamId() != lastJpegStreamId;
+
+    /* The ZSL implement in Camx, so avoid to use this ZSL stream */
+#if 0
     if (params.zslMode && !params.recordingHint &&
             getRecordingStreamId() == NO_STREAM) {
         res = updateProcessorStream(mZslProcessor, params);
@@ -859,7 +884,7 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     } else {
         mZslProcessor->deleteStream();
     }
-
+#endif
 #if 0
     outputStreams.push(getPreviewStreamId());
 #endif
@@ -876,10 +901,10 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
             }
             #endif
         }
-		ALOGE("Camera3Device::%s before mStreamingProcessor::startStream(StreamingProcessor::PREVIEW)",__FUNCTION__);
+        ALOGE("Camera3Device::%s before mStreamingProcessor::startStream(StreamingProcessor::PREVIEW)",__FUNCTION__);
         res = mStreamingProcessor->startStream(StreamingProcessor::PREVIEW,
                 outputStreams);
-		ALOGE("Camera3Device::%s done mStreamingProcessor::startStream(StreamingProcessor::PREVIEW)",__FUNCTION__);
+        ALOGE("Camera3Device::%s done mStreamingProcessor::startStream(StreamingProcessor::PREVIEW)",__FUNCTION__);
     } else {
         if (!restart) {
             res = mStreamingProcessor->updateRecordingRequest(params);
@@ -890,8 +915,8 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
                 return res;
             }
         }
-        res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
-                outputStreams);
+        //res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
+        //        outputStreams);
     }
     if (res != OK) {
         ALOGE("%s: Camera %d: Unable to start streaming preview: %s (%d)",
@@ -900,7 +925,7 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     }
 
     params.state = Parameters::PREVIEW;
-	ALOGE("Camera3Device::%s X",__FUNCTION__);
+    ALOGE("Camera3Device::%s X",__FUNCTION__);
     return OK;
 }
 
@@ -908,28 +933,28 @@ void Camera2Client::stopPreview() {
     ATRACE_CALL();
     ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
-	ALOGV("%s: mBinderSerializationLock DONE", __FUNCTION__);
+    ALOGV("%s: mBinderSerializationLock DONE", __FUNCTION__);
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) {
-   		ALOGV("%s: checkPid(__FUNCTION__) != ok, RETURN DIRECTLY", __FUNCTION__);
-		return;
-	}
+        ALOGV("%s: checkPid(__FUNCTION__) != ok, RETURN DIRECTLY", __FUNCTION__);
+        return;
+    }
     stopPreviewL();
 }
 
 void Camera2Client::stopPreviewL() {
     ATRACE_CALL();
-	ALOGV("%s: E", __FUNCTION__);
+    ALOGV("%s: E", __FUNCTION__);
     status_t res;
     const nsecs_t kStopCaptureTimeout = 3000000000LL; // 3 seconds
     Parameters::State state;
     {
-		ALOGV("%s: before SharedParameters::Lock l(mParameters)", __FUNCTION__, state);
+        ALOGV("%s: before SharedParameters::Lock l(mParameters)", __FUNCTION__, state);
         SharedParameters::Lock l(mParameters);
-		ALOGV("%s: done SharedParameters::Lock l(mParameters)", __FUNCTION__, state);
+        ALOGV("%s: done SharedParameters::Lock l(mParameters)", __FUNCTION__, state);
         state = l.mParameters.state;
     }
-	ALOGV("%s: current state %d", __FUNCTION__, state);
+    ALOGV("%s: current state %d", __FUNCTION__, state);
 
     switch (state) {
         case Parameters::DISCONNECTED:
@@ -942,9 +967,9 @@ void Camera2Client::stopPreviewL() {
             // no break
         case Parameters::RECORD:
         case Parameters::PREVIEW:
-			ALOGV("%s: syncWithDevice()", __FUNCTION__);
+            ALOGV("%s: syncWithDevice()", __FUNCTION__);
             syncWithDevice();
-			ALOGV("%s: stopStream()", __FUNCTION__);
+            ALOGV("%s: stopStream()", __FUNCTION__);
             res = stopStream();
             if (res != OK) {
                 ALOGE("%s: Camera %d: Can't stop streaming: %s (%d)",
@@ -959,7 +984,7 @@ void Camera2Client::stopPreviewL() {
                 ALOGE("%s: Camera %d: Unable to flush pending requests: %s (%d)",
                         __FUNCTION__, mCameraId, strerror(-res), res);
             }
-			ALOGV("%s: mDevice->waitUntilDrained()", __FUNCTION__);
+            ALOGV("%s: mDevice->waitUntilDrained()", __FUNCTION__);
 
             res = mDevice->waitUntilDrained();
             if (res != OK) {
@@ -985,7 +1010,7 @@ void Camera2Client::stopPreviewL() {
             ALOGE("%s: Camera %d: Unknown state %d", __FUNCTION__, mCameraId,
                     state);
     }
-	ALOGV("%s: X", __FUNCTION__);
+    ALOGV("%s: X", __FUNCTION__);
 }
 
 bool Camera2Client::previewEnabled() {
@@ -1196,16 +1221,20 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
     outputStreams.push(getCallbackStreamId());
     outputStreams.push(getRecordingStreamId());
 
-    res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
-            outputStreams);
-
-    // startStream might trigger a configureStream call and device might fail
-    // configureStream due to jpeg size > video size. Try again with jpeg size overridden
-    // to video size.
-    if (res == BAD_VALUE) {
-        overrideVideoSnapshotSize(params);
+    int32_t batchSize = ceil(((float)params.hfrMode) / Parameters::HFR_MODE_60);
+    if (batchSize <= 1) {
         res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
                 outputStreams);
+        // startStream might trigger a configureStream call and device might fail
+        // configureStream due to jpeg size > video size. Try again with jpeg size overridden
+        // to video size.
+        if (res == BAD_VALUE) {
+            overrideVideoSnapshotSize(params);
+            res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
+                    outputStreams);
+        }
+    } else {
+        res = mStreamingProcessor->startHfrStream(outputStreams, batchSize);
     }
 
     if (res != OK) {
@@ -1268,11 +1297,15 @@ void Camera2Client::stopRecording() {
         l.mParameters.recoverOverriddenJpegSize();
     }
 
+    #if 0
     res = startPreviewL(l.mParameters, true);
     if (res != OK) {
         ALOGE("%s: Camera %d: Unable to return to preview",
                 __FUNCTION__, mCameraId);
     }
+    #else
+    l.mParameters.state = Parameters::STOPPED;
+    #endif
 }
 
 bool Camera2Client::recordingEnabled() {
@@ -1490,7 +1523,18 @@ status_t Camera2Client::takePicture(int msgType) {
                 return INVALID_OPERATION;
         }
 
-        ALOGV("%s: Camera %d: Starting picture capture", __FUNCTION__, mCameraId);
+        ALOGV("%s: Camera %d: Starting picture capture, current state %d", __FUNCTION__, mCameraId,l.mParameters.state);
+
+        if (l.mParameters.previewFormat == HAL_PIXEL_FORMAT_RAW10) {
+            ALOGV("%s: Camera %d: raw10 + jpeg snapshot", __FUNCTION__, mCameraId);
+            res = mCallbackProcessor->updateStream(l.mParameters);
+            if (res != OK) {
+                ALOGE("%s: Camera %d: Unable to update callback stream: %s (%d)",
+                        __FUNCTION__, mCameraId, strerror(-res), res);
+                return res;
+            }
+        }
+
         int lastJpegStreamId = mJpegProcessor->getStreamId();
         // slowJpegMode will create jpeg stream in CaptureSequencer before capturing
         if (!l.mParameters.slowJpegMode) {
@@ -1941,15 +1985,15 @@ void Camera2Client::notifyShutter(const CaptureResultExtras& resultExtras,
     (void)resultExtras;
     (void)timestamp;
 
-    ALOGV("%s: E Shutter notification for request id %" PRId32 " at time %" PRId64,
+    ALOGV("%s: Shutter notification for request id %" PRId32 " at time %" PRId64,
             __FUNCTION__, resultExtras.requestId, timestamp);
     mCaptureSequencer->notifyShutter(resultExtras, timestamp);
-    ALOGV("%s: -done- mCaptureSequencer->notifyShutter Shutter notification for request id %" PRId32 " at time %" PRId64,
-            __FUNCTION__, resultExtras.requestId, timestamp);
+    //ALOGV("%s: -done- mCaptureSequencer->notifyShutter Shutter notification for request id %" PRId32 " at time %" PRId64,
+    //        __FUNCTION__, resultExtras.requestId, timestamp);
 
     Camera2ClientBase::notifyShutter(resultExtras, timestamp);
-	ALOGV("%s: X Shutter notification for request id %" PRId32 " at time %" PRId64,
-            __FUNCTION__, resultExtras.requestId, timestamp);
+    //ALOGV("%s: X Shutter notification for request id %" PRId32 " at time %" PRId64,
+    //        __FUNCTION__, resultExtras.requestId, timestamp);
 }
 
 camera2::SharedParameters& Camera2Client::getParameters() {
@@ -2073,8 +2117,8 @@ status_t Camera2Client::updateRequests(Parameters &params) {
             return res;
         }
     }
-	
-	ALOGV("%s: Camera %d: state = %d X", __FUNCTION__, getCameraId(), params.state);
+
+    ALOGV("%s: Camera %d: state = %d X", __FUNCTION__, getCameraId(), params.state);
     return res;
 }
 
@@ -2100,6 +2144,8 @@ size_t Camera2Client::calculateBufferSize(int width, int height,
             return width * height * 4;
         case HAL_PIXEL_FORMAT_RAW16:
             return width * height * 2;
+        case HAL_PIXEL_FORMAT_RAW10:   //Raw10 format real size = align(width*5/4, 16) * height
+            return ALIGN((width * 5 / 4), 16) * height;
         case HAL_PIXEL_FORMAT_Y16:
             return width * height * 2;
         default:

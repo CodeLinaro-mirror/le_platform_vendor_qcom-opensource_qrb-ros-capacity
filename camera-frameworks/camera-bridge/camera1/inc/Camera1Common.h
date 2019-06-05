@@ -35,11 +35,17 @@
 #include <string>
 #include <sstream>
 #include <vector>
+#include <pthread.h>
+#include <queue>
+#include <list>
+#include <map>
 
 #include <utils/Log.h>
 #include <utils/Errors.h>
 #include <utils/Timers.h>
 #include <utils/Vector.h>
+#include <signal.h>
+#include <stdio.h>
 
 #include <camera/Camera.h>
 #include <camera/CameraParameters.h>
@@ -61,28 +67,30 @@ namespace camera1_if
 #define LOG_NIDEBUG 0
 
 #define CAM_ERR(fmt, args...) do { \
-    ALOGE(fmt, ##args); \
+    ALOGE("%s %d:" fmt, __func__, __LINE__, ##args); \
 } while (0)
 
 #define CAM_INFO(fmt, args...) do { \
-    ALOGI(fmt, ##args); \
+    ALOGI("%s %d:" fmt, __func__, __LINE__, ##args); \
 } while (0)
 
 #define CAM_DBG(fmt, args...) do { \
-    ALOGD(fmt, ##args); \
+    ALOGD("%s %d:" fmt, __func__, __LINE__, ##args); \
 } while (0)
 
 #define CAM_PRINT(fmt, args...) do { \
-    ALOGI(fmt, ##args);  \
+    ALOGI("%s %d:" fmt, __func__, __LINE__, ##args); \
     printf(fmt, ##args); \
 } while (0)
 
+
+#define CAMERA_STORAGE_DIR "/data/misc/camera"
 
 /**
  * Structure for storing values for ranged parameters such as
  * brightness, contrast, fps etc.
  */
-struct Range
+typedef struct Range
 {
     int min;    /*!< minimum value */
     int max;    /*!< maximum value */
@@ -90,9 +98,9 @@ struct Range
 
     Range() : min(0), max(0), step(0) {}
     Range(int m, int x, int s) : min(m), max(x), step(s) {}
-};
+} Range;
 
-struct Range64
+typedef struct Range64
 {
     uint64_t min;     /*!< minimum value */
     uint64_t max;     /*!< maximum value */
@@ -100,7 +108,34 @@ struct Range64
 
     Range64() : min(0), max(0), step(0) {}
     Range64(uint64_t m, uint64_t x, uint64_t s) : min(m), max(x), step(s) {}
-};
+} Range64;
+
+/**
+ * Structure for storing frame information
+ */
+typedef struct CameraFrame
+{
+    void*     data;
+    int       size;
+    uint64_t  timeStamp;
+} CameraFrame;
+
+typedef enum {
+    VIDEO_FORMAT_NONE  = 0,
+    VIDEO_FORMAT_H264  = 1,
+    VIDEO_FORMAT_H265  = 2,
+    VIDEO_FORMAT_MAX
+} VideoFormat;
+
+typedef struct VideoConfig {
+    uint32_t      width;
+    uint32_t      height;
+    uint32_t      bitrate;
+    uint32_t      targetBitrate;
+    uint32_t      maxFps;
+    bool          isBitRateConstant;
+    VideoFormat   videoFormat;
+} VideoConfig;
 
 }
 #endif

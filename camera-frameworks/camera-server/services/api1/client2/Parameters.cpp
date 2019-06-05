@@ -18,6 +18,9 @@
 #define ATRACE_TAG ATRACE_TAG_CAMERA
 // #define LOG_NDEBUG 0
 
+#define __ALOGV(...) ((void)ALOG(LOG_ERROR, LOG_TAG, __VA_ARGS__))
+#define ALOGV(...) do { if (1) { __ALOGV(__VA_ARGS__); } } while (0)
+
 #include <utils/Log.h>
 #include <utils/Trace.h>
 #include <utils/Vector.h>
@@ -208,10 +211,16 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             case HAL_PIXEL_FORMAT_BLOB:
                 addComma = false;
                 break;
+            case HAL_PIXEL_FORMAT_RAW10:
+                supportedPreviewFormats +=
+                    CameraParameters::PIXEL_FORMAT_BAYER_RAW10;
+                ALOGV("%s: Supported preview frame format: --HAL_PIXEL_FORMAT_RAW10: %s",
+                    __FUNCTION__, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
+                break;
             case HAL_PIXEL_FORMAT_Y16:
                 supportedPreviewFormats +=
                     CameraParameters::PIXEL_FORMAT_DEPTH_Y16;
-                ALOGV("%s: Supported preview frame format: --HAL_PIXEL_FORMAT_Y16: %s",
+                ALOGV("%s: %s supported",
                     __FUNCTION__, CameraParameters::PIXEL_FORMAT_DEPTH_Y16);
                 break;
             default:
@@ -861,6 +870,10 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     params.set(CameraParameters::KEY_RECORDING_HINT,
             CameraParameters::FALSE);
 
+    zslForceEnabled = false;
+    params.set(CameraParameters::KEY_ZSL,
+            CameraParameters::FALSE);
+
     params.set(CameraParameters::KEY_VIDEO_SNAPSHOT_SUPPORTED,
             CameraParameters::TRUE);
 
@@ -904,9 +917,9 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     int64_t minFrameDurationNs = getJpegStreamMinFrameDurationNs(maxJpegSize);
 
     slowJpegMode = false;
-	ALOGI("%s: minFrameDurationNs: %llu kSlowJpegModeThreshold: %llu", __FUNCTION__, minFrameDurationNs, kSlowJpegModeThreshold);
-    //if (minFrameDurationNs > kSlowJpegModeThreshold) {
-    if (1) {
+    ALOGI("%s: minFrameDurationNs: %llu kSlowJpegModeThreshold: %llu", __FUNCTION__, minFrameDurationNs, kSlowJpegModeThreshold);
+    if (minFrameDurationNs > kSlowJpegModeThreshold) {
+    //if (1) {
         slowJpegMode = true;
         // Slow jpeg devices does not support video snapshot without
         // slowing down preview.
@@ -915,18 +928,36 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             CameraParameters::FALSE);
     }
 
+    isZslReprocessPresent = false;
+    camera_metadata_ro_entry_t availableCapabilities =
+         staticInfo(ANDROID_REQUEST_AVAILABLE_CAPABILITIES);
+    if (0 < availableCapabilities.count) {
+        const uint8_t *caps = availableCapabilities.data.u8;
+        for (size_t i = 0; i < availableCapabilities.count; i++) {
+            if (ANDROID_REQUEST_AVAILABLE_CAPABILITIES_PRIVATE_REPROCESSING ==
+                caps[i]) {
+                isZslReprocessPresent = true;
+                break;
+            }
+        }
+    }
+
     char value[PROPERTY_VALUE_MAX];
     property_get("camera.disable_zsl_mode", value, "0");
     if (!strcmp(value,"1") || slowJpegMode) {
         ALOGI("Camera %d: Disabling ZSL mode", cameraId);
         zslMode = false;
     } else {
-        zslMode = true;
+        zslMode = isZslReprocessPresent;
     }
 
-    ALOGI("%s: zslMode: %d slowJpegMode %d", __FUNCTION__, zslMode, slowJpegMode);
+    ALOGV("%s: isZslReprocessPresent %d zslMode: %d slowJpegMode %d",
+        __FUNCTION__, isZslReprocessPresent, zslMode, slowJpegMode);
 
     lightFx = LIGHTFX_NONE;
+
+    hfrMode = HFR_MODE_NORMAL;
+    params.set(CameraParameters::KEY_QC_VIDEO_HIGH_FRAME_RATE, HFR_MODE_NORMAL);
 
     state = STOPPED;
 
@@ -1250,6 +1281,18 @@ status_t Parameters::set(const String8& paramString) {
         }
     }
 
+    // ZSL (always supported)
+    validatedParams.zslForceEnabled = boolFromString(
+        newParams.get(CameraParameters::KEY_ZSL) );
+    IF_ALOGV() { // Avoid unused variable warning
+        bool zslForceChanged =
+                validatedParams.zslForceEnabled!= zslForceEnabled;
+        if (zslForceChanged) {
+            ALOGV("%s: zsl force changed to %d",
+                  __FUNCTION__, validatedParams.zslForceEnabled);
+        }
+    }
+
     // PREVIEW_FPS_RANGE
 
     /**
@@ -1430,6 +1473,17 @@ status_t Parameters::set(const String8& paramString) {
                 validatedParams.previewFpsRange[1],
                 validatedParams.recordingHint);
         }
+    }
+
+    // VIDEO HFR
+    validatedParams.hfrMode = newParams.getInt(CameraParameters::KEY_QC_VIDEO_HIGH_FRAME_RATE);
+    ALOGV("%s: HFR Mode: %d", __FUNCTION__, validatedParams.hfrMode);
+    if (validatedParams.recordingHint && validatedParams.hfrMode >= HFR_MODE_60) {
+        validatedParams.previewFpsRange[0] = validatedParams.previewFpsRange[1] = hfrMode;
+        ALOGV("%s: HFR mode, reset FPS range: %d, %d",
+                __FUNCTION__,
+                validatedParams.previewFpsRange[0],
+                validatedParams.previewFpsRange[1]);
     }
 
     /**
@@ -1906,6 +1960,37 @@ status_t Parameters::set(const String8& paramString) {
     paramsFlattened = newParams.flatten();
     params = newParams;
 
+
+    slowJpegMode = false;
+    Size pictureSize = { pictureWidth, pictureHeight };
+    int64_t minFrameDurationNs = getJpegStreamMinFrameDurationNs(pictureSize);
+
+    if (previewFpsRange[1] > (1e9/minFrameDurationNs + FPS_MARGIN)) {
+        slowJpegMode = true;
+    }
+    if (isDeviceZslSupported || slowJpegMode ||
+            property_get_bool("camera.disable_zsl_mode", false)) {
+        zslMode = false;
+    } else {
+        zslMode = isZslReprocessPresent;
+    }
+
+    if (property_get_bool("camera.force_control_zsl", true)) {
+        // ZSL force enabled by application
+        if (zslForceEnabled) {
+            zslMode = true;
+            slowJpegMode = false;
+            ALOGV("%s: zsl enforce enabled",__FUNCTION__);
+        } else {
+            zslMode = false;
+            slowJpegMode = true;
+        }
+    }
+
+    ALOGI("%s: isZslReprocessPresent %d zslMode: %d slowJpegMode %d",
+        __FUNCTION__, isZslReprocessPresent, zslMode, slowJpegMode);
+
+
     return OK;
 }
 
@@ -2292,8 +2377,12 @@ const char* Parameters::formatEnumToString(int format) {
             fmt = CameraParameters::PIXEL_FORMAT_RGBA8888;
             break;
         case HAL_PIXEL_FORMAT_RAW16:
-            ALOGW("Raw sensor preview format requested.");
+            ALOGW("Raw sensor preview raw16 format requested.");
             fmt = CameraParameters::PIXEL_FORMAT_BAYER_RGGB;
+            break;
+        case HAL_PIXEL_FORMAT_RAW10:
+            ALOGW("Raw sensor preview raw10 format requested.");
+            fmt = CameraParameters::PIXEL_FORMAT_BAYER_RAW10;
             break;
         default:
             ALOGE("%s: Unknown preview format: %x",
@@ -2750,7 +2839,10 @@ status_t Parameters::getFilteredSizes(Size limit, Vector<Size> *sizes) {
         for (size_t i=0; i < scs.size(); i++) {
             const StreamConfiguration &sc = scs[i];
             if (sc.isInput == ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT &&
+//Raw and depth Y16 format also need to be supported in Preview mode.
+#if 0
                     sc.format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED &&
+#endif
                     sc.width <= limit.width && sc.height <= limit.height) {
                 Size sz = {sc.width, sc.height};
                 sizes->push(sz);
@@ -2815,6 +2907,9 @@ Parameters::Size Parameters::getMaxSize(const Vector<Parameters::Size> &sizes) {
             maxSize = sizes[i];
         }
     }
+
+    ALOGV("%s: max width %d, max height %d", __FUNCTION__, maxSize.width, maxSize.height);
+
     return maxSize;
 }
 

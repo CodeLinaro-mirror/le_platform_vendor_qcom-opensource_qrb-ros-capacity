@@ -340,6 +340,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
 
         if ( l.mParameters.state != Parameters::PREVIEW
                 && l.mParameters.state != Parameters::RECORD
+                && l.mParameters.state != Parameters::STILL_CAPTURE
                 && l.mParameters.state != Parameters::VIDEO_SNAPSHOT) {
             ALOGI("%s: Camera %d: No longer streaming",
                     __FUNCTION__, mId);

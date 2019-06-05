@@ -72,7 +72,7 @@ int Camera1Test::dumpToFile(void* data, uint32_t size, char* name, uint64_t time
  * @param frame
  *
  */
-void Camera1Test::onPreviewFrame(Camera1Frame frame)
+void Camera1Test::onPreviewFrame(CameraFrame frame)
 {
     uint64_t diff;
     int ret;
@@ -151,7 +151,7 @@ void Camera1Test::onPreviewFrame(Camera1Frame frame)
  * @param frame
  *
  */
-void Camera1Test::onVideoFrame(Camera1Frame frame)
+void Camera1Test::onVideoFrame(CameraFrame frame)
 {
     static uint64_t vFrameCount     = 0;
     static uint64_t vTimeStampPrev  = 0;
@@ -195,7 +195,7 @@ void Camera1Test::onVideoFrame(Camera1Frame frame)
  * @param frame
  *
  */
-void Camera1Test::onPictureFrame(Camera1Frame frame)
+void Camera1Test::onPictureFrame(CameraFrame frame)
 {
     char imageName[MAX_BUF_SIZE];
 
@@ -248,7 +248,7 @@ void Camera1Test::onPictureFrame(Camera1Frame frame)
  * @param frame
  *
  */
-void Camera1Test::onMetadataFrame(Camera1Frame frame)
+void Camera1Test::onMetadataFrame(CameraFrame frame)
 {
 
 }
@@ -1017,7 +1017,7 @@ void Camera1Test::run()
     // 7. starts video stream. At every video frame onVideoFrame( )  callback is invoked
     if (mConfig.testVideo  == true) {
         CAM_PRINT("Camera[%d] start recording \n",getCameraId());
-        mCameraIF->startRecording();
+        //mCameraIF->startRecording();
     }
 
     // 8. snapshot
@@ -1043,7 +1043,7 @@ void Camera1Test::run()
     // 9. After the sleep interval stop preview stream, stop video stream and end application
     if (mConfig.testVideo  == true) {
         CAM_PRINT("Camera[%d] stop recording \n",getCameraId());
-        mCameraIF->stopRecording();
+        //mCameraIF->stopRecording();
     }
 
     // 10. stop preview

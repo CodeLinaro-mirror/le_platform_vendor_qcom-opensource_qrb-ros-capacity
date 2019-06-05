@@ -136,6 +136,9 @@ struct Parameters {
     bool recordingHint;
     bool videoStabilization;
 
+    // zsl force enabled by application
+    bool zslForceEnabled;
+
     enum lightFxMode_t {
         LIGHTFX_NONE = 0,
         LIGHTFX_LOWLIGHT,
@@ -165,6 +168,10 @@ struct Parameters {
     bool previewCallbackOneShot;
     bool previewCallbackSurface;
 
+    // Whether ZSL reprocess is supported by the device.
+    bool isZslReprocessPresent;
+    // Whether the device supports enableZsl.
+    bool isDeviceZslSupported;
     bool zslMode;
     // Whether the jpeg stream is slower than 30FPS and can slow down preview.
     // When slowJpegMode is true, zslMode must be false to avoid slowing down preview.
@@ -186,8 +193,8 @@ struct Parameters {
     // Max preview size allowed
     // This is set to a 1:1 value to allow for any aspect ratio that has
     // a max long side of 1920 pixels
-    static const unsigned int MAX_PREVIEW_WIDTH = 1920;
-    static const unsigned int MAX_PREVIEW_HEIGHT = 1920;
+    static const unsigned int MAX_PREVIEW_WIDTH = 6000;
+    static const unsigned int MAX_PREVIEW_HEIGHT = 6000;
     static const unsigned int MAX_VIDEO_WIDTH = 3840;
     static const unsigned int MAX_VIDEO_HEIGHT = 2160;
     // Initial max preview/recording size bound
@@ -201,6 +208,8 @@ struct Parameters {
     // Full static camera info, object owned by someone else, such as
     // Camera2Device.
     const CameraMetadata *info;
+
+    static const int32_t FPS_MARGIN = 1;
 
     // Fast-access static device information; this is a subset of the
     // information available through the staticInfo() method, used for
@@ -235,6 +244,16 @@ struct Parameters {
         bool meteringCropRegion;
         bool partialResults;
     } quirks;
+
+    // HFR settings
+    enum hfrMode_t {
+        HFR_MODE_NORMAL = 30,
+        HFR_MODE_60     = 60,
+        HFR_MODE_90     = 90,
+        HFR_MODE_120    = 120,
+        HFR_MODE_240    = 240,
+    };
+    hfrMode_t hfrMode;
 
     /**
      * Parameter manipulation and setup methods

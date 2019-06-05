@@ -623,8 +623,10 @@ public:
     // Raw bayer format used for images, which is 10 bit precision samples
     // stored in 16 bit words. The filter pattern is RGGB.
     static const char PIXEL_FORMAT_BAYER_RGGB[];
-	// Depth format for altelk al6100
-	static const char PIXEL_FORMAT_DEPTH_Y16[];
+    // Raw bayer format used for RAW10 images.
+    static const char PIXEL_FORMAT_BAYER_RAW10[];
+    // Depth format for altelk al6100
+    static const char PIXEL_FORMAT_DEPTH_Y16[];
     // Pixel format is not known to the framework
     static const char PIXEL_FORMAT_ANDROID_OPAQUE[];
 
@@ -685,6 +687,11 @@ public:
     // High-dynamic range mode
     static const char LIGHTFX_HDR[];
 
+    // Enable Zero Shutter Lag
+    static const char KEY_ZSL[];
+
+    // HFR
+    static const char KEY_QC_VIDEO_HIGH_FRAME_RATE[];
     /**
      * Returns the the supported preview formats as an enum given in graphics.h
      * corrsponding to the format given in the input string or -1 if no such
