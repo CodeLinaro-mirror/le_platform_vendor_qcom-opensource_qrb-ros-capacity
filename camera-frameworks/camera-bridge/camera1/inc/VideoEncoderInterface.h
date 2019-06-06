@@ -41,7 +41,7 @@
 #include <OMX_VideoExt.h>
 #include <QComOMXMetadata.h>
 
-#include "OMX_Encoder.h"
+#include "QCamxHAL3TestOMXEncoder.h"
 #include "Camera1Common.h"
 
 using namespace std;
@@ -52,7 +52,7 @@ namespace camera1_if
 
 #define TIME_TO_WAIT    (1)
 
-class VideoEncoderInterface: public QCameraBufferHolder
+class VideoEncoderInterface: public QCamxHAL3TestBufferHolder
 {
 public:
     VideoEncoderInterface(VideoConfig config);
@@ -78,7 +78,7 @@ public:
     }
 
 private:
-    QCameraOMX_Encoder *            mCoder;
+    QCamxHAL3TestOMXEncoder *       mCoder;
     omx_config_t                    mConfig;
     FILE*                           mOutFd;
     uint64_t                        mTimeOffset;

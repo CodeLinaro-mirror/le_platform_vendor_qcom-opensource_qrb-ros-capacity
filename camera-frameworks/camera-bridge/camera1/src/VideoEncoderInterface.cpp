@@ -38,7 +38,7 @@ namespace camera1_if
 ************************************************************************/
 VideoEncoderInterface::VideoEncoderInterface(VideoConfig config)
 {
-    mCoder =  QCameraOMX_Encoder::getInstance();
+    mCoder =  QCamxHAL3TestOMXEncoder::getInstance();
     mConfig = {
         .componentName = (char *)"OMX.qcom.video.encoder.avc",
         .inputcolorfmt = HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS,
