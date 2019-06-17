@@ -97,6 +97,10 @@ void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
                     break;
                 }
                 case CAMERA_MSG_RAW_IMAGE:
+                {
+                    onRawFrame(frame);
+                    break;
+                }
                 default:
                 {
                     break;

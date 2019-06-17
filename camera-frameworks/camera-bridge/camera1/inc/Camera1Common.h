@@ -120,22 +120,56 @@ typedef struct CameraFrame
     uint64_t  timeStamp;
 } CameraFrame;
 
-typedef enum {
-    VIDEO_FORMAT_NONE  = 0,
-    VIDEO_FORMAT_H264  = 1,
-    VIDEO_FORMAT_H265  = 2,
-    VIDEO_FORMAT_MAX
-} VideoFormat;
+typedef enum
+{
+    YUV_FORMAT           = 0,
+    RAW_FORMAT           = 1,
+    JPEG_FORMAT          = 2,
+    DEPTH_Y16_FORMAT     = 3,
+    H264_FORMAT          = 4,
+    H265_FORMAT          = 5,
+    OUTPUT_FORMAT_MAX    = 6,
+} OutputFormatType;
+
+typedef struct PreviewConfig {
+    Size               pSize;
+    uint32_t           pStride;
+    uint32_t           pSlice;
+    OutputFormatType   pFormat;
+} PreviewConfig;
+
+typedef struct SnapshotConfig {
+    bool               testSnapshot;
+    bool               enableZSL;
+    Size               sSize;
+    uint32_t           numSnapshot;
+    OutputFormatType   sFormat;
+} SnapshotConfig;
 
 typedef struct VideoConfig {
-    uint32_t      width;
-    uint32_t      height;
-    uint32_t      bitrate;
-    uint32_t      targetBitrate;
-    uint32_t      maxFps;
-    bool          isBitRateConstant;
-    VideoFormat   videoFormat;
+    bool               testVideo;
+    Size               vSize;
+    uint32_t           bitrate;
+    uint32_t           targetBitrate;
+    uint32_t           vFps;
+    uint32_t           vStride;
+    uint32_t           vSlice;
+    bool               isBitRateConstant;
+    OutputFormatType   vFormat;
 } VideoConfig;
+
+// Align size of preview/video must keep the same with bufferhandler.cpp
+#define ALIGN_PREVIEW_WIDTH  64
+#define ALIGN_PREVIEW_HEIGHT 64
+#define ALIGN_VIDEO_WIDTH    128
+#define ALIGN_VIDEO_HEIGHT   32
+
+static inline uint32_t ALIGN(uint32_t operand, uint32_t alignment)
+{
+    uint32_t remainder = (operand % alignment);
+
+    return (0 == remainder) ? operand : operand - remainder + alignment;
+}
 
 }
 #endif

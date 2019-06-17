@@ -33,6 +33,9 @@
 *
 ****************************************************************************/
 #include "camera1_test.h"
+using namespace std;
+using namespace android;
+using namespace camera1_if;
 
 static inline void printUsageExit(int code)
 {
@@ -46,7 +49,7 @@ void Camera1Test::onError()
     //exit(EXIT_FAILURE);
 }
 
-int Camera1Test::dumpToFile(void* data, uint32_t size, char* name, uint64_t timestamp)
+int Camera1Test::dumpToFile(char* name, void* data, uint32_t size)
 {
     FILE* fp;
     fp = fopen(name, "wb");
@@ -59,6 +62,30 @@ int Camera1Test::dumpToFile(void* data, uint32_t size, char* name, uint64_t time
     fclose(fp);
     return NO_ERROR;
 }
+
+int Camera1Test::dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
+                                          Size size, uint32_t stride, uint32_t slice)
+{
+    FILE* fp;
+    fp = fopen(name, "wb");
+    if (!fp) {
+        CAM_PRINT("Camera[%d] fopen failed for %s\n", this->getCameraId(), name);
+        return -EPERM;
+    }
+
+    for (int idx = 1; idx <= numPanels; idx++) {
+        for (int h = 0; h < size.height / idx; h++) {
+            fwrite(data, size.width, 1, fp);
+            data += stride;
+        }
+        data += stride * (slice - size.height);
+    }
+
+    CAM_PRINT("Camera[%d] saved filename %s\n", this->getCameraId(), name);
+    fclose(fp);
+    return NO_ERROR;
+}
+
 
 /**
  *
@@ -79,10 +106,10 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
 
     ret = pthread_mutex_trylock(&mLock);
     if (EBUSY == ret) {
-        CAM_PRINT("taking picture, return\n");
+        CAM_DBG("taking picture, return\n");
         return;
-    } else if ((true == mIsPicTaking) && (mConfig.previewFormat != RAW_FORMAT)) {
-        CAM_PRINT("is taking picture, return\n");
+    } else if ((true == mIsPicTaking) && (mConfig.pConfig.pFormat != RAW_FORMAT)) {
+        CAM_DBG("is taking picture, return\n");
         pthread_mutex_unlock(&mLock);
         return;
     }
@@ -97,32 +124,57 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
     //CAM_PRINT("Camera[%d] onPreviewFrame: mFrameCount %" PRIu64 ", mTimeStampPrev %" PRIu64 ",diff %" PRIu64 ", FpsAvg %.2f, dump %d\n",
     //          this->getCameraId(),this->mFrameCount,mTimeStampPrev,diff,mPreviewFpsAvg, this->mConfig.dumpFrames);
 
-    if (mConfig.dumpFrames == true) {
-        if ((mConfig.previewFormat == RAW_FORMAT) ||
-            (mFrameCount % mConfig.dumpFrameFreq == 0)) {
-            char name[MAX_BUF_SIZE];
-            if (mConfig.previewFormat == RAW_FORMAT) {
-                snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
-                    mConfig.pSize.width,
-                    mConfig.pSize.height,
-                    mFrameCount,
-                    frame.timeStamp,
-                    getStringFromEnum(mConfig.func).c_str());
-            } else {
-                snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
-                    mConfig.pSize.width,
-                    mConfig.pSize.height,
-                    mFrameCount,
-                    frame.timeStamp,
-                    getStringFromEnum(mConfig.func).c_str());
+    if (mConfig.dumpFrames == true && mFrameCount % mConfig.dumpFrameFreq == 0) {
+        char name[MAX_BUF_SIZE];
+        snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
+            mConfig.pConfig.pSize.width,
+            mConfig.pConfig.pSize.height,
+            mFrameCount,
+            frame.timeStamp,
+            getStringFromEnum(mConfig.func).c_str());
 
-                frame.size = (mConfig.pSize.width * mConfig.pSize.height * 3) / 2;
-           }
-
-           dumpToFile(frame.data, frame.size, name, frame.timeStamp);
-        }
+        dumpPanelsToFile(name, frame.data, 2,
+                         mConfig.pConfig.pSize,
+                         mConfig.pConfig.pStride,
+                         mConfig.pConfig.pSlice);
     }
     pthread_mutex_unlock(&mLock);
+}
+
+/**
+ *
+ * FUNCTION: onRawFrame
+ *
+ *  - This is called every raw frame.
+ *  - In parameter frame (Camera1Frame) also has the timestamps
+ *    field which is public.
+ *
+ * @param frame
+ *
+ */
+void Camera1Test::onRawFrame(CameraFrame frame)
+{
+    uint64_t diff;
+    int ret;
+
+    mTimeStampCurr = frame.timeStamp;
+    diff = mTimeStampCurr - mTimeStampPrev;
+    if ((mTimeStampCurr > 0) && (diff > 0))
+        mPreviewFpsAvg = ((mPreviewFpsAvg * mFrameCount) + (1e9 / diff)) / (mFrameCount + 1);
+    mFrameCount++;
+    mTimeStampPrev  = mTimeStampCurr;
+
+    if (1) {
+        char name[MAX_BUF_SIZE];
+        snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
+            mConfig.pConfig.pSize.width,
+            mConfig.pConfig.pSize.height,
+            mFrameCount,
+            frame.timeStamp,
+            getStringFromEnum(mConfig.func).c_str());
+
+        dumpToFile(name, frame.data, frame.size);
+    }
 }
 
 /**
@@ -151,16 +203,20 @@ void Camera1Test::onVideoFrame(CameraFrame frame)
     if (mConfig.dumpFrames == true && vFrameCount % mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
         snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "V_%dx%d_%04d_%llu_%s.yuv",
-                  mConfig.vSize.width,
-                  mConfig.vSize.height,
+                  mConfig.vConfig.vSize.width,
+                  mConfig.vConfig.vSize.height,
                   (int)vFrameCount,
                   frame.timeStamp,
                   getStringFromEnum(mConfig.func).c_str());
 
-        dumpToFile(frame.data, frame.size, name, frame.timeStamp);
+        dumpPanelsToFile(name, frame.data, 2,
+                         mConfig.vConfig.vSize,
+                         mConfig.vConfig.vStride,
+                         mConfig.vConfig.vSlice);
     }
 
-    if (mConfig.videoFormat == H264_FORMAT || mConfig.videoFormat == H265_FORMAT) {
+    if (mConfig.vConfig.vFormat == H264_FORMAT ||
+        mConfig.vConfig.vFormat == H265_FORMAT) {
         mCameraIF->GenerateVideoByFrame(frame);
     }
 }
@@ -181,22 +237,22 @@ void Camera1Test::onPictureFrame(CameraFrame frame)
 {
     char imageName[MAX_BUF_SIZE];
 
-    if (mConfig.snapshotFormat == RAW_FORMAT) {
+    if (mConfig.sConfig.sFormat == RAW_FORMAT) {
         snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_mipi_raw10_%dx%d_%lld_%s.raw",
-            mConfig.picSize.width,
-            mConfig.picSize.height,
+            mConfig.sConfig.sSize.width,
+            mConfig.sConfig.sSize.height,
             frame.timeStamp,
             getStringFromEnum(mConfig.func).c_str());
 
     } else {
         snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_%dx%d_%lld_%s.jpg",
-            mConfig.picSize.width,
-            mConfig.picSize.height,
+            mConfig.sConfig.sSize.width,
+            mConfig.sConfig.sSize.height,
             frame.timeStamp,
             getStringFromEnum(mConfig.func).c_str());
     }
 
-    dumpToFile(frame.data, frame.size, imageName, frame.timeStamp);
+    dumpToFile(imageName, frame.data, frame.size);
     /* notify the waiting thread about picture done */
     pthread_mutex_lock(&mLock);
     pthread_cond_signal(&cvPicDone);
@@ -346,7 +402,7 @@ int Camera1Test::takePicture()
             mIsPicTaking = false;
         }
     }
-    if (!mConfig.testVideo && !mConfig.enableZSL) {
+    if (!mConfig.vConfig.testVideo && !mConfig.sConfig.enableZSL) {
        rc = mCameraIF->stopPreview();
        if (NO_ERROR != rc) {
           CAM_PRINT("CamId[%d], stopPreview failed \n",getCameraId());
@@ -483,7 +539,7 @@ int Camera1Test::setFPSindex(TestConfig & cfg, int &pFpsIdx, int &vFpsIdx)
     int videoFps      =  cfg.fpsInfo.fps;
 
     /// Get preview FPS idx
-    if (cfg.testVideo == true) {
+    if (cfg.vConfig.testVideo == true) {
         previewFps = DEFAULT_CAMERA_FPS;
     }
 
@@ -551,7 +607,7 @@ void Camera1Test::setSnapshotParameters()
     size_t index;
     Vector<Size> supportedSnapshotSizes;
 
-    if (mConfig.snapshotFormat == RAW_FORMAT) {
+    if (mConfig.sConfig.sFormat == RAW_FORMAT) {
         CAM_PRINT("Camera[%d] Setting snapshot format : raw \n",getCameraId());
         mCameraIF->mParams.setPictureFormat(QC_PIXEL_FORMAT_BAYER_MIPI_RAW_10BGGR);
 
@@ -564,34 +620,34 @@ void Camera1Test::setSnapshotParameters()
     }
 
     // Check requested snapshot resolution is supported for requested format
-    if (mConfig.picSize.width == 99999 && mConfig.picSize.height == 99999 ) {
+    if (mConfig.sConfig.sSize.width == 99999 && mConfig.sConfig.sSize.height == 99999 ) {
         if (supportedSnapshotSizes.size() == 0) {
             CAM_PRINT("Camera[%d] Error: No snapshot resolution found for requested format \n",getCameraId());
             exit(1);
         }
-        mConfig.picSize = supportedSnapshotSizes[0];
+        mConfig.sConfig.sSize = supportedSnapshotSizes[0];
     } else {
         for (index = 0 ; index < supportedSnapshotSizes.size() ; index++) {
-            if ( mConfig.picSize.width == supportedSnapshotSizes[index].width
-                && mConfig.picSize.height == supportedSnapshotSizes[index].height)
+            if ( mConfig.sConfig.sSize.width == supportedSnapshotSizes[index].width
+                && mConfig.sConfig.sSize.height == supportedSnapshotSizes[index].height)
             {
-                mConfig.picSize = supportedSnapshotSizes[index];
+                mConfig.sConfig.sSize = supportedSnapshotSizes[index];
                 break;
             }
         }
         if (index >= supportedSnapshotSizes.size()) {
             CAM_PRINT("Camera[%d] Error: Snapshot resolution %d x %d not supported for requested format \n",
-                getCameraId(),mConfig.picSize.width,mConfig.picSize.height);
+                getCameraId(),mConfig.sConfig.sSize.width,mConfig.sConfig.sSize.height);
             exit(1);
         }
     }
 
-    mCameraIF->mParams.setPictureSize(mConfig.picSize.width, mConfig.picSize.height);
+    mCameraIF->mParams.setPictureSize(mConfig.sConfig.sSize.width, mConfig.sConfig.sSize.height);
     CAM_PRINT("Camera[%d] Setting snapshot size : %d x %d \n", getCameraId(),
-        mConfig.picSize.width, mConfig.picSize.height);
+        mConfig.sConfig.sSize.width, mConfig.sConfig.sSize.height);
 
-    if (mConfig.snapshotFormat == JPEG_FORMAT) {
-        //mCameraIF->mParams.setPictureThumbNailSize(mConfig.picSize);
+    if (mConfig.sConfig.sFormat == JPEG_FORMAT) {
+        //mCameraIF->mParams.setPictureThumbNailSize(mConfig.sConfig.sSize);
     }
 }
 
@@ -601,21 +657,22 @@ void Camera1Test::setPreviewVideoParameters()
     int vFpsIdx = 3;
 
     // Preview parameters
-    if (mConfig.previewFormat == RAW_FORMAT) {
+    if (mConfig.pConfig.pFormat == RAW_FORMAT) {
         /* Do not turn on videostream for tracking camera in RAW format */
-        mConfig.testVideo = false;
+        mConfig.vConfig.testVideo = false;
         CAM_PRINT("Camera[%d] Setting output = RAW_FORMAT for camera\n", getCameraId());
         mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
-    } else if (mConfig.previewFormat == DEPTH_Y16_FORMAT) {
+    } else if (mConfig.pConfig.pFormat == DEPTH_Y16_FORMAT) {
         /* Do not turn on videostream for depth camera in RAW format */
-        mConfig.testVideo = false;
-        mConfig.testSnapshot= false;
+        mConfig.vConfig.testVideo = false;
+        mConfig.sConfig.testSnapshot= false;
         CAM_PRINT("Camera[%d][Depth] Setting output = DEPTH_Y16_FORMAT for camera    \n", getCameraId());
         mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_DEPTH_Y16);
     }
 
-    CAM_PRINT("Camera[%d] setting preview size: %dx%d\n", getCameraId(), mConfig.pSize.width, mConfig.pSize.height);
-    mCameraIF->mParams.setPreviewSize(mConfig.pSize.width, mConfig.pSize.height);
+    CAM_PRINT("Camera[%d] setting preview size: %dx%d\n",
+        getCameraId(), mConfig.pConfig.pSize.width, mConfig.pConfig.pSize.height);
+    mCameraIF->mParams.setPreviewSize(mConfig.pConfig.pSize.width, mConfig.pConfig.pSize.height);
 
     /* Find index and set FPS  */
     int rc = setFPSindex(mConfig, pFpsIdx, vFpsIdx);
@@ -631,14 +688,14 @@ void Camera1Test::setPreviewVideoParameters()
     mCameraIF->mParams.setPreviewFpsRange(mCaps.previewFpsRanges[pFpsIdx].min,
                                mCaps.previewFpsRanges[pFpsIdx].max);
 
-    if (mConfig.testVideo  == true) {
-        CAM_PRINT("Camera[%d] setting video size: %dx%d\n", getCameraId(), mConfig.vSize.width, mConfig.vSize.height);
-        mCameraIF->mParams.setVideoSize(mConfig.vSize.width, mConfig.vSize.height);
+    if (mConfig.vConfig.testVideo  == true) {
+        CAM_PRINT("Camera[%d] setting video size: %dx%d\n", getCameraId(), mConfig.vConfig.vSize.width, mConfig.vConfig.vSize.height);
+        mCameraIF->mParams.setVideoSize(mConfig.vConfig.vSize.width, mConfig.vConfig.vSize.height);
         CAM_PRINT("Camera[%d] setting RECORDING_HINT: true \n", getCameraId());
         mCameraIF->mParams.set(CameraParameters::KEY_RECORDING_HINT, CameraParameters::TRUE);
         //if (vFpsIdx >= 0) {
-            CAM_PRINT("Camera[%d] setting video fps: %d ( idx = %d )\n", getCameraId(), mConfig.videoConfig.maxFps, vFpsIdx );
-            mCameraIF->mParams.set(KEY_QC_VIDEO_HIGH_FRAME_RATE, mConfig.videoConfig.maxFps);
+            CAM_PRINT("Camera[%d] setting video fps: %d ( idx = %d )\n", getCameraId(), mConfig.vConfig.vFps, vFpsIdx );
+            mCameraIF->mParams.set(KEY_QC_VIDEO_HIGH_FRAME_RATE, mConfig.vConfig.vFps);
         //}
     }
 
@@ -646,7 +703,7 @@ void Camera1Test::setPreviewVideoParameters()
 
 void Camera1Test::setAdvanceParameters()
 {
-    if (mConfig.enableZSL) {
+    if (mConfig.sConfig.enableZSL) {
         CAM_PRINT("Camera[%d] setting ZSL: true \n", getCameraId());
         mCameraIF->mParams.set(CameraParameters::KEY_ZSL, CameraParameters::TRUE);
     }
@@ -742,7 +799,7 @@ int Camera1Test::setParameters()
 
     setPreviewVideoParameters();
 
-    if (mConfig.testSnapshot  == true) {
+    if (mConfig.sConfig.testSnapshot  == true) {
         setSnapshotParameters();
     }
 
@@ -885,9 +942,9 @@ void Camera1Test::run()
     }
 
     // 7. starts video stream. At every video frame onVideoFrame( )  callback is invoked
-    if (mConfig.testVideo  == true) {
+    if (mConfig.vConfig.testVideo  == true) {
         CAM_PRINT("Camera[%d] start recording \n",getCameraId());
-        rc = mCameraIF->startRecording(mConfig.videoConfig);
+        rc = mCameraIF->startRecording(mConfig.vConfig);
         if (NO_ERROR != rc) {
             CAM_PRINT("Camera[%d] recording failed \n",getCameraId());
             goto del_camera;
@@ -897,7 +954,7 @@ void Camera1Test::run()
     }
 
     // 8. snapshot
-    if (mConfig.testSnapshot == true) {
+    if (mConfig.sConfig.testSnapshot == true) {
         CAM_PRINT("Camera[%d] waiting for 2 seconds for exposure to settle... \n",getCameraId());
         /* sleep required to settle the exposure before taking snapshot.
            This app does not provide interactive feedback to user
@@ -917,7 +974,7 @@ void Camera1Test::run()
     sleep(mConfig.runTime);
 
     // 9. After the sleep interval stop preview stream, stop video stream and end application
-    if (mConfig.testVideo  == true) {
+    if (mConfig.vConfig.testVideo  == true) {
         CAM_PRINT("Camera[%d] stoping recording \n",getCameraId());
         mCameraIF->stopRecording();
     }
@@ -928,7 +985,7 @@ void Camera1Test::run()
     CAM_PRINT("Camera[%d] stop preview done \n",getCameraId());
 
     CAM_PRINT("Camera[%d] Average preview FPS = %.2f \n",getCameraId(), mPreviewFpsAvg);
-    if (mConfig.testVideo  == true)
+    if (mConfig.vConfig.testVideo  == true)
         CAM_PRINT("Camera[%d] Average video FPS = %.2f \n",getCameraId(), mVideoFpsAvg);
 
 del_camera:
@@ -945,74 +1002,75 @@ del_camera:
  * */
 static int setDefaultConfig(TestConfig &cfg) {
 
-    cfg.previewFormat       = YUV_FORMAT;
-    cfg.dumpFrames          = false;
-    cfg.runTime             = 10;
-    cfg.infoMode            = false;
-    cfg.testVideo           = false;
-    cfg.testSnapshot        = false;
-    cfg.enableZSL           = false;
-    cfg.exposureValue       = DEFAULT_EXPOSURE_VALUE;  /* Default exposure value */
-    cfg.gainValue           = DEFAULT_GAIN_VALUE;      /* Default gain value */
-    cfg.expTimeValue        = DEFAULT_EXPOSURE_TIME_VALUE;
-    cfg.fpsInfo.fps         = DEFAULT_CAMERA_FPS;
-    cfg.fpsInfo.isFixed     = false;
-    cfg.logLevel            = CAM_LOG_DEBUG;
-    cfg.snapshotFormat      = JPEG_FORMAT;
-    cfg.videoFormat         = YUV_FORMAT;
-    cfg.statsLogMask        = STATS_NO_LOG;
-    cfg.numSnapshot         = 1;
-    cfg.sharpnessValue      = -1;
-    cfg.focusModeStr        = string(VALUE_OFF);
-    cfg.antibanding         = string(VALUE_OFF);
-    cfg.isoMode             = string(ISO_AUTO);
-    cfg.iso                 = DEFAULT_ISO_VALUE;
-    cfg.wbMode              = string(CameraParameters::WHITE_BALANCE_AUTO);
+    cfg.pConfig.pFormat              = YUV_FORMAT;
+    cfg.dumpFrames                   = false;
+    cfg.runTime                      = 10;
+    cfg.infoMode                     = false;
+    cfg.vConfig.testVideo            = false;
+    cfg.sConfig.testSnapshot         = false;
+    cfg.sConfig.enableZSL            = false;
+    cfg.exposureValue                = DEFAULT_EXPOSURE_VALUE;  /* Default exposure value */
+    cfg.gainValue                    = DEFAULT_GAIN_VALUE;      /* Default gain value */
+    cfg.expTimeValue                 = DEFAULT_EXPOSURE_TIME_VALUE;
+    cfg.fpsInfo.fps                  = DEFAULT_CAMERA_FPS;
+    cfg.fpsInfo.isFixed              = false;
+    cfg.logLevel                     = CAM_LOG_DEBUG;
+    cfg.sConfig.sFormat              = JPEG_FORMAT;
+    cfg.statsLogMask                 = STATS_NO_LOG;
+    cfg.sConfig.numSnapshot          = 1;
+    cfg.sharpnessValue               = -1;
+    cfg.focusModeStr                 = string(VALUE_OFF);
+    cfg.antibanding                  = string(VALUE_OFF);
+    cfg.isoMode                      = string(ISO_AUTO);
+    cfg.iso                          = DEFAULT_ISO_VALUE;
+    cfg.wbMode                       = string(CameraParameters::WHITE_BALANCE_AUTO);
 
     switch (cfg.func) {
     case CAM_FUNC_HIRES:
-        cfg.pSize        = HDSize;
-        cfg.vSize        = HDSize;
-        cfg.picSize      = HDSize;
+        cfg.pConfig.pSize      = HDSize;
+        cfg.vConfig.vSize      = HDSize;
+        cfg.sConfig.sSize      = HDSize;
         break;
     case CAM_FUNC_TRACKING:
-        cfg.pSize        = VGASize;
-        cfg.vSize        = VGASize;
-        cfg.picSize      = VGASize;
+        cfg.pConfig.pSize      = VGASize;
+        cfg.vConfig.vSize      = VGASize;
+        cfg.sConfig.sSize      = VGASize;
         break;
     case CAM_FUNC_STEREO:
-        cfg.pSize       = stereoVGASize;
-        cfg.vSize       = stereoVGASize;
-        cfg.picSize     = stereoVGASize;
+        cfg.pConfig.pSize     = stereoVGASize;
+        cfg.vConfig.vSize     = stereoVGASize;
+        cfg.sConfig.sSize     = stereoVGASize;
         break;
     case CAM_FUNC_RIGHT_SENSOR:
-        cfg.pSize       = VGASize;
-        cfg.vSize       = VGASize;
-        cfg.picSize     = VGASize;
+        cfg.pConfig.pSize     = VGASize;
+        cfg.vConfig.vSize     = VGASize;
+        cfg.sConfig.sSize     = VGASize;
         break;
     case CAM_FUNC_LEFT_SENSOR:
-        cfg.pSize       = VGASize;
-        cfg.vSize       = VGASize;
-        cfg.picSize     = VGASize;
+        cfg.pConfig.pSize     = VGASize;
+        cfg.vConfig.vSize     = VGASize;
+        cfg.sConfig.sSize     = VGASize;
         break;
     case CAM_FUNC_DEPTH:
-        cfg.pSize       = HDSize;
-        cfg.vSize       = HDSize;
-        cfg.picSize     = HDSize;
-        cfg.previewFormat= DEPTH_Y16_FORMAT;
+        cfg.pConfig.pSize     = HDSize;
+        cfg.vConfig.vSize     = HDSize;
+        cfg.sConfig.sSize     = HDSize;
+        cfg.pConfig.pFormat   = DEPTH_Y16_FORMAT;
         break;
     default:
         CAM_PRINT("invalid sensor function \n");
         break;
     }
+    cfg.pConfig.pStride = ALIGN(cfg.pConfig.pSize.width,  ALIGN_PREVIEW_WIDTH);
+    cfg.pConfig.pSlice  = ALIGN(cfg.pConfig.pSize.height, ALIGN_PREVIEW_HEIGHT);
+    cfg.vConfig.vStride = ALIGN(cfg.vConfig.vSize.width,  ALIGN_VIDEO_WIDTH);
+    cfg.vConfig.vSlice  = ALIGN(cfg.vConfig.vSize.height, ALIGN_VIDEO_HEIGHT);
 
-    cfg.videoConfig.width              = cfg.vSize.width;
-    cfg.videoConfig.height             = cfg.vSize.height;
-    cfg.videoConfig.bitrate            = 0;
-    cfg.videoConfig.targetBitrate      = 0;
-    cfg.videoConfig.maxFps             = DEFAULT_CAMERA_FPS;
-    cfg.videoConfig.isBitRateConstant  = false;
-    cfg.videoConfig.videoFormat        = VIDEO_FORMAT_NONE;
+    cfg.vConfig.bitrate            = 0;
+    cfg.vConfig.targetBitrate      = 0;
+    cfg.vConfig.vFps               = DEFAULT_CAMERA_FPS;
+    cfg.vConfig.isBitRateConstant  = false;
+    cfg.vConfig.vFormat            = YUV_FORMAT;
 
     return 0;
 }
@@ -1031,7 +1089,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
 
     //memset((void *)&cfg, 0, sizeof(cfg));
     cfg.func = CAM_FUNC_HIRES;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:Z:C")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:ZC")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1060,7 +1118,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:Z:C")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:ZC")) != -1) {
         switch (c) {
         case 't':
             cfg.runTime = atoi(optarg);
@@ -1069,53 +1127,55 @@ static TestConfig parseCommandline(int argc, char* argv[])
             {
                 string str(optarg);
                 if (str == "21M") {
-                    cfg.pSize = TwentyOneMegaSize;
+                    cfg.pConfig.pSize = TwentyOneMegaSize;
                 } else if (str == "4k") {
-                    cfg.pSize = UHDSize;
+                    cfg.pConfig.pSize = UHDSize;
                 } else if (str == "5M") {
-                    cfg.pSize = FIVEMegaSize;
+                    cfg.pConfig.pSize = FIVEMegaSize;
                 } else if (str == "2M") {
-                    cfg.pSize = TWOMegaSize;
+                    cfg.pConfig.pSize = TWOMegaSize;
                 }else if (str == "1080p") {
-                    cfg.pSize = FHDSize;
+                    cfg.pConfig.pSize = FHDSize;
                 } else if (str == "720p") {
-                    cfg.pSize = HDSize;
+                    cfg.pConfig.pSize = HDSize;
                 } else if (str == "VGA") {
-                    cfg.pSize = VGASize;
+                    cfg.pConfig.pSize = VGASize;
                 } else if (str == "QVGA") {
-                    cfg.pSize = QVGASize;
+                    cfg.pConfig.pSize = QVGASize;
                 } else if (str == "stereoVGA") {
-                    cfg.pSize = stereoVGASize;
+                    cfg.pConfig.pSize = stereoVGASize;
                 } else if (str == "stereoQVGA") {
-                    cfg.pSize = stereoQVGASize;
+                    cfg.pConfig.pSize = stereoQVGASize;
                 }
+                cfg.pConfig.pStride = ALIGN(cfg.pConfig.pSize.width, ALIGN_PREVIEW_WIDTH);
+                cfg.pConfig.pSlice  = ALIGN(cfg.pConfig.pSize.height, ALIGN_PREVIEW_HEIGHT);
                 break;
             }
         case 'P':
             {
-                int previewFormat = atoi(optarg);
-                switch (previewFormat) {
+                int pFormat = atoi(optarg);
+                switch (pFormat) {
                 case YUV_FORMAT: // 0
-                    cfg.previewFormat = YUV_FORMAT;
+                    cfg.pConfig.pFormat = YUV_FORMAT;
                     break;
                 case RAW_FORMAT: // 1
                     if (cfg.func == CAM_FUNC_TRACKING
                         || cfg.func == CAM_FUNC_HIRES
                         || cfg.func == CAM_FUNC_LEFT_SENSOR
                         || cfg.func == CAM_FUNC_RIGHT_SENSOR) {
-                        cfg.previewFormat = RAW_FORMAT;
-                        cfg.testVideo = false;
+                        cfg.pConfig.pFormat = RAW_FORMAT;
+                        cfg.vConfig.testVideo = false;
                     } else {
                         CAM_PRINT("Invalid format for sensor \n");
                         printUsageExit(0);
                     }
                     break;
                 case DEPTH_Y16_FORMAT: //2, only for depth camera module
-                    cfg.previewFormat = DEPTH_Y16_FORMAT;
+                    cfg.pConfig.pFormat = DEPTH_Y16_FORMAT;
                     break;
                 default:
                     CAM_PRINT("Invalid format. Setting to default YUV_FORMAT");
-                    cfg.previewFormat = YUV_FORMAT;
+                    cfg.pConfig.pFormat = YUV_FORMAT;
                     break;
                 }
             }
@@ -1123,84 +1183,82 @@ static TestConfig parseCommandline(int argc, char* argv[])
         case 'v':
             {
                 string str(optarg);
-                cfg.testVideo = true;
+                cfg.vConfig.testVideo = true;
                 if (str == "4k") {
-                    cfg.vSize = UHDSize;
+                    cfg.vConfig.vSize = UHDSize;
                 } else if (str == "2M") {
-                    cfg.vSize = TWOMegaSize;
+                    cfg.vConfig.vSize = TWOMegaSize;
                 } else if (str == "1080p") {
-                    cfg.vSize = FHDSize;
+                    cfg.vConfig.vSize = FHDSize;
                 } else if (str == "720p") {
-                    cfg.vSize = HDSize;
+                    cfg.vConfig.vSize = HDSize;
                 } else if (str == "VGA") {
-                    cfg.vSize = VGASize;
+                    cfg.vConfig.vSize = VGASize;
                 } else if (str == "QVGA") {
-                    cfg.vSize = QVGASize;
+                    cfg.vConfig.vSize = QVGASize;
                 } else if (str == "stereoVGA") {
-                    cfg.vSize = stereoVGASize;
+                    cfg.vConfig.vSize = stereoVGASize;
                 } else if (str == "stereoQVGA"){
-                    cfg.vSize = stereoQVGASize;
+                    cfg.vConfig.vSize = stereoQVGASize;
                 } else if (str == "disable"){
-                    cfg.testVideo = false;
+                    cfg.vConfig.testVideo = false;
                 }
+                cfg.vConfig.vStride = ALIGN(cfg.vConfig.vSize.width, ALIGN_VIDEO_WIDTH);
+                cfg.vConfig.vSlice  = ALIGN(cfg.vConfig.vSize.height, ALIGN_VIDEO_HEIGHT);
 
-                cfg.videoConfig.width  = cfg.vSize.width;
-                cfg.videoConfig.height = cfg.vSize.height;
                 break;
             }
         case 'V':
             {
                 string str(optarg);
                 if (str == "h264") {
-                    cfg.videoFormat = H264_FORMAT;
-                    cfg.videoConfig.videoFormat = VIDEO_FORMAT_H264;
+                    cfg.vConfig.vFormat = H264_FORMAT;
                 } else if (str == "h265") {
-                    cfg.videoFormat = H265_FORMAT;
-                    cfg.videoConfig.videoFormat = VIDEO_FORMAT_H265;
+                    cfg.vConfig.vFormat = H265_FORMAT;
                 }else {
                     CAM_PRINT("invalid video format \"%s\", using default\n", optarg);
                 }
                 break;
             }
         case 'b':
-            cfg.numSnapshot = atoi(optarg);
+            cfg.sConfig.numSnapshot = atoi(optarg);
             CAM_PRINT("Not support setting numbers of snapshot now \n");
             break;
         case 's':
             {
                 string str(optarg);
                 if (str == "MAX") {
-                    cfg.picSize.height = 99999;
-                    cfg.picSize.width  = 99999;
+                    cfg.sConfig.sSize.height = 99999;
+                    cfg.sConfig.sSize.width  = 99999;
                 } else if (str == "4k") {
-                    cfg.picSize = UHDSize;
+                    cfg.sConfig.sSize = UHDSize;
                 } else if (str == "5M") {
-                    cfg.picSize = FIVEMegaSize;
+                    cfg.sConfig.sSize = FIVEMegaSize;
                 } else if (str == "2M") {
-                    cfg.picSize = TWOMegaSize;
+                    cfg.sConfig.sSize = TWOMegaSize;
                 } else if (str == "1080p") {
-                    cfg.picSize = FHDSize;
+                    cfg.sConfig.sSize = FHDSize;
                 } else if (str == "720p") {
-                    cfg.picSize = HDSize;
+                    cfg.sConfig.sSize = HDSize;
                 } else if (str == "VGA") {
-                    cfg.picSize = VGASize;
+                    cfg.sConfig.sSize = VGASize;
                 } else if (str == "QVGA") {
-                    cfg.picSize = QVGASize;
+                    cfg.sConfig.sSize = QVGASize;
                 } else if (str == "stereoVGA") {
-                    cfg.picSize = stereoVGASize;
+                    cfg.sConfig.sSize = stereoVGASize;
                 } else if (str == "stereoQVGA") {
-                    cfg.picSize = stereoQVGASize;
+                    cfg.sConfig.sSize = stereoQVGASize;
                 }
-                cfg.testSnapshot = true;
+                cfg.sConfig.testSnapshot = true;
                 break;
             }
         case 'S':
             {
                 string str(optarg);
                 if (str == "jpeg") {
-                    cfg.snapshotFormat = JPEG_FORMAT;
+                    cfg.sConfig.sFormat = JPEG_FORMAT;
                 } else if (str == "raw") {
-                    cfg.snapshotFormat = RAW_FORMAT;
+                    cfg.sConfig.sFormat = RAW_FORMAT;
                 }else {
                     CAM_PRINT("invalid snapshot format \"%s\", using default\n", optarg);
                 }
@@ -1277,7 +1335,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
                 cfg.fpsInfo.fps = DEFAULT_CAMERA_FPS;
                 CAM_PRINT("Invalid fps values. Using default = %d ", cfg.fpsInfo.fps);
             }
-            cfg.videoConfig.maxFps = cfg.fpsInfo.fps;
+            cfg.vConfig.vFps = cfg.fpsInfo.fps;
 
             break;
         case 'l':
@@ -1301,7 +1359,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
             cfg.sharpnessValue = atoi(optarg);
             break;
         case 'Z':
-            cfg.enableZSL = atoi(optarg);
+            cfg.sConfig.enableZSL = true;
             break;
         case 'h':
         case '?':

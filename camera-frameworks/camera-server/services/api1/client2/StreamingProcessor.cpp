@@ -186,9 +186,9 @@ status_t StreamingProcessor::updatePreviewStream(const Parameters &params) {
     }
 
     if (mPreviewStreamId == NO_STREAM) {
-        res = device->createStream(mPreviewWindow,
+        res = device->createStream(
                 params.previewWidth, params.previewHeight,
-                CAMERA2_HAL_PIXEL_FORMAT_OPAQUE, HAL_DATASPACE_UNKNOWN,
+                CAMERA2_HAL_PIXEL_FORMAT_OPAQUE, HAL_DATASPACE_UNKNOWN, STREAM_PREVIEW,
                 CAMERA3_STREAM_ROTATION_0, &mPreviewStreamId);
         if (res != OK) {
             ALOGE("%s: Camera %d: Unable to create preview stream: %s (%d)",
@@ -488,9 +488,9 @@ status_t StreamingProcessor::updateRecordingStream(const Parameters &params) {
         if (params.hfrMode >= Parameters::HFR_MODE_60) {
             device->setHfrMode(params.hfrMode);
         }
-        res = device->createStream(mRecordingWindow,
+        res = device->createStream(
                 params.videoWidth, params.videoHeight,
-                mRecordingFormat, mRecordingDataSpace,
+                mRecordingFormat, mRecordingDataSpace, STREAM_RECORD,
                 CAMERA3_STREAM_ROTATION_0, &mRecordingStreamId);
         if (res != OK) {
             ALOGE("%s: Camera %d: Can't create output stream for recording: "
@@ -869,7 +869,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
             return INVALID_OPERATION;
         }
 
-        size_t bufferSize = bufferinfo->width * bufferinfo->height * 3 / 2;
+        size_t bufferSize = bufferinfo->size;
         timestamp = bufferinfo->timestamp;
         ALOGV("%s: camera %d, stream %d, Get buffer info done, timestamp %llu",
                __FUNCTION__,mId, mRecordingStreamId, timestamp);

@@ -75,18 +75,18 @@ VideoEncoderInterface::VideoEncoderInterface(VideoConfig config)
         .output_h = 1080,
         .output_buf_cnt = 20,
     };
-    mConfig.input_w = mConfig.output_w = config.width;
-    mConfig.input_h = mConfig.output_h = config.height;
+    mConfig.input_w = mConfig.output_w = config.vSize.width;
+    mConfig.input_h = mConfig.output_h = config.vSize.height;
     mConfig.bitrate           = config.bitrate;
     mConfig.targetBitrate     = config.targetBitrate;
     mConfig.isBitRateConstant = config.isBitRateConstant;
-    mConfig.nframerate        = config.maxFps;
+    mConfig.nframerate        = config.vFps;
     mTimeOffsetInc            = 30000;
     if (mConfig.nframerate > 60) {
         mTimeOffsetInc = 15000;
     }
     char path[256] = {0};
-    if (config.videoFormat == VIDEO_FORMAT_H265) {
+    if (config.vFormat == H265_FORMAT) {
         mConfig.componentName = (char *)"OMX.qcom.video.encoder.hevc",
         mConfig.codec    = OMX_VIDEO_CodingHEVC,
         mConfig.eprofile = OMX_VIDEO_HEVCProfileMain,

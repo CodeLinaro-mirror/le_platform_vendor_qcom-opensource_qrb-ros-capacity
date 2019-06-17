@@ -139,7 +139,8 @@ int Camera1FWI::startRecording(VideoConfig videoConfig)
         return -EPERM;
     }
 
-    if (videoConfig.videoFormat != VIDEO_FORMAT_NONE) {
+    if (videoConfig.vFormat == H264_FORMAT ||
+        videoConfig.vFormat == H265_FORMAT) {
         CreateVideoEncoder(videoConfig);
         if (mVideoEncoderIF) {
             mVideoEncoderIF->run();

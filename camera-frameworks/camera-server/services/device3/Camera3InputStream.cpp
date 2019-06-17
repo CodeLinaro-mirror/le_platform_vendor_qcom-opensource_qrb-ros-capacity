@@ -24,14 +24,14 @@
 #include "Camera3InputStream.h"
 
 namespace android {
-	BufferItem::BufferItem(){}
-	BufferItem::~BufferItem(){}
+    BufferItem::BufferItem(){}
+    BufferItem::~BufferItem(){}
 
 namespace camera3 {
 Camera3InputStream::Camera3InputStream(int id,
         uint32_t width, uint32_t height, int format) :
         Camera3IOStreamBase(id, CAMERA3_STREAM_INPUT, width, height, /*maxSize*/0,
-                            format, HAL_DATASPACE_UNKNOWN, CAMERA3_STREAM_ROTATION_0) {
+                            format, HAL_DATASPACE_UNKNOWN, CAMERA3_STREAM_ROTATION_0, STREAM_DEFAULT) {
 
     if (format == HAL_PIXEL_FORMAT_BLOB) {
         ALOGE("%s: Bad format, BLOB not supported", __FUNCTION__);
@@ -105,7 +105,7 @@ status_t Camera3InputStream::returnBufferCheckedLocked(
     status_t res;
 
     bool bufferFound = false;
-	#if 0
+    #if 0
     BufferItem bufferItem;
     {
         // Find the buffer we are returning
@@ -149,7 +149,7 @@ status_t Camera3InputStream::returnBufferCheckedLocked(
      */
     sp<Fence> releaseFence = new Fence(buffer.release_fence);
 #if 0
-	res = mConsumer->releaseBuffer(bufferItem, releaseFence);
+    res = mConsumer->releaseBuffer(bufferItem, releaseFence);
     if (res != OK) {
         ALOGE("%s: Stream %d: Error releasing buffer back to buffer queue:"
                 " %s (%d)", __FUNCTION__, mId, strerror(-res), res);

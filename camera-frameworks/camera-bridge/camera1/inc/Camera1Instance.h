@@ -132,14 +132,6 @@ struct cameraOutputSizeInfo
     int height;
 };
 
-enum OutputFormatType{
-    YUV_FORMAT       = 0,
-    RAW_FORMAT       = 1,
-    DEPTH_Y16_FORMAT = 2,
-    JPEG_FORMAT      = 3,
-    MAX_FORMAT,
-};
-
 enum OutputStreamType{
     CAM_INSTANCE_PREVIEW_STREAM     = 0,
     CAM_INSTANCE_VIDEO_STREAM       = 1,
