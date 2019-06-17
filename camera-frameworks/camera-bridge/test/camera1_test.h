@@ -83,8 +83,6 @@ using namespace camera1_if;
 #define NS_PER_US                   1000
 #define MAX_BUF_SIZE                128
 
-#define SNAPSHOT_WIDTH_ALIGN        64
-#define SNAPSHOT_HEIGHT_ALIGN       64
 #define TAKEPICTURE_TIMEOUT_MS      5000
 
 Size TwentyOneMegaSize(5488,4112);
@@ -116,6 +114,7 @@ const char usageStr[] =
     "                    - right                                                       \n"
     "  -p <size>       Set resolution for preview frame                                \n"
     "                    - 4k             ( 3840x2160 )                                \n"
+    "                    - 5M             ( 2592x1944)                                 \n"
     "                    - 1080p          ( 1920x1080 )                                \n"
     "                    - 720p           ( 1280x720 )                                 \n"
     "                    - VGA            ( 640x480 )                                  \n"
@@ -244,15 +243,6 @@ struct CameraFpsInfo
     int  fps;
 };
 
-enum OutputFormatType{
-    YUV_FORMAT,
-    RAW_FORMAT,
-    JPEG_FORMAT,
-    DEPTH_Y16_FORMAT,
-    H264_FORMAT,
-    H265_FORMAT,
-};
-
 enum CamFunction {
     CAM_FUNC_HIRES        = 0,   //hi-res
     CAM_FUNC_TRACKING     = 1,   //tracking ov
@@ -276,34 +266,26 @@ enum AppLoglevel {
 */
 typedef struct TestConfig
 {
-    CamFunction func;
-    bool dumpFrames;
-    bool infoMode;
-    bool testSnapshot;
-    bool enableZSL;
-    bool testVideo;
-    int runTime;
-    int exposureValue;
-    int gainValue;
-    int expTimeValue;
-    int iso;
-    int statsLogMask;
-    int numSnapshot;
-    int sharpnessValue;
-    OutputFormatType previewFormat;
-    OutputFormatType snapshotFormat;
-    OutputFormatType videoFormat;
-    Size pSize;
-    Size vSize;
-    Size picSize;
-    CameraFpsInfo fpsInfo;
-    AppLoglevel logLevel;
-    string focusModeStr;
-    string antibanding;
-    string isoMode;
-    string wbMode;
-    VideoConfig videoConfig;
-    int dumpFrameFreq;
+    CamFunction    func;
+    bool           dumpFrames;
+    bool           infoMode;
+    PreviewConfig  pConfig;
+    SnapshotConfig sConfig;
+    VideoConfig    vConfig;
+    int            runTime;
+    int            dumpFrameFreq;
+    int            exposureValue;
+    int            gainValue;
+    int            expTimeValue;
+    int            iso;
+    int            statsLogMask;
+    int            sharpnessValue;
+    CameraFpsInfo  fpsInfo;
+    AppLoglevel    logLevel;
+    string         focusModeStr;
+    string         antibanding;
+    string         isoMode;
+    string         wbMode;
 }TestConfig;
 
 /**
@@ -338,10 +320,13 @@ public:
     virtual void onVideoFrame(CameraFrame frame);
     virtual void onPictureFrame(CameraFrame frame);
     virtual void onMetadataFrame(CameraFrame frame);
+    virtual void onRawFrame(CameraFrame frame);
 
 private:
 
-    int dumpToFile(void* data, uint32_t size, char* name, uint64_t timestamp);
+    int dumpToFile(char* name, void* data, uint32_t size);
+    int dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
+                                 Size size, uint32_t stride, uint32_t slice);
     void queryCapabilities();
     void printCapabilities();
     void setSnapshotParameters();
@@ -388,7 +373,7 @@ private:
     }
 
 private:
-    Camera1Interface*      mCameraIF;
+    Camera1Interface*     mCameraIF;
     TestConfig            mConfig;
     int                   mCamId;
     CameraCaps            mCaps;

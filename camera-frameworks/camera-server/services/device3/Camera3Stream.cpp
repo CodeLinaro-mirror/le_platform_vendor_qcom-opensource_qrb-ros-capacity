@@ -51,7 +51,7 @@ const Camera3Stream* Camera3Stream::cast(const camera3_stream *stream) {
 Camera3Stream::Camera3Stream(int id,
         camera3_stream_type type,
         uint32_t width, uint32_t height, size_t maxSize, int format,
-        android_dataspace dataSpace, camera3_stream_rotation_t rotation) :
+        android_dataspace dataSpace, camera3_stream_rotation_t rotation, StreamType streamType) :
     camera3_stream(),
     mId(id),
     mName(String8::format("Camera3Stream[%d]", id)),
@@ -78,6 +78,7 @@ Camera3Stream::Camera3Stream(int id,
     ALOGI("Camera3Stream::%s: camera3_stream::data_space 0x%x",__FUNCTION__,camera3_stream::data_space);
     ALOGI("Camera3Stream::%s: camera3_stream::max_buffers %d",__FUNCTION__,camera3_stream::max_buffers);
     ALOGI("Camera3Stream::%s: maxSize %d",__FUNCTION__,maxSize);
+    ALOGI("Camera3Stream::%s: streamType %d",__FUNCTION__,streamType);
     ALOGI("Camera3Stream::%s: ************************************************************",__FUNCTION__);
 
     BufferHandler* Bufferhandler = new BufferHandler();
@@ -85,20 +86,20 @@ Camera3Stream::Camera3Stream(int id,
     ALOGI("Camera3Stream::%s: *************mBufferManager %p*******************************",__FUNCTION__,mBufferHandler);
     /*fix buffer max number is 24, equal to the value of mTotalBufferCount in configureQueueLocked()*/
     int StreamBufferNumMax = 24;
+
     if (format == HAL_PIXEL_FORMAT_BLOB) {
         ALOGV("%s: jpeg buffer size %d",__FUNCTION__, maxSize);
         mBufferHandler->AllocateIONBufferList(8/*SNAPSHOT_STREAM_BUFFER_MAX*/,
             maxSize /*jpeg blob size*/,
             1,
             format,
-            0,0);
+            streamType);
     } else {
         mBufferHandler->AllocateIONBufferList(StreamBufferNumMax,
             width,
             height,
-            0,
-            usage,
-            0);
+            format,
+            streamType);
     }
 
     if (format == HAL_PIXEL_FORMAT_BLOB && maxSize == 0) {

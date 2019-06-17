@@ -45,19 +45,31 @@
 
 namespace android {
 
+typedef enum {
+    STREAM_DEFAULT          = 0,
+    STREAM_PREVIEW          = 1,
+    STREAM_RECORD           = 2,
+    STREAM_SNAPSHOT_NONZSL  = 3,
+    STREAM_SNAPSHOT_ZSL     = 4,
+    STREAM_DEPTH_Y16        = 5,
+} StreamType;
+
 typedef const native_handle_t* buffer_handle_t;
 
 typedef struct _BufferInfo{
-    void*   vaddr;
-    int     size;
-    int     fd;
-    uint32_t width;
-    uint32_t height;
-    uint32_t format;
-    buffer_handle_t* handle;
-    nsecs_t timestamp;
+    void*                      vaddr;
+    buffer_handle_t*           handle;
+    int                        size;
+    int                        width;
+    int                        height;
+    int                        stride;
+    int                        slice;
+    int                        fd;
+    uint32_t                   format;
+    StreamType                 streamType;
+    nsecs_t                    timestamp;
     struct ion_allocation_data allocData;
-}BufferHandlerInfo;
+} BufferHandlerInfo;
 
 class BufferHandler {
 public:
@@ -76,13 +88,12 @@ public:
     void HandlerDestroy();
     // Pre allocate the max number of buffers the buffer manager needs to manage
     int AllocateIONBufferList(uint32_t numBuffers,
-        uint32_t width,
-        uint32_t height,
-        uint32_t format,
-        uint64_t producerFlags,
-        uint64_t consumerFlags,
-        uint32_t isVideoMeta = 0,
-        uint32_t isUBWC = 0);
+        uint32_t    width,
+        uint32_t    height,
+        uint32_t    format,
+        StreamType  streamType,
+        uint32_t    isVideoMeta = 0,
+        uint32_t    isUBWC = 0);
 
     // release all buffers
     void ReleaseAllBuffers();
@@ -103,7 +114,14 @@ public:
 
     void setFrameAvailableListener(
          const wp<CallbackFrameAvailableListener>& listener);
+
 private:
+    static inline uint32_t ALIGN(uint32_t operand, uint32_t alignment)
+    {
+        uint32_t remainder = (operand % alignment);
+
+        return (0 == remainder) ? operand : operand - remainder + alignment;
+    }
 
     buffer_handle_t     mBuffersList[BUFFER_QUEUE_DEPTH];
     BufferHandlerInfo   mBufferinfo[BUFFER_QUEUE_DEPTH];
@@ -131,10 +149,8 @@ private:
     int AllocateOneIONBuffer(uint32_t           width,
         uint32_t           height,
         uint32_t           format,
-        uint64_t           producerUsageFlags,
-        uint64_t           consumerUsageFlags,
-        buffer_handle_t* pAllocatedBuffer,
-        uint32_t*          pStride,
+        StreamType         streamType,
+        buffer_handle_t*   pAllocatedBuffer,
         uint32_t           index);
 
 };

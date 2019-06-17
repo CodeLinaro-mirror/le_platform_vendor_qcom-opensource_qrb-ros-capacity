@@ -132,29 +132,21 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
 
     if (mCaptureStreamId == NO_STREAM) {
         // Create stream for HAL production
+        StreamType streamType;
         if (params.zslMode && !params.recordingHint) {
-            res = device->createStream(mCaptureWindow,
-                    params.pictureWidth, params.pictureHeight,
-                    HAL_PIXEL_FORMAT_BLOB, HAL_DATASPACE_JFIF,
-                    CAMERA3_STREAM_ROTATION_0, true /* ZSL snapshot stream*/,
-                    &mCaptureStreamId);
-            if (res != OK) {
-                 ALOGE("%s: Camera %d: Can't create output stream for capture: "
-                      "%s (%d)", __FUNCTION__, mId,
-                       strerror(-res), res);
-                  return res;
-            }
+            streamType = STREAM_SNAPSHOT_ZSL;
         } else {
-            res = device->createStream(mCaptureWindow,
-                    params.pictureWidth, params.pictureHeight,
-                    HAL_PIXEL_FORMAT_BLOB, HAL_DATASPACE_JFIF,
-                    CAMERA3_STREAM_ROTATION_0, &mCaptureStreamId);
-            if (res != OK) {
-                 ALOGE("%s: Camera %d: Can't create output stream for capture: "
-                      "%s (%d)", __FUNCTION__, mId,
-                       strerror(-res), res);
-                  return res;
-            }
+            streamType = STREAM_SNAPSHOT_NONZSL;
+        }
+        res = device->createStream(
+                params.pictureWidth, params.pictureHeight,
+                HAL_PIXEL_FORMAT_BLOB, HAL_DATASPACE_JFIF, streamType,
+                CAMERA3_STREAM_ROTATION_0, &mCaptureStreamId);
+        if (res != OK) {
+             ALOGE("%s: Camera %d: Can't create output stream for capture: "
+                  "%s (%d)", __FUNCTION__, mId,
+                   strerror(-res), res);
+              return res;
         }
 
         BufferHandler* jpegBufferHandler = device->getbufferhandler(mCaptureStreamId);

@@ -230,13 +230,6 @@ struct CameraFpsInfo
     int  fps;
 };
 
-enum OutputFormatType{
-    YUV_FORMAT,
-    RAW_FORMAT,
-    JPEG_FORMAT,
-    DEPTH_Y16_FORMAT
-};
-
 enum CamFunction {
     CAM_FUNC_HIRES        = 0,   //hi-res
     CAM_FUNC_TRACKING     = 1,   //tracking ov
