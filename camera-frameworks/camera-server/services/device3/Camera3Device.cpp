@@ -1723,7 +1723,12 @@ uint32_t Camera3Device::getHfrOpMode(Vector<camera3_stream_t*> streams, int fps)
     int sensormode = 0;
     uint32_t tags = 0;
     const int32_t *sensorModeTable = NULL;
-    uint32_t opMode = CAMERA3_STREAM_CONFIGURATION_CONSTRAINED_HIGH_SPEED_MODE;
+    uint32_t opMode = CAMERA3_STREAM_CONFIGURATION_NORMAL_MODE;
+    if (fps > 60) {
+        /// For framework, HFR: >=60fps
+        /// For camx, HFR: just >60fps
+        opMode = CAMERA3_STREAM_CONFIGURATION_CONSTRAINED_HIGH_SPEED_MODE;
+    }
 
     sp<VendorTagDescriptor> vTags =
         android::VendorTagDescriptor::getGlobalVendorTagDescriptor();

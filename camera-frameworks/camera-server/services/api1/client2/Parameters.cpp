@@ -71,7 +71,7 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     //Vector<video_encoder> encoders = videoEncoderProfiles->getVideoEncoders();
     int32_t maxVideoWidth = 0;
     int32_t maxVideoHeight = 0;
-	#if 0
+    #if 0
     for (size_t i = 0; i < encoders.size(); i++) {
         int width = videoEncoderProfiles->getVideoEncoderParamByName(
                 "enc.vid.width.max", encoders[i]);
@@ -86,11 +86,11 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             maxVideoHeight = height;
         }
     }
-	#endif
-	
-	maxVideoWidth = MAX_VIDEO_WIDTH;
-	maxVideoHeight = MAX_VIDEO_HEIGHT;
-	ALOGE("%s: configure the maxVideoWidth %d maxVideoHeight %d!", __FUNCTION__,maxVideoWidth,maxVideoHeight);
+    #endif
+
+    maxVideoWidth = MAX_VIDEO_WIDTH;
+    maxVideoHeight = MAX_VIDEO_HEIGHT;
+    ALOGE("%s: configure the maxVideoWidth %d maxVideoHeight %d!", __FUNCTION__,maxVideoWidth,maxVideoHeight);
     // This is just an upper bound and may not be an actually valid video size
     const Size VIDEO_SIZE_UPPER_BOUND = {maxVideoWidth, maxVideoHeight};
 
@@ -927,9 +927,9 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     int64_t minFrameDurationNs = getJpegStreamMinFrameDurationNs(maxJpegSize);
 
     slowJpegMode = false;
-    ALOGI("%s: minFrameDurationNs: %llu kSlowJpegModeThreshold: %llu", __FUNCTION__, minFrameDurationNs, kSlowJpegModeThreshold);
+    ALOGI("%s: minFrameDurationNs: %llu kSlowJpegModeThreshold: %llu",
+        __FUNCTION__, minFrameDurationNs, kSlowJpegModeThreshold);
     if (minFrameDurationNs > kSlowJpegModeThreshold) {
-    //if (1) {
         slowJpegMode = true;
         // Slow jpeg devices does not support video snapshot without
         // slowing down preview.
@@ -959,6 +959,12 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
         zslMode = false;
     } else {
         zslMode = isZslReprocessPresent;
+    }
+
+    if (zslMode) {
+        slowJpegMode = false;
+    } else {
+        slowJpegMode = true;
     }
 
     ALOGV("%s: isZslReprocessPresent %d zslMode: %d slowJpegMode %d",
@@ -1375,7 +1381,7 @@ status_t Parameters::set(const String8& paramString) {
     // PREVIEW_FORMAT
     validatedParams.previewFormat =
             formatStringToEnum(newParams.getPreviewFormat());
-	ALOGE("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
+    ALOGE("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
     if (validatedParams.previewFormat != previewFormat) {
         if (state >= PREVIEW) {
             ALOGE("%s: Preview format cannot be updated when preview "
@@ -1975,12 +1981,12 @@ status_t Parameters::set(const String8& paramString) {
     paramsFlattened = newParams.flatten();
     params = newParams;
 
-
     slowJpegMode = false;
     Size pictureSize = { pictureWidth, pictureHeight };
+
     int64_t minFrameDurationNs = getJpegStreamMinFrameDurationNs(pictureSize);
 
-    if (previewFpsRange[1] > (1e9/minFrameDurationNs + FPS_MARGIN)) {
+    if (previewFpsRange[1] > (int)(1e9/minFrameDurationNs + FPS_MARGIN)) {
         slowJpegMode = true;
     }
     if (isDeviceZslSupported || slowJpegMode ||
@@ -1994,6 +2000,12 @@ status_t Parameters::set(const String8& paramString) {
         // ZSL force enabled by application
         zslMode = zslForceEnabled;
         ALOGV("%s: zsl enforced to %d",__FUNCTION__,zslForceEnabled);
+    }
+
+    if (zslMode) {
+        slowJpegMode = false;
+    } else {
+        slowJpegMode = true;
     }
 
     ALOGI("%s: isZslReprocessPresent %d zslMode: %d slowJpegMode %d",
@@ -2976,6 +2988,8 @@ Vector<Parameters::StreamConfiguration> Parameters::getStreamConfigurations() {
 
 int64_t Parameters::getJpegStreamMinFrameDurationNs(Parameters::Size size) {
     if (mDeviceVersion >= CAMERA_DEVICE_API_VERSION_3_2) {
+        bool isMatch = false;
+        int minDuration = kSlowJpegModeThreshold;
         const int STREAM_DURATION_SIZE = 4;
         const int STREAM_FORMAT_OFFSET = 0;
         const int STREAM_WIDTH_OFFSET = 1;
@@ -2988,9 +3002,16 @@ int64_t Parameters::getJpegStreamMinFrameDurationNs(Parameters::Size size) {
             int64_t width = availableStreamMinDurations.data.i64[i + STREAM_WIDTH_OFFSET];
             int64_t height = availableStreamMinDurations.data.i64[i + STREAM_HEIGHT_OFFSET];
             int64_t duration = availableStreamMinDurations.data.i64[i + STREAM_DURATION_OFFSET];
-            if (format == HAL_PIXEL_FORMAT_BLOB && width == size.width && height == size.height) {
-                return duration;
+            if (format == HAL_PIXEL_FORMAT_BLOB &&
+                width == size.width && height == size.height &&
+                duration <= minDuration) {
+                isMatch = true;
+                minDuration = duration;
             }
+        }
+        if (isMatch) {
+            ALOGV("%s isMatch duration %lld width %lld height %lld", __FUNCTION__, minDuration, size.width, size.height);
+            return minDuration;
         }
     } else {
         Vector<Size> availableJpegSizes = getAvailableJpegSizes();

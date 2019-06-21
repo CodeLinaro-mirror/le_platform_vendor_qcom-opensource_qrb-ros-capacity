@@ -164,7 +164,7 @@ void Camera1Test::onRawFrame(CameraFrame frame)
     mFrameCount++;
     mTimeStampPrev  = mTimeStampCurr;
 
-    if (1) {
+    if (mConfig.dumpFrames == true) {
         char name[MAX_BUF_SIZE];
         snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
             mConfig.pConfig.pSize.width,
@@ -1153,30 +1153,18 @@ static TestConfig parseCommandline(int argc, char* argv[])
             }
         case 'P':
             {
-                int pFormat = atoi(optarg);
-                switch (pFormat) {
-                case YUV_FORMAT: // 0
+                string str(optarg);
+                if (str == "yuv") {
                     cfg.pConfig.pFormat = YUV_FORMAT;
-                    break;
-                case RAW_FORMAT: // 1
-                    if (cfg.func == CAM_FUNC_TRACKING
-                        || cfg.func == CAM_FUNC_HIRES
-                        || cfg.func == CAM_FUNC_LEFT_SENSOR
-                        || cfg.func == CAM_FUNC_RIGHT_SENSOR) {
-                        cfg.pConfig.pFormat = RAW_FORMAT;
-                        cfg.vConfig.testVideo = false;
-                    } else {
-                        CAM_PRINT("Invalid format for sensor \n");
-                        printUsageExit(0);
-                    }
-                    break;
-                case DEPTH_Y16_FORMAT: //2, only for depth camera module
+                } else if (str == "raw") {
+                    cfg.pConfig.pFormat = RAW_FORMAT;
+                    cfg.vConfig.testVideo = false;
+                } else if (str == "y16") {
                     cfg.pConfig.pFormat = DEPTH_Y16_FORMAT;
-                    break;
-                default:
+                    cfg.vConfig.testVideo = false;
+                } else {
                     CAM_PRINT("Invalid format. Setting to default YUV_FORMAT");
                     cfg.pConfig.pFormat = YUV_FORMAT;
-                    break;
                 }
             }
             break;

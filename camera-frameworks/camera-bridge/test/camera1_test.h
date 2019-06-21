@@ -62,9 +62,9 @@ using namespace camera1_if;
 
 #define QCAMERA_DUMP_LOCATION       "/data/misc/camera/"
 // Prop to set frequency of YUV data dumping
-#define PROPERTY_VALUE_MAX 200
-#define PROP_DUMP_FRAME_FREQ   "persist.camera1.test.dumpfreq"
-#define DEFAULT_DUMP_FRAME_FREQ  "30"
+#define PROPERTY_VALUE_MAX          200
+#define PROP_DUMP_FRAME_FREQ        "persist.camera1.test.dumpfreq"
+#define DEFAULT_DUMP_FRAME_FREQ     "30"
 
 #define DEFAULT_EXPOSURE_VALUE      250
 #define MIN_EXPOSURE_VALUE          1
@@ -122,9 +122,9 @@ const char usageStr[] =
     "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )  \n"
     "                    - stereoQVGA     ( 640x240  : Stereo only )                   \n"
     "  -P <value>      Preview format                                                  \n"
-    "                     0 : YUV format (default)                                     \n"
-    "                     1 : RAW format                                               \n"
-    "                     2 : Depth format                                             \n"
+    "                    - yuv : YUV format (default)                                  \n"
+    "                    - raw : RAW format                                            \n"
+    "                    - y16 : Depth format                                          \n"
     "  -v <size>       Set resolution for video frame                                  \n"
     "                    - 4k             ( 3840x2160 )                                \n"
     "                    - 1080p          ( 1920x1080 )                                \n"
@@ -149,8 +149,8 @@ const char usageStr[] =
     "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )  \n"
     "                    - stereoQVGA     ( 640x240  : Stereo only )                   \n"
     "  -S <value>      Snapshot Format                                                 \n"
-    "                     jpeg : JPEG format (default)                                 \n"
-    "                     raw  : Full-size MIPI RAW format                             \n"
+    "                    - jpeg : JPEG format (default)                                \n"
+    "                    - raw  : Full-size MIPI RAW format                            \n"
     "  -b <num>        Snapshot burst mode                                             \n"
     "                     num : is the number of burst snapshot (default = 1)          \n"
     "  -e <value>      set exposure control (only for raw sensor)                      \n"
