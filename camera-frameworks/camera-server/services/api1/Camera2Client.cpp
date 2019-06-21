@@ -851,6 +851,7 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     // changes.
     int lastJpegStreamId = mJpegProcessor->getStreamId();
     // If jpeg stream will slow down preview, make sure we remove it before starting preview
+    ALOGV("%s: slowJpegMode = %d", __FUNCTION__, params.slowJpegMode);
     if (params.slowJpegMode) {
         mJpegProcessor->deleteStream();
     } else {
