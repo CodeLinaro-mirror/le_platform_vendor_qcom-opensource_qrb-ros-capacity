@@ -45,7 +45,7 @@
 #include <cutils/trace.h>
 
 #include "CameraService.h"
-//#include "utils/CameraTraces.h"
+#include "utils/CameraTraces.h"
 //#include "mediautils/SchedulingPolicyService.h"
 #include "device3/Camera3Device.h"
 #include "device3/Camera3OutputStream.h"
@@ -2054,9 +2054,8 @@ void Camera3Device::setErrorStateLockedV(const char *fmt, va_list args) {
         mListener->notifyError(ICameraDeviceCallbacks::ERROR_CAMERA_DEVICE,
                 CaptureResultExtras());
     }
-    // Save stack trace. View by dumping it later.
-    //CameraTraces::saveTrace();
-    // TODO: consider adding errorCause and client pid/procname
+
+    CameraTraces::dump();
 }
 
 /**
