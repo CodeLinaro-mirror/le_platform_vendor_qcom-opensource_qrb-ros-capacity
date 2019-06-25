@@ -29,6 +29,8 @@
 #include <camera/ICameraService.h>
 #include <camera/ICamera.h>
 
+#include "utils/CameraTraces.h"
+
 #include <gui/IGraphicBufferProducer.h>
 #include <gui/Surface.h>
 
@@ -42,6 +44,7 @@ namespace android {
 Camera::Camera(int cameraId)
     : CameraBase(cameraId)
 {
+    CameraTraces::registerSigMonitor();
 }
 
 CameraTraits<Camera>::TCamConnectService CameraTraits<Camera>::fnConnectService =

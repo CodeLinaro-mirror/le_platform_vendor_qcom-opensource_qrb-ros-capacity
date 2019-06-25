@@ -53,7 +53,7 @@
 #include "api1/CameraClient.h"
 #include "api1/Camera2Client.h"
 #include "api2/CameraDeviceClient.h"
-//#include "utils/CameraTraces.h"
+#include "utils/CameraTraces.h"
 #include "CameraDeviceFactory.h"
 
 namespace android {
@@ -2484,11 +2484,9 @@ status_t CameraService::dump(int fd, const Vector<String16>& args) {
         }
 
         if (locked) mServiceLock.unlock();
-#if 0
-        // Dump camera traces if there were any
-        write(fd, "\n", 1);
-        camera3::CameraTraces::dump(fd, args);
-#endif
+
+        CameraTraces::dump();
+
         // change logging level
         int n = args.size();
         for (int i = 0; i + 1 < n; i++) {

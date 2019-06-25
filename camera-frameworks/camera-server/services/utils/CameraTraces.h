@@ -17,50 +17,41 @@
 #ifndef ANDROID_SERVERS_CAMERA_TRACES_H_
 #define ANDROID_SERVERS_CAMERA_TRACES_H_
 
+#include <signal.h>
+#include <execinfo.h>
+#include <cassert>
+#include <cstdlib>
+#include <string>
+
 #include <utils/Errors.h>
-#include <utils/String16.h>
-#include <utils/Vector.h>
+#include <utils/Mutex.h>
+#include <utils/Log.h>
 
 namespace android {
-namespace camera3 {
 
-class CameraTracesImpl;
+#define TRACE_PRINT(fmt, args...) do { \
+    ALOGI("%s %d:" fmt, __func__, __LINE__, ##args);  \
+    printf(fmt, ##args); \
+} while (0)
 
 // Collect a list of the process's stack traces
 class CameraTraces {
 public:
-    /**
-     * Save the current stack trace for each thread in the process. At most
-     * MAX_TRACES will be saved, after which the oldest traces will be discarded.
-     *
-     * <p>Use CameraTraces::dump to print out the traces.</p>
-     */
-    static void     saveTrace();
 
-    /**
-     * Prints all saved traces to the specified file descriptor.
-     *
-     * <p>Each line is indented by DUMP_INDENT spaces.</p>
-     */
-    static status_t dump(int fd, const Vector<String16>& args);
+    static status_t dump();
+    static status_t registerSigMonitor();
 
 private:
     enum {
-        // Don't collect more than 100 traces. Discard oldest.
-        MAX_TRACES = 100,
-
-        // Insert 2 spaces when dumping the traces
-        DUMP_INDENT = 2,
+        SIG_MONITOR_SIZE  = 8,
+        MAX_TRACES        = 100,
+        STACK_BODY_SIZE   = (64*1024),
     };
 
     CameraTraces();
     ~CameraTraces();
-    CameraTraces(CameraTraces& rhs);
-
-    static CameraTracesImpl& sImpl;
+    static void signal_handler(int signo);
 }; // class CameraTraces
 
-}; // namespace camera3
-}; // namespace android
-
+}
 #endif // ANDROID_SERVERS_CAMERA_TRACES_H_

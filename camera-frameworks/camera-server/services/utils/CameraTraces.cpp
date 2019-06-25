@@ -15,83 +15,115 @@
  */
 
 #define LOG_TAG "CameraTraces"
-#define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
 
 #include "utils/CameraTraces.h"
-#include <utils/ProcessCallStack.h>
-
-#include <utils/Mutex.h>
-#include <utils/List.h>
-
-#include <utils/Log.h>
-#include <cutils/trace.h>
 
 namespace android {
-namespace camera3 {
 
-struct CameraTracesImpl {
-    Mutex                    tracesLock;
-    List<ProcessCallStack>   pcsList;
-}; // class CameraTraces::Impl;
+//Mutex gTracesLock;
+//Mutex gSignalLock;
 
-static CameraTracesImpl gImpl;
-CameraTracesImpl& CameraTraces::sImpl = gImpl;
+status_t CameraTraces::dump()
+{
+    //Mutex::Autolock al(gTracesLock);
 
-void CameraTraces::saveTrace() {
-#if 0
-    ALOGV("%s: begin", __FUNCTION__);
-    ATRACE_BEGIN("CameraTraces::saveTrace");
-    Mutex::Autolock al(sImpl.tracesLock);
+    int j, nptrs;
+    void *buffer[MAX_TRACES];
+    char **strings;
 
-    List<ProcessCallStack>& pcsList = sImpl.pcsList;
+    nptrs = backtrace(buffer, MAX_TRACES);
 
-    // Insert new ProcessCallStack, and immediately crawl all the threads
-    pcsList.push_front(ProcessCallStack());
-    ProcessCallStack& pcs = *pcsList.begin();
-    pcs.update();
+    TRACE_PRINT("backtrace() returned %d addresses\n", nptrs);
 
-    if (pcsList.size() > MAX_TRACES) {
-        // Prune list periodically and discard oldest entry
-        pcsList.erase(--pcsList.end());
+    strings = backtrace_symbols(buffer, nptrs);
+    if (strings == NULL) {
+        perror("backtrace_symbols");
+        _exit(EXIT_FAILURE);
     }
 
-    IF_ALOGV() {
-        pcs.log(LOG_TAG, ANDROID_LOG_VERBOSE);
+    for (j = 0; j < nptrs; j++) {
+        TRACE_PRINT("[%02d] %s\n", j, strings[j]);
     }
 
-    ALOGD("Process trace saved. Use dumpsys media.camera to view.");
+    free(strings);
 
-    ATRACE_END();
-#endif
-}
-
-status_t CameraTraces::dump(int fd, const Vector<String16> &args __attribute__((unused))) {
-#if 0
-	ALOGV("%s: fd = %d", __FUNCTION__, fd);
-    Mutex::Autolock al(sImpl.tracesLock);
-    List<ProcessCallStack>& pcsList = sImpl.pcsList;
-
-    if (fd < 0) {
-        ALOGW("%s: Negative FD (%d)", __FUNCTION__, fd);
-        return BAD_VALUE;
-    }
-
-    dprintf(fd, "Camera traces (%zu):\n", pcsList.size());
-
-    if (pcsList.empty()) {
-        dprintf(fd, "  No camera traces collected.\n");
-    }
-
-    // Print newest items first
-    List<ProcessCallStack>::iterator it, end;
-    for (it = pcsList.begin(), end = pcsList.end(); it != end; ++it) {
-        const ProcessCallStack& pcs = *it;
-        pcs.dump(fd, DUMP_INDENT);
-    }
-#endif
     return OK;
 }
 
-}; // namespace camera3
+void CameraTraces::signal_handler(int signo)
+{
+    TRACE_PRINT("=========>>>catch signal %d <<<=========\n", signo);
+
+    //Mutex::Autolock al(gSignalLock);
+
+    /// Use static flag to avoid being called repeatedly.
+    static volatile bool isHandling[SIGALRM + 1] = {false};
+    if (true == isHandling[signo]) {
+        return;
+    }
+    isHandling[signo] = true;
+
+    if (SIGINT == signo) {
+        _exit(0);
+    }
+
+    /// Dump maps
+    char buff[64] = {0x00};
+    sprintf(buff,"cat /proc/%d/maps | grep '/usr' | grep 'r-xp'", getpid());
+    system((const char*) buff);
+
+    /// Dump Trace
+    TRACE_PRINT("Dump stack start...\n");
+    CameraTraces::dump();
+    TRACE_PRINT("Dump stack end...\n");
+
+    _exit(0);
+}
+
+status_t CameraTraces::registerSigMonitor()
+{
+    int sigArray[SIG_MONITOR_SIZE] =
+    {
+        SIGINT,     // 2
+        SIGILL,     // 4
+        SIGABRT,    // 6
+        SIGBUS,     // 7
+        SIGFPE,     // 8
+        SIGSEGV,    // 11
+        SIGPIPE,    // 13
+        SIGALRM,    // 14
+    };
+
+    /// Sig stack configure
+    static stack_t    sigseg_stack;
+    static char       stack_body[STACK_BODY_SIZE];
+    sigseg_stack.ss_sp      = stack_body;
+    sigseg_stack.ss_flags = SS_ONSTACK;
+    sigseg_stack.ss_size  = sizeof(stack_body);
+    assert(!sigaltstack(&sigseg_stack, NULL));
+
+    /// Regiser handler of sigaction
+    static struct  sigaction sig;
+    sig.sa_handler   = CameraTraces::signal_handler;
+    sig.sa_flags     = SA_ONSTACK;
+
+    /// Add blocking signals
+    /// TODO: still can not block signal SIGSEGV ?
+    sigemptyset(&sig.sa_mask);
+    for (int i = 0; i < SIG_MONITOR_SIZE; i++) {
+        sigaddset(&sig.sa_mask, sigArray[i]);
+    }
+
+    /// Register handler for signals
+    for (int i = 0; i < SIG_MONITOR_SIZE; i++) {
+        if(0 != sigaction(sigArray[i], &sig, NULL)) {
+            TRACE_PRINT("monitor signal %d failed \n", sigArray[i]);
+        }
+    }
+
+    ALOGI("Monitoring...");
+
+    return OK;
+}
+
 }; // namespace android
