@@ -330,6 +330,9 @@ int Camera1Test::initialize()
 {
     int rc = NO_ERROR;
 
+    // initialize Camera1Callbacks
+    this->Init(SYSTEMTIME_TYPE);
+
     // 1. returns the number of camera-modules connected on the board
     int numCamera = Camera1Interface::getNumberOfCameras(Camera1Interface::MODE_FWI);
 
