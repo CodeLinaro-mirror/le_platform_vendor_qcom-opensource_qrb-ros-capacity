@@ -33,6 +33,22 @@
 namespace camera1_if
 {
 ///////////////////////////////////////////////CameraCallbacks//////////////////////////////////////////////////////////////
+void Camera1Callbacks::Init(int timetype)
+{
+    if (timetype == SYSTEMTIME_TYPE)
+    {
+        mBootTimestamp   = GetBootTime();
+        mSystemTimestamp = GetSystemTime();
+        mTimestampOffset = mSystemTimestamp - mBootTimestamp;
+        CAM_INFO("TimestampOffset:%llu for system time.", mTimestampOffset);
+    } else {
+        mBootTimestamp   = 0;
+        mSystemTimestamp = 0;
+        mTimestampOffset = 0;
+        CAM_INFO("TimestampOffset:%llu for boot time.", mTimestampOffset);
+    }
+}
+
 void Camera1Callbacks::notify(int32_t msgType, int32_t ext1, int32_t ext2)
 {
     switch (msgType) {
@@ -79,7 +95,10 @@ void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
             CameraFrame frame;
             frame.data = (void *)(heapBase + offset);
             frame.size = size;
-            frame.timeStamp = (uint64_t)timestamp;
+            if (IsSystemtime(timestamp))
+                frame.timeStamp = (uint64_t)timestamp;
+            else
+                frame.timeStamp = (uint64_t)timestamp + mTimestampOffset;
             switch (msgType) {
                 case CAMERA_MSG_PREVIEW_FRAME:
                 {

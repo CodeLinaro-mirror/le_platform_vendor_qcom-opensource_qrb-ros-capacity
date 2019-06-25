@@ -46,6 +46,8 @@
 #include <utils/Vector.h>
 #include <signal.h>
 #include <stdio.h>
+#include <sys/time.h>
+#include <time.h>
 
 #include <camera/Camera.h>
 #include <camera/CameraParameters.h>
