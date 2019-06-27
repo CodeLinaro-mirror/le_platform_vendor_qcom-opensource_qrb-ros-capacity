@@ -234,7 +234,7 @@ int BufferHandler::AllocateOneIONBuffer(
     }
     memset(&alloc, 0, sizeof(alloc));
 
-    if (streamType == STREAM_DEPTH_Y16) {
+    if ((streamType == STREAM_DEPTH_Y16) || (STREAM_DEPTH_RAWPLAINE16)) {
         stride   = width * 2;
         slice    = height;
         buf_size = (size_t)(stride * slice);

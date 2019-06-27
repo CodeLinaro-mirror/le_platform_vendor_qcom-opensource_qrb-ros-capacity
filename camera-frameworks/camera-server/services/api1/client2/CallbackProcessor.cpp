@@ -48,26 +48,18 @@ CallbackProcessor::~CallbackProcessor() {
 
 void CallbackProcessor::onFrameAvailable() {
 
-    ALOGV("%s: Enter", __FUNCTION__);
-    ALOGV("%s: before Mutex::Autolock l(mInputMutex)", __FUNCTION__);
     Mutex::Autolock l(mInputMutex);
-    ALOGV("%s: done Mutex::Autolock l(mInputMutex)", __FUNCTION__);
     if (!mCallbackAvailable) {
         mCallbackAvailable = true;
-        ALOGV("%s: mCallbackAvailable = true", __FUNCTION__);
         mCallbackAvailableSignal.signal();
-        ALOGV("%s: mCallbackAvailableSignal done", __FUNCTION__);
     }
-    ALOGV("%s: X", __FUNCTION__);
 }
 
 status_t CallbackProcessor::setCallbackWindow(
         sp<Surface> callbackWindow) {
     ATRACE_CALL();
     status_t res;
-    ALOGV("%s: before Mutex::Autolock l(mInputMutex)", __FUNCTION__);
     Mutex::Autolock l(mInputMutex);
-    ALOGV("%s: done Mutex::Autolock l(mInputMutex)", __FUNCTION__);
 
     sp<Camera2Client> client = mClient.promote();
     if (client == 0) return OK;
@@ -122,13 +114,6 @@ status_t CallbackProcessor::updateStream(const Parameters &params) {
         // Make it async to avoid disconnect deadlocks
         sp<IGraphicBufferProducer> producer;
         sp<IGraphicBufferConsumer> consumer;
-#if 0
-        BufferQueue::createBufferQueue(&producer, &consumer);
-        mCallbackConsumer = new CpuConsumer(consumer, kCallbackHeapCount);
-        mCallbackConsumer->setFrameAvailableListener(this);
-        mCallbackConsumer->setName(String8("Camera2-CallbackConsumer"));
-        mCallbackWindow = new Surface(producer);
-#endif
     }
 
     if (mCallbackStreamId != NO_STREAM) {
@@ -166,15 +151,21 @@ status_t CallbackProcessor::updateStream(const Parameters &params) {
                 params.previewWidth, params.previewHeight,
                 callbackFormat, params.previewFormat);
         StreamType streamType;
-        if ( callbackFormat == HAL_PIXEL_FORMAT_Y16 ) {
+        android_dataspace dataSpace;
+        if (callbackFormat == HAL_PIXEL_FORMAT_Y16) {
             streamType = STREAM_DEPTH_Y16;
+            dataSpace  = HAL_DATASPACE_DEPTH;
+        } else if (callbackFormat == HAL_PIXEL_FORMAT_RAW16) {
+            streamType = STREAM_DEPTH_RAWPLAINE16;
+            dataSpace  = HAL_DATASPACE_JFIF;
         } else {
             streamType = STREAM_PREVIEW;
+            dataSpace  = HAL_DATASPACE_JFIF;
         }
 
         res = device->createStream(
               params.previewWidth, params.previewHeight,
-              callbackFormat, HAL_DATASPACE_DEPTH, streamType,
+              callbackFormat, dataSpace, streamType,
               CAMERA3_STREAM_ROTATION_0, &mCallbackStreamId);
 
         if (res != OK) {
@@ -244,16 +235,13 @@ void CallbackProcessor::dump(int /*fd*/, const Vector<String16>& /*args*/) const
 
 bool CallbackProcessor::threadLoop() {
     status_t res;
-    //ALOGV("%s: CallbackProcessor::threadLoop() E", __FUNCTION__);
 
     {
-        ALOGV("%s: E before mInputMutex", __FUNCTION__);
         Mutex::Autolock l(mInputMutex);
         while (!mCallbackAvailable) {
             res = mCallbackAvailableSignal.waitRelative(mInputMutex,
                     kWaitDuration);
             if (res == TIMED_OUT) {
-                ALOGW("%s: wait CallbackAvailableSignal TIMED_OUT mId %d ===>", __FUNCTION__,mId);
                 return true;
             }
         }
@@ -413,7 +401,8 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             l(client->mSharedCameraCallbacks);
 
         int msgType = CAMERA_MSG_PREVIEW_FRAME;
-        if (bufferinfo->streamType == STREAM_DEPTH_Y16) {
+        if ((bufferinfo->streamType == STREAM_DEPTH_Y16)
+             || (bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
             msgType = CAMERA_MSG_RAW_IMAGE;
         }
         l.mRemoteCallback->dataCallbackTimestamp(timestamp,

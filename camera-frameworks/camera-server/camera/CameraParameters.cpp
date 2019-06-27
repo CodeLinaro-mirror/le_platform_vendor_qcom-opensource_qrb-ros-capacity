@@ -175,8 +175,18 @@ const char CameraParameters::FOCUS_MODE_CONTINUOUS_PICTURE[] = "continuous-pictu
 const char CameraParameters::LIGHTFX_LOWLIGHT[] = "low-light";
 const char CameraParameters::LIGHTFX_HDR[] = "high-dynamic-range";
 
+// Values for range mode
+const char CameraParameters::SHORT_RANGE_MODE[] = "short-range";
+const char CameraParameters::LONG_RANGE_MODE[] = "long-range";
+
 // Enable Zero Shutter Lag
 const char CameraParameters::KEY_ZSL[] = "zsl";
+
+// camera range mode parameters
+const char CameraParameters::KEY_QC_RANGE_MODE[] = "range-mode";
+
+// Enable camera range mode
+const char CameraParameters::KEY_QC_RANGE_MODE_AVAIABLE[] = "range-mode-avaiable";
 
 // HFR
 const char CameraParameters::KEY_QC_VIDEO_HIGH_FRAME_RATE[] = "video-hfr";

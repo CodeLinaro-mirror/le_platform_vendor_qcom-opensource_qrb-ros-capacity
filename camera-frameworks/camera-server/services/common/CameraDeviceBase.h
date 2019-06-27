@@ -315,6 +315,7 @@ class CameraDeviceBase : public virtual RefBase {
      * Set HFR Mode which is used for stream configure.
      */
     virtual void setHfrMode(uint32_t hfrFpsMode) = 0;
+    virtual void setForceResMode(int32_t forceResMode) = 0;
 };
 
 }; // namespace android

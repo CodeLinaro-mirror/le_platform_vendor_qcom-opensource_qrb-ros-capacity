@@ -72,6 +72,13 @@ struct Parameters {
     uint8_t antibandingMode;
     uint8_t sceneMode;
 
+    enum rangeMode{
+        RANGE_MODE_INVALID = -1,
+        SHORT_RANGE_MODE   = 0,
+        LONG_RANGE_MODE    = 1,
+        RANGE_MODE_MAX
+    };
+
     enum flashMode_t {
         FLASH_MODE_OFF = 0,
         FLASH_MODE_AUTO,
@@ -141,6 +148,10 @@ struct Parameters {
 
     // zsl force enabled by application
     bool zslForceEnabled;
+
+    // Camera range mode
+    int rangeModeAvaiable;
+    int rangeMode;
 
     enum lightFxMode_t {
         LIGHTFX_NONE = 0,
@@ -318,7 +329,7 @@ struct Parameters {
     // parameters
 
     static const char *getStateName(State state);
-
+    static int rangeModeStringToEnum(const char *rangeMode);
     static int formatStringToEnum(const char *format);
     static const char *formatEnumToString(int format);
 

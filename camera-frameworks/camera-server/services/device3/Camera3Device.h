@@ -159,7 +159,7 @@ class Camera3Device :
     void             notifyStatus(bool idle); // updates from StatusTracker
 
     virtual void setHfrMode(uint32_t hfrFpsMode);
-
+    virtual void setForceResMode(int32_t resMode);
   private:
     static const size_t        kDumpLockAttempts  = 10;
     static const size_t        kDumpSleepDuration = 100000; // 0.10 sec
@@ -193,6 +193,9 @@ class Camera3Device :
     // Flag indicating is the current active stream configuration is constrained high speed.
     bool                       mIsConstrainedHighSpeedConfiguration;
     uint32_t                   mHfrFpsMode;
+
+    bool                       mForceResModeAvaiable;
+    int32_t                    mForceResMode;
 
     /**** Scope for mLock ****/
 
@@ -354,7 +357,7 @@ class Camera3Device :
     /**
      * Get operation mode by HFR settings.
      */
-    uint32_t           getHfrOpMode(Vector<camera3_stream_t*> streams, int fps);
+    uint32_t           getOpMode(Vector<camera3_stream_t*> streams, int fps, int forceResMode);
 
     /**
      * Take the currently-defined set of streams and configure the HAL to use

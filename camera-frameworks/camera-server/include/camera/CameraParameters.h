@@ -691,8 +691,17 @@ public:
     // High-dynamic range mode
     static const char LIGHTFX_HDR[];
 
+    static const char SHORT_RANGE_MODE[];
+    static const char LONG_RANGE_MODE[];
+
     // Enable Zero Shutter Lag
     static const char KEY_ZSL[];
+
+    // range mode avaible
+    static const char KEY_QC_RANGE_MODE[];
+
+    // Enable camera range mode
+    static const char KEY_QC_RANGE_MODE_AVAIABLE[];
 
     // HFR
     static const char KEY_QC_VIDEO_HIGH_FRAME_RATE[];
