@@ -1309,6 +1309,18 @@ status_t Parameters::set(const String8& paramString) {
         }
     }
 
+    // RANGE Mode Avaiable(always supported)
+    validatedParams.rangeModeAvaiable= boolFromString(
+        newParams.get(CameraParameters::KEY_QC_RANGE_MODE_AVAIABLE) );
+    ALOGV("%s: range mode avaiable %d",
+                  __FUNCTION__, validatedParams.rangeModeAvaiable);
+
+    // RANGE Mode (always supported)
+    validatedParams.rangeMode = rangeModeStringToEnum(
+        newParams.get(CameraParameters::KEY_QC_RANGE_MODE) );
+    ALOGV("%s: tof range mode  %d",
+                  __FUNCTION__, validatedParams.rangeMode);
+
     // PREVIEW_FPS_RANGE
 
     /**
@@ -1381,7 +1393,7 @@ status_t Parameters::set(const String8& paramString) {
     // PREVIEW_FORMAT
     validatedParams.previewFormat =
             formatStringToEnum(newParams.getPreviewFormat());
-    ALOGE("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
+    ALOGV("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
     if (validatedParams.previewFormat != previewFormat) {
         if (state >= PREVIEW) {
             ALOGE("%s: Preview format cannot be updated when preview "
@@ -1408,7 +1420,7 @@ status_t Parameters::set(const String8& paramString) {
             }
         }
     }
-    ALOGE("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
+    ALOGV("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
     // PREVIEW_FRAME_RATE Deprecated
     // - Use only if the single FPS value was set later than the FPS range
     if (fpsUseSingleValue) {
@@ -2397,6 +2409,16 @@ const char* Parameters::getStateName(State state) {
             break;
     }
 #undef CASE_ENUM_TO_CHAR
+}
+int Parameters::rangeModeStringToEnum(const char *rangeMode) {
+    return
+        !rangeMode ?
+            RANGE_MODE_INVALID :
+        !strcmp(rangeMode, CameraParameters::SHORT_RANGE_MODE) ?
+            SHORT_RANGE_MODE :
+        !strcmp(rangeMode, CameraParameters::LONG_RANGE_MODE) ?
+            LONG_RANGE_MODE :
+        -1;
 }
 
 int Parameters::formatStringToEnum(const char *format) {

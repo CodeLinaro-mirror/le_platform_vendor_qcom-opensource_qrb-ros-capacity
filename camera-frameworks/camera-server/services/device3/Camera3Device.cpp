@@ -71,7 +71,9 @@ Camera3Device::Camera3Device(int id):
         mNextShutterFrameNumber(0),
         mNextReprocessShutterFrameNumber(0),
         mListener(NULL),
-        mHfrFpsMode(0)
+        mHfrFpsMode(0),
+        mForceResMode(-1),
+        mForceResModeAvaiable(false)
 {
     ATRACE_CALL();
     camera3_callback_ops::notify = &sNotify;
@@ -1707,27 +1709,33 @@ void Camera3Device::setHfrMode(uint32_t hfrFpsMode)
     }
 }
 
-uint32_t Camera3Device::getHfrOpMode(Vector<camera3_stream_t*> streams, int fps)
+void Camera3Device::setForceResMode(int32_t forceResMode)
 {
-    // Find out the max stream size
-    int stream_size = 0;
-    int stream_index = 0;
-    for (int i = 0;i < (int)streams.size();i++) {
-        if ((streams[i]->width * streams[i]->height) > stream_size) {
-            stream_size = streams[i]->width * streams[i]->height;
-            stream_index = i;
-        }
-    }
+    mForceResModeAvaiable = true;
+    mForceResMode = forceResMode;
+}
 
+uint32_t Camera3Device::getOpMode(Vector<camera3_stream_t*> streams, int fps, int forceResMode)
+{
     // Select Op Mode
     int sensormode = 0;
     uint32_t tags = 0;
     const int32_t *sensorModeTable = NULL;
     uint32_t opMode = CAMERA3_STREAM_CONFIGURATION_NORMAL_MODE;
-    if (fps > 60) {
-        /// For framework, HFR: >=60fps
-        /// For camx, HFR: just >60fps
+
+    if (mIsConstrainedHighSpeedConfiguration) {
         opMode = CAMERA3_STREAM_CONFIGURATION_CONSTRAINED_HIGH_SPEED_MODE;
+    }
+
+    // Find out the max stream size
+    int stream_size = 0;
+    int stream_index = 0;
+
+    for (int i = 0;i < (int)streams.size();i++) {
+        if ((streams[i]->width * streams[i]->height) > stream_size) {
+            stream_size = streams[i]->width * streams[i]->height;
+            stream_index = i;
+        }
     }
 
     sp<VendorTagDescriptor> vTags =
@@ -1761,13 +1769,20 @@ uint32_t Camera3Device::getHfrOpMode(Vector<camera3_stream_t*> streams, int fps)
             sensorMode = i;
         }
     }
+    ALOGI("%s: mForceResModeAvaiable = 0x%x, mForceResMode 0x%x", __FUNCTION__, mForceResModeAvaiable,mForceResMode);
+    // if force resolution mode avaiable, re-select the sensor mode.
+    // disable the range mode is needed for common cameram.
+    if (mForceResModeAvaiable) {
+       sensorMode = mForceResMode;
+       ALOGV("%s: force sensor mode to 0x%x", __FUNCTION__, sensorMode);
+    }
 
     if (sensorMode > 0) {
         // use StreamConfigModeSensorMode in camx
         opMode = opMode | ((sensorMode + 1) << 16) | (0x1 << 24);
     }
 
-    ALOGI("%s: opMode = 0x%x", __FUNCTION__, opMode);
+    ALOGI("%s: opMode = 0x%x, sensor mode 0x%x", __FUNCTION__, opMode, sensorMode);
     return opMode;
 }
 
@@ -1836,9 +1851,7 @@ status_t Camera3Device::configureStreamsLocked() {
 
     config.streams = streams.editArray();
 
-    config.operation_mode = mIsConstrainedHighSpeedConfiguration?
-        getHfrOpMode(streams, mHfrFpsMode) :
-        CAMERA3_STREAM_CONFIGURATION_NORMAL_MODE;
+    config.operation_mode = getOpMode(streams, mHfrFpsMode, mForceResMode);
 
     // Do the HAL configuration; will potentially touch stream
     // max_buffers, usage, priv fields.

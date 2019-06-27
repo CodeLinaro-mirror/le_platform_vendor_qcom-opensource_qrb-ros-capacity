@@ -221,6 +221,9 @@ const char usageStr[] =
     "  -N <value>      set sharpness                                                   \n"
     "                    (use -i to get supported values)                              \n"
     "  -Z              enable ZSL                                                      \n"
+    "  -m              TOF range mode                                                  \n"
+    "                    0: short range mode                                           \n"
+    "                    1: long range mode                                            \n"
     "  -h              print this message                                              \n"
 ;
 
@@ -249,8 +252,15 @@ enum CamFunction {
     CAM_FUNC_STEREO       = 2,   // _todo, stereo
     CAM_FUNC_LEFT_SENSOR  = 3,   //left ov
     CAM_FUNC_RIGHT_SENSOR = 4,   //right ov
-    CAM_FUNC_DEPTH        = 5,   //depth image module
+    CAM_FUNC_DEPTH        = 5,   //depth camera module
+    CAM_FUNC_TOF          = 6,   //TOF camera module
     CAM_FUNC_MAX,
+};
+
+enum TOFCamMode {
+    TOF_SHORT_RANGE_MODE    = 0,
+    TOF_LONG_RANGE_MODE     = 1,
+    TOF_MODE_MAX,
 };
 
 enum AppLoglevel {
@@ -286,6 +296,7 @@ typedef struct TestConfig
     string         antibanding;
     string         isoMode;
     string         wbMode;
+    int tofMode;
 }TestConfig;
 
 /**
@@ -335,6 +346,7 @@ private:
     void setHiresCameraParameters();
     void setTrackingCameraParameters();
     void setDepthCameraParameters();
+    void setTOFCameraParameters();
     int setParameters();
     int setPostParameters();
     int takePicture();
@@ -360,6 +372,7 @@ private:
             case CAM_FUNC_LEFT_SENSOR:  return "left";
             case CAM_FUNC_RIGHT_SENSOR: return "right";
             case CAM_FUNC_DEPTH:        return "depth";
+            case CAM_FUNC_TOF:        return "tof";
             default: 
             printf("error: unknown camera type \n");
             break;
@@ -379,10 +392,10 @@ private:
     CameraCaps            mCaps;
     pthread_cond_t        cvPicDone;
     pthread_mutex_t       mLock;
-    uint64_t              mFrameCount;
-    uint64_t              mTimeStampPrev;
-    uint64_t              mTimeStampCurr;
-    float                 mPreviewFpsAvg, mVideoFpsAvg;
+    //uint64_t              mFrameCount;
+    //uint64_t              mTimeStampPrev;
+    //uint64_t              mTimeStampCurr;
+    float                 mPreviewFpsAvg, mVideoFpsAvg,mRawFpsAvg;
     bool                  mIsPicTaking;
 };
 

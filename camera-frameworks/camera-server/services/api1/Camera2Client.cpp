@@ -781,14 +781,13 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     params.state = Parameters::STOPPED;
     int lastPreviewStreamId = mStreamingProcessor->getPreviewStreamId();
 
-#if 0
     res = mStreamingProcessor->updatePreviewStream(params);
     if (res != OK) {
         ALOGE("%s: Camera %d: Unable to update preview stream: %s (%d)",
                 __FUNCTION__, mCameraId, strerror(-res), res);
         return res;
     }
-#endif
+
     bool previewStreamChanged = mStreamingProcessor->getPreviewStreamId() != lastPreviewStreamId;
 
 
@@ -886,13 +885,14 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
         mZslProcessor->deleteStream();
     }
 #endif
-#if 0
-    outputStreams.push(getPreviewStreamId());
-#endif
+    if (params.rangeModeAvaiable) {
+        outputStreams.push(getPreviewStreamId());
+    }
     ALOGV("%s recordingHint = %d",__func__, params.recordingHint);
     if (!params.recordingHint) {
         if (!restart) {
             #if 0
+            ALOGV("%s update Preview Request",__func__);
             res = mStreamingProcessor->updatePreviewRequest(params);
             if (res != OK) {
                 ALOGE("%s: Camera %d: Can't set up preview request: "

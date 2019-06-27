@@ -103,6 +103,8 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
 {
     uint64_t diff;
     int ret;
+    static uint64_t pFrameCount     = 0;
+    static uint64_t pTimeStampPrev  = 0;
 
     ret = pthread_mutex_trylock(&mLock);
     if (EBUSY == ret) {
@@ -114,29 +116,41 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
         return;
     }
 
-    mTimeStampCurr = frame.timeStamp;
-    diff = mTimeStampCurr - mTimeStampPrev;
-    if ((mTimeStampCurr > 0) && (diff > 0))
-        mPreviewFpsAvg = ((mPreviewFpsAvg * mFrameCount) + (1e9 / diff)) / (mFrameCount + 1);
-    mFrameCount++;
-    mTimeStampPrev  = mTimeStampCurr;
+    diff = frame.timeStamp - pTimeStampPrev;
+    if ((frame.timeStamp > 0) && (diff > 0))
+        mPreviewFpsAvg = ((mPreviewFpsAvg * pFrameCount) + (1e9 / diff)) / (pFrameCount + 1);
+    pFrameCount++;
+    pTimeStampPrev  = frame.timeStamp;
 
     //CAM_PRINT("Camera[%d] onPreviewFrame: mFrameCount %" PRIu64 ", mTimeStampPrev %" PRIu64 ",diff %" PRIu64 ", FpsAvg %.2f, dump %d\n",
     //          this->getCameraId(),this->mFrameCount,mTimeStampPrev,diff,mPreviewFpsAvg, this->mConfig.dumpFrames);
 
-    if (mConfig.dumpFrames == true && mFrameCount % mConfig.dumpFrameFreq == 0) {
-        char name[MAX_BUF_SIZE];
-        snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
-            mConfig.pConfig.pSize.width,
-            mConfig.pConfig.pSize.height,
-            mFrameCount,
-            frame.timeStamp,
-            getStringFromEnum(mConfig.func).c_str());
+    if (mConfig.dumpFrames == true && pFrameCount % mConfig.dumpFrameFreq == 0) {
+        if (mConfig.func == CAM_FUNC_TOF) {
+            char name[MAX_BUF_SIZE];
+            snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s_IR.raw",
+                mConfig.pConfig.pSize.width,
+                mConfig.pConfig.pSize.height,
+                pFrameCount,
+                frame.timeStamp,
+                getStringFromEnum(mConfig.func).c_str());
 
-        dumpPanelsToFile(name, frame.data, 2,
-                         mConfig.pConfig.pSize,
-                         mConfig.pConfig.pStride,
-                         mConfig.pConfig.pSlice);
+            dumpToFile(name, frame.data, frame.size);
+        } else {
+            char name[MAX_BUF_SIZE];
+            snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
+                mConfig.pConfig.pSize.width,
+                mConfig.pConfig.pSize.height,
+                pFrameCount,
+                frame.timeStamp,
+                getStringFromEnum(mConfig.func).c_str());
+
+             dumpPanelsToFile(name, frame.data, 2,
+                mConfig.pConfig.pSize,
+                mConfig.pConfig.pStride,
+                mConfig.pConfig.pSlice);
+        }
+
     }
     pthread_mutex_unlock(&mLock);
 }
@@ -156,20 +170,21 @@ void Camera1Test::onRawFrame(CameraFrame frame)
 {
     uint64_t diff;
     int ret;
+    static uint64_t rawFrameCount     = 0;
+    static uint64_t rawTimeStampPrev  = 0;
 
-    mTimeStampCurr = frame.timeStamp;
-    diff = mTimeStampCurr - mTimeStampPrev;
-    if ((mTimeStampCurr > 0) && (diff > 0))
-        mPreviewFpsAvg = ((mPreviewFpsAvg * mFrameCount) + (1e9 / diff)) / (mFrameCount + 1);
-    mFrameCount++;
-    mTimeStampPrev  = mTimeStampCurr;
+    diff = frame.timeStamp - rawTimeStampPrev;
+    if ((frame.timeStamp > 0) && (diff > 0))
+        mRawFpsAvg = ((mRawFpsAvg * rawFrameCount) + (1e9 / diff)) / (rawFrameCount + 1);
+    rawFrameCount++;
+    rawTimeStampPrev  = frame.timeStamp;
 
-    if (mConfig.dumpFrames == true) {
+    if (mConfig.dumpFrames == true && rawFrameCount % mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
         snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
             mConfig.pConfig.pSize.width,
             mConfig.pConfig.pSize.height,
-            mFrameCount,
+            rawFrameCount,
             frame.timeStamp,
             getStringFromEnum(mConfig.func).c_str());
 
@@ -279,9 +294,7 @@ void Camera1Test::onMetadataFrame(CameraFrame frame)
 Camera1Test::Camera1Test() :
     mCameraIF(NULL),
     mCamId(-1),
-    mFrameCount(0),
-    mTimeStampPrev(0),
-    mTimeStampCurr(0),
+    mRawFpsAvg(0.0f),
     mVideoFpsAvg(0.0f),
     mPreviewFpsAvg(0.0f),
     mIsPicTaking(false)
@@ -293,9 +306,7 @@ Camera1Test::Camera1Test() :
 Camera1Test::Camera1Test(TestConfig config) :
     mCameraIF(NULL),
     mCamId(-1),
-    mFrameCount(0),
-    mTimeStampPrev(0),
-    mTimeStampCurr(0),
+    mRawFpsAvg(0.0f),
     mVideoFpsAvg(0.0f),
     mPreviewFpsAvg(0.0f),
     mIsPicTaking(false)
@@ -343,6 +354,12 @@ int Camera1Test::initialize()
             CAM_INFO(" i = %d , info.func = %d \n",i, camInfo.facing);
             if ( mConfig.func == CAM_FUNC_DEPTH) {
                if ( camInfo.facing == 0 ) {
+                  mCamId = i;
+                  CAM_INFO("mCamId = %d , camera func = %d \n",mCamId, mConfig.func);
+                  break;
+               }
+            } else if (mConfig.func == CAM_FUNC_TOF) {
+               if (camInfo.facing == 0 ) {
                   mCamId = i;
                   CAM_INFO("mCamId = %d , camera func = %d \n",mCamId, mConfig.func);
                   break;
@@ -661,12 +678,16 @@ void Camera1Test::setPreviewVideoParameters()
         /* Do not turn on videostream for tracking camera in RAW format */
         mConfig.vConfig.testVideo = false;
         CAM_PRINT("Camera[%d] Setting output = RAW_FORMAT for camera\n", getCameraId());
-        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
+        if (mConfig.func == CAM_FUNC_TOF) {
+            mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RGGB);
+        } else {
+            mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
+        }
     } else if (mConfig.pConfig.pFormat == DEPTH_Y16_FORMAT) {
         /* Do not turn on videostream for depth camera in RAW format */
         mConfig.vConfig.testVideo = false;
         mConfig.sConfig.testSnapshot= false;
-        CAM_PRINT("Camera[%d][Depth] Setting output = DEPTH_Y16_FORMAT for camera    \n", getCameraId());
+        CAM_PRINT("Camera[%d] Setting output = DEPTH_Y16_FORMAT for camera    \n", getCameraId());
         mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_DEPTH_Y16);
     }
 
@@ -775,6 +796,20 @@ void Camera1Test::setDepthCameraParameters()
 
 }
 
+void Camera1Test::setTOFCameraParameters()
+{
+    if (mConfig.func == CAM_FUNC_TOF) {
+       if (mConfig.tofMode == TOF_SHORT_RANGE_MODE) {
+          mCameraIF->mParams.set(CameraParameters::KEY_QC_RANGE_MODE, "short-range");
+       } else if (mConfig.tofMode == TOF_LONG_RANGE_MODE){
+          mCameraIF->mParams.set(CameraParameters::KEY_QC_RANGE_MODE, "long-range");
+       }
+
+       mCameraIF->mParams.set(CameraParameters::KEY_QC_RANGE_MODE_AVAIABLE, "true");
+       CAM_PRINT("Camera[%d] TOF range mode: 0x%x \n", getCameraId(), mConfig.tofMode);
+    }
+}
+
 /**
  *  FUNCTION : setParameters
  *
@@ -816,6 +851,9 @@ int Camera1Test::setParameters()
             break;
         case CAM_FUNC_DEPTH:
             setDepthCameraParameters();
+            break;
+        case CAM_FUNC_TOF:
+            setTOFCameraParameters();
             break;
         default:
             CAM_PRINT("invalid sensor function \n");
@@ -874,6 +912,8 @@ int Camera1Test::setPostParameters()
             break;
         case CAM_FUNC_DEPTH:
             break;
+        case CAM_FUNC_TOF:
+            return NO_ERROR;
         default:
             {
                 CAM_PRINT("camera[%d] Invalid camera cofig type \n");
@@ -883,7 +923,9 @@ int Camera1Test::setPostParameters()
 
     }
 
-    return mCameraIF->setParameters(mCameraIF->mParams);;
+    return mCameraIF->setParameters(mCameraIF->mParams);
+
+    return NO_ERROR;
 }
 
 void Camera1Test::run()
@@ -987,7 +1029,8 @@ void Camera1Test::run()
     CAM_PRINT("Camera[%d] Average preview FPS = %.2f \n",getCameraId(), mPreviewFpsAvg);
     if (mConfig.vConfig.testVideo  == true)
         CAM_PRINT("Camera[%d] Average video FPS = %.2f \n",getCameraId(), mVideoFpsAvg);
-
+    if (mConfig.func == CAM_FUNC_TOF)
+        CAM_PRINT("Camera[%d] Average raw FPS = %.2f \n",getCameraId(), mRawFpsAvg);
 del_camera:
     // 11. release camera device
     Camera1Interface::deleteInstance(&mCameraIF);
@@ -1057,6 +1100,13 @@ static int setDefaultConfig(TestConfig &cfg) {
         cfg.sConfig.sSize     = HDSize;
         cfg.pConfig.pFormat   = DEPTH_Y16_FORMAT;
         break;
+    case CAM_FUNC_TOF:
+        cfg.pConfig.pSize     = VGASize;
+        cfg.vConfig.vSize     = VGASize;
+        cfg.sConfig.sSize     = VGASize;
+        cfg.pConfig.pFormat   = RAW_FORMAT;
+        cfg.tofMode           = 0; //long range mode by default.
+        break;
     default:
         CAM_PRINT("invalid sensor function \n");
         break;
@@ -1089,7 +1139,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
 
     //memset((void *)&cfg, 0, sizeof(cfg));
     cfg.func = CAM_FUNC_HIRES;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:ZC")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:m:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:ZC")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1106,6 +1156,8 @@ static TestConfig parseCommandline(int argc, char* argv[])
                     cfg.func = CAM_FUNC_RIGHT_SENSOR;
                 } else if (str == "depth") {
                     cfg.func = CAM_FUNC_DEPTH;
+                } else if (str == "tof") {
+                    cfg.func = CAM_FUNC_TOF;
                 }
                 break;
             }
@@ -1118,7 +1170,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:ZC")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:e:g:m:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:ZC")) != -1) {
         switch (c) {
         case 't':
             cfg.runTime = atoi(optarg);
@@ -1348,6 +1400,9 @@ static TestConfig parseCommandline(int argc, char* argv[])
             break;
         case 'Z':
             cfg.sConfig.enableZSL = true;
+            break;
+        case 'm':
+            cfg.tofMode = atoi(optarg);
             break;
         case 'h':
         case '?':
