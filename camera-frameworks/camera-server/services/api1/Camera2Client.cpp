@@ -781,15 +781,16 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     params.state = Parameters::STOPPED;
     int lastPreviewStreamId = mStreamingProcessor->getPreviewStreamId();
 
-    res = mStreamingProcessor->updatePreviewStream(params);
-    if (res != OK) {
-        ALOGE("%s: Camera %d: Unable to update preview stream: %s (%d)",
-                __FUNCTION__, mCameraId, strerror(-res), res);
-        return res;
+    if (params.rangeModeAvaiable) {
+        res = mStreamingProcessor->updatePreviewStream(params);
+        if (res != OK) {
+            ALOGE("%s: Camera %d: Unable to update preview stream: %s (%d)",
+                   __FUNCTION__, mCameraId, strerror(-res), res);
+            return res;
+        }
     }
 
     bool previewStreamChanged = mStreamingProcessor->getPreviewStreamId() != lastPreviewStreamId;
-
 
     Vector<int32_t> outputStreams;
     bool callbacksEnabled = (params.previewCallbackFlags &
