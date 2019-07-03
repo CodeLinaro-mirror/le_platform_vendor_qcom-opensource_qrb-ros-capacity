@@ -234,8 +234,12 @@ int BufferHandler::AllocateOneIONBuffer(
     }
     memset(&alloc, 0, sizeof(alloc));
 
-    if ((streamType == STREAM_DEPTH_Y16) || (STREAM_DEPTH_RAWPLAINE16)) {
+    if ((streamType == STREAM_DEPTH_Y16) || (streamType == STREAM_DEPTH_RAWPLAINE16)) {
         stride   = width * 2;
+        slice    = height;
+        buf_size = (size_t)(stride * slice);
+    } else if (streamType == STREAM_PREVIEW_RAW10) {
+        stride   = ALIGN((width * 5 / 4), 16);
         slice    = height;
         buf_size = (size_t)(stride * slice);
     } else if (streamType == STREAM_PREVIEW) {

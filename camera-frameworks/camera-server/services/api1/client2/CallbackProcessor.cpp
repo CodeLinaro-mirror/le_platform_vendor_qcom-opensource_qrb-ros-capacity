@@ -158,6 +158,9 @@ status_t CallbackProcessor::updateStream(const Parameters &params) {
         } else if (callbackFormat == HAL_PIXEL_FORMAT_RAW16) {
             streamType = STREAM_DEPTH_RAWPLAINE16;
             dataSpace  = HAL_DATASPACE_JFIF;
+        } else if (callbackFormat == HAL_PIXEL_FORMAT_RAW10) {
+            streamType = STREAM_PREVIEW_RAW10;
+            dataSpace  = HAL_DATASPACE_JFIF;
         } else {
             streamType = STREAM_PREVIEW;
             dataSpace  = HAL_DATASPACE_JFIF;
@@ -402,6 +405,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
 
         int msgType = CAMERA_MSG_PREVIEW_FRAME;
         if ((bufferinfo->streamType == STREAM_DEPTH_Y16)
+             || (bufferinfo->streamType == STREAM_PREVIEW_RAW10)
              || (bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
             msgType = CAMERA_MSG_RAW_IMAGE;
         }
