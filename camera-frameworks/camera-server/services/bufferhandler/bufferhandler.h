@@ -53,6 +53,7 @@ typedef enum {
     STREAM_SNAPSHOT_ZSL     = 4,
     STREAM_DEPTH_Y16        = 5,
     STREAM_DEPTH_RAWPLAINE16= 6,
+    STREAM_PREVIEW_RAW10    = 7,
 } StreamType;
 
 typedef const native_handle_t* buffer_handle_t;
