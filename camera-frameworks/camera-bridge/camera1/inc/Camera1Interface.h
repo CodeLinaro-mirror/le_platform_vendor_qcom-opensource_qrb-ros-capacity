@@ -38,6 +38,10 @@
   void operator=(const TypeName&)
 #endif
 
+#define TEN_YEARS_NS    (10 * 365 * 24 * 3600 * 1000000000LL)
+#define BOOTTIME_TYPE   0
+#define SYSTEMTIME_TYPE 1
+
 namespace camera1_if
 {
 /**
@@ -53,6 +57,7 @@ public:
     virtual ~Camera1Callbacks() {};
 
     /* Implementation of virtual methods of CameraListener interface */
+    void Init(int timetype = SYSTEMTIME_TYPE);
     virtual void notify(int32_t msgType, int32_t ext1, int32_t ext2);
     virtual void postData(int32_t msgType, const sp<IMemory>& dataPtr,
                           camera_frame_metadata_t *metadata);
@@ -113,6 +118,37 @@ private:
     {
         return NULL;
     }
+
+    /**
+     * This function is called to get the CLOCK_BOOTTIME time
+     */
+    uint64_t GetBootTime()
+    {
+        struct timespec t;
+        t.tv_sec = t.tv_nsec = 0;
+        clock_gettime(CLOCK_BOOTTIME, &t);
+        return nsecs_t(t.tv_sec)*1000000000LL + t.tv_nsec;
+    }
+
+    /**
+     * This function is called to get the CLOCK_REALTIME time
+     */
+    uint64_t GetSystemTime()
+    {
+        return systemTime();
+    }
+
+    bool IsSystemtime(uint64_t time)
+    {
+        if (time > TEN_YEARS_NS)
+            return true;
+        else
+            return false;
+    }
+
+    uint64_t  mBootTimestamp;
+    uint64_t  mSystemTimestamp;
+    uint64_t  mTimestampOffset;
 };
 
 /**
