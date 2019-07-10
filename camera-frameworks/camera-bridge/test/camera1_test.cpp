@@ -37,7 +37,7 @@ using namespace std;
 using namespace android;
 using namespace camera1_if;
 
-static inline void printUsageExit(int code)
+inline void printUsageExit(int code)
 {
     CAM_PRINT("%s", usageStr);
     exit(code);
@@ -449,27 +449,10 @@ void Camera1Test::queryCapabilities()
     mCaps.previewFpsRanges   = mCameraIF->mParams.getSupportedPreviewFpsRanges();
 
     mCaps.previewFormats     = mCameraIF->mParams.getStringV(CameraParameters::KEY_SUPPORTED_PREVIEW_FORMATS);
-    mCaps.focusModes         = mCameraIF->mParams.getStringV(CameraParameters::KEY_SUPPORTED_FOCUS_MODES);
-    mCaps.wbModes            = mCameraIF->mParams.getStringV(CameraParameters::KEY_SUPPORTED_WHITE_BALANCE);
-    mCaps.isoModes           = mCameraIF->mParams.getStringV(KEY_QC_SUPPORTED_ISO_MODES);
+
     mCaps.videoFpsMode       = mCameraIF->mParams.getIntV(KEY_QC_SUPPORTED_VIDEO_HIGH_FRAME_RATE_MODES);
 
-    mCaps.brightness.min     = mCameraIF->mParams.getInt(KEY_QC_MIN_BRIGHTNESS);
-    mCaps.brightness.max     = mCameraIF->mParams.getInt(KEY_QC_MAX_BRIGHTNESS);
-    mCaps.brightness.step    = mCameraIF->mParams.getInt(KEY_QC_BRIGHTNESS_STEP);
-
-    mCaps.sharpness.min      = mCameraIF->mParams.getInt(KEY_QC_MIN_SHARPNESS);
-    mCaps.sharpness.max      = mCameraIF->mParams.getInt(KEY_QC_MAX_SHARPNESS);
-    mCaps.sharpness.step     = mCameraIF->mParams.getInt(KEY_QC_SHARPNESS_STEP);
-
-    mCaps.contrast.min       = mCameraIF->mParams.getInt(KEY_QC_MIN_CONTRAST);
-    mCaps.contrast.max       = mCameraIF->mParams.getInt(KEY_QC_MAX_CONTRAST);
-    mCaps.contrast.step      = mCameraIF->mParams.getInt(KEY_QC_CONTRAST_STEP);
-
     mCaps.rawSize            = mCameraIF->mParams.getString(KEY_QC_RAW_PICUTRE_SIZE);
-
-    //mCaps.exposureRange      = mCameraIF->mParams.getManualExposureRange(mConfig.pSize, mConfig.fpsInfo.fps);
-    //mCaps.gainRange          = mCameraIF->mParams.getManualGainRange(mConfig.pSize, mConfig.fpsInfo.fps);
 }
 
 void Camera1Test::printCapabilities()
@@ -508,34 +491,6 @@ void Camera1Test::printCapabilities()
     }
 
     // Advance capabilities
-    CAM_PRINT("available focus modes:\n");
-    for (size_t i = 0; i < mCaps.focusModes.size(); i++) {
-        CAM_PRINT("%d: %s\n", i, mCaps.focusModes[i].c_str());
-    }
-    CAM_PRINT("available whitebalance modes:\n");
-    for (size_t i = 0; i < mCaps.wbModes.size(); i++) {
-        CAM_PRINT("%d: %s\n", i, mCaps.wbModes[i].c_str());
-    }
-    CAM_PRINT("available ISO modes:\n");
-    for (size_t i = 0; i < mCaps.isoModes.size(); i++) {
-        CAM_PRINT("%d: %s\n", i, mCaps.isoModes[i].c_str());
-    }
-    CAM_PRINT("available brightness values:\n");
-    CAM_PRINT("min=%d, max=%d, step=%d\n", mCaps.brightness.min,
-           mCaps.brightness.max, mCaps.brightness.step);
-
-    CAM_PRINT("available sharpness values:\n");
-    CAM_PRINT("min=%d, max=%d, step=%d\n", mCaps.sharpness.min,
-           mCaps.sharpness.max, mCaps.sharpness.step);
-
-    CAM_PRINT("available contrast values:\n");
-    CAM_PRINT("min=%d, max=%d, step=%d\n", mCaps.contrast.min,
-           mCaps.contrast.max, mCaps.contrast.step);
-
-    CAM_PRINT("available manual exposure range: min = %lld , max = %lld \n",
-        mCaps.exposureRange.min, mCaps.exposureRange.max);
-    CAM_PRINT("available manual gain range: min = %d , max = %d \n",
-        mCaps.gainRange.min, mCaps.gainRange.max);
 
     return;
 }
@@ -729,59 +684,12 @@ void Camera1Test::setAdvanceParameters()
 {
     if (mConfig.sConfig.enableZSL) {
         CAM_PRINT("Camera[%d] setting ZSL: true \n", getCameraId());
-        mCameraIF->mParams.set(CameraParameters::KEY_ZSL, CameraParameters::TRUE);
-    }
-
-    // focus mode
-    int focusModeIdx = 0;
-    for (size_t i = 0; i < mCaps.focusModes.size(); i++) {
-        if (strcmp(mCaps.focusModes[i].c_str(),mConfig.focusModeStr.c_str()) == 0) {
-           /*ignore focuse mode since no reqiurement*/
-           //focusModeIdx=i;
-        }
-    }
-    CAM_PRINT("Camera[%d] setting focus mode: idx = %d , str = %s\n",
-              getCameraId(),focusModeIdx,mCaps.focusModes[focusModeIdx].c_str());
-    if (std::find(mCaps.focusModes.begin(), mCaps.focusModes.end(), mConfig.focusModeStr.c_str()) != mCaps.focusModes.end()){
-         mCameraIF->mParams.setString(CameraParameters::KEY_FOCUS_MODE, mConfig.focusModeStr);
-         CAM_PRINT("Camera[%d] setting focusMode = %s \n", getCameraId(),mConfig.focusModeStr.c_str());
-    } else {
-       CAM_PRINT("Camera[%d] Requested focusMode = %s not available \n", getCameraId(),mConfig.focusModeStr.c_str());
-    }
-
-    // ISO
-    if (std::find(mCaps.isoModes.begin(), mCaps.isoModes.end(), mConfig.isoMode.c_str()) != mCaps.isoModes.end()){
-       mCameraIF->mParams.setString(KEY_QC_ISO_MODE, mConfig.isoMode);
-       CAM_PRINT("Camera[%d] setting isoMode = %s \n", getCameraId(),mConfig.isoMode.c_str());
-    } else {
-       CAM_PRINT("Camera[%d] Requested isoMode = %s not available \n",getCameraId(),mConfig.isoMode.c_str());
-    }
-
-    // WhiteBalance mode
-    if (std::find(mCaps.wbModes.begin(), mCaps.wbModes.end(), mConfig.wbMode.c_str()) != mCaps.wbModes.end()){
-        mCameraIF->mParams.setString(CameraParameters::KEY_WHITE_BALANCE, mConfig.wbMode);
-        CAM_PRINT("Camera[%d] setting wbMode = %s \n", getCameraId(), mConfig.wbMode.c_str());
-    } else {
-        CAM_PRINT("Camera[%d] Requested wbMode = %s not available \n", getCameraId(),mConfig.wbMode.c_str());
-    }
-
-    // Sharpness
-    if (mConfig.sharpnessValue != -1) {
-        if (mConfig.sharpnessValue >= mCaps.sharpness.min && mConfig.sharpnessValue <= mCaps.sharpness.max){
-            mCameraIF->mParams.set(KEY_QC_SHARPNESS, mConfig.sharpnessValue);
-            CAM_PRINT("Camera[%d] setting sharpness = %d \n", getCameraId(),mConfig.sharpnessValue);
-        } else {
-            CAM_PRINT("Camera[%d] Requested sharpness value = %d not in range \n", getCameraId(),mConfig.sharpnessValue);
-        }
+        mCameraIF->mParams.set(KEY_QC_ZSL, CameraParameters::TRUE);
     }
 
     // Antibanding
     CAM_PRINT("Camera[%d] setting antibanding: %s \n", getCameraId(),mConfig.antibanding.c_str());
     mCameraIF->mParams.setString(CameraParameters::KEY_ANTIBANDING, mConfig.antibanding);
-
-    // Stats log level for HAL1
-    CAM_PRINT("Camera[%d] setting log mask: 0x%x \n", getCameraId(), mConfig.statsLogMask);
-    mCameraIF->mParams.set(KEY_QC_STATS_LOGGING_MASK, mConfig.statsLogMask);
 }
 
 void Camera1Test::setHiresCameraParameters()
@@ -803,12 +711,12 @@ void Camera1Test::setTOFCameraParameters()
 {
     if (mConfig.func == CAM_FUNC_TOF) {
        if (mConfig.tofMode == TOF_SHORT_RANGE_MODE) {
-          mCameraIF->mParams.set(CameraParameters::KEY_QC_RANGE_MODE, "short-range");
+          mCameraIF->mParams.set(KEY_QC_RANGE_MODE, "short-range");
        } else if (mConfig.tofMode == TOF_LONG_RANGE_MODE){
-          mCameraIF->mParams.set(CameraParameters::KEY_QC_RANGE_MODE, "long-range");
+          mCameraIF->mParams.set(KEY_QC_RANGE_MODE, "long-range");
        }
 
-       mCameraIF->mParams.set(CameraParameters::KEY_QC_RANGE_MODE_AVAIABLE, "true");
+       mCameraIF->mParams.set(KEY_QC_RANGE_MODE_AVAIABLE, "true");
        CAM_PRINT("Camera[%d] TOF range mode: 0x%x \n", getCameraId(), mConfig.tofMode);
     }
 }
@@ -881,36 +789,15 @@ int Camera1Test::setPostParameters()
     switch(mConfig.func)
     {
         case CAM_FUNC_HIRES:
-            {
-                mCameraIF->mParams.setString(KEY_QC_ISO_MODE, mConfig.isoMode);
-                mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeValue);
-                mCameraIF->mParams.set(KEY_QC_ISO_VALUE, mConfig.iso);
-                CAM_PRINT("camera[%d] Setting exposure time value = %d , iso value = %d\n",
-                    getCameraId(),mConfig.expTimeValue, mConfig.iso);
-            }
-            break;
         case CAM_FUNC_TRACKING:
-            {
-                mCameraIF->mParams.set(KEY_QC_EXPOSURE_MANUAL, mConfig.exposureValue);
-                mCameraIF->mParams.set(KEY_QC_GAIN_MANUAL, mConfig.gainValue);
-                mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeValue);
-                mCameraIF->mParams.set(KEY_QC_ISO_VALUE, mConfig.iso);
-                CAM_PRINT("camera[%d] Setting exposure time value = %d , iso value = %d\n",
-                    getCameraId(),mConfig.expTimeValue, mConfig.iso);
-            }
-            break;
         case CAM_FUNC_STEREO:
         case CAM_FUNC_LEFT_SENSOR:
         case CAM_FUNC_RIGHT_SENSOR:
             {
-                mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeValue);
+                mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeNs);
                 mCameraIF->mParams.set(KEY_QC_ISO_VALUE, mConfig.iso);
-                mCameraIF->mParams.set(KEY_QC_EXPOSURE_MANUAL, mConfig.exposureValue);
-                mCameraIF->mParams.set(KEY_QC_GAIN_MANUAL, mConfig.gainValue);
-                mCameraIF->mParams.set(KEY_QC_VERTICAL_FLIP, (int)true);
-                mCameraIF->mParams.set(KEY_QC_HORIZONTAL_MIRROR, (int)true);
-                CAM_PRINT("camera[%d] Setting exposure value =  %d , gain value = %d \n",
-                    getCameraId(),mConfig.exposureValue, mConfig.gainValue);
+                CAM_PRINT("camera[%d] Setting exposure time value = %lld , iso value = %d\n",
+                    getCameraId(),mConfig.expTimeNs, mConfig.iso);
             }
             break;
         case CAM_FUNC_DEPTH:
@@ -1046,87 +933,96 @@ del_camera:
  *  set default config based on camera module
  *
  * */
-static int setDefaultConfig(TestConfig &cfg) {
+int setDefaultConfig(TestConfig *cfg) {
 
-    cfg.pConfig.pFormat              = YUV_FORMAT;
-    cfg.dumpFrames                   = false;
-    cfg.runTime                      = 10;
-    cfg.infoMode                     = false;
-    cfg.vConfig.testVideo            = false;
-    cfg.sConfig.testSnapshot         = false;
-    cfg.sConfig.enableZSL            = false;
-    cfg.exposureValue                = DEFAULT_EXPOSURE_VALUE;  /* Default exposure value */
-    cfg.gainValue                    = DEFAULT_GAIN_VALUE;      /* Default gain value */
-    cfg.expTimeValue                 = DEFAULT_EXPOSURE_TIME_VALUE;
-    cfg.fpsInfo.fps                  = DEFAULT_CAMERA_FPS;
-    cfg.fpsInfo.isFixed              = false;
-    cfg.logLevel                     = CAM_LOG_DEBUG;
-    cfg.sConfig.sFormat              = JPEG_FORMAT;
-    cfg.statsLogMask                 = STATS_NO_LOG;
-    cfg.sConfig.numSnapshot          = 1;
-    cfg.sharpnessValue               = -1;
-    cfg.focusModeStr                 = string(VALUE_OFF);
-    cfg.antibanding                  = string(VALUE_OFF);
-    cfg.isoMode                      = string(ISO_AUTO);
-    cfg.iso                          = DEFAULT_ISO_VALUE;
-    cfg.wbMode                       = string(CameraParameters::WHITE_BALANCE_AUTO);
+    cfg->pConfig.pFormat              = YUV_FORMAT;
+    cfg->dumpFrames                   = false;
+    cfg->runTime                      = 10;
+    cfg->infoMode                     = false;
+    cfg->vConfig.testVideo            = false;
+    cfg->sConfig.testSnapshot         = false;
+    cfg->sConfig.enableZSL            = false;
+    cfg->expTimeNs                    = DEFAULT_EXPOSURE_TIME_VALUE;
+    cfg->fpsInfo.fps                  = DEFAULT_CAMERA_FPS;
+    cfg->fpsInfo.isFixed              = false;
+    cfg->logLevel                     = CAM_LOG_DEBUG;
+    cfg->sConfig.sFormat              = JPEG_FORMAT;
+    cfg->sConfig.numSnapshot          = 1;
+    cfg->antibanding                  = string(VALUE_OFF);
+    cfg->iso                          = DEFAULT_ISO_VALUE;
 
-    switch (cfg.func) {
+    switch (cfg->func) {
     case CAM_FUNC_HIRES:
-        cfg.pConfig.pSize      = HDSize;
-        cfg.vConfig.vSize      = HDSize;
-        cfg.sConfig.sSize      = HDSize;
+        cfg->pConfig.pSize      = HDSize;
+        cfg->vConfig.vSize      = HDSize;
+        cfg->sConfig.sSize      = HDSize;
         break;
     case CAM_FUNC_TRACKING:
-        cfg.pConfig.pSize      = VGASize;
-        cfg.vConfig.vSize      = VGASize;
-        cfg.sConfig.sSize      = VGASize;
+        cfg->pConfig.pSize      = VGASize;
+        cfg->vConfig.vSize      = VGASize;
+        cfg->sConfig.sSize      = VGASize;
         break;
     case CAM_FUNC_STEREO:
-        cfg.pConfig.pSize     = stereoVGASize;
-        cfg.vConfig.vSize     = stereoVGASize;
-        cfg.sConfig.sSize     = stereoVGASize;
+        cfg->pConfig.pSize     = stereoVGASize;
+        cfg->vConfig.vSize     = stereoVGASize;
+        cfg->sConfig.sSize     = stereoVGASize;
         break;
     case CAM_FUNC_RIGHT_SENSOR:
-        cfg.pConfig.pSize     = VGASize;
-        cfg.vConfig.vSize     = VGASize;
-        cfg.sConfig.sSize     = VGASize;
+        cfg->pConfig.pSize     = VGASize;
+        cfg->vConfig.vSize     = VGASize;
+        cfg->sConfig.sSize     = VGASize;
         break;
     case CAM_FUNC_LEFT_SENSOR:
-        cfg.pConfig.pSize     = VGASize;
-        cfg.vConfig.vSize     = VGASize;
-        cfg.sConfig.sSize     = VGASize;
+        cfg->pConfig.pSize     = VGASize;
+        cfg->vConfig.vSize     = VGASize;
+        cfg->sConfig.sSize     = VGASize;
         break;
     case CAM_FUNC_DEPTH:
-        cfg.pConfig.pSize     = HDSize;
-        cfg.vConfig.vSize     = HDSize;
-        cfg.sConfig.sSize     = HDSize;
-        cfg.pConfig.pFormat   = DEPTH_Y16_FORMAT;
+        cfg->pConfig.pSize     = HDSize;
+        cfg->vConfig.vSize     = HDSize;
+        cfg->sConfig.sSize     = HDSize;
+        cfg->pConfig.pFormat   = DEPTH_Y16_FORMAT;
         break;
     case CAM_FUNC_TOF:
-        cfg.pConfig.pSize     = VGASize;
-        cfg.vConfig.vSize     = VGASize;
-        cfg.sConfig.sSize     = VGASize;
-        cfg.pConfig.pFormat   = RAW_FORMAT;
-        cfg.tofMode           = 0; //long range mode by default.
+        cfg->pConfig.pSize     = VGASize;
+        cfg->vConfig.vSize     = VGASize;
+        cfg->sConfig.sSize     = VGASize;
+        cfg->pConfig.pFormat   = RAW_FORMAT;
+        cfg->tofMode           = 0; //long range mode by default.
         break;
     default:
         CAM_PRINT("invalid sensor function \n");
         break;
     }
-    cfg.pConfig.pStride = ALIGN(cfg.pConfig.pSize.width,  ALIGN_PREVIEW_WIDTH);
-    cfg.pConfig.pSlice  = ALIGN(cfg.pConfig.pSize.height, ALIGN_PREVIEW_HEIGHT);
-    cfg.vConfig.vStride = ALIGN(cfg.vConfig.vSize.width,  ALIGN_VIDEO_WIDTH);
-    cfg.vConfig.vSlice  = ALIGN(cfg.vConfig.vSize.height, ALIGN_VIDEO_HEIGHT);
+    cfg->pConfig.pStride = ALIGN(cfg->pConfig.pSize.width,  ALIGN_PREVIEW_WIDTH);
+    cfg->pConfig.pSlice  = ALIGN(cfg->pConfig.pSize.height, ALIGN_PREVIEW_HEIGHT);
+    cfg->vConfig.vStride = ALIGN(cfg->vConfig.vSize.width,  ALIGN_VIDEO_WIDTH);
+    cfg->vConfig.vSlice  = ALIGN(cfg->vConfig.vSize.height, ALIGN_VIDEO_HEIGHT);
 
-    cfg.vConfig.bitrate            = 0;
-    cfg.vConfig.targetBitrate      = 0;
-    cfg.vConfig.vFps               = DEFAULT_CAMERA_FPS;
-    cfg.vConfig.isBitRateConstant  = false;
-    cfg.vConfig.vFormat            = YUV_FORMAT;
+    cfg->vConfig.bitrate            = 0;
+    cfg->vConfig.targetBitrate      = 0;
+    cfg->vConfig.vFps               = DEFAULT_CAMERA_FPS;
+    cfg->vConfig.isBitRateConstant  = false;
+    cfg->vConfig.vFormat            = YUV_FORMAT;
 
     return 0;
 }
+
+void setLogMask(TestConfig config)
+{
+    /* setup syslog level */
+    if (config.logLevel == CAM_LOG_SILENT) {
+        setlogmask(LOG_UPTO(LOG_EMERG));
+    } else if (config.logLevel == CAM_LOG_DEBUG) {
+        setlogmask(LOG_UPTO(LOG_DEBUG));
+    } else if (config.logLevel == CAM_LOG_INFO) {
+        setlogmask(LOG_UPTO(LOG_INFO));
+    } else if (config.logLevel == CAM_LOG_ERROR) {
+        setlogmask(LOG_UPTO(LOG_ERR));
+    }
+    openlog(NULL, LOG_NDELAY, LOG_DAEMON);
+}
+
 
 /**
  *  FUNCTION: parseCommandline
@@ -1142,7 +1038,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
 
     //memset((void *)&cfg, 0, sizeof(cfg));
     cfg.func = CAM_FUNC_HIRES;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:m:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:ZC")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:m:p:v:s:f:r:V:S:P:b:A:E:I:Z")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1164,16 +1060,14 @@ static TestConfig parseCommandline(int argc, char* argv[])
                 }
                 break;
             }
-        case '?':
-            break;
         default:
             break;
         }
     }
-    setDefaultConfig(cfg);
+    setDefaultConfig(&cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:m:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:G:N:ZC")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:m:p:v:s:f:r:V:S:P:b:A:E:I:Z")) != -1) {
         switch (c) {
         case 't':
             cfg.runTime = atoi(optarg);
@@ -1313,60 +1207,24 @@ static TestConfig parseCommandline(int argc, char* argv[])
         case 'i':
             cfg.infoMode = true;
             break;
-        case 'e':
-            cfg.exposureValue =  atoi(optarg);
-            if (cfg.exposureValue < MIN_EXPOSURE_VALUE || cfg.exposureValue > MAX_EXPOSURE_VALUE) {
-                CAM_PRINT("Invalid exposure value. Using default\n");
-                cfg.exposureValue = DEFAULT_EXPOSURE_VALUE;
-            }
-            break;
-        case 'g':
-            cfg.gainValue =  atoi(optarg);
-            if (cfg.gainValue < MIN_GAIN_VALUE || cfg.gainValue > MAX_GAIN_VALUE) {
-                CAM_PRINT("Invalid exposure value. Using default\n");
-                cfg.gainValue = DEFAULT_GAIN_VALUE;
-            }
-            break;
-        case 'G':
+        case 'I':
             cfg.iso = atoi(optarg);
             if (cfg.iso < MIN_ISO_VALUE || cfg.iso > MAX_ISO_VALUE) {
                 CAM_PRINT("Invalid iso value. Using default\n");
                 cfg.iso = DEFAULT_ISO_VALUE;
             }
             break;
-        case 'I':
-            {
-                string str(optarg);
-                if (str == "auto") {
-                    cfg.isoMode = string(ISO_AUTO);
-                }else if (str == "hjr") {
-                    cfg.isoMode = string(ISO_HJR);
-                }else if (str == "100") {
-                    cfg.isoMode = string(ISO_100);
-                }else if (str == "100") {
-                    cfg.isoMode = string(ISO_200);
-                }else if (str == "200") {
-                    cfg.isoMode = string(ISO_200);
-                }else if (str == "400") {
-                    cfg.isoMode = string(ISO_400);
-                }else if (str == "800") {
-                    cfg.isoMode = string(ISO_800);
-                }else if (str == "1600") {
-                    cfg.isoMode = string(ISO_1600);
-                }else if (str == "3200") {
-                    cfg.isoMode = string(ISO_3200);
-                }else{
-                    CAM_PRINT("Error: Invalid iso mode requested \n");
-                }
-            }
-            break;
         case 'E':
-            cfg.expTimeValue = atoi(optarg);
-            if (cfg.expTimeValue <= 0 || cfg.expTimeValue > 0xFFFFFFFF) {
-                CAM_PRINT("Invalid exposure time value. Using default\n");
-                cfg.expTimeValue = DEFAULT_EXPOSURE_TIME_VALUE;
+            {
+                uint32_t expTimeMs = atoi(optarg);
+                if (expTimeMs == 0 || expTimeMs > 1000) {
+                    CAM_PRINT("Invalid exposure time value. Using default\n");
+                    cfg.expTimeNs = DEFAULT_EXPOSURE_TIME_VALUE;
+                } else {
+                    cfg.expTimeNs = expTimeMs * NS_PER_MS;
+                }
+                break;
             }
-            break;
         case 'r':
             cfg.fpsInfo.fps = atoi(optarg);
             cfg.fpsInfo.isFixed = true;
@@ -1384,22 +1242,10 @@ static TestConfig parseCommandline(int argc, char* argv[])
         case 'l':
             cfg.logLevel = (AppLoglevel)atoi(optarg);
             break;
-        case 'L':
-            cfg.statsLogMask = (int)strtol(optarg, NULL, 0);
-            break;
-        case 'u':
-            cfg.focusModeStr = optarg;
-            break;
         case 'A':
             {
                 cfg.antibanding = optarg;
             }
-            break;
-        case 'W':
-            cfg.wbMode = optarg;
-            break;
-        case 'N':
-            cfg.sharpnessValue = atoi(optarg);
             break;
         case 'Z':
             cfg.sConfig.enableZSL = true;
@@ -1417,21 +1263,6 @@ static TestConfig parseCommandline(int argc, char* argv[])
         }
     }
     return cfg;
-}
-
-static void setLogMask(TestConfig config)
-{
-    /* setup syslog level */
-    if (config.logLevel == CAM_LOG_SILENT) {
-        setlogmask(LOG_UPTO(LOG_EMERG));
-    } else if (config.logLevel == CAM_LOG_DEBUG) {
-        setlogmask(LOG_UPTO(LOG_DEBUG));
-    } else if (config.logLevel == CAM_LOG_INFO) {
-        setlogmask(LOG_UPTO(LOG_INFO));
-    } else if (config.logLevel == CAM_LOG_ERROR) {
-        setlogmask(LOG_UPTO(LOG_ERR));
-    }
-    openlog(NULL, LOG_NDELAY, LOG_DAEMON);
 }
 
 template <typename TYPE, void(TYPE::*run)()>
