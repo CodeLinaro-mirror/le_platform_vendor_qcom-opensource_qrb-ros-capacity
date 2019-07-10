@@ -66,15 +66,9 @@ using namespace camera1_if;
 #define PROP_DUMP_FRAME_FREQ        "persist.camera1.test.dumpfreq"
 #define DEFAULT_DUMP_FRAME_FREQ     "30"
 
-#define DEFAULT_EXPOSURE_VALUE      250
-#define MIN_EXPOSURE_VALUE          1
-#define MAX_EXPOSURE_VALUE          65535
-#define DEFAULT_GAIN_VALUE          300
-#define MIN_GAIN_VALUE              256
-#define MAX_GAIN_VALUE              2048
 #define DEFAULT_EXPOSURE_TIME_VALUE 0
 #define DEFAULT_ISO_VALUE           0
-#define MIN_ISO_VALUE               0
+#define MIN_ISO_VALUE               100
 #define MAX_ISO_VALUE               3200
 
 #define DEFAULT_CAMERA_FPS          30
@@ -85,18 +79,18 @@ using namespace camera1_if;
 
 #define TAKEPICTURE_TIMEOUT_MS      5000
 
-Size TwentyOneMegaSize(5488,4112);
-Size UHDSize(3840,2160);
-Size FIVEMegaSize(2592,1944);
-Size TWOMegaSize(1600,1200);
-Size FHDSize(1920,1080);
-Size HDSize(1280,720);
-Size VGASize(640,480);
-Size QVGASize(320,240);
-Size stereoVGASize(1280, 480);
-Size stereoQVGASize(640,240);
+static Size TwentyOneMegaSize(5488,4112);
+static Size UHDSize(3840,2160);
+static Size FIVEMegaSize(2592,1944);
+static Size TWOMegaSize(1600,1200);
+static Size FHDSize(1920,1080);
+static Size HDSize(1280,720);
+static Size VGASize(640,480);
+static Size QVGASize(320,240);
+static Size stereoVGASize(1280, 480);
+static Size stereoQVGASize(640,240);
 
-const char usageStr[] =
+static const char usageStr[] =
     "Camera1 API test application                                                      \n"
     "                                                                                  \n"
     "usage: camera1-test [options]                                                     \n"
@@ -153,18 +147,12 @@ const char usageStr[] =
     "                    - raw  : Full-size MIPI RAW format                            \n"
     "  -b <num>        Snapshot burst mode                                             \n"
     "                     num : is the number of burst snapshot (default = 1)          \n"
-    "  -e <value>      set exposure control (only for raw sensor)                      \n"
-    "                     min - 0                                                      \n"
-    "                     max - 65535                                                  \n"
-    "  -g <value>      set gain value       (only for raw sensor)                      \n"
-    "                     min - 0                                                      \n"
-    "                     max - 255                                                    \n"
-    "  -G <value>      set iso value(x100)    manual control                           \n"
-    "                     min - 0                                                      \n"
-    "                     max - 3200                                                   \n"
+    "  -I <value>      set iso value(x100)    manual control                           \n"
+    "                     min     - 100                                                \n"
+    "                     max     - 3200                                               \n"
     "  -E <value>      set exposure time (ms) manual control                           \n"
     "                     min - 0                                                      \n"
-    "                     max - 0xFFFFFFFF                                             \n"
+    "                     max - 1000                                                   \n"
     "  -r <value>      set fps value (Enter supported fps for requested resolution)    \n"
     "                    -  30 (default)                                               \n"
     "                    -  60                                                         \n"
@@ -174,24 +162,6 @@ const char usageStr[] =
     "                    1: error                                                      \n"
     "                    2: info                                                       \n"
     "                    3: debug                                                      \n"
-    "  -L <MASK>       Enable stats log                                                \n"
-    "                    0x00:  STATS_NO_LOG  ( Default )                              \n"
-    "                    0x01:  STATS_AEC_LOG_MASK  (1 << 0)                           \n"
-    "                    0x02:  STATS_AWB_LOG_MASK  (1 << 1)                           \n"
-    "                    0x04:  STATS_AF_LOG_MASK   (1 << 2)                           \n"
-    "                    0x08:  STATS_ASD_LOG_MASK  (1 << 3)                           \n"
-    "                    0x10:  STATS_AFD_LOG_MASK  (1 << 4)                           \n"
-    "                    0x1F:  STATS_ALL_LOG                                          \n"
-    "  -u <value>      focus mode                                                      \n"
-    "                     auto                                                         \n"
-    "                     infinity                                                     \n"
-    "                     macro                                                        \n"
-    "                     fixed (default)                                              \n"
-    "                     continuous-video                                             \n"
-    "                     continuous-picture                                           \n"
-    "                     manual                                                       \n"
-    "                     off                                                          \n"
-    "                     (use -i to get supported values)                             \n"
     "  -A <value>      set anti-banding                                                \n"
     "                    auto                                                          \n"
     "                    50hz                                                          \n"
@@ -208,16 +178,6 @@ const char usageStr[] =
     "                    shade                                                         \n"
     "                    off                                                           \n"
     "                    (use -i to get supported values)                              \n"
-    "  -I <value>      set ISO mode                                                    \n"
-    "                    auto                                                          \n"
-    "                    hjr                                                           \n"
-    "                    100                                                           \n"
-    "                    200                                                           \n"
-    "                    400                                                           \n"
-    "                    800                                                           \n"
-    "                    1600                                                          \n"
-    "                    3200                                                          \n"
-    "                    (use -i to get supported values)                              \n"
     "  -N <value>      set sharpness                                                   \n"
     "                    (use -i to get supported values)                              \n"
     "  -Z              enable ZSL                                                      \n"
@@ -230,10 +190,6 @@ const char usageStr[] =
 struct CameraCaps
 {
     Vector<Size> pSizes, vSizes, picSizes,rawPicSizes;
-    Vector<string> focusModes, wbModes, isoModes;
-    //vector<string> sharpnessEdgeModes, tonemap_modes;
-    Range brightness, sharpness, contrast, gainRange;
-    Range64 exposureRange;
     Vector<string> previewFormats;
     Vector<Range>  previewFpsRanges;
     Vector<int>    videoFpsMode;
@@ -284,18 +240,11 @@ typedef struct TestConfig
     VideoConfig    vConfig;
     int            runTime;
     int            dumpFrameFreq;
-    int            exposureValue;
-    int            gainValue;
-    int            expTimeValue;
-    int            iso;
-    int            statsLogMask;
-    int            sharpnessValue;
+    uint64_t       expTimeNs;
+    uint32_t       iso;
     CameraFpsInfo  fpsInfo;
     AppLoglevel    logLevel;
-    string         focusModeStr;
     string         antibanding;
-    string         isoMode;
-    string         wbMode;
     int tofMode;
 }TestConfig;
 
@@ -398,5 +347,9 @@ private:
     float                 mPreviewFpsAvg, mVideoFpsAvg,mRawFpsAvg;
     bool                  mIsPicTaking;
 };
+
+inline void printUsageExit(int code);
+int setDefaultConfig(TestConfig *cfg);
+void setLogMask(TestConfig config);
 
 #endif

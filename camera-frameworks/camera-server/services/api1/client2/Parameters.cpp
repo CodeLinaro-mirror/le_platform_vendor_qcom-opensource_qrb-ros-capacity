@@ -33,6 +33,7 @@
 #include "Parameters.h"
 #include "system/camera.h"
 #include "hardware/camera_common.h"
+
 //#include <media/MediaProfiles.h>
 //#include <media/mediarecorder.h>
 
@@ -828,7 +829,7 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     params.set(KEY_QC_ISO_VALUE, iso);
 
     FrameDuration = -1;
-    params.set(CameraParameters::KEY_FRAME_DURATION,
+    params.set(KEY_QC_FRAME_DURATION,
             FrameDuration);
 
     meteringAreas.add(Parameters::Area(0, 0, 0, 0, 0));
@@ -881,7 +882,7 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             CameraParameters::FALSE);
 
     zslForceEnabled = false;
-    params.set(CameraParameters::KEY_ZSL,
+    params.set(KEY_QC_ZSL,
             CameraParameters::FALSE);
 
     params.set(CameraParameters::KEY_VIDEO_SNAPSHOT_SUPPORTED,
@@ -973,7 +974,7 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     lightFx = LIGHTFX_NONE;
 
     hfrMode = HFR_MODE_NORMAL;
-    params.set(CameraParameters::KEY_QC_VIDEO_HIGH_FRAME_RATE, HFR_MODE_NORMAL);
+    params.set(KEY_QC_VIDEO_HIGH_FRAME_RATE, HFR_MODE_NORMAL);
 
     state = STOPPED;
 
@@ -1301,7 +1302,7 @@ status_t Parameters::set(const String8& paramString) {
 
     // ZSL (always supported)
     validatedParams.zslForceEnabled = boolFromString(
-        newParams.get(CameraParameters::KEY_ZSL) );
+        newParams.get(KEY_QC_ZSL) );
     IF_ALOGV() { // Avoid unused variable warning
         bool zslForceChanged =
                 validatedParams.zslForceEnabled!= zslForceEnabled;
@@ -1313,13 +1314,13 @@ status_t Parameters::set(const String8& paramString) {
 
     // RANGE Mode Avaiable(always supported)
     validatedParams.rangeModeAvaiable= boolFromString(
-        newParams.get(CameraParameters::KEY_QC_RANGE_MODE_AVAIABLE) );
+        newParams.get(KEY_QC_RANGE_MODE_AVAIABLE) );
     ALOGV("%s: range mode avaiable %d",
                   __FUNCTION__, validatedParams.rangeModeAvaiable);
 
     // RANGE Mode (always supported)
     validatedParams.rangeMode = rangeModeStringToEnum(
-        newParams.get(CameraParameters::KEY_QC_RANGE_MODE) );
+        newParams.get(KEY_QC_RANGE_MODE) );
     ALOGV("%s: tof range mode  %d",
                   __FUNCTION__, validatedParams.rangeMode);
 
@@ -1499,7 +1500,7 @@ status_t Parameters::set(const String8& paramString) {
     }
 
     // VIDEO HFR
-    validatedParams.hfrMode = newParams.getInt(CameraParameters::KEY_QC_VIDEO_HIGH_FRAME_RATE);
+    validatedParams.hfrMode = newParams.getInt(KEY_QC_VIDEO_HIGH_FRAME_RATE);
     ALOGV("%s: HFR Mode: %d", __FUNCTION__, validatedParams.hfrMode);
     if (validatedParams.recordingHint && validatedParams.hfrMode >= HFR_MODE_60) {
         validatedParams.previewFpsRange[0] = validatedParams.previewFpsRange[1] = hfrMode;
@@ -1899,7 +1900,7 @@ status_t Parameters::set(const String8& paramString) {
 
     // FRAME DURATION
     validatedParams.FrameDuration =
-        newParams.getInt64(CameraParameters::KEY_FRAME_DURATION);
+        newParams.getInt64(KEY_QC_FRAME_DURATION);
 
     // METERING_AREAS
     size_t maxAeRegions = (size_t)staticInfo(ANDROID_CONTROL_MAX_REGIONS,
@@ -2148,16 +2149,65 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
     if (res != OK) return res;
 
     // exposure/iso/frame_duration metadata set.
-    if (exposureTimeNs) {
-        res = request->update(ANDROID_SENSOR_EXPOSURE_TIME,
-                &exposureTimeNs, 1);
-        if (res != OK) return res;
-    }
-
-    if (iso) {
-        res = request->update(ANDROID_SENSOR_SENSITIVITY,
+    ALOGD("%s %d: exposureTimeNs %lld iso %d",
+        __func__, __LINE__, exposureTimeNs, iso);
+    if (previewFormat == HAL_PIXEL_FORMAT_RAW10) {
+        if (iso) {
+            res = request->update(ANDROID_SENSOR_SENSITIVITY,
                 &iso, 1);
-        if (res != OK) return res;
+            if (res != OK) return res;
+        }
+        if (exposureTimeNs) {
+            res = request->update(ANDROID_SENSOR_EXPOSURE_TIME,
+                   &exposureTimeNs, 1);
+            if (res != OK) return res;
+        }
+    } else {
+        sp<VendorTagDescriptor> vTags =
+            android::VendorTagDescriptor::getGlobalVendorTagDescriptor();
+        int32_t  selPriority = DisablePriority;
+        uint32_t tagSelPriority = 0, tagIsoExpValue = 0;
+        CameraMetadata::getTagFromName(META_QC_ISO_EXP_SELECT_PRIORITY,
+            vTags.get(), &tagSelPriority);
+        CameraMetadata::getTagFromName(META_QC_ISO_EXP_VALUE,
+            vTags.get(), &tagIsoExpValue);
+
+        if (exposureTimeNs > 0 && iso > 0) {
+            reqAeMode = ANDROID_CONTROL_AE_MODE_OFF;
+            res = request->update(ANDROID_CONTROL_AE_MODE, &reqAeMode, 1);
+            if (res != OK) return res;
+
+            request->update(ANDROID_SENSOR_EXPOSURE_TIME, &exposureTimeNs, 1);
+            if (res != OK) return res;
+
+            request->update(ANDROID_SENSOR_SENSITIVITY, &iso, 1);
+            if (res != OK) return res;
+        } else if (exposureTimeNs == 0 && iso > 0) {
+            selPriority = ISOPriority;
+            res = request->update(tagSelPriority, &selPriority, 1);
+            if (res != OK) return res;
+
+            int64_t isoExpValue = ISOModeAbsolute;
+            res = request->update(tagIsoExpValue, &isoExpValue, 1);
+            if (res != OK) return res;
+
+            uint32_t tagAbsoluteIso = 0;
+            CameraMetadata::getTagFromName(META_QC_ABSOLUTE_ISO_VALUE,
+                vTags.get(), &tagAbsoluteIso);
+            res = request->update(tagAbsoluteIso, &iso, 1);
+            if (res != OK) return res;
+        } else if (exposureTimeNs > 0 && iso == 0) {
+            selPriority = ExposureTimePriority;
+            res = request->update(tagSelPriority, &selPriority, 1);
+            if (res != OK) return res;
+
+            res = request->update(tagIsoExpValue, &exposureTimeNs, 1);
+            if (res != OK) return res;
+        } else if (exposureTimeNs == 0 && iso == 0) {
+            selPriority = DisablePriority;
+            res = request->update(tagSelPriority, &selPriority, 1);
+            if (res != OK) return res;
+        }
     }
 
     if (FrameDuration >= 0) {
@@ -2416,9 +2466,9 @@ int Parameters::rangeModeStringToEnum(const char *rangeMode) {
     return
         !rangeMode ?
             RANGE_MODE_INVALID :
-        !strcmp(rangeMode, CameraParameters::SHORT_RANGE_MODE) ?
+        !strcmp(rangeMode, KEY_QC_SHORT_RANGE_MODE) ?
             SHORT_RANGE_MODE :
-        !strcmp(rangeMode, CameraParameters::LONG_RANGE_MODE) ?
+        !strcmp(rangeMode, KEY_QC_LONG_RANGE_MODE) ?
             LONG_RANGE_MODE :
         -1;
 }
