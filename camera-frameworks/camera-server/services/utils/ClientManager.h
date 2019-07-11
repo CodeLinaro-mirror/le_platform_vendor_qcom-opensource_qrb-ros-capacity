@@ -410,7 +410,7 @@ ClientManager<KEY, VALUE, LISTENER>::wouldEvictLocked(
         int32_t curCost = i->getCost();
         int32_t curPriority = i->getPriority();
         int32_t curOwner = i->getOwnerId();
-
+#if 0
         bool conflicting = (curKey == key || i->isConflicting(key) ||
                 client->isConflicting(curKey));
 
@@ -442,6 +442,7 @@ ClientManager<KEY, VALUE, LISTENER>::wouldEvictLocked(
                 evictList.push_back(i);
             }
         }
+#endif
     }
 
     // Immediately return the incompatible clients if we are calculating these instead

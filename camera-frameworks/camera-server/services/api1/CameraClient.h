@@ -65,7 +65,8 @@ public:
             int clientPid,
             int clientUid,
             int servicePid,
-            bool legacyMode = false);
+            bool legacyMode,
+            bool isProductorClient);
     ~CameraClient();
 
     status_t initialize(CameraModule *module);

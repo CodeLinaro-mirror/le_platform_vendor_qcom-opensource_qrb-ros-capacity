@@ -290,6 +290,8 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
     size_t heapIdx;
     nsecs_t timestamp; 
     BufferHandlerInfo* bufferinfo;
+    sp<Camera2Client> consumerclient;
+    FrameInfo frameInfo;
 
     {
         /* acquire SharedParameters before mMutex so we don't dead lock
@@ -342,14 +344,21 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             return OK;
         }
 
+        frameInfo.width  = bufferinfo->width;
+        frameInfo.height = bufferinfo->height;
+        frameInfo.stride = bufferinfo->stride;
+        frameInfo.slice  = bufferinfo->slice;
+        frameInfo.format = bufferinfo->format;
+        //frameInfo.streamType = bufferinfo->streamType;
+
         size_t bufferSize = bufferinfo->size;
         size_t currentBufferSize = (mCallbackHeap == 0) ?
-                0 : (mCallbackHeap->mHeap->getSize() / kCallbackHeapCount);
+                0 : (mCallbackHeap->mHeap->getSize() / kCallbackHeapCount - sizeof(FrameInfo));
 
         /*check if the Imomery heap size changed or not, if yes, create a new heap to load frame*/
         if (bufferSize != currentBufferSize) {
             mCallbackHeap.clear();
-            mCallbackHeap = new Camera2Heap(bufferSize, kCallbackHeapCount,
+            mCallbackHeap = new Camera2Heap(bufferSize + sizeof(FrameInfo), kCallbackHeapCount,
                     "Camera2Client::CallbackHeap");
             if (mCallbackHeap->mHeap->getSize() == 0) {
                 ALOGE("%s: Camera %d: Unable to allocate memory for callbacks",
@@ -388,7 +397,10 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
         {
             ALOGI("%s: camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
                   __FUNCTION__,mId,mCallbackStreamId,imgBuffer.vaddr,bufferSize);
-            memcpy(data, imgBuffer.vaddr, bufferSize); /*copy the frame data to Imomery dataspace*/
+            /*copy the frame data to Imomery dataspace*/
+            memcpy(data, imgBuffer.vaddr, bufferSize);
+            /*copy the frame info to Imomery dataspace*/
+            memcpy(data + bufferSize, &frameInfo, sizeof(FrameInfo));
 
         }
 
@@ -412,7 +424,34 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
         l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                 msgType,
                 callbackHeap->mBuffers[heapIdx]);
-        ALOGV("%s: Camera %d: done Invoking client data callback timestamp %llu",__FUNCTION__, mId, timestamp);
+            ALOGV("%s: Camera %d: Invoking consumer client(pid %d) data callback timestamp %llu",
+            __FUNCTION__, mId, client->getClientPid(), timestamp);
+    }
+
+    {
+        Mutex::Autolock lock(client->mConsumerClientLock);
+        ALOGV("%s: consumer client size %d",__FUNCTION__, client->mConsumerClient.size());
+        for (auto& i : client->mConsumerClient) {
+            if((i == 0) || (i->isProductorClient())) {
+                ALOGE("%s: get invalid consumer client",__FUNCTION__);
+                break;
+            }
+
+            // Call outside parameter lock to allow re-entrancy from notification
+            Camera2Client::SharedCameraCallbacks::Lock
+                l(i->mSharedCameraCallbacks);
+
+            int msgType = CAMERA_MSG_PREVIEW_FRAME;
+            if ((bufferinfo->streamType == STREAM_DEPTH_Y16)
+                 || (bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
+                msgType = CAMERA_MSG_RAW_IMAGE;
+            }
+            l.mRemoteCallback->dataCallbackTimestamp(timestamp,
+                    msgType,
+                    callbackHeap->mBuffers[heapIdx]);
+            ALOGV("%s: Camera %d: Invoking consumer client(pid %d) data callback timestamp %llu",
+            __FUNCTION__, mId, client->getClientPid(), timestamp);
+        }
     }
 
     // Only increment free if we're still using the same heap

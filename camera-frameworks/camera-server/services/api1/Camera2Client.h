@@ -92,7 +92,8 @@ public:
             int clientPid,
             uid_t clientUid,
             int servicePid,
-            bool legacyMode);
+            bool legacyMode,
+            bool isProductorClient);
 
     virtual ~Camera2Client();
 
@@ -134,6 +135,9 @@ public:
     // For the slowJpegMode to create jpeg stream when precapture sequence is done
     status_t createJpegStreamL(camera2::Parameters &params);
 
+    //status_t getConsumerClientList(int id, int count, sp<Camera2Client> &consumerclient);
+    bool isProductorClient() {return mIsProductorClient;}
+	int getCameraId() {return mCameraId;}
     static size_t calculateBufferSize(int width, int height,
             int format, int stride);
 
@@ -152,6 +156,10 @@ public:
 
     // Used with stream IDs
     static const int NO_STREAM = -1;
+
+    Mutex       mConsumerClientLock;
+    std::vector<sp<Camera2Client>> mConsumerClient;
+    std::vector<sp<Camera2Client>> mProductorClient;
 
 private:
     /** ICamera interface-related private members */
@@ -215,6 +223,10 @@ private:
 
     /** Utility members */
     bool mLegacyMode;
+
+    // the consumer client info
+    bool mIsProductorClient;
+    int mCameraId;
 
     // Wait until the camera device has received the latest control settings
     status_t syncWithDevice();

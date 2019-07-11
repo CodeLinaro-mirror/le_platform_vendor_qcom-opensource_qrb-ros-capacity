@@ -58,6 +58,14 @@ typedef enum {
 
 typedef const native_handle_t* buffer_handle_t;
 
+typedef struct _frameInfo {
+    int                        width;
+    int                        height;
+    int                        stride;
+    int                        slice;
+    uint32_t                   format;
+} FrameInfo;
+
 typedef struct _BufferInfo{
     void*                      vaddr;
     buffer_handle_t*           handle;

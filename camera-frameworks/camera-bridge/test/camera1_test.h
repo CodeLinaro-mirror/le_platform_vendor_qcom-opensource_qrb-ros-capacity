@@ -337,7 +337,7 @@ private:
 
     int dumpToFile(char* name, void* data, uint32_t size);
     int dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
-                                 Size size, uint32_t stride, uint32_t slice);
+                                 int width,  int height, uint32_t stride, uint32_t slice);
     void queryCapabilities();
     void printCapabilities();
     void setSnapshotParameters();

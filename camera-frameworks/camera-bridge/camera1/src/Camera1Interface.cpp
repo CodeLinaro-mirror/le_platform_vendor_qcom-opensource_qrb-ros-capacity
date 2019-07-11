@@ -94,11 +94,12 @@ void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
         if (NULL != heapBase) {
             CameraFrame frame;
             frame.data = (void *)(heapBase + offset);
-            frame.size = size;
             if (IsSystemtime(timestamp))
                 frame.timeStamp = (uint64_t)timestamp;
             else
                 frame.timeStamp = (uint64_t)timestamp + mTimestampOffset;
+            frame.size = size - sizeof(FrameInfo);
+            memcpy(&(frame.frameinfo), (void *)(heapBase + offset + size - sizeof(FrameInfo)), sizeof(FrameInfo));
             switch (msgType) {
                 case CAMERA_MSG_PREVIEW_FRAME:
                 {

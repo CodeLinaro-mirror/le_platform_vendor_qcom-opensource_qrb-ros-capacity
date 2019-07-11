@@ -112,6 +112,14 @@ typedef struct Range64
     Range64(uint64_t m, uint64_t x, uint64_t s) : min(m), max(x), step(s) {}
 } Range64;
 
+typedef struct FrameInfo {
+    int       width;
+    int       height;
+    int       stride;
+    int       slice;
+    uint32_t  format;
+} FrameInfo;
+
 /**
  * Structure for storing frame information
  */
@@ -120,6 +128,7 @@ typedef struct CameraFrame
     void*     data;
     int       size;
     uint64_t  timeStamp;
+    FrameInfo frameinfo;
 } CameraFrame;
 
 typedef enum
