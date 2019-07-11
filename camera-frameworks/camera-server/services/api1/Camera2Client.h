@@ -93,11 +93,11 @@ public:
             uid_t clientUid,
             int servicePid,
             bool legacyMode,
-            bool isProductorClient);
+            bool isProducerClient);
 
     virtual ~Camera2Client();
 
-    status_t initialize(CameraModule *module);
+    status_t initialize(CameraModule *module, bool reinitialize);
     bool isZslEnabled();
     virtual status_t dump(int fd, const Vector<String16>& args);
 
@@ -136,8 +136,11 @@ public:
     status_t createJpegStreamL(camera2::Parameters &params);
 
     //status_t getConsumerClientList(int id, int count, sp<Camera2Client> &consumerclient);
-    bool isProductorClient() {return mIsProductorClient;}
-	int getCameraId() {return mCameraId;}
+    bool isProducerClient() {return mIsProducerClient;}
+    void setProducerClientFlag( bool flag) {mIsProducerClient = flag;}
+    int getCameraId() {return mCameraId;}
+    // start the new producer client
+    status_t startNewProducerClient();
     static size_t calculateBufferSize(int width, int height,
             int format, int stride);
 
@@ -159,7 +162,7 @@ public:
 
     Mutex       mConsumerClientLock;
     std::vector<sp<Camera2Client>> mConsumerClient;
-    std::vector<sp<Camera2Client>> mProductorClient;
+    std::vector<sp<Camera2Client>> mProducerClient;
 
 private:
     /** ICamera interface-related private members */
@@ -187,6 +190,7 @@ private:
 
     // Current camera device configuration
     camera2::SharedParameters mParameters;
+    camera2::SharedParameters mParametersRecovery;
 
     /** Camera device-related private members */
 
@@ -225,7 +229,7 @@ private:
     bool mLegacyMode;
 
     // the consumer client info
-    bool mIsProductorClient;
+    bool mIsProducerClient;
     int mCameraId;
 
     // Wait until the camera device has received the latest control settings

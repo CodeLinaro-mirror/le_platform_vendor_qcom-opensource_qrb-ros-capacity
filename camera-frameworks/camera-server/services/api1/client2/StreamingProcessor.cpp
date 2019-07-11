@@ -1079,7 +1079,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
         Mutex::Autolock lock(client->mConsumerClientLock);
         ALOGV("%s: consumer client size %d",__FUNCTION__, client->mConsumerClient.size());
         for (auto& i : client->mConsumerClient) {
-            if((i == 0) || (i->isProductorClient())) {
+            if((i == 0) || (i->isProducerClient())) {
                 ALOGE("%s: get invalid consumer client",__FUNCTION__);
                 break;
             }

@@ -726,7 +726,7 @@ bool CameraService::setUpVendorTags() {
 status_t CameraService::makeClient(const sp<CameraService>& cameraService,
         const sp<IInterface>& cameraCb, const String16& packageName, const String8& cameraId,
         int facing, int clientPid, uid_t clientUid, int servicePid, bool legacyMode,
-        int halVersion, int deviceVersion, apiLevel effectiveApiLevel,bool isProductorClient,
+        int halVersion, int deviceVersion, apiLevel effectiveApiLevel,bool isProducerClient,
         /*out*/sp<BasicClient>* client) {
 
     // TODO: Update CameraClients + HAL interface to use strings for Camera IDs
@@ -745,7 +745,7 @@ status_t CameraService::makeClient(const sp<CameraService>& cameraService,
             if (effectiveApiLevel == API_1) {  // Camera1 API route
                 sp<ICameraClient> tmp = static_cast<ICameraClient*>(cameraCb.get());
                 *client = new CameraClient(cameraService, tmp, packageName, id, facing,
-                        clientPid, clientUid, getpid(), legacyMode,isProductorClient);
+                        clientPid, clientUid, getpid(), legacyMode,isProducerClient);
             } else { // Camera2 API route
                 ALOGW("Camera using old HAL version: %d", deviceVersion);
                 return -EOPNOTSUPP;
@@ -760,12 +760,12 @@ status_t CameraService::makeClient(const sp<CameraService>& cameraService,
             if (effectiveApiLevel == API_1) { // Camera1 API route
                 sp<ICameraClient> tmp = static_cast<ICameraClient*>(cameraCb.get());
                 *client = new Camera2Client(cameraService, tmp, packageName, id, facing,
-                        clientPid, clientUid, servicePid, legacyMode, isProductorClient);
+                        clientPid, clientUid, servicePid, legacyMode, isProducerClient);
             } else { // Camera2 API route
                 sp<ICameraDeviceCallbacks> tmp =
                         static_cast<ICameraDeviceCallbacks*>(cameraCb.get());
                 *client = new CameraDeviceClient(cameraService, tmp, packageName, id,
-                        facing, clientPid, clientUid, servicePid,isProductorClient);
+                        facing, clientPid, clientUid, servicePid,isProducerClient);
             }
             break;
           default:
@@ -781,7 +781,7 @@ status_t CameraService::makeClient(const sp<CameraService>& cameraService,
             // Only support higher HAL version device opened as HAL1.0 device.
             sp<ICameraClient> tmp = static_cast<ICameraClient*>(cameraCb.get());
             *client = new CameraClient(cameraService, tmp, packageName, id, facing,
-                    clientPid, clientUid, servicePid, legacyMode, isProductorClient);
+                    clientPid, clientUid, servicePid, legacyMode, isProducerClient);
         } else {
             // Other combinations (e.g. HAL3.x open as HAL2.x) are not supported yet.
             ALOGE("Invalid camera HAL version %x: HAL %x device can only be"
@@ -1207,29 +1207,6 @@ status_t CameraService::connect(
 
     device = client;
 
-    {
-        Mutex::Autolock lock(mServiceActiveClientLock);
-        mActiveClientList.push_back(client);
-        ALOGV("%s: camera %s, increase the active client list to size %d",__FUNCTION__,id.string(),mActiveClientList.size());
-
-        for (auto& i:mActiveClientList) {
-            if (i->isProductorClient()) {
-			    ALOGV("%s: camera %s, found the productor client",__FUNCTION__,id.string());
-                sp<Camera2Client> sourceClient = client;
-                sp<Camera2Client> destClient = i;
-                if (destClient->getCameraId() == cameraId) {
-                    if (destClient->isProductorClient() && !sourceClient->isProductorClient()) {
-                        destClient->mConsumerClient.push_back(sourceClient);
-                        sourceClient->mProductorClient.push_back(destClient);
-                        ALOGV("%s: camera %s, current client's consumer size incrase to %d",__FUNCTION__,
-                            id.string(),destClient->mConsumerClient.size());
-                        ALOGV("%s: camera %s, current client's productor size incrase to %d",__FUNCTION__,
-                            id.string(),sourceClient->mProductorClient.size());
-                    }
-                }
-           }
-        }
-    }
     return NO_ERROR;
 }
 
@@ -1944,19 +1921,19 @@ CameraService::Client::Client(const sp<CameraService>& cameraService,
         const String16& clientPackageName,
         int cameraId, int cameraFacing,
         int clientPid, uid_t clientUid,
-        int servicePid,bool isProductorClient) :
+        int servicePid,bool isProducerClient) :
         CameraService::BasicClient(cameraService,
                 IInterface::asBinder(cameraClient),
                 clientPackageName,
                 cameraId, cameraFacing,
                 clientPid, clientUid,
-                servicePid, isProductorClient)
+                servicePid, isProducerClient)
 {
     int callingPid = getCallingPid();
     LOG1("Client::Client E (pid %d, id %d)", callingPid, cameraId);
 
     mRemoteCallback = cameraClient;
-    mIsProductorClient = isProductorClient;
+    mIsProducerClient = isProducerClient;
     cameraService->loadSound();
 
     LOG1("Client::Client X (pid %d, id %d)", callingPid, cameraId);
@@ -1977,7 +1954,7 @@ CameraService::BasicClient::BasicClient(const sp<CameraService>& cameraService,
         const String16& clientPackageName,
         int cameraId, int cameraFacing,
         int clientPid, uid_t clientUid,
-        int servicePid,bool isProductorClient):
+        int servicePid,bool isProducerClient):
         mClientPackageName(clientPackageName), mDisconnected(false)
 {
     mCameraService = cameraService;
@@ -1989,7 +1966,7 @@ CameraService::BasicClient::BasicClient(const sp<CameraService>& cameraService,
     mServicePid = servicePid;
     mOpsActive = false;
     mDestructionStarted = false;
-    mIsProductorClient = isProductorClient;
+    mIsProducerClient = isProducerClient;
 }
 
 CameraService::BasicClient::~BasicClient() {
@@ -1998,6 +1975,8 @@ CameraService::BasicClient::~BasicClient() {
 }
 
 void CameraService::BasicClient::disconnect() {
+    status_t res;
+
     if (mDisconnected) {
         return;
     }
@@ -2009,31 +1988,72 @@ void CameraService::BasicClient::disconnect() {
 
     {
       Mutex::Autolock lock(mCameraService->mServiceActiveClientLock);
+      /* 1. judge the currently client is Producer instance or not.*/
+      if (isProducerClient()) {
+         /* 2. if the currently client is Producer instance, identify the first
+         /* consumer client as the new Producer client.*/
+         this->mIsProducerClient = false;
+         sp<Camera2Client> currentClient = this;
+         if (currentClient->mConsumerClient.size() >= 1) {
+            auto newProducerClient = currentClient->mConsumerClient.front();
+            if (newProducerClient != 0) {
+                newProducerClient->setProducerClientFlag(true);
+
+                /* 2.1 clear Producer client instance vector in the new Producer client instance. */
+                newProducerClient->mProducerClient.clear();
+                /* 2.2 attach consumer client instance into the new Producer client instance. */
+                for (auto& i:currentClient->mConsumerClient) {
+                    if (!i->isProducerClient()) {
+                        if (newProducerClient->getCameraId() == i->getCameraId()) {
+                            if (newProducerClient->isProducerClient() && !i->isProducerClient()) {
+                                newProducerClient->mConsumerClient.push_back(i);
+                            }
+                        }
+                    } else {
+                       ALOGE("%s: found invalid consumer client in Producer client",__FUNCTION__);
+                    }
+                }
+
+                /*2.3  reinit the new Producer client*/
+                ALOGV("%s: reinitialize the new Producer client",__FUNCTION__);
+                newProducerClient->initialize(mCameraService->mModule, true);
+                ALOGV("%s: start the new Producer",__FUNCTION__);
+                res = newProducerClient->startNewProducerClient();
+                if (res != OK) {
+                    ALOGE("%s: start the new Producer failed",__FUNCTION__);
+                }
+             }
+         }
+      } else {
+         /* 3. if the currently client is consumer instance, delete the consumer instance.*/
+         for (auto& i:mCameraService->mActiveClientList) {
+             if (i->isProducerClient()) {
+                 ALOGV("%s: camera %d, found one Producer client",__FUNCTION__,mCameraId);
+                 sp<Camera2Client> consumerClient = this;
+                 sp<Camera2Client> ProducerClient = i;
+                 if (ProducerClient->getCameraId() == consumerClient->getCameraId()) {
+                     if (ProducerClient->isProducerClient() && !consumerClient->isProducerClient()) {
+                         ALOGV("%s: camera %d, found the relatived Producer client",__FUNCTION__,mCameraId);
+                         auto iter = std::find(ProducerClient->mConsumerClient.begin(),ProducerClient->mConsumerClient.end(),this);
+                         if (iter != ProducerClient->mConsumerClient.end()) {
+                             ProducerClient->mConsumerClient.erase(iter);
+                             ALOGV("%s: camera %d, current the consumer client list size decrease to %d",
+                                __FUNCTION__,mCameraId,ProducerClient->mConsumerClient.size());
+                         } else {
+                             ALOGV("%s: camera %d, not found self in Producer client",__FUNCTION__,mCameraId);
+                         }
+                      }
+                  }
+              }
+           }
+      }
+
+      /* 4. delete currently instance from service active instance vector.*/
+      ALOGV("%s: camera %d, delete current client(pid %d) from service vector",__FUNCTION__,mCameraId,mClientPid);
       auto iter = std::find(mCameraService->mActiveClientList.begin(),mCameraService->mActiveClientList.end(),this);
       if (iter != mCameraService->mActiveClientList.end()) {
           mCameraService->mActiveClientList.erase(iter);
       }
-
-      for (auto& i:mCameraService->mActiveClientList) {
-           if (i->isProductorClient()) {
-               ALOGV("%s: camera %d, found one productor client",__FUNCTION__,mCameraId);
-               sp<Camera2Client> consumerClient = this;
-               sp<Camera2Client> productorClient = i;
-               if (productorClient->getCameraId() == consumerClient->getCameraId()) {
-                   if (productorClient->isProductorClient() && !consumerClient->isProductorClient()) {
-                       ALOGV("%s: camera %d, found the relatived productor client",__FUNCTION__,mCameraId);
-                       auto iter = std::find(productorClient->mConsumerClient.begin(),productorClient->mConsumerClient.end(),this);
-                       if (iter != productorClient->mConsumerClient.end()) {
-                           productorClient->mConsumerClient.erase(iter);
-                           ALOGV("%s: camera %d, current the consumer client list size decrease to %d",
-                              __FUNCTION__,mCameraId,productorClient->mConsumerClient.size());
-                       } else {
-                           ALOGV("%s: camera %d, not found self in productor client",__FUNCTION__,mCameraId);
-                       }
-                    }
-                }
-            }
-         }
     }
 
     sp<IBinder> remote = getRemote();

@@ -45,7 +45,7 @@ protected:
             int clientPid,
             uid_t clientUid,
             int servicePid,
-            bool isProductorClient);
+            bool isProducerClient);
 
     sp<ICameraDeviceCallbacks> mRemoteCallback;
 };
@@ -131,10 +131,10 @@ public:
             int clientPid,
             uid_t clientUid,
             int servicePid,
-            bool isProductorClient);
+            bool isProducerClient);
     virtual ~CameraDeviceClient();
 
-    virtual status_t      initialize(CameraModule *module);
+    virtual status_t      initialize(CameraModule *module, bool reinitialize);
 
     virtual status_t      dump(int fd, const Vector<String16>& args);
 

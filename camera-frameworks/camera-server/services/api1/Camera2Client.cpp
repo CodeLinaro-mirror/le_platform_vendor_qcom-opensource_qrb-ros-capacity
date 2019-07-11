@@ -60,18 +60,44 @@ Camera2Client::Camera2Client(const sp<CameraService>& cameraService,
         uid_t clientUid,
         int servicePid,
         bool legacyMode,
-        bool isProductorClient):
+        bool isProducerClient):
         Camera2ClientBase(cameraService, cameraClient, clientPackageName,
-                cameraId, cameraFacing, clientPid, clientUid, servicePid, isProductorClient),
-        mParameters(cameraId, cameraFacing)
+                cameraId, cameraFacing, clientPid, clientUid, servicePid, isProducerClient),
+        mParameters(cameraId, cameraFacing),mParametersRecovery(cameraId, cameraFacing)
 {
     ATRACE_CALL();
 
     SharedParameters::Lock l(mParameters);
     l.mParameters.state = Parameters::DISCONNECTED;
     mCameraId = cameraId;
-    mIsProductorClient = isProductorClient;
+    mIsProducerClient = isProducerClient;
     mLegacyMode = legacyMode;
+
+    {
+        Mutex::Autolock lock(cameraService->mServiceActiveClientLock);
+        cameraService->mActiveClientList.push_back(this);
+        ALOGV("%s: camera %d increase the active client list to size %d",__FUNCTION__,
+            mCameraId,cameraService->mActiveClientList.size());
+
+        for (auto& i:cameraService->mActiveClientList) {
+            if (i->isProducerClient()) {
+                ALOGV("%s: camera %d found the producer client",__FUNCTION__,mCameraId);
+                sp<Camera2Client> sourceClient = this;
+                sp<Camera2Client> destClient = i;
+                if (destClient->getCameraId() == cameraId) {
+                    if (destClient->isProducerClient() && !sourceClient->isProducerClient()) {
+                        destClient->mConsumerClient.push_back(sourceClient);
+                        sourceClient->mProducerClient.push_back(destClient);
+                        ALOGV("%s: camera %d current client's consumer size incrase to %d",__FUNCTION__,
+                            mCameraId,destClient->mConsumerClient.size());
+                        ALOGV("%s: camera %d current client's producer size incrase to %d",__FUNCTION__,
+                            mCameraId,sourceClient->mProducerClient.size());
+                    }
+                }
+           }
+        }
+    }
+
 }
 
 bool Camera2Client::isZslEnabled() {
@@ -89,94 +115,141 @@ bool Camera2Client::isZslEnabled() {
     return zslEnabled;
 }
 
-status_t Camera2Client::initialize(CameraModule *module)
+status_t Camera2Client::initialize(CameraModule *module, bool reinitialize)
 {
     ATRACE_CALL();
 
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
-            __FUNCTION__, getCallingPid(),mCameraId);
-        return OK;
-    }
     status_t res;
-    ALOGV("%s: Initializing client(pid %d) for camera %d",
-        __FUNCTION__,getCallingPid(), mCameraId);
 
-    res = Camera2ClientBase::initialize(module);
-    if (res != OK) {
-        return res;
+    if (isProducerClient()) {
+        ALOGV("%s: initializing producer client(pid %d, camera id %d)",
+            __FUNCTION__, getCallingPid(),mCameraId);
+        res = Camera2ClientBase::initialize(module, reinitialize);
+        if (res != OK) {
+            return res;
+        }
+    } else {
+        ALOGV("%s: skip to initialize device module for consumer client(pid %d, camera id %d)",
+            __FUNCTION__,getCallingPid(),mCameraId);
     }
 
     {
         SharedParameters::Lock l(mParameters);
-
-        res = l.mParameters.initialize(&(mDevice->info()), mDeviceVersion);
-        if (res != OK) {
-            ALOGE("%s: Camera %d: unable to build defaults: %s (%d)",
+        if (isProducerClient()) {
+            res = l.mParameters.initialize(&(mDevice->info()), mDeviceVersion);
+            if (res != OK) {
+                ALOGE("%s: Camera %d: unable to build defaults: %s (%d)",
                     __FUNCTION__, mCameraId, strerror(-res), res);
-            return NO_INIT;
+                return NO_INIT;
+            }
+        } else {
+            ALOGV("%s: get producer client's paramter for consumer client(pid %d, camera id %d)",
+                 __FUNCTION__,getCallingPid(),mCameraId);
+            if (this->mProducerClient.size() == 1) {
+                ALOGV("%s: get producer client's paramter for consumer client(pid %d, camera id %d)",
+                 __FUNCTION__,getCallingPid(),mCameraId);
+                sp<Camera2Client> producerClient = this->mProducerClient.front();
+                res = l.mParameters.initialize(&(producerClient->getCameraDevice()->info()),
+                                                  producerClient->getCameraDeviceVersion());
+                if (res != OK) {
+                    ALOGE("%s: Camera %d: unable to build defaults: %s (%d)",
+                         __FUNCTION__, mCameraId, strerror(-res), res);
+                    return NO_INIT;
+                }
+            }
         }
 
         l.mParameters.isDeviceZslSupported = isZslEnabled();
     }
 
-    String8 threadName;
-
-    mStreamingProcessor = new StreamingProcessor(this);
-    threadName = String8::format("C2-%d-StreamProc",
-            mCameraId);
-    mStreamingProcessor->run(threadName.string());
-
-    mFrameProcessor = new FrameProcessor(mDevice, this);
-    threadName = String8::format("C2-%d-FrameProc",
-            mCameraId);
-    mFrameProcessor->run(threadName.string());
-
-    mCaptureSequencer = new CaptureSequencer(this);
-    threadName = String8::format("C2-%d-CaptureSeq",
-            mCameraId);
-    mCaptureSequencer->run(threadName.string());
-
-    mJpegProcessor = new JpegProcessor(this, mCaptureSequencer);
-    threadName = String8::format("C2-%d-JpegProc",
-            mCameraId);
-    mJpegProcessor->run(threadName.string());
-
-    switch (mDeviceVersion) {
-        case CAMERA_DEVICE_API_VERSION_2_0: {
-            sp<ZslProcessor> zslProc =
-                    new ZslProcessor(this, mCaptureSequencer);
-            mZslProcessor = zslProc;
-            mZslProcessorThread = zslProc;
-            break;
+    if (!reinitialize) {
+        SharedParameters::Lock l2(mParametersRecovery);
+        if (isProducerClient()) {
+            res = l2.mParameters.initialize(&(mDevice->info()), mDeviceVersion);
+            if (res != OK) {
+                ALOGE("%s: Camera %d: unable to build defaults: %s (%d)",
+                    __FUNCTION__, mCameraId, strerror(-res), res);
+                return NO_INIT;
+            }
+        } else {
+             ALOGV("%s: get producer client's paramter for consumer client(pid %d, camera id %d)",
+                 __FUNCTION__,getCallingPid(),mCameraId);
+            if (this->mProducerClient.size() == 1) {
+                ALOGV("%s: get producer client's paramter for consumer client(pid %d, camera id %d)",
+                    __FUNCTION__,getCallingPid(),mCameraId);
+                sp<Camera2Client> producerClient = this->mProducerClient.front();
+                res = l2.mParameters.initialize(&(producerClient->getCameraDevice()->info()),
+                                                  producerClient->getCameraDeviceVersion());
+                if (res != OK) {
+                    ALOGE("%s: Camera %d: unable to build defaults: %s (%d)",
+                         __FUNCTION__, mCameraId, strerror(-res), res);
+                    return NO_INIT;
+                }
+            }
         }
-        case CAMERA_DEVICE_API_VERSION_3_0:
-        case CAMERA_DEVICE_API_VERSION_3_1:
-        case CAMERA_DEVICE_API_VERSION_3_2:
-        case CAMERA_DEVICE_API_VERSION_3_3: {
-            sp<ZslProcessor3> zslProc =
-                    new ZslProcessor3(this, mCaptureSequencer);
-            mZslProcessor = zslProc;
-            mZslProcessorThread = zslProc;
-            break;
-        }
-        default:
-            break;
+
+        l2.mParameters.isDeviceZslSupported = isZslEnabled();
     }
-    threadName = String8::format("C2-%d-ZslProc",
-            mCameraId);
-    mZslProcessorThread->run(threadName.string());
 
-    mCallbackProcessor = new CallbackProcessor(this);
-    threadName = String8::format("C2-%d-CallbkProc",
-            mCameraId);
-    mCallbackProcessor->run(threadName.string());
+    if (!reinitialize) {
+        String8 threadName;
 
-    if (gLogLevel >= 1) {
-        SharedParameters::Lock l(mParameters);
-        ALOGD("%s: Default parameters converted from camera %d:", __FUNCTION__,
-              mCameraId);
-        ALOGD("%s", l.mParameters.paramsFlattened.string());
+        mStreamingProcessor = new StreamingProcessor(this);
+        threadName = String8::format("C2-%d-StreamProc",
+                mCameraId);
+        mStreamingProcessor->run(threadName.string());
+
+        mFrameProcessor = new FrameProcessor(mDevice, this);
+        threadName = String8::format("C2-%d-FrameProc",
+                mCameraId);
+        mFrameProcessor->run(threadName.string());
+
+        mCaptureSequencer = new CaptureSequencer(this);
+        threadName = String8::format("C2-%d-CaptureSeq",
+                mCameraId);
+        mCaptureSequencer->run(threadName.string());
+
+        mJpegProcessor = new JpegProcessor(this, mCaptureSequencer);
+        threadName = String8::format("C2-%d-JpegProc",
+                mCameraId);
+        mJpegProcessor->run(threadName.string());
+
+        switch (mDeviceVersion) {
+            case CAMERA_DEVICE_API_VERSION_2_0: {
+                sp<ZslProcessor> zslProc =
+                        new ZslProcessor(this, mCaptureSequencer);
+                mZslProcessor = zslProc;
+                mZslProcessorThread = zslProc;
+                break;
+            }
+            case CAMERA_DEVICE_API_VERSION_3_0:
+            case CAMERA_DEVICE_API_VERSION_3_1:
+            case CAMERA_DEVICE_API_VERSION_3_2:
+            case CAMERA_DEVICE_API_VERSION_3_3: {
+                sp<ZslProcessor3> zslProc =
+                         new ZslProcessor3(this, mCaptureSequencer);
+                mZslProcessor = zslProc;
+                mZslProcessorThread = zslProc;
+                break;
+            }
+            default:
+                break;
+         }
+         threadName = String8::format("C2-%d-ZslProc",
+                 mCameraId);
+         mZslProcessorThread->run(threadName.string());
+
+         mCallbackProcessor = new CallbackProcessor(this);
+         threadName = String8::format("C2-%d-CallbkProc",
+                 mCameraId);
+         mCallbackProcessor->run(threadName.string());
+
+         if (gLogLevel >= 1) {
+             SharedParameters::Lock l(mParameters);
+             ALOGD("%s: Default parameters converted from camera %d:", __FUNCTION__,
+                  mCameraId);
+             ALOGD("%s", l.mParameters.paramsFlattened.string());
+         }
     }
 
     return OK;
@@ -425,8 +498,8 @@ void Camera2Client::disconnect() {
     ATRACE_CALL();
 
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-         ALOGV("%s: not productor client, return directly, camera id %d", __FUNCTION__, mCameraId);
+    if (!isProducerClient()) {
+         ALOGV("%s: not producer client, return directly, camera id %d", __FUNCTION__, mCameraId);
          return;
     }
     // Allow both client and the media server to disconnect at all times
@@ -498,8 +571,8 @@ void Camera2Client::disconnect() {
 status_t Camera2Client::connect(const sp<ICameraClient>& client) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, getCallingPid(),mCameraId);
         return OK;
     }
@@ -521,8 +594,8 @@ status_t Camera2Client::connect(const sp<ICameraClient>& client) {
 status_t Camera2Client::lock() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
@@ -546,8 +619,8 @@ status_t Camera2Client::lock() {
 status_t Camera2Client::unlock() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
@@ -576,8 +649,8 @@ status_t Camera2Client::setPreviewTarget(
         const sp<IGraphicBufferProducer>& bufferProducer) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
@@ -658,8 +731,8 @@ void Camera2Client::setPreviewCallbackFlag(int flag) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
     ALOGV("%s: Camera %d: Flag 0x%x", __FUNCTION__, mCameraId, flag);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return;
     }
@@ -672,7 +745,7 @@ void Camera2Client::setPreviewCallbackFlag(int flag) {
 void Camera2Client::setPreviewCallbackFlagL(Parameters &params, int flag) {
     status_t res = OK;
 
-    if (!isProductorClient())
+    if (!isProducerClient())
          return res;
 
     switch(params.state) {
@@ -725,8 +798,8 @@ status_t Camera2Client::setPreviewCallbackTarget(
         const sp<IGraphicBufferProducer>& callbackProducer) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return;
     }
@@ -781,8 +854,8 @@ status_t Camera2Client::setPreviewCallbackTarget(
 status_t Camera2Client::startPreview() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
@@ -932,7 +1005,7 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     if (params.rangeModeAvaiable) {
         outputStreams.push(getPreviewStreamId());
     }
-    ALOGV("%s recordingHint = %d",__func__, params.recordingHint);
+    ALOGV("%s recording hint %d",__func__, params.recordingHint);
     if (!params.recordingHint) {
         if (!restart) {
             #if 0
@@ -977,8 +1050,8 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
 void Camera2Client::stopPreview() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return;
     }
@@ -1064,8 +1137,8 @@ void Camera2Client::stopPreviewL() {
 bool Camera2Client::previewEnabled() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return true;
     }
@@ -1079,8 +1152,8 @@ bool Camera2Client::previewEnabled() {
 status_t Camera2Client::storeMetaDataInBuffers(bool enabled) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
@@ -1108,8 +1181,8 @@ status_t Camera2Client::storeMetaDataInBuffers(bool enabled) {
 status_t Camera2Client::startRecording() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
@@ -1308,14 +1381,15 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
     if (params.state < Parameters::RECORD) {
         params.state = Parameters::RECORD;
     }
+    ALOGV("%s: Camera %d: X", __FUNCTION__, mCameraId);
     return OK;
 }
 
 void Camera2Client::stopRecording() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
@@ -1377,8 +1451,8 @@ void Camera2Client::stopRecording() {
 bool Camera2Client::recordingEnabled() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return true;
     }
@@ -1398,8 +1472,8 @@ bool Camera2Client::recordingEnabledL() {
 void Camera2Client::releaseRecordingFrame(const sp<IMemory>& mem) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return true;
     }
@@ -1411,8 +1485,8 @@ void Camera2Client::releaseRecordingFrame(const sp<IMemory>& mem) {
 status_t Camera2Client::autoFocus() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
@@ -1495,8 +1569,8 @@ status_t Camera2Client::autoFocus() {
 status_t Camera2Client::cancelAutoFocus() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
@@ -1546,8 +1620,8 @@ status_t Camera2Client::cancelAutoFocus() {
 status_t Camera2Client::takePicture(int msgType) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
@@ -1671,14 +1745,8 @@ status_t Camera2Client::setParameters(const String8& params) {
     ATRACE_CALL();
     ALOGV("%s: Camera %d", __FUNCTION__, mCameraId);
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
-            __FUNCTION__, mClientPid,mCameraId);
-         return OK;
-    }
-    status_t res;
-    if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
 
+    status_t res;
     SharedParameters::Lock l(mParameters);
 
     Parameters::focusMode_t focusModeBefore = l.mParameters.focusMode;
@@ -1688,6 +1756,17 @@ status_t Camera2Client::setParameters(const String8& params) {
 
     if (l.mParameters.zslMode && focusModeAfter != focusModeBefore) {
         mZslProcessor->clearZslQueue();
+    }
+
+    if (!isProducerClient()) {
+        /* save currently paramters for recovery */
+        ALOGV("%s: consumer client(pid %d, camera id %d) save device parameters for recovery",
+                __FUNCTION__, mClientPid,mCameraId);
+        SharedParameters::Lock l2(mParametersRecovery);
+        res = l2.mParameters.set(params);
+        ALOGV("%s: consumer client(pid %d, camera id %d) skip to update request",
+                __FUNCTION__, mClientPid,mCameraId);
+        return res;
     }
 
     res = updateRequests(l.mParameters);
@@ -1700,34 +1779,48 @@ String8 Camera2Client::getParameters() const {
     ALOGV("%s: Camera %d", __FUNCTION__, mCameraId);
 
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-       //Mutex::Autolock lock(mConsumerClientLock);
-       if(mProductorClient.size() > 1){
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
-            __FUNCTION__, mClientPid,mCameraId);
-	   }
-
-       for (auto& i:mProductorClient) {
-           if (i->isProductorClient()) {
-               ALOGV("%s: retrieve productor paramters to application", __FUNCTION__);
-               SharedParameters::ReadLock l(i->mParameters);
-			   return l.mParameters.get();
-           }
-       }
-    }
-    // The camera service can unconditionally get the parameters at all times
-    if (getCallingPid() != mServicePid && checkPid(__FUNCTION__) != OK) return String8();
-
     SharedParameters::ReadLock l(mParameters);
 
     return l.mParameters.get();
 }
 
+status_t Camera2Client::startNewProducerClient(){
+    status_t res = OK;
+    ALOGV("%s: Camera %d start new producer client(pid %d)",__FUNCTION__, getCameraId(),mInitialClientPid);
+
+    SharedParameters::Lock l(mParameters);
+    SharedParameters::Lock l2(mParametersRecovery);
+    /* recovery camera device parameters from application */
+    res = l.mParameters.set(l2.mParameters.get());
+    if (res != OK) {
+        ALOGE("%s: add recovery parameters into client failed",__FUNCTION__);
+        return res;
+    }
+    res = startPreviewL(l.mParameters, false);
+    if (res != OK ) {
+        ALOGE("%s: start preview failed for client(pid %d)",__FUNCTION__,mInitialClientPid);
+        return res;
+    }
+
+    if (l2.mParameters.recordingHint) {
+        res = startRecordingL(l.mParameters, false);
+        if (res != OK) {
+            ALOGE("%s: start recordingL failed for client(pid %d)",__FUNCTION__,mInitialClientPid);
+            return res;
+        }
+    }
+
+    ALOGV("%s: Camera %d start new producer client(pid %d) done",__FUNCTION__, getCameraId(),mInitialClientPid);
+    return OK;
+}
+
+
+
 status_t Camera2Client::sendCommand(int32_t cmd, int32_t arg1, int32_t arg2) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-    if (!isProductorClient()) {
-        ALOGV("%s: not productor client(pid %d, camera id %d), return directly",
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
             __FUNCTION__, mClientPid,mCameraId);
          return OK;
     }
