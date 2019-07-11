@@ -1288,6 +1288,8 @@ status_t Parameters::set(const String8& paramString) {
     // RECORDING_HINT (always supported)
     validatedParams.recordingHint = boolFromString(
         newParams.get(CameraParameters::KEY_RECORDING_HINT) );
+    ALOGV("%s: recording hint  %d",
+                  __FUNCTION__, validatedParams.recordingHint);
     IF_ALOGV() { // Avoid unused variable warning
         bool recordingHintChanged =
                 validatedParams.recordingHint != recordingHint;
