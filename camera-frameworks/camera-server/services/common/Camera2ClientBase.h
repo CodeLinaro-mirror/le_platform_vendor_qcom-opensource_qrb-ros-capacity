@@ -53,7 +53,8 @@ public:
                       int cameraFacing,
                       int clientPid,
                       uid_t clientUid,
-                      int servicePid);
+                      int servicePid,
+                      bool isProductorClient);
     virtual ~Camera2ClientBase();
 
     virtual status_t      initialize(CameraModule *module);

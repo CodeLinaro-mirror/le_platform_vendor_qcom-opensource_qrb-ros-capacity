@@ -64,7 +64,7 @@ int Camera1Test::dumpToFile(char* name, void* data, uint32_t size)
 }
 
 int Camera1Test::dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
-                                          Size size, uint32_t stride, uint32_t slice)
+                                          int width,  int height, uint32_t stride, uint32_t slice)
 {
     FILE* fp;
     fp = fopen(name, "wb");
@@ -74,11 +74,11 @@ int Camera1Test::dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
     }
 
     for (int idx = 1; idx <= numPanels; idx++) {
-        for (int h = 0; h < size.height / idx; h++) {
-            fwrite(data, size.width, 1, fp);
+        for (int h = 0; h < height / idx; h++) {
+            fwrite(data, width, 1, fp);
             data += stride;
         }
-        data += stride * (slice - size.height);
+        data += stride * (slice - height);
     }
 
     CAM_PRINT("Camera[%d] saved filename %s\n", this->getCameraId(), name);
@@ -129,8 +129,8 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
         if (mConfig.func == CAM_FUNC_TOF) {
             char name[MAX_BUF_SIZE];
             snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s_IR.raw",
-                mConfig.pConfig.pSize.width,
-                mConfig.pConfig.pSize.height,
+                frame.frameinfo.width,
+                frame.frameinfo.height,
                 pFrameCount,
                 frame.timeStamp,
                 getStringFromEnum(mConfig.func).c_str());
@@ -139,16 +139,17 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
         } else {
             char name[MAX_BUF_SIZE];
             snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
-                mConfig.pConfig.pSize.width,
-                mConfig.pConfig.pSize.height,
+                frame.frameinfo.width,
+                frame.frameinfo.height,
                 pFrameCount,
                 frame.timeStamp,
                 getStringFromEnum(mConfig.func).c_str());
 
              dumpPanelsToFile(name, frame.data, 2,
-                mConfig.pConfig.pSize,
-                mConfig.pConfig.pStride,
-                mConfig.pConfig.pSlice);
+                frame.frameinfo.width,
+                frame.frameinfo.height,
+                frame.frameinfo.stride,
+                frame.frameinfo.slice);
         }
 
     }
@@ -182,8 +183,8 @@ void Camera1Test::onRawFrame(CameraFrame frame)
     if (mConfig.dumpFrames == true && rawFrameCount % mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
         snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
-            mConfig.pConfig.pSize.width,
-            mConfig.pConfig.pSize.height,
+            frame.frameinfo.width,
+            frame.frameinfo.height,
             rawFrameCount,
             frame.timeStamp,
             getStringFromEnum(mConfig.func).c_str());
@@ -218,16 +219,17 @@ void Camera1Test::onVideoFrame(CameraFrame frame)
     if (mConfig.dumpFrames == true && vFrameCount % mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
         snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "V_%dx%d_%04d_%llu_%s.yuv",
-                  mConfig.vConfig.vSize.width,
-                  mConfig.vConfig.vSize.height,
+                  frame.frameinfo.width,
+                  frame.frameinfo.height,
                   (int)vFrameCount,
                   frame.timeStamp,
                   getStringFromEnum(mConfig.func).c_str());
 
         dumpPanelsToFile(name, frame.data, 2,
-                         mConfig.vConfig.vSize,
-                         mConfig.vConfig.vStride,
-                         mConfig.vConfig.vSlice);
+                         frame.frameinfo.width,
+                         frame.frameinfo.height,
+                         frame.frameinfo.stride,
+                         frame.frameinfo.slice);
     }
 
     if (mConfig.vConfig.vFormat == H264_FORMAT ||

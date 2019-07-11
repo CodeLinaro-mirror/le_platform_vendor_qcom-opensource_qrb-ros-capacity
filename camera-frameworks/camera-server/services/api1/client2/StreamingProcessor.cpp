@@ -868,6 +868,9 @@ status_t StreamingProcessor::processNewRecordingFrame() {
     sp<Camera2Client> client = mClient.promote();
     BufferHandlerInfo* bufferinfo;
     BufferHandler* bufferHandler;
+    sp<Camera2Client> consumerclient;
+    FrameInfo previewframeInfo;
+    FrameInfo videoframeInfo;
 
     if (client == 0) {
         // Discard frames during shutdown
@@ -897,6 +900,14 @@ status_t StreamingProcessor::processNewRecordingFrame() {
 
             if (bufferinfo->streamType == STREAM_RECORD) {
                 mRecordingFrameCount++;
+
+                videoframeInfo.width  = bufferinfo->width;
+                videoframeInfo.height = bufferinfo->height;
+                videoframeInfo.stride = bufferinfo->stride;
+                videoframeInfo.slice  = bufferinfo->slice;
+                videoframeInfo.format = bufferinfo->format;
+                //videoframeInfo.streamType = bufferinfo->streamType;
+
                 size_t bufferSize = bufferinfo->size;
                 timestamp = bufferinfo->timestamp;
                 ALOGV("%s: camera %d,  video stream %d, Get buffer info done, timestamp %llu",
@@ -913,10 +924,10 @@ status_t StreamingProcessor::processNewRecordingFrame() {
 
                 if (mRecordingHeap == 0) {
                      ALOGV("%s: Camera %d: Creating recording heap with %zu buffers of "
-                            "size %zu bytes", __FUNCTION__, mId,
-                            mRecordingHeapCount, bufferSize);
+                            "frame size %zu bytes frame info size %zu bytes", __FUNCTION__, mId,
+                            mRecordingHeapCount, bufferSize, sizeof(FrameInfo));
 
-                     mRecordingHeap = new Camera2Heap(bufferSize, mRecordingHeapCount,
+                     mRecordingHeap = new Camera2Heap(bufferSize + sizeof(FrameInfo), mRecordingHeapCount,
                             "Camera2Client::RecordingHeap");
                      if (mRecordingHeap->mHeap->getSize() == 0) {
                           ALOGE("%s: Camera %d: Unable to allocate memory for recording",
@@ -950,7 +961,10 @@ status_t StreamingProcessor::processNewRecordingFrame() {
 
                 ALOGI("%s: camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
                        __FUNCTION__,mId,mRecordingStreamId,bufferinfo->vaddr,bufferSize);
-                memcpy(data, bufferinfo->vaddr, bufferSize); /*copy the frame data to Imomery dataspace*/
+                /*copy the frame data to Imomery dataspace*/
+                memcpy(data, bufferinfo->vaddr, bufferSize);
+                /*copy the frame info to Imomery dataspace*/
+                memcpy(data + bufferSize, &videoframeInfo, sizeof(FrameInfo));
 
                 ALOGI("%s: camera %d, Freeing buffer", __FUNCTION__, mId);
                 bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
@@ -968,6 +982,14 @@ status_t StreamingProcessor::processNewRecordingFrame() {
 
             if (bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16) {
                 mPreviewFrameCount++;
+
+                previewframeInfo.width  = bufferinfo->width;
+                previewframeInfo.height = bufferinfo->height;
+                previewframeInfo.stride = bufferinfo->stride;
+                previewframeInfo.slice  = bufferinfo->slice;
+                previewframeInfo.format = bufferinfo->format;
+                //previewframeInfo.streamType = bufferinfo->streamType;
+
                 size_t bufferSize = bufferinfo->size;
                 timestamp = bufferinfo->timestamp;
                 ALOGV("%s: camera %d, preview stream %d, Get buffer info done, timestamp %llu",
@@ -984,10 +1006,10 @@ status_t StreamingProcessor::processNewRecordingFrame() {
 
                 if (mPreviewHeap == 0) {
                      ALOGV("%s: Camera %d: Creating preview heap with %zu buffers of "
-                            "size %zu bytes", __FUNCTION__, mId,
-                            mPreviewHeapCount, bufferSize);
+                            "frame size %zu bytes frame info size %zu bytes", __FUNCTION__, mId,
+                            mPreviewHeapCount, bufferSize, sizeof(FrameInfo));
 
-                     mPreviewHeap = new Camera2Heap(bufferSize, mRecordingHeapCount,
+                     mPreviewHeap = new Camera2Heap(bufferSize + sizeof(FrameInfo), mPreviewHeapCount,
                             "Camera2Client::PreviewHeap");
                      if (mPreviewHeap->mHeap->getSize() == 0) {
                           ALOGE("%s: Camera %d: Unable to allocate memory for preview",
@@ -1021,7 +1043,10 @@ status_t StreamingProcessor::processNewRecordingFrame() {
 
                 ALOGI("%s: camera %d, preview stream %d,copy the frame data %p size %d into Imomery dataspace",
                        __FUNCTION__,mId,mPreviewStreamId,bufferinfo->vaddr,bufferSize);
-                memcpy(data, bufferinfo->vaddr, bufferSize); /*copy the frame data to Imomery dataspace*/
+                /*copy the frame data to Imomery dataspace*/
+                memcpy(data, bufferinfo->vaddr, bufferSize);
+                /*copy the frame info to Imomery dataspace*/
+                memcpy(data + bufferSize, &previewframeInfo, sizeof(FrameInfo));
 
                 ALOGI("%s: camera %d, Freeing buffer", __FUNCTION__, mId);
                 bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
@@ -1047,6 +1072,37 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                    CAMERA_MSG_VIDEO_FRAME,
                    mRecordingHeap->mBuffers[heapIdx]);
             mRecordingHeapFree++;
+        }
+    }
+
+    {
+        Mutex::Autolock lock(client->mConsumerClientLock);
+        ALOGV("%s: consumer client size %d",__FUNCTION__, client->mConsumerClient.size());
+        for (auto& i : client->mConsumerClient) {
+            if((i == 0) || (i->isProductorClient())) {
+                ALOGE("%s: get invalid consumer client",__FUNCTION__);
+                break;
+            }
+
+            // Call outside parameter lock to allow re-entrancy from notification
+            Camera2Client::SharedCameraCallbacks::Lock
+                l(i->mSharedCameraCallbacks);
+
+           /* rawplaine16 used to meet special sensor, such as tof.
+           */
+           if ((bufferinfo->streamType == STREAM_PREVIEW)
+               ||(bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
+               l.mRemoteCallback->dataCallbackTimestamp(timestamp,
+                    CAMERA_MSG_PREVIEW_FRAME,
+                    mPreviewHeap->mBuffers[heapIdx]);
+           } else if (bufferinfo->streamType == STREAM_RECORD) {
+               l.mRemoteCallback->dataCallbackTimestamp(timestamp,
+                    CAMERA_MSG_VIDEO_FRAME,
+                    mRecordingHeap->mBuffers[heapIdx]);
+           }
+
+           ALOGV("%s: Camera %d: Invoking consumer client(pid %d) data callback timestamp %llu",
+           __FUNCTION__, mId, client->getClientPid(), timestamp);
         }
     }
 
