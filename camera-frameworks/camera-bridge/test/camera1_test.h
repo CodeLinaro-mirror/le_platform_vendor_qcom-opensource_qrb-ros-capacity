@@ -71,6 +71,9 @@ using namespace camera1_if;
 #define MIN_ISO_VALUE               100
 #define MAX_ISO_VALUE               3200
 
+#define DEFAULT_ZOOM_VALUE          0
+#define MAX_ZOOM_VALUE              100
+
 #define DEFAULT_CAMERA_FPS          30
 #define MS_PER_SEC                  1000
 #define NS_PER_MS                   1000000
@@ -181,6 +184,9 @@ static const char usageStr[] =
     "  -N <value>      set sharpness                                                   \n"
     "                    (use -i to get supported values)                              \n"
     "  -Z              enable ZSL                                                      \n"
+    "  -z <value>      set zoom level(level range 0 ~ 99)                              \n"
+    "                     min     - 0                                                  \n"
+    "                     max     - 99                                                 \n"
     "  -m              TOF range mode                                                  \n"
     "                    0: short range mode                                           \n"
     "                    1: long range mode                                            \n"
@@ -246,6 +252,7 @@ typedef struct TestConfig
     AppLoglevel    logLevel;
     string         antibanding;
     int tofMode;
+    int zoom;
 }TestConfig;
 
 /**
