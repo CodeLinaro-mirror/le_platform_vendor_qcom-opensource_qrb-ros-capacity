@@ -798,6 +798,11 @@ int Camera1Test::setPostParameters()
                 mCameraIF->mParams.set(KEY_QC_ISO_VALUE, mConfig.iso);
                 CAM_PRINT("camera[%d] Setting exposure time value = %lld , iso value = %d\n",
                     getCameraId(),mConfig.expTimeNs, mConfig.iso);
+
+                if (mConfig.zoom > 0) {
+                    mCameraIF->mParams.set(CameraParameters::KEY_ZOOM, mConfig.zoom);
+                    CAM_PRINT("camera[%d] set zoom value = %d.\n", mConfig.zoom);
+                }
             }
             break;
         case CAM_FUNC_DEPTH:
@@ -950,6 +955,7 @@ int setDefaultConfig(TestConfig *cfg) {
     cfg->sConfig.numSnapshot          = 1;
     cfg->antibanding                  = string(VALUE_OFF);
     cfg->iso                          = DEFAULT_ISO_VALUE;
+    cfg->zoom                         = DEFAULT_ZOOM_VALUE;
 
     switch (cfg->func) {
     case CAM_FUNC_HIRES:
@@ -1038,7 +1044,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
 
     //memset((void *)&cfg, 0, sizeof(cfg));
     cfg.func = CAM_FUNC_HIRES;
-    while ((c = getopt(argc, argv, "hdt:io:m:p:v:s:f:r:V:S:P:b:A:E:I:Z")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:m:p:v:s:f:r:V:S:P:b:A:E:I:z:Z")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1067,7 +1073,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(&cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:m:p:v:s:f:r:V:S:P:b:A:E:I:Z")) != -1) {
+    while ((c = getopt(argc, argv, "hdt:io:m:p:v:s:f:r:V:S:P:b:A:E:I:z:Z")) != -1) {
         switch (c) {
         case 't':
             cfg.runTime = atoi(optarg);
@@ -1252,6 +1258,13 @@ static TestConfig parseCommandline(int argc, char* argv[])
             break;
         case 'm':
             cfg.tofMode = atoi(optarg);
+            break;
+        case 'z':
+            cfg.zoom = atoi(optarg);
+            if (cfg.zoom < 0 || cfg.zoom >= MAX_ZOOM_VALUE) {
+                CAM_PRINT("Invalid zoom value. Using default\n");
+                cfg.zoom = DEFAULT_ZOOM_VALUE;
+            }
             break;
         case 'h':
         case '?':
