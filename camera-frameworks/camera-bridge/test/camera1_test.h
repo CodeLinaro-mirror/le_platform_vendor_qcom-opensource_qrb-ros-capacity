@@ -72,7 +72,7 @@ using namespace camera1_if;
 #define MAX_ISO_VALUE               3200
 
 #define DEFAULT_ZOOM_VALUE          0
-#define MAX_ZOOM_VALUE              100
+#define MAX_ZOOM_VALUE              99
 
 #define DEFAULT_CAMERA_FPS          30
 #define MS_PER_SEC                  1000
@@ -98,17 +98,16 @@ static const char usageStr[] =
     "                                                                                  \n"
     "usage: camera1-test [options]                                                     \n"
     "                                                                                  \n"
-    "  -t <duration>   capture duration in seconds [10]                                \n"
-    "  -d              dump frames                                                     \n"
-    "  -i              info mode (enable by default)                                   \n"
-    "                    - print camera capabilities to find ranges of some parameters \n"
-    "                    - streaming will not be started                               \n"
     "  -f <type>       camera type                                                     \n"
     "                    - hires                                                       \n"
     "                    - tracking                                                    \n"
     "                    - stereo                                                      \n"
     "                    - left                                                        \n"
     "                    - right                                                       \n"
+    "                    - depth                                                       \n"
+    "                    - tof                                                         \n"
+    "  -t <duration>   capture duration in seconds [10s]                               \n"
+    "                    - N (s)                                                       \n"
     "  -p <size>       Set resolution for preview frame                                \n"
     "                    - 4k             ( 3840x2160 )                                \n"
     "                    - 5M             ( 2592x1944)                                 \n"
@@ -118,7 +117,7 @@ static const char usageStr[] =
     "                    - QVGA           ( 320x240 )                                  \n"
     "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )  \n"
     "                    - stereoQVGA     ( 640x240  : Stereo only )                   \n"
-    "  -P <value>      Preview format                                                  \n"
+    "  -P <format>     Preview format                                                  \n"
     "                    - yuv : YUV format (default)                                  \n"
     "                    - raw : RAW format                                            \n"
     "                    - y16 : Depth format                                          \n"
@@ -131,7 +130,7 @@ static const char usageStr[] =
     "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )  \n"
     "                    - stereoQVGA     ( 640x240  : Stereo only )                   \n"
     "                    - disable        ( do not start video stream )                \n"
-    "  -V <value>      Video Format                                                    \n"
+    "  -V <format>     Video Format                                                    \n"
     "                    - yuv  : yuv  format (default)                                \n"
     "                    - h264 : h264 format                                          \n"
     "                    - h265 : h265 format                                          \n"
@@ -145,51 +144,43 @@ static const char usageStr[] =
     "                    - QVGA           ( 320x240 )                                  \n"
     "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )  \n"
     "                    - stereoQVGA     ( 640x240  : Stereo only )                   \n"
-    "  -S <value>      Snapshot Format                                                 \n"
+    "  -S <format>     Snapshot Format                                                 \n"
     "                    - jpeg : JPEG format (default)                                \n"
     "                    - raw  : Full-size MIPI RAW format                            \n"
     "  -b <num>        Snapshot burst mode                                             \n"
     "                     num : is the number of burst snapshot (default = 1)          \n"
-    "  -I <value>      set iso value(x100)    manual control                           \n"
-    "                     min     - 100                                                \n"
-    "                     max     - 3200                                               \n"
-    "  -E <value>      set exposure time (ms) manual control                           \n"
-    "                     min - 0                                                      \n"
-    "                     max - 1000                                                   \n"
-    "  -r <value>      set fps value (Enter supported fps for requested resolution)    \n"
-    "                    -  30 (default)                                               \n"
-    "                    -  60                                                         \n"
-    "                    -  90                                                         \n"
+    "  -r <fps>        set fps value (Enter supported fps for requested resolution)    \n"
+    "                    - 15                                                          \n"
+    "                    - 30 (default)                                                \n"
+    "                    - 60                                                          \n"
+    "                    - 90                                                          \n"
+    "                    - 120                                                         \n"
+    "  -A <type>       set anti-banding                                                \n"
+    "                    - auto                                                        \n"
+    "                    - 50hz                                                        \n"
+    "                    - 60hz                                                        \n"
+    "                    - off (default)                                               \n"
+    "  -e <type>       set exposure metering mode                                      \n"
+    "                    - average (default)                                           \n"
+    "                    - center                                                      \n"
+    "                    - spot                                                        \n"
+    "  -E <value>      set manual exposure time (ms)                                   \n"
+    "                    - N (0 ~ 1000 ms)                                             \n"
+    "  -I <value>      set manual iso value                                            \n"
+    "                    - N (100 ~ 3200)                                              \n"
+    "  -m <value>      TOF range mode                                                  \n"
+    "                    - 0: short range mode                                         \n"
+    "                    - 1: long range mode                                          \n"
+    "  -z <level>      set zoom level                                                  \n"
+    "                    - N (0 ~ 99)                                                  \n"
     "  -l <level>      syslog level [0]                                                \n"
-    "                    0: silent                                                     \n"
-    "                    1: error                                                      \n"
-    "                    2: info                                                       \n"
-    "                    3: debug                                                      \n"
-    "  -A <value>      set anti-banding                                                \n"
-    "                    auto                                                          \n"
-    "                    50hz                                                          \n"
-    "                    60hz                                                          \n"
-    "                    off (default)                                                 \n"
-    "  -W  <value>     set White Balance                                               \n"
-    "                    auto                                                          \n"
-    "                    incandescent                                                  \n"
-    "                    fluorescent                                                   \n"
-    "                    warm-fluorescent                                              \n"
-    "                    daylight                                                      \n"
-    "                    cloudy-daylight                                               \n"
-    "                    twilight                                                      \n"
-    "                    shade                                                         \n"
-    "                    off                                                           \n"
-    "                    (use -i to get supported values)                              \n"
-    "  -N <value>      set sharpness                                                   \n"
-    "                    (use -i to get supported values)                              \n"
+    "                    - 0: silent                                                   \n"
+    "                    - 1: error                                                    \n"
+    "                    - 2: info                                                     \n"
+    "                    - 3: debug                                                    \n"
+    "  -d              dump frames                                                     \n"
     "  -Z              enable ZSL                                                      \n"
-    "  -z <value>      set zoom level(level range 0 ~ 99)                              \n"
-    "                     min     - 0                                                  \n"
-    "                     max     - 99                                                 \n"
-    "  -m              TOF range mode                                                  \n"
-    "                    0: short range mode                                           \n"
-    "                    1: long range mode                                            \n"
+    "  -i              info mode (print camera capabilities)                           \n"
     "  -h              print this message                                              \n"
 ;
 
@@ -244,15 +235,16 @@ typedef struct TestConfig
     PreviewConfig  pConfig;
     SnapshotConfig sConfig;
     VideoConfig    vConfig;
-    int            runTime;
-    int            dumpFrameFreq;
+    uint32_t       runTime;
+    uint32_t       dumpFrameFreq;
     uint64_t       expTimeNs;
     uint32_t       iso;
     CameraFpsInfo  fpsInfo;
     AppLoglevel    logLevel;
     string         antibanding;
-    int tofMode;
-    int zoom;
+    uint32_t       tofMode;
+    int32_t        zoom;
+    uint32_t       expMeteringMode;
 }TestConfig;
 
 /**

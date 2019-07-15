@@ -810,6 +810,10 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             (float)exposureCompensationStep.data.r[0].numerator /
             exposureCompensationStep.data.r[0].denominator);
 
+    exposureMeteringMode = AECAlgoMeteringModeFrameAverage;
+    params.set(KEY_QC_EXPOSURE_METERING_MODE,
+                exposureMeteringMode);
+
     autoExposureLock = false;
     params.set(CameraParameters::KEY_AUTO_EXPOSURE_LOCK,
             CameraParameters::FALSE);
@@ -1882,6 +1886,10 @@ status_t Parameters::set(const String8& paramString) {
         return BAD_VALUE;
     }
 
+    // EXPOSURE METERING MODE
+    validatedParams.exposureMeteringMode =
+        newParams.getInt(KEY_QC_EXPOSURE_METERING_MODE);
+
     // AUTO_EXPOSURE_LOCK (always supported)
     validatedParams.autoExposureLock = boolFromString(
         newParams.get(CameraParameters::KEY_AUTO_EXPOSURE_LOCK));
@@ -2034,6 +2042,9 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
     ATRACE_CALL();
     status_t res;
 
+    sp<VendorTagDescriptor> vTags =
+        android::VendorTagDescriptor::getGlobalVendorTagDescriptor();
+
     /**
      * Mixin default important security values
      * - android.led.transmit = defaulted ON
@@ -2163,8 +2174,6 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
             if (res != OK) return res;
         }
     } else {
-        sp<VendorTagDescriptor> vTags =
-            android::VendorTagDescriptor::getGlobalVendorTagDescriptor();
         int32_t  selPriority = DisablePriority;
         uint32_t tagSelPriority = 0, tagIsoExpValue = 0;
         CameraMetadata::getTagFromName(META_QC_ISO_EXP_SELECT_PRIORITY,
@@ -2281,6 +2290,13 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
 
     res = request->update(ANDROID_CONTROL_AE_EXPOSURE_COMPENSATION,
             &exposureCompensation, 1);
+    if (res != OK) return res;
+
+    uint32_t tagExpMeteringMode = 0;
+    CameraMetadata::getTagFromName(META_QC_EXP_METERING_VALUE,
+        vTags.get(), &tagExpMeteringMode);
+    res = request->update(tagExpMeteringMode,
+            &exposureMeteringMode, 1);
     if (res != OK) return res;
 
     size_t reqMeteringAreasSize = meteringAreas.size() * 5;
