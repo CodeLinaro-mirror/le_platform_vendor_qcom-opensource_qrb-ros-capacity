@@ -77,6 +77,17 @@ enum ISOMode
     ISOModeAbsolute             ///< Absolute ISO Value
 };
 
+// Exposure metering mode
+const char KEY_QC_EXPOSURE_METERING_MODE[]                = "exposure-metering";
+const char META_QC_EXP_METERING_VALUE[]                   = "org.codeaurora.qcamera3.exposure_metering.exposure_metering_mode";
+enum
+{
+    AECAlgoMeteringModeFrameAverage,                    ///< Frame average
+    AECAlgoMeteringModeCenterWeighted,                  ///< Center weighted
+    AECAlgoMeteringModeSpot,                            ///< Spot metering
+    AECAlgoMeteringModeMax             = 0x7FFFFFFF     ///< Anchor to indicate the last item in the defines
+};
+
 // ZSL
 const char KEY_QC_ZSL[]                                   = "zsl";
 const char KEY_QC_SUPPORTED_ZSL_MODES[]                   = "zsl-values";

@@ -125,6 +125,7 @@ struct Parameters {
     };
 
     int32_t exposureCompensation;
+    int32_t exposureMeteringMode;
     bool    autoExposureLock;
     bool    autoWhiteBalanceLock;
     int64_t exposureTimeNs;
