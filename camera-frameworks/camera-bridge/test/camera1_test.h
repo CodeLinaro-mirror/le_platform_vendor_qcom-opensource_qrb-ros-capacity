@@ -349,7 +349,25 @@ private:
 };
 
 inline void printUsageExit(int code);
-int setDefaultConfig(TestConfig *cfg);
+static int setDefaultConfig(TestConfig *cfg);
 void setLogMask(TestConfig config);
+
+static string getStringFromEnum(CamFunction e)
+{
+    switch(e)
+    {
+        case CAM_FUNC_HIRES:        return "hires";
+        case CAM_FUNC_TRACKING:     return "tracking";
+        case CAM_FUNC_STEREO:       return "stereo";
+        case CAM_FUNC_LEFT_SENSOR:  return "left";
+        case CAM_FUNC_RIGHT_SENSOR: return "right";
+        case CAM_FUNC_DEPTH:        return "depth";
+        case CAM_FUNC_TOF:          return "tof";
+             default:
+                 printf("error: unknown camera type \n");
+                 break;
+    }
+    return "unknown";
+}
 
 #endif

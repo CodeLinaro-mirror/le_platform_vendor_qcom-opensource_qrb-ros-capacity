@@ -935,7 +935,7 @@ del_camera:
  *  set default config based on camera module
  *
  * */
-int setDefaultConfig(TestConfig *cfg) {
+static int setDefaultConfig(TestConfig *cfg) {
 
     cfg->pConfig.pFormat              = YUV_FORMAT;
     cfg->dumpFrames                   = false;
@@ -1267,6 +1267,266 @@ static TestConfig parseCommandline(int argc, char* argv[])
     return cfg;
 }
 
+static void PrintCameraConfig(TestConfig *config)
+{
+    CAM_PRINT("=======================start======================\n");
+    CAM_PRINT("camera %s: func %d\n", getStringFromEnum(config->func).c_str(), config->func);
+    CAM_PRINT("camera %s: testvideo %d\n", getStringFromEnum(config->func).c_str(), config->vConfig.testVideo);
+    CAM_PRINT("camera %s: testSnapshot %d\n", getStringFromEnum(config->func).c_str(), config->sConfig.testSnapshot);
+    CAM_PRINT("camera %s: previewSize %dx%d\n", getStringFromEnum(config->func).c_str(), config->pConfig.pSize.width, config->pConfig.pSize.height);
+    CAM_PRINT("camera %s: previewFormat 0x%x\n", getStringFromEnum(config->func).c_str(), config->pConfig.pFormat);
+    CAM_PRINT("camera %s: videoSize %dx%d\n", getStringFromEnum(config->func).c_str(), config->vConfig.vSize.width, config->vConfig.vSize.height);
+    CAM_PRINT("camera %s: videoFormat 0x%x\n", getStringFromEnum(config->func).c_str(), config->vConfig.vFormat);
+    CAM_PRINT("camera %s: snapshotSize %dx%d\n", getStringFromEnum(config->func).c_str(), config->sConfig.sSize.width, config->sConfig.sSize.height);
+    CAM_PRINT("camera %s: snapshotFormat 0x%x\n", getStringFromEnum(config->func).c_str(), config->sConfig.sFormat);
+    CAM_PRINT("camera %s: ZSL enable %d\n", getStringFromEnum(config->func).c_str(), config->sConfig.enableZSL);
+    CAM_PRINT("camera %s: dumpframes %d\n", getStringFromEnum(config->func).c_str(), config->dumpFrames);
+    CAM_PRINT("camera %s: runTime %ds\n", getStringFromEnum(config->func).c_str(), config->runTime);
+    CAM_PRINT("=======================-end-=======================\n");
+}
+
+static int32_t ParseConfig(char *fileName, TestConfig *camconfig) {
+
+    FILE *fp;
+
+    bool isStreamReadCompleted = false;
+    const int MAX_LINE = 128;
+    char line[MAX_LINE];
+    char *ptr = line;
+    char value[MAX_LINE];
+    char key[50];
+    uint32_t id = 0;
+    int32_t camera_index = -1;
+
+    if (!(fp = fopen(fileName, "r"))) {
+         ALOGE("failed to open config file: %s", fileName);
+         return -1;
+    }
+
+    while (fgets(line, MAX_LINE - 1, fp)) {
+        //limitations: the first char in the line must not be \n, / or NULL.
+        if ((line[0] == '\n') || (line[0] == '/') || line[0] == ' ')
+            continue;
+        strtok_r(line, "\n", &ptr);
+        memset(value, 0x0, sizeof(value));
+        memset(key, 0x0, sizeof(key));
+        if (isStreamReadCompleted) {
+            isStreamReadCompleted = false;
+        }
+        int len = strlen(line);
+        int i, j = 0;
+
+        // This assumes new stream params always start with #
+        if (!strcspn(line, "#")) {
+            id++;
+            continue;
+        }
+
+        int pos = strcspn(line, ":");
+        if (pos >= len) {
+            CAM_PRINT("failed to get the chars of colon in config line ");
+            break;
+        }
+        for (i = 0; i < pos; i++) {
+            if (line[i] != ' ') {
+                key[j] = line[i];
+                j++;
+            }
+        }
+
+        key[j] = '\0';
+        j = 0;
+        for (i = pos + 1; i < len; i++) {
+             if (line[i] != ' ') {
+                 value[j] = line[i];
+                 j++;
+             }
+        }
+        value[j] = '\0';
+        CAM_PRINT("%s: key = %s value = %s\n",__FUNCTION__, key, value);
+        if (!strncmp("CameraName", key, strlen("CameraName"))) {
+            if (!strncmp("hires", value, strlen("hires"))) {
+                camconfig->func = CAM_FUNC_HIRES;
+            } else if (!strncmp("tracking", value, strlen("tracking"))) {
+                camconfig->func = CAM_FUNC_TRACKING;
+            } else if (!strncmp("stereo", value, strlen("stereo"))) {
+                camconfig->func = CAM_FUNC_STEREO;
+            } else if (!strncmp("left", value, strlen("left"))) {
+                camconfig->func = CAM_FUNC_LEFT_SENSOR;
+            } else if (!strncmp("right", value, strlen("right"))) {
+                camconfig->func = CAM_FUNC_RIGHT_SENSOR;
+            } else if (!strncmp("depth", value, strlen("depth"))) {
+                camconfig->func = CAM_FUNC_DEPTH;
+            } else if (!strncmp("tof", value, strlen("of"))) {
+                camconfig->func = CAM_FUNC_TOF;
+            } else {
+                ALOGE("Unknown CameraName %s found in %s", key, fileName);
+                goto READ_FAILED;
+            }
+            setDefaultConfig(camconfig);
+        } else if (!strncmp("PreviewWidth", key, strlen("PreviewWidth"))) {
+            camconfig->pConfig.pSize.width  = atoi(value);
+            camconfig->pConfig.pStride = ALIGN(camconfig->pConfig.pSize.width, ALIGN_PREVIEW_WIDTH);
+        } else if (!strncmp("PreviewHeight", key, strlen("PreviewHeight"))) {
+            camconfig->pConfig.pSize.height = atoi(value);
+            camconfig->pConfig.pSlice = ALIGN(camconfig->pConfig.pSize.height, ALIGN_PREVIEW_HEIGHT);
+        } else if (!strncmp("PreviewFormat", key, strlen("PreviewFormat"))) {
+            if (!strncmp("YUV", value, strlen("YUV"))) {
+                camconfig->pConfig.pFormat = YUV_FORMAT;
+            } else if (!strncmp("RAW", value, strlen("RAW"))) {
+                camconfig->pConfig.pFormat = RAW_FORMAT;
+            } else if (!strncmp("Y16", value, strlen("Y16"))) {
+                camconfig->pConfig.pFormat = DEPTH_Y16_FORMAT;
+            } else {
+                camconfig->pConfig.pFormat = YUV_FORMAT;
+                CAM_PRINT("Invalid format for sensor,Setting to default YUV_FORMAT\n");
+                goto READ_FAILED;
+            }
+       } else if (!strncmp("VideoFormat", key, strlen("VideoFormat"))) {
+            camconfig->vConfig.testVideo = true;
+            if (!strncmp("YUV", value, strlen("YUV"))) {
+                camconfig->vConfig.vFormat = YUV_FORMAT;
+            } else if (!strncmp("H264", value, strlen("H264"))) {
+                camconfig->vConfig.vFormat = H264_FORMAT;
+            } else if (!strncmp("H265", value, strlen("H265"))) {
+                camconfig->vConfig.vFormat = H265_FORMAT;
+            } else {
+                camconfig->vConfig.vFormat = YUV_FORMAT;
+                CAM_PRINT("Invalid format for sensor,Setting to default format\n");
+                goto READ_FAILED;
+            }
+       } else if (!strncmp("VideoWidth", key, strlen("VideoWidth"))) {
+           camconfig->vConfig.vSize.width= atoi(value);
+           camconfig->vConfig.vStride = ALIGN(camconfig->vConfig.vSize.width, ALIGN_VIDEO_WIDTH);
+       } else if (!strncmp("VideoHeight", key, strlen("VideoHeight"))) {
+           camconfig->vConfig.vSize.height= atoi(value);
+           camconfig->vConfig.vSlice = ALIGN(camconfig->vConfig.vSize.height, ALIGN_VIDEO_HEIGHT);
+       } else if (!strncmp("SnapshotFormat", key, strlen("SnapshotFormat"))) {
+            camconfig->sConfig.testSnapshot = true;
+            if (!strncmp("JPEG", value, strlen("JPEG"))) {
+                camconfig->sConfig.sFormat = JPEG_FORMAT;
+            } else if (!strncmp("RAW", value, strlen("RAW"))) {
+                camconfig->sConfig.sFormat = RAW_FORMAT;
+            } else {
+                CAM_PRINT("Invalid snapshot format for sensor\n");
+                goto READ_FAILED;
+            }
+       } else if (!strncmp("SnapshotWidth", key, strlen("SnapshotWidth"))) {
+           camconfig->sConfig.sSize.width= atoi(value);
+       } else if (!strncmp("SnapshotHeight", key, strlen("SnapshotHeight"))) {
+           camconfig->sConfig.sSize.height= atoi(value);
+       } else if (!strncmp("FPS", key, strlen("FPS"))) {
+           camconfig->fpsInfo.fps = atoi(value);
+           camconfig->fpsInfo.isFixed = true;
+           if (!(camconfig->fpsInfo.fps	 == 15
+               || camconfig->fpsInfo.fps == 30
+               || camconfig->fpsInfo.fps == 60
+               || camconfig->fpsInfo.fps == 90
+               || camconfig->fpsInfo.fps == 120)) {
+               camconfig->fpsInfo.fps = DEFAULT_CAMERA_FPS;
+               CAM_PRINT("Invalid fps values. Using default = %d ", camconfig->fpsInfo.fps);
+               goto READ_FAILED;
+           }
+       } else if (!strncmp("ExposureValue", key, strlen("ExposureValue"))) {
+           camconfig->expTimeNs= atoi(value);
+       } else if (!strncmp("ISOValue", key, strlen("ISOValue"))) {
+           camconfig->iso = atoi(value);
+       } else if (!strncmp("AntibandingMode", key, strlen("AntibandingMode"))) {
+           camconfig->antibanding= atoi(value);
+       } else if (!strncmp("ZSLSnapshot", key, strlen("ZSLSnapshot"))) {
+           if (!strncmp("true", value, strlen("true"))) {
+               camconfig->sConfig.enableZSL = true;
+           } else {
+               camconfig->sConfig.enableZSL = false;
+           }
+       } else if (!strncmp("RangeMode", key, strlen("RangeMode"))) {
+           camconfig->tofMode= atoi(value);
+       } else if (!strncmp("DumpFrames", key, strlen("DumpFrames"))) {
+           if (!strncmp("true", value, strlen("true"))) {
+               camconfig->dumpFrames = true;
+           } else {
+               camconfig->dumpFrames = false;
+           }
+       } else if (!strncmp("RunningTime", key, strlen("RunningTime"))) {
+           //The configure of RunningTime must be exist in the configure file
+           //since it be identified as the last line of the configure file.
+           camconfig->runTime = atoi(value);
+           isStreamReadCompleted = true;
+       } else {
+           ALOGE("Unknown Key %s found in %s", key, fileName);
+           goto READ_FAILED;
+       }
+
+       if (isStreamReadCompleted) {
+            PrintCameraConfig(camconfig);
+       }
+    }
+
+    fclose(fp);
+    return EXIT_SUCCESS;
+
+READ_FAILED:
+    fclose(fp);
+    exit(EXIT_FAILURE);
+}
+
+static int32_t getCamera0Config(int argc, char *argv[],TestConfig *cam0config)
+{
+   ALOGD("%s: Enter ",__func__);
+
+   int32_t ret = 0;
+
+   if(strcmp(argv[3], "-cam0")) {
+     ALOGD("Usage: %s n -cam0 camera0config.txt -cam1 camera1config.txt -cam2 camera2config.txt",argv[0]);
+     return -1;
+   }
+
+   ret = ParseConfig(argv[4], cam0config);
+   if(ret != 0) {
+     ALOGD("%s: failed ",__func__);
+   }
+
+   return ret;
+}
+
+static int32_t getCamera1Config(int argc, char *argv[], TestConfig *cam1config)
+{
+   ALOGD("%s: Enter ",__func__);
+
+   int32_t ret;
+
+   if(strcmp(argv[5], "-cam1")) {
+     ALOGD("Usage: %s n -cam0 camera0config.txt -cam1 camera1config.txt -cam2 camera2config.txt",argv[0]);
+     return -1;
+   }
+
+   ret = ParseConfig(argv[6], cam1config);
+   if(ret != 0) {
+     ALOGD("%s: failed ",__func__);
+   }
+
+   return ret;
+}
+
+static int32_t getCamera2Config(int argc, char *argv[], TestConfig *cam1config)
+{
+   ALOGD("%s: Enter ",__func__);
+
+   int32_t ret;
+
+   if(strcmp(argv[7], "-cam2")) {
+     ALOGD("Usage: %s n -cam0 camera0config.txt -cam1 camera1config.txt -cam2 camera2config.txt",argv[0]);
+     return -1;
+   }
+
+   ret = ParseConfig(argv[8], cam1config);
+   if(ret != 0) {
+     ALOGD("%s: failed ",__func__);
+   }
+
+   return ret;
+}
+
 template <typename TYPE, void(TYPE::*run)()>
 void *thread_rounter(void * param)
 {
@@ -1279,18 +1539,102 @@ void *thread_rounter(void * param)
 
 int main(int argc, char* argv[])
 {
-    CAM_PRINT("Camera1-test is Running...");
-    TestConfig config = parseCommandline(argc, argv);
+    int32_t ret = 0;
+    CAM_PRINT("Camera1-test is Running...\n");
 
-    setLogMask(config);
+    if (strcmp(argv[1], "--config") == 0) {
+        static int camNums = 1;
+        camNums = atoi(argv[2]);
+        CAM_PRINT("%d camera devices  under testing...\n",camNums);
 
-    Camera1Test *test = new Camera1Test(config);
-    pthread_t testthread;
-    int testthread_ret ;
+        if ((camNums <= 0) || (camNums > 3)) {
+            CAM_PRINT("Error: invalid camera numbers(%d) found, abort...\n",camNums);
+            return -1;
+        }
 
-    testthread_ret = pthread_create( &testthread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(test));
+        TestConfig camrea0config;
+        TestConfig camrea1config;
+        TestConfig camrea2config;
 
-    pthread_join( testthread, (void**)&testthread_ret );
+        Camera1Test *camera0Test;
+        pthread_t camera0Thread;
+        int camera0ThreadRet ;
 
-    return EXIT_SUCCESS;
+        Camera1Test *camera1Test;
+        pthread_t camera1Thread;
+        int camera1ThreadRet ;
+
+        Camera1Test *camera2Test;
+        pthread_t camera2Thread;
+        int camera2ThreadRet ;
+
+        ret = getCamera0Config(argc, argv, &camrea0config);
+        if (ret != 0) {
+            CAM_PRINT("Error: get Camera0 Config failed, abort...");
+            return EXIT_FAILURE;
+        }
+        setLogMask(camrea0config);
+
+        if (camNums >= 2) {
+            ret = getCamera1Config(argc, argv, &camrea1config);
+            if (ret != 0) {
+                CAM_PRINT("Error: get Camera1 Config failed, abort...");
+                return EXIT_FAILURE;
+            }
+            setLogMask(camrea1config);
+        }
+
+        if (camNums >= 3) {
+            ret = getCamera2Config(argc, argv, &camrea2config);
+            if (ret != 0) {
+                CAM_PRINT("Error: get Camera2 Config failed, abort...");
+                return EXIT_FAILURE;
+            }
+            setLogMask(camrea2config);
+        }
+
+        camera0Test = new Camera1Test(camrea0config);
+        camera0ThreadRet = pthread_create( &camera0Thread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(camera0Test));
+
+        if (camNums >= 2) {
+            //make sure camera 0 work first.
+            sleep(1);
+            camera1Test = new Camera1Test(camrea1config);
+            camera1ThreadRet = pthread_create( &camera1Thread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(camera1Test));
+        }
+
+        if (camNums >= 3) {
+            //make sure camera 0&1 work first.
+            sleep(1);
+            camera2Test = new Camera1Test(camrea2config);
+            camera2ThreadRet = pthread_create( &camera2Thread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(camera2Test));
+        }
+
+        pthread_join(camera0Thread, (void**)&camera0ThreadRet);
+
+        if (camNums >= 2) {
+            pthread_join(camera1Thread, (void**)&camera1ThreadRet);
+        }
+
+        if (camNums >= 3) {
+            pthread_join(camera1Thread, (void**)&camera2ThreadRet);
+        }
+
+        return EXIT_SUCCESS;
+    } else {
+
+        TestConfig config = parseCommandline(argc, argv);
+
+        setLogMask(config);
+
+        Camera1Test *test = new Camera1Test(config);
+        pthread_t testthread;
+        int testthread_ret ;
+
+        testthread_ret = pthread_create( &testthread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(test));
+
+        pthread_join( testthread, (void**)&testthread_ret );
+
+        return EXIT_SUCCESS;
+    }
 }
