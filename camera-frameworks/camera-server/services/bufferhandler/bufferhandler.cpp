@@ -276,7 +276,7 @@ int BufferHandler::AllocateOneIONBuffer(
     }
 
     if (!mIsMetadataBuf) {
-        *pAllocatedBuffer = native_handle_create(2, 4);
+        *pAllocatedBuffer = native_handle_create(1, 4);
         nh = (native_handle_t*)(*pAllocatedBuffer);
         (nh)->data[0] = ion_info_fd.fd;
         (nh)->data[1] = 0;
@@ -363,7 +363,6 @@ void BufferHandler::ReleaseAllBuffers()
             munmap(mBufferinfo[i].vaddr, mBufferinfo[i].size);
 
             ioctl(mIonBufFd, ION_IOC_FREE,mBufferinfo[i].allocData.handle);
-            close(mBufferinfo[i].fd);
             native_handle_close((native_handle_t *)mBuffersList[i]);
             native_handle_delete((native_handle_t *)mBuffersList[i]);
 
