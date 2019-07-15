@@ -128,7 +128,7 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
     if (mConfig.dumpFrames == true && pFrameCount % mConfig.dumpFrameFreq == 0) {
         if (mConfig.func == CAM_FUNC_TOF) {
             char name[MAX_BUF_SIZE];
-            snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s_IR.raw",
+            snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s_depth.raw",
                 frame.frameinfo.width,
                 frame.frameinfo.height,
                 pFrameCount,
