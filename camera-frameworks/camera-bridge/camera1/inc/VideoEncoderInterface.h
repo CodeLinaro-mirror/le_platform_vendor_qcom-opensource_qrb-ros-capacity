@@ -67,13 +67,17 @@ public:
     bool ExistInFrameQueue (CameraFrame item, list<CameraFrame> * list)
     {
         /// std::list
+        if (list == NULL) {
+            ALOGE("%s: frame list %p ", __FUNCTION__, list);
+            return false;
+        }
+
         std::list<CameraFrame>::iterator itr = list->begin();
         for (; itr != list->end(); itr++) {
             if (itr->data == item.data) {
                 return true;
             }
         }
-
         return false;
     }
 
