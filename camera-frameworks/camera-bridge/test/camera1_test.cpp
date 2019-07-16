@@ -692,6 +692,10 @@ void Camera1Test::setAdvanceParameters()
     // Antibanding
     CAM_PRINT("Camera[%d] setting antibanding: %s \n", getCameraId(),mConfig.antibanding.c_str());
     mCameraIF->mParams.setString(CameraParameters::KEY_ANTIBANDING, mConfig.antibanding);
+
+    // Exposure metering mode
+    CAM_PRINT("Camera[%d] setting exposure metering mode: %d \n", getCameraId(),mConfig.expMeteringMode);
+    mCameraIF->mParams.set(KEY_QC_EXPOSURE_METERING_MODE, mConfig.expMeteringMode);
 }
 
 void Camera1Test::setHiresCameraParameters()
@@ -800,6 +804,11 @@ int Camera1Test::setPostParameters()
                 mCameraIF->mParams.set(KEY_QC_ISO_VALUE, mConfig.iso);
                 CAM_PRINT("camera[%d] Setting exposure time value = %lld , iso value = %d\n",
                     getCameraId(),mConfig.expTimeNs, mConfig.iso);
+
+                if (mConfig.zoom > 0) {
+                    mCameraIF->mParams.set(CameraParameters::KEY_ZOOM, mConfig.zoom);
+                    CAM_PRINT("camera[%d] set zoom value = %d.\n", mConfig.zoom);
+                }
             }
             break;
         case CAM_FUNC_DEPTH:
@@ -952,6 +961,8 @@ static int setDefaultConfig(TestConfig *cfg) {
     cfg->sConfig.numSnapshot          = 1;
     cfg->antibanding                  = string(VALUE_OFF);
     cfg->iso                          = DEFAULT_ISO_VALUE;
+    cfg->zoom                         = DEFAULT_ZOOM_VALUE;
+    cfg->expMeteringMode              = AECAlgoMeteringModeFrameAverage;
 
     switch (cfg->func) {
     case CAM_FUNC_HIRES:
@@ -1040,7 +1051,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
 
     //memset((void *)&cfg, 0, sizeof(cfg));
     cfg.func = CAM_FUNC_HIRES;
-    while ((c = getopt(argc, argv, "hdt:io:m:p:v:s:f:r:V:S:P:b:A:E:I:Z")) != -1) {
+    while ((c = getopt(argc, argv, "f:t:p:P:v:V:s:S:b:r:A:e:E:I:m:z:l:dZih?")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1069,8 +1080,11 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(&cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:m:p:v:s:f:r:V:S:P:b:A:E:I:Z")) != -1) {
+    while ((c = getopt(argc, argv, "f:t:p:P:v:V:s:S:b:r:A:e:E:I:m:z:l:dZih?")) != -1) {
         switch (c) {
+        /// Parameters with optarg.
+        case 'f':
+            break;
         case 't':
             cfg.runTime = atoi(optarg);
             break;
@@ -1159,10 +1173,6 @@ static TestConfig parseCommandline(int argc, char* argv[])
                 }
                 break;
             }
-        case 'b':
-            cfg.sConfig.numSnapshot = atoi(optarg);
-            CAM_PRINT("Not support setting numbers of snapshot now \n");
-            break;
         case 's':
             {
                 string str(optarg);
@@ -1198,35 +1208,15 @@ static TestConfig parseCommandline(int argc, char* argv[])
                     cfg.sConfig.sFormat = JPEG_FORMAT;
                 } else if (str == "raw") {
                     cfg.sConfig.sFormat = RAW_FORMAT;
-                }else {
+                } else {
                     CAM_PRINT("invalid snapshot format \"%s\", using default\n", optarg);
                 }
                 break;
             }
-        case 'd':
-            cfg.dumpFrames = true;
+        case 'b':
+            cfg.sConfig.numSnapshot = atoi(optarg);
+            CAM_PRINT("Not support setting numbers of snapshot now \n");
             break;
-        case 'i':
-            cfg.infoMode = true;
-            break;
-        case 'I':
-            cfg.iso = atoi(optarg);
-            if (cfg.iso < MIN_ISO_VALUE || cfg.iso > MAX_ISO_VALUE) {
-                CAM_PRINT("Invalid iso value. Using default\n");
-                cfg.iso = DEFAULT_ISO_VALUE;
-            }
-            break;
-        case 'E':
-            {
-                uint32_t expTimeMs = atoi(optarg);
-                if (expTimeMs == 0 || expTimeMs > 1000) {
-                    CAM_PRINT("Invalid exposure time value. Using default\n");
-                    cfg.expTimeNs = DEFAULT_EXPOSURE_TIME_VALUE;
-                } else {
-                    cfg.expTimeNs = expTimeMs * NS_PER_MS;
-                }
-                break;
-            }
         case 'r':
             cfg.fpsInfo.fps = atoi(optarg);
             cfg.fpsInfo.isFixed = true;
@@ -1241,25 +1231,69 @@ static TestConfig parseCommandline(int argc, char* argv[])
             cfg.vConfig.vFps = cfg.fpsInfo.fps;
 
             break;
-        case 'l':
-            cfg.logLevel = (AppLoglevel)atoi(optarg);
-            break;
         case 'A':
             {
                 cfg.antibanding = optarg;
             }
             break;
-        case 'Z':
-            cfg.sConfig.enableZSL = true;
+        case 'e':
+            {
+                string str(optarg);
+                if (str == "average") {
+                    cfg.expMeteringMode = AECAlgoMeteringModeFrameAverage;
+                } else if (str == "center") {
+                    cfg.expMeteringMode = AECAlgoMeteringModeCenterWeighted;
+                } else if (str == "spot") {
+                    cfg.expMeteringMode = AECAlgoMeteringModeSpot;
+                } else {
+                    CAM_PRINT("invalid exposure metering mode \"%s\", using default\n", optarg);
+                }
+                break;
+            }
+        case 'E':
+            {
+                uint32_t expTimeMs = atoi(optarg);
+                if (expTimeMs == 0 || expTimeMs > 1000) {
+                    CAM_PRINT("Invalid exposure time value. Using default\n");
+                    cfg.expTimeNs = DEFAULT_EXPOSURE_TIME_VALUE;
+                } else {
+                    cfg.expTimeNs = expTimeMs * NS_PER_MS;
+                }
+                break;
+            }
+        case 'I':
+            cfg.iso = atoi(optarg);
+            if (cfg.iso < MIN_ISO_VALUE || cfg.iso > MAX_ISO_VALUE) {
+                CAM_PRINT("Invalid iso value. Using default\n");
+                cfg.iso = DEFAULT_ISO_VALUE;
+            }
             break;
         case 'm':
             cfg.tofMode = atoi(optarg);
             break;
+        case 'z':
+            cfg.zoom = atoi(optarg);
+            if (cfg.zoom < 0 || cfg.zoom > MAX_ZOOM_VALUE) {
+                CAM_PRINT("Invalid zoom value. Using default\n");
+                cfg.zoom = DEFAULT_ZOOM_VALUE;
+            }
+            break;
+        case 'l':
+            cfg.logLevel = (AppLoglevel)atoi(optarg);
+            break;
+        /// Parameters without optarg.
+        case 'd':
+            cfg.dumpFrames = true;
+            break;
+        case 'Z':
+            cfg.sConfig.enableZSL = true;
+            break;
+        case 'i':
+            cfg.infoMode = true;
+            break;
         case 'h':
         case '?':
             printUsageExit(0);
-        case 'f':
-            break;
         default:
             abort();
         }
