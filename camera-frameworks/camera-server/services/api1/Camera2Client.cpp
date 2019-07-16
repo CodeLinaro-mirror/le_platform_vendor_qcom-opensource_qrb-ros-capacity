@@ -1356,8 +1356,7 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
     outputStreams.push(getCallbackStreamId());
     outputStreams.push(getRecordingStreamId());
 
-    int32_t batchSize = ceil(((float)params.hfrMode) / Parameters::HFR_MODE_60);
-    if (batchSize <= 1) {
+    if (params.batchSize <= 1) {
         res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
                 outputStreams);
         // startStream might trigger a configureStream call and device might fail
@@ -1369,7 +1368,7 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
                     outputStreams);
         }
     } else {
-        res = mStreamingProcessor->startHfrStream(outputStreams, batchSize);
+        res = mStreamingProcessor->startHfrStream(outputStreams, params.batchSize);
     }
 
     if (res != OK) {

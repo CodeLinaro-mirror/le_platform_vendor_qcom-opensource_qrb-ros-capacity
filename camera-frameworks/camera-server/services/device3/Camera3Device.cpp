@@ -71,7 +71,7 @@ Camera3Device::Camera3Device(int id):
         mNextShutterFrameNumber(0),
         mNextReprocessShutterFrameNumber(0),
         mListener(NULL),
-        mHfrFpsMode(0),
+        mHfrFpsMode(30),
         mForceResMode(-1),
         mForceResModeAvaiable(false)
 {
@@ -1697,16 +1697,20 @@ bool Camera3Device::isOpaqueInputSizeSupported(uint32_t width, uint32_t height) 
     return false;
 }
 
-void Camera3Device::setHfrMode(uint32_t hfrFpsMode)
+void Camera3Device::setHfrMode(uint32_t hfrFpsMode, uint32_t batchSize)
 {
     mHfrFpsMode = hfrFpsMode;
-    if (mHfrFpsMode >= 60 && mIsConstrainedHighSpeedConfiguration == false) {
+
+    if (batchSize > 1 && mIsConstrainedHighSpeedConfiguration == false) {
         mIsConstrainedHighSpeedConfiguration = true;
         mNeedConfig = true;
-    } else if (mHfrFpsMode < 60 && mIsConstrainedHighSpeedConfiguration == true){
+    } else if (batchSize == 1 && mIsConstrainedHighSpeedConfiguration == true){
         mIsConstrainedHighSpeedConfiguration = false;
         mNeedConfig = true;
     }
+
+    ALOGV("%s mHfrFpsMode %d, mIsConstrainedHighSpeedConfiguration %d",
+        __func__, hfrFpsMode, mIsConstrainedHighSpeedConfiguration);
 }
 
 void Camera3Device::setForceResMode(int32_t forceResMode)
@@ -1722,6 +1726,13 @@ uint32_t Camera3Device::getOpMode(Vector<camera3_stream_t*> streams, int fps, in
     uint32_t tags = 0;
     const int32_t *sensorModeTable = NULL;
     uint32_t opMode = CAMERA3_STREAM_CONFIGURATION_NORMAL_MODE;
+
+    if (mIsConstrainedHighSpeedConfiguration == false &&
+        mForceResModeAvaiable == false &&
+        fps < 60) {
+        /// TODO: can we not select sensor mode for 60fps ?
+        return opMode;
+    }
 
     if (mIsConstrainedHighSpeedConfiguration) {
         opMode = CAMERA3_STREAM_CONFIGURATION_CONSTRAINED_HIGH_SPEED_MODE;
@@ -1769,7 +1780,7 @@ uint32_t Camera3Device::getOpMode(Vector<camera3_stream_t*> streams, int fps, in
             sensorMode = i;
         }
     }
-    ALOGI("%s: mForceResModeAvaiable = 0x%x, mForceResMode 0x%x", __FUNCTION__, mForceResModeAvaiable,mForceResMode);
+    ALOGI("%s: mForceResModeAvaiable = 0x%x, mForceResMode 0x%x", __FUNCTION__, mForceResModeAvaiable, mForceResMode);
     // if force resolution mode avaiable, re-select the sensor mode.
     // disable the range mode is needed for common cameram.
     if (mForceResModeAvaiable) {

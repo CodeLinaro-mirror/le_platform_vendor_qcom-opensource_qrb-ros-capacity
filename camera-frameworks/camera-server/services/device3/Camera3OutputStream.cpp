@@ -453,7 +453,7 @@ status_t Camera3OutputStream::getEndpointUsage(uint32_t *usage) const {
 
     if (mStreamType == STREAM_SNAPSHOT_ZSL) {
         u = GRALLOC_USAGE_HW_COMPOSER | GRALLOC_USAGE_HW_TEXTURE;
-    } else if (mStreamType == STREAM_RECORD) {
+    } else if (mStreamType == STREAM_RECORD || mStreamType == STREAM_RECORD_HFR) {
         u = GRALLOC_USAGE_HW_VIDEO_ENCODER;
     } else {
         u = GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN;
@@ -473,7 +473,7 @@ status_t Camera3OutputStream::getEndpointUsage(uint32_t *usage) const {
     }
 
     *usage = u;
-    ALOGV("%s: configure stream usage to 0x%x",__FUNCTION__,u);
+    ALOGV("%s: configure stream usage to 0x%x for stream type %d", __FUNCTION__, u, mStreamType);
 
     return res;
 }

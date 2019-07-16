@@ -133,7 +133,7 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
     if (mCaptureStreamId == NO_STREAM) {
         // Create stream for HAL production
         StreamType streamType;
-        if (params.zslMode && !params.recordingHint) {
+        if (params.zslMode) {
             streamType = STREAM_SNAPSHOT_ZSL;
         } else {
             streamType = STREAM_SNAPSHOT_NONZSL;

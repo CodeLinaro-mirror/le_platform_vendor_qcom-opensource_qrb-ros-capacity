@@ -247,7 +247,8 @@ int BufferHandler::AllocateOneIONBuffer(
         stride = ALIGN(width, 64);
         slice  = ALIGN(height, 64);
         buf_size = (size_t)(stride * slice * 3 / 2);
-    } else if (streamType == STREAM_RECORD) {
+    } else if (streamType == STREAM_RECORD ||
+               streamType == STREAM_RECORD_HFR) {
         // Video
         stride = ALIGN(width, 128);
         slice  = ALIGN(height, 32);
