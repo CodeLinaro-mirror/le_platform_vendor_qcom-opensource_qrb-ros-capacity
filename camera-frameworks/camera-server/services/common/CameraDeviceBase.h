@@ -314,7 +314,7 @@ class CameraDeviceBase : public virtual RefBase {
     /**
      * Set HFR Mode which is used for stream configure.
      */
-    virtual void setHfrMode(uint32_t hfrFpsMode) = 0;
+    virtual void setHfrMode(uint32_t hfrFpsMode, uint32_t batchSize) = 0;
     virtual void setForceResMode(int32_t forceResMode) = 0;
 };
 

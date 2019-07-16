@@ -49,11 +49,12 @@ typedef enum {
     STREAM_DEFAULT          = 0,
     STREAM_PREVIEW          = 1,
     STREAM_RECORD           = 2,
-    STREAM_SNAPSHOT_NONZSL  = 3,
-    STREAM_SNAPSHOT_ZSL     = 4,
-    STREAM_DEPTH_Y16        = 5,
-    STREAM_DEPTH_RAWPLAINE16= 6,
-    STREAM_PREVIEW_RAW10    = 7,
+    STREAM_RECORD_HFR       = 3, // for batchSize >= 2
+    STREAM_SNAPSHOT_NONZSL  = 4,
+    STREAM_SNAPSHOT_ZSL     = 5,
+    STREAM_DEPTH_Y16        = 6,
+    STREAM_DEPTH_RAWPLAINE16= 7,
+    STREAM_PREVIEW_RAW10    = 8,
 } StreamType;
 
 typedef const native_handle_t* buffer_handle_t;

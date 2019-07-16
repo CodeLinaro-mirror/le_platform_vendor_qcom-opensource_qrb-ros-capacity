@@ -978,6 +978,7 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     lightFx = LIGHTFX_NONE;
 
     hfrMode = HFR_MODE_NORMAL;
+    batchSize = 1;
     params.set(KEY_QC_VIDEO_HIGH_FRAME_RATE, HFR_MODE_NORMAL);
 
     state = STOPPED;
@@ -1513,6 +1514,9 @@ status_t Parameters::set(const String8& paramString) {
                 validatedParams.previewFpsRange[0],
                 validatedParams.previewFpsRange[1]);
     }
+
+    /// TODO: get preview max fps of non_hfr from HAL. (SDM845 is 60fps)
+    validatedParams.batchSize = ceil(((float)validatedParams.hfrMode) / HFR_MODE_60);
 
     /**
      * Update Preview FPS and Preview FPS ranges based on

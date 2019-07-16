@@ -271,6 +271,7 @@ struct Parameters {
         HFR_MODE_240    = 240,
     };
     hfrMode_t hfrMode;
+    int32_t   batchSize;
 
     /**
      * Parameter manipulation and setup methods
