@@ -63,6 +63,7 @@ StreamingProcessor::StreamingProcessor(sp<Camera2Client> client):
         mRecordingDataSpace(kDefaultRecordingDataSpace),
         mRecordingGrallocUsage(kDefaultRecordingGrallocUsage)
 {
+
 }
 
 StreamingProcessor::~StreamingProcessor() {
@@ -510,13 +511,16 @@ status_t StreamingProcessor::updateRecordingStream(const Parameters &params) {
 
     if (mRecordingStreamId == NO_STREAM) {
         mRecordingFrameCount = 0;
-        if (params.hfrMode >= Parameters::HFR_MODE_60) {
-            device->setHfrMode(params.hfrMode);
-        }
 
+        device->setHfrMode(params.hfrMode, params.batchSize);
+
+        int streamType = STREAM_RECORD;
+        if (params.batchSize > 1) {
+            streamType = STREAM_RECORD_HFR;
+        }
         res = device->createStream(
                 params.videoWidth, params.videoHeight,
-                mRecordingFormat, mRecordingDataSpace, STREAM_RECORD,
+                mRecordingFormat, mRecordingDataSpace, streamType,
                 CAMERA3_STREAM_ROTATION_0, &mRecordingStreamId);
         if (res != OK) {
             ALOGE("%s: Camera %d: Can't create output stream for recording: "
@@ -889,6 +893,8 @@ status_t StreamingProcessor::processNewRecordingFrame() {
         SharedParameters::Lock l(client->getParameters());
         Mutex::Autolock m(mMutex);
         sp<CameraDeviceBase> device = mDevice.promote();
+
+        /// TODO: donot callback twice if have both mRecordingStreamId and mPreviewStreamId.
         if (mRecordingStreamId != NO_STREAM) {
             bufferHandler = device->getbufferhandler(mRecordingStreamId);
             bufferinfo = device->getBufferInfoFromStream(mRecordingStreamId);
@@ -898,7 +904,8 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                 return INVALID_OPERATION;
             }
 
-            if (bufferinfo->streamType == STREAM_RECORD) {
+            if (bufferinfo->streamType == STREAM_RECORD ||
+                bufferinfo->streamType == STREAM_RECORD_HFR) {
                 mRecordingFrameCount++;
 
                 videoframeInfo.width  = bufferinfo->width;
@@ -1067,7 +1074,8 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                    CAMERA_MSG_PREVIEW_FRAME,
                    mPreviewHeap->mBuffers[heapIdx]);
             mPreviewHeapFree++;
-        } else if (bufferinfo->streamType == STREAM_RECORD) {
+        } else if (bufferinfo->streamType == STREAM_RECORD ||
+                   bufferinfo->streamType == STREAM_RECORD_HFR) {
             l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                    CAMERA_MSG_VIDEO_FRAME,
                    mRecordingHeap->mBuffers[heapIdx]);
@@ -1095,7 +1103,8 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                     CAMERA_MSG_PREVIEW_FRAME,
                     mPreviewHeap->mBuffers[heapIdx]);
-           } else if (bufferinfo->streamType == STREAM_RECORD) {
+           } else if (bufferinfo->streamType == STREAM_RECORD ||
+                      bufferinfo->streamType== STREAM_RECORD_HFR) {
                l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                     CAMERA_MSG_VIDEO_FRAME,
                     mRecordingHeap->mBuffers[heapIdx]);

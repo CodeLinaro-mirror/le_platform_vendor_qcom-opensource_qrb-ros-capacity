@@ -158,7 +158,7 @@ class Camera3Device :
     // Methods called by subclasses
     void             notifyStatus(bool idle); // updates from StatusTracker
 
-    virtual void setHfrMode(uint32_t hfrFpsMode);
+    virtual void setHfrMode(uint32_t hfrFpsMode, uint32_t batchSize);
     virtual void setForceResMode(int32_t resMode);
   private:
     static const size_t        kDumpLockAttempts  = 10;
