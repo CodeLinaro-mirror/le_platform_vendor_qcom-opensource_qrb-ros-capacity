@@ -924,7 +924,8 @@ void Camera1Test::run()
     CAM_PRINT("Camera[%d] Average preview FPS = %.2f \n",getCameraId(), mPreviewFpsAvg);
     if (mConfig.vConfig.testVideo  == true)
         CAM_PRINT("Camera[%d] Average video FPS = %.2f \n",getCameraId(), mVideoFpsAvg);
-    if (mConfig.func == CAM_FUNC_TOF)
+    if (mConfig.pConfig.pFormat == RAW_FORMAT ||
+        mConfig.pConfig.pFormat == DEPTH_Y16_FORMAT)
         CAM_PRINT("Camera[%d] Average raw FPS = %.2f \n",getCameraId(), mRawFpsAvg);
 del_camera:
     // 11. release camera device
