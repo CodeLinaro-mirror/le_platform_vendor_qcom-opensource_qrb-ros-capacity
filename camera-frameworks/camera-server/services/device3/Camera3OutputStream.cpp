@@ -82,12 +82,11 @@ Camera3OutputStream::~Camera3OutputStream() {
 status_t Camera3OutputStream::getBufferLocked(camera3_stream_buffer *buffer) {
     ATRACE_CALL();
     status_t res;
-    ALOGE("Camera3OutputStream::%s: E", __FUNCTION__);
+    ALOGV("Camera3OutputStream::%s: E", __FUNCTION__);
 
     if ((res = getBufferPreconditionCheckLocked()) != OK) {
         return res;
     }
-    ALOGE("Camera3OutputStream::%s: done EgetBufferPreconditionCheckLocked()", __FUNCTION__);
 
     ANativeWindowBuffer* anb;
     int fenceFd;
@@ -123,9 +122,8 @@ status_t Camera3OutputStream::getBufferLocked(camera3_stream_buffer *buffer) {
     handoutBufferLocked(*buffer, &(anb->handle), /*acquireFence*/fenceFd,
                         /*releaseFence*/-1, CAMERA3_BUFFER_STATUS_OK, /*output*/true);
 #endif
-    ALOGE("Camera3OutputStream::%s: before  mBufferHandler %p mBufferManager->GetBuffer()", __FUNCTION__,mBufferHandler);
+
     buffer_handle_t* handle = mBufferHandler->GetOneFreeBuffer();
-    ALOGE("Camera3OutputStream::%s: done mBufferManager %p mBufferManager->GetBuffer()", __FUNCTION__,mBufferHandler);
 
     /**
      * FenceFD now owned by HAL except in case of error,
@@ -135,7 +133,7 @@ status_t Camera3OutputStream::getBufferLocked(camera3_stream_buffer *buffer) {
     //                    /*releaseFence*/-1, CAMERA3_BUFFER_STATUS_OK, /*output*/true);
     handoutBufferLocked(*buffer, handle, /*acquireFence*/-1,
                         /*releaseFence*/-1, CAMERA3_BUFFER_STATUS_OK, /*output*/true);
-    ALOGE("Camera3OutputStream::%s: done handoutBufferLocked()", __FUNCTION__);
+    ALOGV("Camera3OutputStream::%s: X", __FUNCTION__);
 
     return OK;
 }
@@ -145,9 +143,7 @@ status_t Camera3OutputStream::returnBufferLocked(
         nsecs_t timestamp) {
     ATRACE_CALL();
     /*[ADD] ==3.1==. return buffer in output stream*/
-    ALOGE("%s: before returnAnyBufferLocked", __FUNCTION__);
     status_t res = returnAnyBufferLocked(buffer, timestamp, /*output*/true);
-    ALOGE("%s: done returnAnyBufferLocked", __FUNCTION__);
 
     if (res != OK) {
         return res;

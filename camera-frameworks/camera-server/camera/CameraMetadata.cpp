@@ -707,7 +707,7 @@ status_t CameraMetadata::getTagFromName(const char *name,
         const char *str = (i < ANDROID_SECTION_COUNT) ? camera_metadata_section_names[i] :
                 vendorSections[i - ANDROID_SECTION_COUNT].string();
 
-        ALOGV("%s: Trying to match against section '%s'", __FUNCTION__, str);
+        //ALOGV("%s: Trying to match against section '%s'", __FUNCTION__, str);
 
         if (strstr(name, str) == name) { // name begins with the section name
             size_t strLength = strlen(str);
