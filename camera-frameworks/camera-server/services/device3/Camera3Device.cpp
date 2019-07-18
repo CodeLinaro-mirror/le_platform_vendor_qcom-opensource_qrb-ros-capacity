@@ -648,7 +648,7 @@ status_t Camera3Device::submitRequestsHelper(
 status_t Camera3Device::captureList(const List<const CameraMetadata> &requests,
                                     int64_t *lastFrameNumber) {
     ATRACE_CALL();
-
+    ALOGE("Camera3Device::%s ",__FUNCTION__);
     return submitRequestsHelper(requests, /*repeating*/false, lastFrameNumber);
 }
 
@@ -1023,9 +1023,8 @@ BufferHandler* Camera3Device::getbufferhandler(int id) {
         CLOGE("Stream %d is unknown", id);
         return NULL;
     }
-    ALOGE("%s: outputStreamIdx %d", __FUNCTION__,outputStreamIdx);
+
     sp<Camera3StreamInterface> CurStream = mOutputStreams.editValueAt(outputStreamIdx);
-    ALOGE("%s: outputStreamIdx %d, BufferManager %p", __FUNCTION__,outputStreamIdx,CurStream->mBufferHandler);
     return (CurStream->mBufferHandler);
 }
 
@@ -1068,19 +1067,18 @@ BufferHandlerInfo* Camera3Device::getBufferInfoFromStream(int id){
     sp<Camera3StreamInterface> currentStream;
     ssize_t outputStreamIdx = mOutputStreams.indexOfKey(id);
     currentStream = mOutputStreams.editValueAt(outputStreamIdx);
-    ALOGE("%s: before currentStream->mBufferHandler->GetBusy() Camera %d stream %d", __FUNCTION__, mId, id);
+
     buffer_handle_t* busybuffer = currentStream->mBufferHandler->GetOneBusyBuffer();
     if (NULL == busybuffer) {
-        ALOGE("%s: No Busy buffer for Camera %d stream %d", __FUNCTION__, mId, id);
+        ALOGE("%s: GetOneBusyBuffer failed for Camera %d stream %d", __FUNCTION__, mId, id);
         return NULL;
     }
-    ALOGE("%s: -done- currentStream->mBufferHandler->GetBusy() Camera %d stream %d", __FUNCTION__, mId, id);
+
     BufferHandlerInfo* bufferinfo = currentStream->mBufferHandler->getBufferHandlerInfo(busybuffer);
     if (NULL == bufferinfo) {
-        ALOGE("%s: Get Busy buffer info failed for Camera %d stream %d", __FUNCTION__, mId, id);
+        ALOGE("%s: getBufferHandlerInfo failed for Camera %d stream %d", __FUNCTION__, mId, id);
         return NULL;
     }
-    ALOGE("%s: -done- currentStream->mBufferHandler->getBufferInfo(buffer) Camera %d stream %d", __FUNCTION__, mId, id);
     return bufferinfo;
 }
 
@@ -1605,7 +1603,7 @@ sp<Camera3Device::CaptureRequest> Camera3Device::createCaptureRequest(
         const CameraMetadata &request) {
     ATRACE_CALL();
     status_t res;
-    ALOGE("Camera3Device::%s: E", __FUNCTION__);
+    ALOGV("Camera3Device::%s: E", __FUNCTION__);
 
     sp<CaptureRequest> newRequest = new CaptureRequest;
     newRequest->mSettings = request;
@@ -1647,11 +1645,10 @@ sp<Camera3Device::CaptureRequest> Camera3Device::createCaptureRequest(
         CLOGE("Zero output streams specified!");
         return NULL;
     }
-    ALOGV("Camera3Device::%s: !!!!OutputStreams. count %d!!!!!!!!", __FUNCTION__,streams.count);
 
+    ALOGV("Camera3Device::%s: !!!!OutputStreams. count %d!!!!!!!!", __FUNCTION__,streams.count);
     for (size_t i = 0; i < streams.count; i++) {
         int idx = mOutputStreams.indexOfKey(streams.data.i32[i]);
-        ALOGV("Camera3Device::%s: idx %d", __FUNCTION__,streams.count);
         if (idx == NAME_NOT_FOUND) {
             CLOGE("Request references unknown stream %d",
                     streams.data.u8[i]);
@@ -1681,7 +1678,7 @@ sp<Camera3Device::CaptureRequest> Camera3Device::createCaptureRequest(
     }
     newRequest->mSettings.erase(ANDROID_REQUEST_OUTPUT_STREAMS);
     newRequest->mBatchSize = 1;
-    ALOGE("Camera3Device::%s: X", __FUNCTION__ );
+    ALOGV("Camera3Device::%s: X", __FUNCTION__ );
 
     return newRequest;
 }
@@ -3120,7 +3117,7 @@ bool Camera3Device::RequestThread::threadLoop() {
     ATRACE_CALL();
     status_t res;
 
-    ALOGE("%s: dCamera3Device::RequestThread::threadLoop() E mDoPause=%d",
+    ALOGV("%s: dCamera3Device::RequestThread::threadLoop() E mDoPause=%d",
         __FUNCTION__, mDoPause);
 
     // Handle paused state.
@@ -3135,8 +3132,6 @@ bool Camera3Device::RequestThread::threadLoop() {
         return true;
     }
 
-    ALOGE("%s: done waitForNextRequestBatch(), mNextRequests.size %d ",
-        __FUNCTION__,mNextRequests.size());
     // Get the latest request ID, if any
     int latestRequestId;
     camera_metadata_entry_t requestIdEntry = mNextRequests[mNextRequests.size() - 1].
@@ -3147,14 +3142,13 @@ bool Camera3Device::RequestThread::threadLoop() {
         ALOGW("%s: Did not have android.request.id set in the request.", __FUNCTION__);
         latestRequestId = NAME_NOT_FOUND;
     }
-    ALOGE("%s: done Get the latest request ID %d", __FUNCTION__,latestRequestId);
 
     // Prepare a batch of HAL requests and output buffers.
 
     /*[ADD] ==2.x==. prepare hal request by prepareHalRequests()*/
 
     res = prepareHalRequests();
-    ALOGE("%s: done prepareHalRequests()", __FUNCTION__);
+    ALOGV("%s: prepareHalRequests done", __FUNCTION__);
     if (res == TIMED_OUT) {
         // Not a fatal error if getting output buffers time out.
         ALOGE("%s: prepareHalRequests() TIMED_OUT", __FUNCTION__);
@@ -3192,11 +3186,7 @@ bool Camera3Device::RequestThread::threadLoop() {
         //ATRACE_ASYNC_BEGIN("frame capture", nextRequest.halRequest.frame_number);
         ATRACE_BEGIN("camera3->process_capture_request");
         /*[ADD] ==2.x==. send hal request into hal by mHal3Device->ops->process_capture_request()*/
-        ALOGE("%s: before ops->process_capture_request(), framenumber %d",
-            __FUNCTION__,nextRequest.halRequest.frame_number);
         res = mHal3Device->ops->process_capture_request(mHal3Device, &nextRequest.halRequest);
-        ALOGE("%s: done ops->process_capture_request(), framnumber %d",
-            __FUNCTION__,nextRequest.halRequest.frame_number);
         ATRACE_END();
 
         if (res != OK) {
@@ -3252,7 +3242,7 @@ bool Camera3Device::RequestThread::threadLoop() {
         mNextRequests.clear();
     }
 
-    ALOGE("%s: X", __FUNCTION__);
+    ALOGV("%s: X", __FUNCTION__);
     return true;
 }
 

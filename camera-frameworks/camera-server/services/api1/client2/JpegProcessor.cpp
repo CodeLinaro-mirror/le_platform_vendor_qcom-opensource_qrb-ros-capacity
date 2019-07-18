@@ -62,7 +62,6 @@ void JpegProcessor::onFrameAvailable() {
 
 status_t JpegProcessor::updateStream(const Parameters &params) {
     ATRACE_CALL();
-    ALOGV("%s", __FUNCTION__);
     status_t res;
 
     Mutex::Autolock l(mInputMutex);

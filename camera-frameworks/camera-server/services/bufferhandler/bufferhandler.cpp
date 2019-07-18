@@ -70,63 +70,45 @@ int BufferHandler::HandlerInitialize()
 
 buffer_handle_t* BufferHandler::GetOneFreeBuffer()
 {
-    ALOGE("%s: E ", __FUNCTION__);
     std::unique_lock<std::mutex> lock(mFreeBufMutex);
-    ALOGE("%s: AAAAA ", __FUNCTION__);
     if (mFreeBuffersList.size() == 0) {
         //wait for usable buf
-        ALOGE("%s: wait for usable buf............", __FUNCTION__);
         mBufListCv.wait(lock);
     }
-    ALOGE("%s: before mFreeBuffersList.front()", __FUNCTION__);
     buffer_handle_t* buffer = mFreeBuffersList.front();
     mFreeBuffersList.pop_front();
-    ALOGE("%s: X buffer %p", __FUNCTION__, buffer);
     return buffer;
 }
 
 void BufferHandler::PutOneFreeBuffer(buffer_handle_t* buffer)
 {
-    ALOGE("%s: E buffer %p", __FUNCTION__, buffer);
     std::unique_lock<std::mutex> lock(mFreeBufMutex);
-    ALOGE("%s: E buffer %p -done- std::unique_lock<std::mutex> lock(mFreeBufMutex)", __FUNCTION__, buffer);
     mFreeBuffersList.push_back(buffer);
     mBufListCv.notify_all();
-    ALOGE("%s: x buffer %p", __FUNCTION__, buffer);
 }
 
 buffer_handle_t* BufferHandler::GetOneBusyBuffer()
 {
-   ALOGE("%s: before std::unique_lock<std::mutex> lock(mBusyBufMutex)", __FUNCTION__);
    std::unique_lock<std::mutex> lock(mBusyBufMutex);
-   ALOGE("%s: -done- std::unique_lock<std::mutex> lock(mBusyBufMutex)", __FUNCTION__);
    if (mBusyBuffersList.size() == 0) {
        //wait for usable buf
        ALOGE("%s: No busy buffer for callback....", __FUNCTION__);
-       ALOGE("%s: X buffer NULL", __FUNCTION__);
        return NULL;
    }
    buffer_handle_t* buffer = mBusyBuffersList.front();
    mBusyBuffersList.pop_front();
-   ALOGE("%s: X buffer %p", __FUNCTION__,buffer);
    return buffer;
 }
 
 void BufferHandler::PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp)
 {
-    ALOGE("%s: E buffer %p", __FUNCTION__, buffer);
     sp<CallbackFrameAvailableListener> listener;
 
     {
         // scope for the lock
-        ALOGE("%s: before std::unique_lock<std::mutex> lockf(mFrameAvailableMutex)", __FUNCTION__);
         std::unique_lock<std::mutex> lockf(mFrameAvailableMutex);
-        ALOGE("%s: -done- std::unique_lock<std::mutex> lockf(mFrameAvailableMutex)", __FUNCTION__);
-        ALOGE("%s: before std::unique_lock<std::mutex> lock1(mBusyBufMutex)", __FUNCTION__);
         std::unique_lock<std::mutex> lock1(mBusyBufMutex);
-        ALOGE("%s: -done- std::unique_lock<std::mutex> lock1(mBusyBufMutex)", __FUNCTION__);
         listener = mFrameAvailableListener.promote();
-        ALOGE("%s: listener %p, buffer %p", __FUNCTION__, listener,buffer);
         mBusyBuffersList.push_back(buffer);
         updateBufferInfo(buffer,timestamp);
     }
@@ -134,13 +116,11 @@ void BufferHandler::PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp)
     if (listener != NULL) {
        ALOGE("%s: actually call listener.onFrameAvailable()", __FUNCTION__);
        listener->onFrameAvailable();
-       ALOGE("%s: -done- actually call listener.onFrameAvailable()", __FUNCTION__);
     } else {
         ALOGE("%s: listener == NULL, call PutBuffer() buffer %p", __FUNCTION__, buffer);
         PutOneFreeBuffer(buffer);
     }
     mBufCvBusy.notify_all();
-    ALOGE("%s: X buffer %p", __FUNCTION__, buffer);
 }
 
 size_t BufferHandler::FreeBufferListSize()
