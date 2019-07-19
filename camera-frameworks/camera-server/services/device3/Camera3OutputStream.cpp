@@ -475,14 +475,11 @@ status_t Camera3OutputStream::getEndpointUsage(uint32_t *usage) const {
 }
 
 bool Camera3OutputStream::isVideoStream() const {
-    uint32_t usage = 0;
-    status_t res = getEndpointUsage(&usage);
-    if (res != OK) {
-        ALOGE("%s: getting end point usage failed: %s (%d).", __FUNCTION__, strerror(-res), res);
-        return false;
-    }
+    return (mStreamType == STREAM_RECORD || mStreamType == STREAM_RECORD_HFR);
+}
 
-    return (usage & GRALLOC_USAGE_HW_VIDEO_ENCODER) != 0;
+bool Camera3OutputStream::isZslSnapshotStream() const {
+    return (mStreamType == STREAM_SNAPSHOT_ZSL);
 }
 
 }; // namespace camera3

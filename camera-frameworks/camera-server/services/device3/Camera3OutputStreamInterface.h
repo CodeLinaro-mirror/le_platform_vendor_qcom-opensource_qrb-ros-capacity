@@ -39,6 +39,11 @@ class Camera3OutputStreamInterface : public virtual Camera3StreamInterface {
      * Return if this output stream is for video encoding.
      */
     virtual bool isVideoStream() const = 0;
+
+    /**
+     * Return if this output stream is for ZSL snapshot.
+     */
+    virtual bool isZslSnapshotStream() const = 0;
 };
 
 } // namespace camera3

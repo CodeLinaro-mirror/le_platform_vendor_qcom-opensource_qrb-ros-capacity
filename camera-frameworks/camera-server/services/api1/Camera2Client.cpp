@@ -100,21 +100,6 @@ Camera2Client::Camera2Client(const sp<CameraService>& cameraService,
 
 }
 
-bool Camera2Client::isZslEnabled() {
-    bool zslEnabled = false;
-    CameraMetadata stillTemplate;
-    status_t res = mDevice->createDefaultRequest(CAMERA2_TEMPLATE_STILL_CAPTURE, &stillTemplate);
-    if (res == OK) {
-        camera_metadata_entry_t enableZsl = stillTemplate.find(ANDROID_CONTROL_ENABLE_ZSL);
-        if (enableZsl.count == 1) {
-            zslEnabled = (enableZsl.data.u8[0] == ANDROID_CONTROL_ENABLE_ZSL_TRUE);
-            ALOGV("%s: camera %d zslEnabled %d", __FUNCTION__, mCameraId,zslEnabled);
-        }
-    }
-
-    return zslEnabled;
-}
-
 status_t Camera2Client::initialize(CameraModule *module, bool reinitialize)
 {
     ATRACE_CALL();
@@ -158,8 +143,6 @@ status_t Camera2Client::initialize(CameraModule *module, bool reinitialize)
                 }
             }
         }
-
-        l.mParameters.isDeviceZslSupported = isZslEnabled();
     }
 
     if (!reinitialize) {
@@ -187,8 +170,6 @@ status_t Camera2Client::initialize(CameraModule *module, bool reinitialize)
                 }
             }
         }
-
-        l2.mParameters.isDeviceZslSupported = isZslEnabled();
     }
 
     if (!reinitialize) {

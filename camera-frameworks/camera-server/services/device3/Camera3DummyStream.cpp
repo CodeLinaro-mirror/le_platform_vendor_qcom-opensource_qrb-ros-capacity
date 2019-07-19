@@ -96,6 +96,11 @@ bool Camera3DummyStream::isVideoStream() const {
     return false;
 }
 
+bool Camera3DummyStream::isZslSnapshotStream() const {
+    return false;
+}
+
+
 }; // namespace camera3
 
 }; // namespace android
