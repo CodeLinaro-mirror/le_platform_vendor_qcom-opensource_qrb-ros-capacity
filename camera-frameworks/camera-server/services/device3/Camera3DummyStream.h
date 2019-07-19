@@ -59,6 +59,11 @@ class Camera3DummyStream :
      */
     bool isVideoStream() const;
 
+    /**
+     * Return if this output stream is for zsl snapshot.
+     */
+    bool isZslSnapshotStream() const;
+
   protected:
 
     /**

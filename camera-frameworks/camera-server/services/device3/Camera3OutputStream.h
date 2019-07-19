@@ -68,6 +68,11 @@ class Camera3OutputStream :
      */
     bool isVideoStream() const;
 
+  /**
+   * Return if this output stream is for zsl snapshot.
+   */
+  bool isZslSnapshotStream() const;
+
   protected:
     Camera3OutputStream(int id, camera3_stream_type_t type,
             uint32_t width, uint32_t height, int format,

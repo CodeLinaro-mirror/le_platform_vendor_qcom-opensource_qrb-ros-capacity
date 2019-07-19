@@ -187,8 +187,7 @@ struct Parameters {
 
     // Whether ZSL reprocess is supported by the device.
     bool isZslReprocessPresent;
-    // Whether the device supports enableZsl.
-    bool isDeviceZslSupported;
+    // Whether enableZsl.
     bool zslMode;
     // Whether the jpeg stream is slower than 30FPS and can slow down preview.
     // When slowJpegMode is true, zslMode must be false to avoid slowing down preview.

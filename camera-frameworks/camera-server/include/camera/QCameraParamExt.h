@@ -149,6 +149,9 @@ const char QC_PIXEL_FORMAT_NV12_VENUS[]                   = "nv12-venus";
 const char KEY_QC_VERTICAL_FLIP[]                         = "qc-vertical-flip";
 const char KEY_QC_HORIZONTAL_MIRROR[]                     = "qc-horizontal-mirror";
 
+// Early PCR
+const char META_QC_EARLY_PCR_VALUE[]                      = "org.quic.camera.EarlyPCRenable.EarlyPCRenable";
+
 // Values for raw image formats
 const char QC_PIXEL_FORMAT_YUV_RAW_8BIT_YUYV[]            = "yuv-raw8-yuyv";
 const char QC_PIXEL_FORMAT_YUV_RAW_8BIT_YVYU[]            = "yuv-raw8-yvyu";

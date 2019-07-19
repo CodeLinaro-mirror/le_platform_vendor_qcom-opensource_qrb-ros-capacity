@@ -165,10 +165,12 @@ class Camera3Device :
     static const size_t        kDumpSleepDuration = 100000; // 0.10 sec
     static const nsecs_t       kShutdownTimeout   = 5000000000; // 5 sec
     static const nsecs_t       kActiveTimeout     = 500000000;  // 500 ms
+    static const nsecs_t       kInFlightTimeout   = 50000000;   // 50 ms
     static const size_t        kInFlightWarnLimit = 20;
     static const size_t        kInFlightWarnLimitHighSpeed = 256; // batch size 32 * pipe depth 8
     // SCHED_FIFO priority for request submission thread in HFR mode
     static const int           kConstrainedHighSpeedThreadPriority = 1;
+    static const int           kZslReqNumLimit   = 4;
 
     struct                     RequestTrigger;
     // minimal jpeg buffer size: 256KB + blob header
@@ -438,7 +440,7 @@ class Camera3Device :
         /**
          * Call after stream (re)-configuration is completed.
          */
-        void     configurationComplete();
+        void     configurationComplete(uint32_t maxNumReqs);
 
         /**
          * Set or clear the list of repeating requests. Does not block
@@ -620,6 +622,8 @@ class Camera3Device :
 
         // Whether the device supports AE lock
         bool               mAeLockAvailable;
+
+        uint32_t           mReqNumLimit;
     };
     sp<RequestThread> mRequestThread;
 
@@ -699,6 +703,7 @@ class Camera3Device :
     typedef KeyedVector<uint32_t, InFlightRequest> InFlightMap;
 
     Mutex                  mInFlightLock; // Protects mInFlightMap
+    Condition              mInFlightSignal;
     InFlightMap            mInFlightMap;
 
     status_t registerInFlight(uint32_t frameNumber,
