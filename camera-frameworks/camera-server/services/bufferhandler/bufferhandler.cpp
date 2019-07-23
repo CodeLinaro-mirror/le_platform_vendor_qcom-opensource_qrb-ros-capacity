@@ -41,7 +41,8 @@ namespace android {
 
 BufferHandler::BufferHandler():\
 mNumTotalBuffers(0),
-mBufferStrideValue(0){
+mBufferStrideValue(0)
+{
 
     HandlerInitialize();
     mIonBufFd = -1;
@@ -63,7 +64,9 @@ void BufferHandler::HandlerDestroy()
 int BufferHandler::HandlerInitialize()
 {
     int result = 0;
-
+    for (int i = 0; i < BUFFER_QUEUE_DEPTH; i++) {
+        mBuffersList[i] = NULL;
+    }
     return result;
 }
 
@@ -199,7 +202,6 @@ int BufferHandler::AllocateOneIONBuffer(
     int rc = 0;
     struct ion_allocation_data alloc;
     struct ion_fd_data ion_info_fd;
-    struct ion_fd_data data2;
     native_handle_t* nh = nullptr;
     size_t buf_size;
     uint32_t stride = 0;
@@ -257,8 +259,7 @@ int BufferHandler::AllocateOneIONBuffer(
     }
 
     if (!mIsMetadataBuf) {
-        *pAllocatedBuffer = native_handle_create(1, 4);
-        nh = (native_handle_t*)(*pAllocatedBuffer);
+        nh = native_handle_create(1, 4);
         (nh)->data[0] = ion_info_fd.fd;
         (nh)->data[1] = 0;
         (nh)->data[2] = 0;
@@ -266,51 +267,25 @@ int BufferHandler::AllocateOneIONBuffer(
         (nh)->data[4] = alloc.len;
         (nh)->data[5] = 0;
     } else {
-        /*alloc private handle_t */
-
-        /*(buffer_handler_t **)*/
         if (!mIsUBWCBuf) {
-            *pAllocatedBuffer = native_handle_create(1, 2);
-            nh = (native_handle_t*)(*pAllocatedBuffer);
+            nh = native_handle_create(1, 4);
             (nh)->data[0] = ion_info_fd.fd;
             (nh)->data[1] = 0;
             (nh)->data[2] = alloc.len;
         } else {
             /*UBWC Mode*/
-            #if 0
-            private_handle_t *pnh = new private_handle_t(ion_info_fd.fd,
-                alloc.len,
-                0,
-                0,
-                0,
-                width,
-                height);
-            *pAllocatedBuffer = (native_handle_t *)pnh;
-            pnh->flags |= private_handle_t::PRIV_FLAGS_UBWC_ALIGNED;
-            pnh->width = width;
-            pnh->height = height;
-            pnh->size = alloc.len;
-            pnh->unaligned_width = width;
-            pnh->unaligned_height = height;
-            pnh->fd = ion_info_fd.fd;
-            pnh->format = format;
-            #endif
+            ALOGE("%s Not support UBWC yet", __func__);
+            return NULL;
         }
     }
+    *pAllocatedBuffer = nh;
 
-    data2.handle = ion_info_fd.handle;
-    rc = ioctl(mIonBufFd, ION_IOC_MAP, &data2);
-    if (rc) {
-        ALOGE("ION MAP failed %s\n", strerror(errno));
-        return NULL;
-    }
     mBufferinfo[index].vaddr = mmap( NULL,
                                      alloc.len,
                                      PROT_READ  | PROT_WRITE,
                                      MAP_SHARED,
-                                     data2.fd,
+                                     ion_info_fd.fd,
                                      0 );
-	//ion_info_fd.fd                = data2.fd;
     mBufferinfo[index].size       = alloc.len;
     mBufferinfo[index].allocData  = alloc;
     mBufferinfo[index].fd         = ion_info_fd.fd;
@@ -321,11 +296,12 @@ int BufferHandler::AllocateOneIONBuffer(
     mBufferinfo[index].format     = format;
     mBufferinfo[index].streamType = streamType;
 
-    ALOGV("%s: device fd %d, streamType:%d buffer fd:%d vaddr:%p handle:%d size:%d width:%d height:%d stride:%d slice:%d\n",
-        __FUNCTION__, mIonBufFd,
-        streamType, 
-        data2.fd,
-        mBufferinfo[index].vaddr, alloc.handle,
+    ALOGV("%s: streamType:%d ion-fd:%d vaddr:%p handle:%d size:%d width:%d height:%d stride:%d slice:%d\n",
+        __FUNCTION__,
+        streamType,
+        mBufferinfo[index].fd,
+        mBufferinfo[index].vaddr,
+        alloc.handle,
         alloc.len,
         width,
         height,
@@ -345,8 +321,8 @@ void BufferHandler::ReleaseAllBuffers()
     {
         if (NULL != mBuffersList[i])
         {
-            ALOGV("%s: stream type:%d deivce fd %d fd:%d vaddr:%p handle:%d size:%d width:%d height:%d stride:%d slice:%d\n",
-                __FUNCTION__, mIonBufFd,
+            ALOGV("%s: stream type:%d ion-fd:%d vaddr:%p handle:%d size:%d width:%d height:%d stride:%d slice:%d\n",
+                __FUNCTION__,
                 mBufferinfo[i].streamType,
                 mBufferinfo[i].fd,
                 mBufferinfo[i].vaddr,
@@ -358,15 +334,16 @@ void BufferHandler::ReleaseAllBuffers()
                 mBufferinfo[i].slice);
             ret = munmap(mBufferinfo[i].vaddr, mBufferinfo[i].size);
             if (ret != 0) {
-                ALOGE("%s unmap buffer %p handle %d failed, size %d ret %d ", __FUNCTION__, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle, mBufferinfo[i].size, ret);
-            } else {
-                ALOGE("%s unmap buffer %p handle %d sucess, size %d ret %d ", __FUNCTION__, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle, mBufferinfo[i].size, ret);
-			}
-
-            ret = ioctl(mIonBufFd, ION_IOC_FREE,&mBufferinfo[i].allocData.handle);
-            if (ret) {
-                ALOGE("%s device fd %d, free buffer %p handle %d failed, ret %d ", __FUNCTION__, mIonBufFd, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle,ret);
+                ALOGE("%s unmap buffer %p handle %d failed, size %d ret %d ",
+                    __FUNCTION__, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle, mBufferinfo[i].size, ret);
             }
+
+            ret = ioctl(mIonBufFd, ION_IOC_FREE, &mBufferinfo[i].allocData.handle);
+            if (ret != 0) {
+                ALOGE("%s device fd %d, free buffer %p handle %d failed, ret %d ",
+                    __FUNCTION__, mIonBufFd, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle,ret);
+            }
+
             native_handle_close((native_handle_t *)mBuffersList[i]);
             native_handle_delete((native_handle_t *)mBuffersList[i]);
 
