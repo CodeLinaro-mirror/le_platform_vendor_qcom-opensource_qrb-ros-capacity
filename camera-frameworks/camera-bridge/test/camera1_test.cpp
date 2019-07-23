@@ -351,8 +351,17 @@ int Camera1Test::initialize()
     }
 
     // 2. get camera information
-    if ( mConfig.func < CAM_FUNC_MAX ) {
+    if ( mConfig.func < CAM_FUNC_MAX || mConfig.camId <= numCamera) {
         /* find camera based on function */
+        CameraInfo camInfo;
+        rc = Camera1Interface::getCameraInfo(Camera1Interface::MODE_FWI, mConfig.camId, camInfo);
+        if (rc != 0) {
+            CAM_ERR_PRINT("get the camera device info failed\n");
+            return EXIT_FAILURE;
+        } else {
+            mCamId = mConfig.camId;
+        }
+#if 0
         for ( int i = 0; i < numCamera; i++ ) {
             CameraInfo camInfo;
             Camera1Interface::getCameraInfo(Camera1Interface::MODE_FWI, i, camInfo);
@@ -364,7 +373,7 @@ int Camera1Test::initialize()
                   break;
                }
             } else if (mConfig.func == CAM_FUNC_TOF) {
-               if (camInfo.facing == 0 ) {
+               if (camInfo.facing == 1 ) {
                   mCamId = i;
                   CAM_INFO("mCamId = %d , camera func = %d \n",mCamId, mConfig.func);
                   break;
@@ -377,9 +386,10 @@ int Camera1Test::initialize()
                }
             }
         }
+#endif
     } else {
         mCamId = -1;
-        CAM_PRINT("Camera not found, ID be forced to -1\n");
+        CAM_ERR_PRINT("Camera function or id invalid\n");
         return EXIT_FAILURE;
     }
 
@@ -387,7 +397,7 @@ int Camera1Test::initialize()
     // 3. create camera instance
     rc = Camera1Interface::createInstance(Camera1Interface::MODE_FWI, mCamId, &mCameraIF);
     if (rc != NO_ERROR) {
-        CAM_PRINT("could not open camera %d, rc %d\n", mCamId, rc);
+        CAM_ERR_PRINT("could not open camera %d, rc %d\n", mCamId, rc);
         return rc;
     }
 
@@ -1052,7 +1062,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
 
     //memset((void *)&cfg, 0, sizeof(cfg));
     cfg.func = CAM_FUNC_HIRES;
-    while ((c = getopt(argc, argv, "f:t:p:P:v:V:s:S:b:r:A:e:E:I:m:z:l:dZih?")) != -1) {
+    while ((c = getopt(argc, argv, "f:F:t:p:P:v:V:s:S:b:r:A:e:E:I:m:z:l:dZih?")) != -1) {
         switch (c) {
         case 'f':
             {
@@ -1074,6 +1084,11 @@ static TestConfig parseCommandline(int argc, char* argv[])
                 }
                 break;
             }
+        case 'F':
+            {
+                cfg.camId= atoi(optarg);
+                break;
+            }
         default:
             break;
         }
@@ -1081,10 +1096,12 @@ static TestConfig parseCommandline(int argc, char* argv[])
     setDefaultConfig(&cfg);
 
     optind = 1;
-    while ((c = getopt(argc, argv, "f:t:p:P:v:V:s:S:b:r:A:e:E:I:m:z:l:dZih?")) != -1) {
+    while ((c = getopt(argc, argv, "f:F:t:p:P:v:V:s:S:b:r:A:e:E:I:m:z:l:dZih?")) != -1) {
         switch (c) {
         /// Parameters with optarg.
         case 'f':
+            break;
+        case 'F':
             break;
         case 't':
             cfg.runTime = atoi(optarg);
@@ -1296,6 +1313,7 @@ static TestConfig parseCommandline(int argc, char* argv[])
         case '?':
             printUsageExit(0);
         default:
+            CAM_ERR_PRINT("parse command line abort! \n");
             abort();
         }
     }
@@ -1399,6 +1417,8 @@ static int32_t ParseConfig(char *fileName, TestConfig *camconfig) {
                 goto READ_FAILED;
             }
             setDefaultConfig(camconfig);
+        } else if (!strncmp("CameraId", key, strlen("CameraId"))) {
+            camconfig->camId= atoi(value);
         } else if (!strncmp("PreviewWidth", key, strlen("PreviewWidth"))) {
             camconfig->pConfig.pSize.width  = atoi(value);
             camconfig->pConfig.pStride = ALIGN(camconfig->pConfig.pSize.width, ALIGN_PREVIEW_WIDTH);
@@ -1605,7 +1625,7 @@ int main(int argc, char* argv[])
 
         ret = getCamera0Config(argc, argv, &camrea0config);
         if (ret != 0) {
-            CAM_PRINT("Error: get Camera0 Config failed, abort...");
+            CAM_ERR_PRINT("Error: get Camera0 Config failed, abort...");
             return EXIT_FAILURE;
         }
         setLogMask(camrea0config);
@@ -1613,7 +1633,7 @@ int main(int argc, char* argv[])
         if (camNums >= 2) {
             ret = getCamera1Config(argc, argv, &camrea1config);
             if (ret != 0) {
-                CAM_PRINT("Error: get Camera1 Config failed, abort...");
+                CAM_ERR_PRINT("Error: get Camera1 Config failed, abort...");
                 return EXIT_FAILURE;
             }
             setLogMask(camrea1config);
@@ -1622,7 +1642,7 @@ int main(int argc, char* argv[])
         if (camNums >= 3) {
             ret = getCamera2Config(argc, argv, &camrea2config);
             if (ret != 0) {
-                CAM_PRINT("Error: get Camera2 Config failed, abort...");
+                CAM_ERR_PRINT("Error: get Camera2 Config failed, abort...");
                 return EXIT_FAILURE;
             }
             setLogMask(camrea2config);
