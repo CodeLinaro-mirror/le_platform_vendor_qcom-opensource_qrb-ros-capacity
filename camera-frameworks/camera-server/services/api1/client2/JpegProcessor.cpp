@@ -213,12 +213,17 @@ status_t JpegProcessor::processNewCapture() {
     sp<Camera2Heap> captureHeap;
     sp<MemoryBase> captureBuffer;
 
+    if (mCaptureStreamId == NO_STREAM) {
+        ALOGW("%s: Camera %d: No stream is available", __FUNCTION__, mId);
+        return INVALID_OPERATION;
+    }
+
     sp<CameraDeviceBase> device = mDevice.promote();
     BufferHandlerInfo* bufferinfo = device->getBufferInfoFromStream(mCaptureStreamId);
     if ( NULL == bufferinfo ) {
-        ALOGE("%s: Camera %d stream %d : -failed- to get busy buffer info, return INVALID_OPERATION ",
+        ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
                  __FUNCTION__, mId, mCaptureStreamId);
-        return INVALID_OPERATION;
+        return NOT_ENOUGH_DATA;
     }
 
     BufferHandler* mBufferHandler = device->getbufferhandler(mCaptureStreamId);
@@ -227,10 +232,6 @@ status_t JpegProcessor::processNewCapture() {
 
     {
         Mutex::Autolock l(mInputMutex);
-        if (mCaptureStreamId == NO_STREAM) {
-            ALOGW("%s: Camera %d: No stream is available", __FUNCTION__, mId);
-            return INVALID_OPERATION;
-        }
         ALOGV("%s: Camera %d: Still capture available", __FUNCTION__,
                 mId);
 

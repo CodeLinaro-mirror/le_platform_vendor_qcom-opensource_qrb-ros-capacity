@@ -899,9 +899,9 @@ status_t StreamingProcessor::processNewRecordingFrame() {
             bufferHandler = device->getbufferhandler(mRecordingStreamId);
             bufferinfo = device->getBufferInfoFromStream(mRecordingStreamId);
             if (NULL == bufferinfo) {
-                ALOGE("%s: Camera %d video stream id %d : -failed- to get busy buffer info, return INVALID_OPERATION ",
+                ALOGE("%s: Camera %d video stream id %d : No aviable busy buffer info",
                     __FUNCTION__, mId,mRecordingStreamId);
-                return INVALID_OPERATION;
+                return NOT_ENOUGH_DATA;
             }
 
             if (bufferinfo->streamType == STREAM_RECORD ||
@@ -982,9 +982,9 @@ status_t StreamingProcessor::processNewRecordingFrame() {
             bufferHandler = device->getbufferhandler(mPreviewStreamId);
             bufferinfo = device->getBufferInfoFromStream(mPreviewStreamId);
             if (NULL == bufferinfo) {
-                ALOGE("%s: Camera %d preview stream %d : -failed- to get busy buffer info, return INVALID_OPERATION ",
+                ALOGE("%s: Camera %d preview stream %d : No aviable busy buffer info",
                     __FUNCTION__, mId,mPreviewStreamId);
-                return INVALID_OPERATION;
+                return NOT_ENOUGH_DATA;
             }
 
             if (bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16) {

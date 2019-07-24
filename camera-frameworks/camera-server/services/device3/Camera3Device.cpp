@@ -212,6 +212,7 @@ status_t Camera3Device::initialize(CameraModule *module)
                 mDeviceInfo.find(ANDROID_REQUEST_PARTIAL_RESULT_COUNT);
         if (partialResultsCount.count > 0) {
             mNumPartialResults = partialResultsCount.data.i32[0];
+            /// For CAMX, can enable PartialResult by camxoverridesettings
             mUsePartialResult = (mNumPartialResults > 1);
         }
     } else {
@@ -1070,7 +1071,7 @@ BufferHandlerInfo* Camera3Device::getBufferInfoFromStream(int id){
 
     buffer_handle_t* busybuffer = currentStream->mBufferHandler->GetOneBusyBuffer();
     if (NULL == busybuffer) {
-        ALOGE("%s: GetOneBusyBuffer failed for Camera %d stream %d", __FUNCTION__, mId, id);
+        //ALOGV("%s: No aviable buffers for Camera %d stream %d", __FUNCTION__, mId, id);
         return NULL;
     }
 
@@ -2080,7 +2081,7 @@ void Camera3Device::setErrorStateLockedV(const char *fmt, va_list args) {
 
     mErrorCause = errorCause;
 
-    ALOGE("setErrorStateLockedV:%s" ,mErrorCause.string());
+    ALOGE("%s: error msg: %s" ,__func__, mErrorCause.string());
     mRequestThread->setPaused(true);
     internalUpdateStatusLocked(STATUS_ERROR);
 
@@ -2456,8 +2457,8 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
     
     uint32_t frameNumber = result->frame_number;
 
-    ALOGE("Camera3Device::%s, E framenumber %d metadata %p num_output_buffers%d",
-        __FUNCTION__,frameNumber,result->result,result->num_output_buffers);
+    ALOGI("%s, framenumber %d metadata %p num_output_buffers %d input_buffer %d partial_result %d",
+        __FUNCTION__, frameNumber, result->result, result->num_output_buffers, result->input_buffer, result->partial_result);
 
     if (result->result == NULL && result->num_output_buffers == 0 &&
             result->input_buffer == NULL) {
@@ -2502,7 +2503,7 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
             return;
         }
         InFlightRequest &request = mInFlightMap.editValueAt(idx);
-        ALOGE("%s: got InFlightRequest requestId = %" PRId32
+        ALOGI("%s: got InFlightRequest requestId = %" PRId32
                 ", frameNumber = %" PRId64 ", burstId = %" PRId32
                 ", partialResultCount = %d",
                 __FUNCTION__, request.resultExtras.requestId,
@@ -2604,13 +2605,13 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
 
         if ((shutterTimestamp == 0) && (NULL != result->output_buffers) &&
             (0 < result->num_output_buffers)) {
-            ALOGE("Camera3Device::%s, sensorTimestamp = %lld, shutterTimestamp = 0, frameNumber %d pendingOutputBuffers.appendArray",
+            ALOGE("%s, sensorTimestamp = %lld, shutterTimestamp = 0, frameNumber %d pendingOutputBuffers.appendArray",
                 __FUNCTION__, request.sensorTimestamp, frameNumber);
             request.pendingOutputBuffers.appendArray(result->output_buffers,
                 result->num_output_buffers);
         } else if(result->num_output_buffers > 0) {
             /*[ADD] ==3.0==. return buffer from HAL*/
-            ALOGE("Camera3Device::%s, sensorTimestamp = %lld, shutterTimestamp = %lld, frameNumber %d num_output_buffers = %d",
+            ALOGE("%s, sensorTimestamp = %lld, shutterTimestamp = %lld, frameNumber %d num_output_buffers = %d",
                 __FUNCTION__,request.sensorTimestamp,shutterTimestamp,frameNumber,result->num_output_buffers);
             returnOutputBuffers(result->output_buffers,
                 result->num_output_buffers, shutterTimestamp);
@@ -2636,9 +2637,7 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
         if (hasInputBufferInRequest) {
             Camera3Stream *stream =
                 Camera3Stream::cast(result->input_buffer->stream);
-            ALOGE("Camera3Device::%s, before ***returnInputBuffer()*** frameNumber %d",__FUNCTION__,frameNumber);
             res = stream->returnInputBuffer(*(result->input_buffer));
-            ALOGE("Camera3Device::%s, before ***returnInputBuffer()*** frameNumber %d",__FUNCTION__,frameNumber);
             // Note: stream may be deallocated at this point, if this buffer was the
             // last reference to it.
             if (res != OK) {
@@ -3138,8 +3137,7 @@ bool Camera3Device::RequestThread::threadLoop() {
     ATRACE_CALL();
     status_t res;
 
-    ALOGV("%s: E mDoPause=%d",
-        __FUNCTION__, mDoPause);
+    ALOGV("%s: --- mDoPause=%d ---",  __FUNCTION__, mDoPause);
 
     // Handle paused state.
     if (waitIfPaused()) {
@@ -3209,6 +3207,7 @@ bool Camera3Device::RequestThread::threadLoop() {
         /*[ADD] ==2.x==. send hal request into hal by mHal3Device->ops->process_capture_request()*/
         res = mHal3Device->ops->process_capture_request(mHal3Device, &nextRequest.halRequest);
         ATRACE_END();
+        ALOGV("%s: process_capture_request done", __FUNCTION__);
 
         if (res != OK) {
             // Should only get a failure here for malformed requests or device-level
@@ -3263,7 +3262,6 @@ bool Camera3Device::RequestThread::threadLoop() {
         mNextRequests.clear();
     }
 
-    ALOGV("%s: X", __FUNCTION__);
     return true;
 }
 
@@ -3347,8 +3345,7 @@ status_t Camera3Device::RequestThread::prepareHalRequests() {
         outputBuffers->insertAt(camera3_stream_buffer_t(), 0,
                 captureRequest->mOutputStreams.size());
         halRequest->output_buffers = outputBuffers->array();
-        ALOGE("%s: RequestThread: captureRequest->mOutputStreams.size() %d",
-            __FUNCTION__,captureRequest->mOutputStreams.size());
+
         for (size_t i = 0; i < captureRequest->mOutputStreams.size(); i++) {
 
             /*[ADD] ==2.x==. get request buffer by mOutputStreams->getBuffer()*/
@@ -3380,10 +3377,10 @@ status_t Camera3Device::RequestThread::prepareHalRequests() {
                 /*hasInput*/halRequest->input_buffer != NULL,
                 captureRequest->mAeTriggerCancelOverride);
         ALOGV("%s: registered in flight requestId = %" PRId32 ", frameNumber = %" PRId64
-               ", burstId = %" PRId32 ".",
+               ", burstId = %" PRId32 "mOutputStreams %d .",
                 __FUNCTION__,
                 captureRequest->mResultExtras.requestId, captureRequest->mResultExtras.frameNumber,
-                captureRequest->mResultExtras.burstId);
+                captureRequest->mResultExtras.burstId, captureRequest->mOutputStreams.size());
         if (res != OK) {
             SET_ERR("RequestThread: Unable to register new in-flight request:"
                     " %s (%d)", strerror(-res), res);

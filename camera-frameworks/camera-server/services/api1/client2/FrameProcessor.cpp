@@ -291,7 +291,12 @@ status_t FrameProcessor::process3aState(const CaptureResult &frame,
                  &new3aState.aeTriggerId, frameNumber, cameraId);
     }
 
-    if (!gotAllStates) return BAD_VALUE;
+    if (!gotAllStates) {
+        ///TODO: When fps >= 60fps, some frames have not the 3a result?
+        ALOGE("%s: Camera %d: get3aResult failed for frame %d!",
+                __FUNCTION__, cameraId, frameNumber);
+        return BAD_VALUE;
+    }
 
     if (new3aState.aeState != m3aState.aeState) {
         ALOGV("%s: Camera %d: AE state %d->%d",
@@ -337,9 +342,9 @@ bool FrameProcessor::get3aResult(const CameraMetadata& result, int32_t tag,
 
     entry = result.find(tag);
     if (entry.count == 0) {
-        ALOGE("%s: Camera %d: No %s provided by HAL for frame %d!",
-                __FUNCTION__, cameraId,
-                get_camera_metadata_tag_name(tag), frameNumber);
+        //ALOGE("%s: Camera %d: No %s provided by HAL for frame %d!",
+        //        __FUNCTION__, cameraId,
+        //        get_camera_metadata_tag_name(tag), frameNumber);
         return false;
     } else {
         switch(sizeof(Src)){
