@@ -146,7 +146,6 @@ private:
     std::mutex          mFreeBufMutex;
     std::mutex          mBusyBufMutex;
     std::condition_variable  mBufListCv;
-    std::condition_variable  mBufCvBusy;
     std::mutex          mFrameAvailableMutex;
     wp<CallbackFrameAvailableListener> mFrameAvailableListener;
 

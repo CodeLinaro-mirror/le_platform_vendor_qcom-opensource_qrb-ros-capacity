@@ -47,7 +47,6 @@ CallbackProcessor::~CallbackProcessor() {
 }
 
 void CallbackProcessor::onFrameAvailable() {
-
     Mutex::Autolock l(mInputMutex);
     if (!mCallbackAvailable) {
         mCallbackAvailable = true;
@@ -238,7 +237,6 @@ void CallbackProcessor::dump(int /*fd*/, const Vector<String16>& /*args*/) const
 
 bool CallbackProcessor::threadLoop() {
     status_t res;
-
     {
         Mutex::Autolock l(mInputMutex);
         while (!mCallbackAvailable) {
@@ -265,19 +263,25 @@ bool CallbackProcessor::threadLoop() {
 status_t CallbackProcessor::discardNewCallback() {
     ATRACE_CALL();
     status_t res;
-#if 0
-    CpuConsumer::LockedBuffer imgBuffer;
-    res = mCallbackConsumer->lockNextBuffer(&imgBuffer);
-    if (res != OK) {
-        if (res != BAD_VALUE) {
-            ALOGE("%s: Camera %d: Error receiving next callback buffer: "
-                    "%s (%d)", __FUNCTION__, mId, strerror(-res), res);
-        }
-        return res;
+
+    ALOGV("%s:", __FUNCTION__);
+    if (mCallbackStreamId == NO_STREAM) {
+        ALOGE("%s: Camera %d:No stream is available"
+                , __FUNCTION__, mId);
+        return INVALID_OPERATION;
     }
-    mCallbackConsumer->unlockBuffer(imgBuffer);
-#endif
-    ALOGE("%s: X", __FUNCTION__);
+
+    Mutex::Autolock m(mInputMutex);
+    sp<CameraDeviceBase> device = mDevice.promote();
+    BufferHandlerInfo* bufferinfo = device->getBufferInfoFromStream(mCallbackStreamId);
+    if ( NULL == bufferinfo ) {
+        ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
+              __FUNCTION__, mId,mCallbackStreamId);
+        return INVALID_OPERATION;
+    }
+
+    BufferHandler* mBufferHandler = device->getbufferhandler(mCallbackStreamId);
+    mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
 
     return OK;
 }
@@ -293,6 +297,12 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
     sp<Camera2Client> consumerclient;
     FrameInfo frameInfo;
 
+    if (mCallbackStreamId == NO_STREAM) {
+        ALOGE("%s: Camera %d:No stream is available"
+                , __FUNCTION__, mId);
+        return INVALID_OPERATION;
+    }
+
     {
         /* acquire SharedParameters before mMutex so we don't dead lock
             with Camera2Client code calling into StreamingProcessor */
@@ -302,27 +312,15 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
         sp<CameraDeviceBase> device = mDevice.promote();
         bufferinfo = device->getBufferInfoFromStream(mCallbackStreamId);
         if ( NULL == bufferinfo ) {
-            ALOGE("%s: Camera %d stream %d : -failed- to get busy buffer info, return INVALID_OPERATION ",
+            ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
                   __FUNCTION__, mId,mCallbackStreamId);
-            return INVALID_OPERATION;
+            return NOT_ENOUGH_DATA;
         }
         
         BufferHandler* mBufferHandler = device->getbufferhandler(mCallbackStreamId);
 
         BufferHandlerInfo imgBuffer = *bufferinfo;
         timestamp = bufferinfo->timestamp;
-        
-        if (mCallbackStreamId == NO_STREAM) {
-            ALOGE("%s: Camera %d:No stream is available"
-                    , __FUNCTION__, mId);
-            return INVALID_OPERATION;
-        }
-
-        if (bufferinfo == NULL) {
-                ALOGE("%s: Camera %d: Error receiving next callback buffer: "
-                        "%s (%d)", __FUNCTION__, mId, strerror(-res), res);
-            return INVALID_OPERATION;
-        }
 
         if ( l.mParameters.state != Parameters::PREVIEW
                 && l.mParameters.state != Parameters::RECORD
