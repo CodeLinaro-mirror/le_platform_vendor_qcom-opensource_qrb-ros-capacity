@@ -70,26 +70,39 @@ Camera3Stream::Camera3Stream(int id,
     camera3_stream::max_buffers = 0;
     camera3_stream::priv = NULL;
 
-    ALOGI("Camera3Stream::%s: ********************************** mId %d**************************",__FUNCTION__, mId);
-    ALOGI("Camera3Stream::%s: camera3_stream::usage %d",__FUNCTION__,camera3_stream::usage);
-    ALOGI("Camera3Stream::%s: camera3_stream::width %d",__FUNCTION__,camera3_stream::width);
-    ALOGI("Camera3Stream::%s: camera3_stream::height %d",__FUNCTION__,camera3_stream::height);
-    ALOGI("Camera3Stream::%s: camera3_stream::format 0x%x",__FUNCTION__,camera3_stream::format);
-    ALOGI("Camera3Stream::%s: camera3_stream::data_space 0x%x",__FUNCTION__,camera3_stream::data_space);
-    ALOGI("Camera3Stream::%s: camera3_stream::max_buffers %d",__FUNCTION__,camera3_stream::max_buffers);
-    ALOGI("Camera3Stream::%s: maxSize %d",__FUNCTION__,maxSize);
-    ALOGI("Camera3Stream::%s: streamType %d",__FUNCTION__,streamType);
-    ALOGI("Camera3Stream::%s: ************************************************************",__FUNCTION__);
+    ALOGI("%s: usage %d width %d height %d format 0x%x space 0x%x stream type %d",
+          __FUNCTION__, mId, camera3_stream::usage, camera3_stream::width,
+          camera3_stream::height,camera3_stream::format, camera3_stream::data_space,
+          streamType);
 
     BufferHandler* Bufferhandler = new BufferHandler();
     mBufferHandler = Bufferhandler;
-    ALOGI("Camera3Stream::%s: *************mBufferManager %p*******************************",__FUNCTION__,mBufferHandler);
-    /*fix buffer max number is 24, equal to the value of mTotalBufferCount in configureQueueLocked()*/
-    int StreamBufferNumMax = 24;
+    ALOGV("Camera3Stream::%s: buffer handler %p",__FUNCTION__,mBufferHandler);
+
+    int StreamBufferNumMax;
+    if (streamType == STREAM_PREVIEW) {
+        StreamBufferNumMax = STREAM_PREVIEW_BUF_NUM;
+    } else if (streamType == STREAM_RECORD) {
+        StreamBufferNumMax = STREAM_VIDEO_BUF_NUM;
+    } else if (streamType == STREAM_RECORD_HFR) {
+        StreamBufferNumMax = STREAM_VIDEO_HFR_BUF_NUM;
+    } else if (streamType == STREAM_SNAPSHOT_NONZSL) {
+        StreamBufferNumMax = STREAM_NON_ZSL_BUF_NUM;
+    } else if (streamType == STREAM_SNAPSHOT_ZSL) {
+        StreamBufferNumMax = STREAM_ZSL_BUF_NUM;
+    } else if (streamType == STREAM_DEPTH_Y16) {
+        StreamBufferNumMax = STREAM_DEPTH_Y16_BUF_NUM;
+    } else if (streamType == STREAM_DEPTH_RAWPLAINE16) {
+        StreamBufferNumMax = STREAM_DEPTH_RAWPLAINE16_BUF_NUM;
+    } else if (streamType == STREAM_PREVIEW_RAW10) {
+        StreamBufferNumMax = STREAM_PREVIEW_RAW10_BUF_NUM;
+    } else {
+        StreamBufferNumMax = STREAM_BUF_NUM_DEFAULT;
+    }
 
     if (format == HAL_PIXEL_FORMAT_BLOB) {
         ALOGV("%s: jpeg buffer size %d",__FUNCTION__, maxSize);
-        mBufferHandler->AllocateIONBufferList(8/*SNAPSHOT_STREAM_BUFFER_MAX*/,
+        mBufferHandler->AllocateIONBufferList(StreamBufferNumMax,
             maxSize /*jpeg blob size*/,
             1,
             format,
