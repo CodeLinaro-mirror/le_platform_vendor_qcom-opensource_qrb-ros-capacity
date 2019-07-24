@@ -1865,6 +1865,7 @@ status_t Camera3Device::configureStreamsLocked() {
     // max_buffers, usage, priv fields.
     ATRACE_BEGIN("camera3->configure_streams");
     res = mHal3Device->ops->configure_streams(mHal3Device, &config);
+    ALOGV("%s: Camera %d: configure streams complete in hal layer ", __FUNCTION__, mId);
     ATRACE_END();
 
     if (res == BAD_VALUE) {

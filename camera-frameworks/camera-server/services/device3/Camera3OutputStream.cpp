@@ -281,132 +281,18 @@ status_t Camera3OutputStream::setTransformLocked(int transform) {
 status_t Camera3OutputStream::configureQueueLocked() {
     status_t res;
 
-    ALOGE("%s: Camera3OutputStream::configureQueueLocked()  mId %d",__FUNCTION__, mId);
-
     mTraceFirstBuffer = true;
     if ((res = Camera3IOStreamBase::configureQueueLocked()) != OK) {
         return res;
     }
 
-    ALOGE("Camera3OutputStream::%s: ******SKIP CHECK THE mConsumer, mId %d*****",__FUNCTION__, mId);
-#if 0
-    //ALOG_ASSERT(mConsumer != 0, "mConsumer should never be NULL");
+    mTotalBufferCount = mBufferHandler->getTotalBufferNums();
+    ALOGV("%s: totally buffer numbers %d", __FUNCTION__, mTotalBufferCount);
 
-    // Configure consumer-side ANativeWindow interface
-    res = native_window_api_connect(mConsumer.get(),
-            NATIVE_WINDOW_API_CAMERA);
-    if (res != OK) {
-        ALOGE("%s: Unable to connect to native window for stream %d",
-                __FUNCTION__, mId);
-        return res;
-    }
-
-    //mConsumerName = mConsumer->getConsumerName();
-
-    res = native_window_set_usage(mConsumer.get(), camera3_stream::usage);
-    if (res != OK) {
-        ALOGE("%s: Unable to configure usage %08x for stream %d",
-                __FUNCTION__, camera3_stream::usage, mId);
-        return res;
-    }
-
-    res = native_window_set_scaling_mode(mConsumer.get(),
-            NATIVE_WINDOW_SCALING_MODE_SCALE_TO_WINDOW);
-    if (res != OK) {
-        ALOGE("%s: Unable to configure stream scaling: %s (%d)",
-                __FUNCTION__, strerror(-res), res);
-        return res;
-    }
-
-    if (mMaxSize == 0) {
-        // For buffers of known size
-        res = native_window_set_buffers_dimensions(mConsumer.get(),
-                camera3_stream::width, camera3_stream::height);
-    } else {
-        // For buffers with bounded size
-        res = native_window_set_buffers_dimensions(mConsumer.get(),
-                mMaxSize, 1);
-    }
-    if (res != OK) {
-        ALOGE("%s: Unable to configure stream buffer dimensions"
-                " %d x %d (maxSize %zu) for stream %d",
-                __FUNCTION__, camera3_stream::width, camera3_stream::height,
-                mMaxSize, mId);
-        return res;
-    }
-    res = native_window_set_buffers_format(mConsumer.get(),
-            camera3_stream::format);
-    if (res != OK) {
-        ALOGE("%s: Unable to configure stream buffer format %#x for stream %d",
-                __FUNCTION__, camera3_stream::format, mId);
-        return res;
-    }
-
-    res = native_window_set_buffers_data_space(mConsumer.get(),
-            camera3_stream::data_space);
-    if (res != OK) {
-        ALOGE("%s: Unable to configure stream dataspace %#x for stream %d",
-                __FUNCTION__, camera3_stream::data_space, mId);
-        return res;
-    }
-
-    int maxConsumerBuffers;
-    res = static_cast<ANativeWindow*>(mConsumer.get())->query(
-            mConsumer.get(),
-            NATIVE_WINDOW_MIN_UNDEQUEUED_BUFFERS, &maxConsumerBuffers);
-    if (res != OK) {
-        ALOGE("%s: Unable to query consumer undequeued"
-                " buffer count for stream %d", __FUNCTION__, mId);
-        return res;
-    }
-
-    ALOGV("%s: Consumer wants %d buffers, HAL wants %d", __FUNCTION__,
-            maxConsumerBuffers, camera3_stream::max_buffers);
-    if (camera3_stream::max_buffers == 0) {
-        ALOGE("%s: Camera HAL requested max_buffer count: %d, requires at least 1",
-                __FUNCTION__, camera3_stream::max_buffers);
-        return INVALID_OPERATION;
-    }
-#endif
-
-    int maxConsumerBuffers = 12;
-    camera3_stream::max_buffers = 12;
-
-    ALOGV("%s: Consumer wants %d buffers, HAL wants %d", __FUNCTION__,
-            maxConsumerBuffers, camera3_stream::max_buffers);
-
-    ALOGE("Camera3OutputStream::%s: ********************************** mId %d**************************",__FUNCTION__, mId);
-    ALOGE("Camera3OutputStream::%s: camera3_stream::usage %d",__FUNCTION__,camera3_stream::usage);
-    ALOGE("Camera3OutputStream::%s: camera3_stream::width %d",__FUNCTION__,camera3_stream::width);
-    ALOGE("Camera3OutputStream::%s: camera3_stream::height %d",__FUNCTION__,camera3_stream::height);
-    ALOGE("Camera3OutputStream::%s: camera3_stream::format 0x%x",__FUNCTION__,camera3_stream::format);
-    ALOGE("Camera3OutputStream::%s: camera3_stream::data_space 0x%x",__FUNCTION__,camera3_stream::data_space);
-    ALOGE("Camera3OutputStream::%s: camera3_stream::max_buffers %d",__FUNCTION__,camera3_stream::max_buffers);
-    ALOGE("Camera3OutputStream::%s: ************************************************************",__FUNCTION__);
-
-    /* in LE buffer manager, refer to HAL3_test_app, buffer numbers in HAL is  PREVIEW_STREAM_BUFFER_MAX(12),
-    ** allocate the same buffer for camera APPlication, so mTotalBufferCount = 12+12 = 24.
-    */
-    mTotalBufferCount = maxConsumerBuffers + camera3_stream::max_buffers;
     mHandoutTotalBufferCount = 0;
     mFrameCount = 0;
     mLastTimestamp = 0;
-#if 0
-    res = native_window_set_buffer_count(mConsumer.get(),
-            mTotalBufferCount);
-    if (res != OK) {
-        ALOGE("%s: Unable to set buffer count for stream %d",
-                __FUNCTION__, mId);
-        return res;
-    }
 
-    res = native_window_set_buffers_transform(mConsumer.get(),
-            mTransform);
-    if (res != OK) {
-        ALOGE("%s: Unable to configure stream transform to %x: %s (%d)",
-                __FUNCTION__, mTransform, strerror(-res), res);
-    }
-#endif
     return OK;
 }
 
