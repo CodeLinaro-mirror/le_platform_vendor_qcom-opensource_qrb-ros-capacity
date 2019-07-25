@@ -82,7 +82,6 @@ Camera3OutputStream::~Camera3OutputStream() {
 status_t Camera3OutputStream::getBufferLocked(camera3_stream_buffer *buffer) {
     ATRACE_CALL();
     status_t res;
-    ALOGV("Camera3OutputStream::%s: E", __FUNCTION__);
 
     if ((res = getBufferPreconditionCheckLocked()) != OK) {
         return res;
@@ -102,38 +101,17 @@ status_t Camera3OutputStream::getBufferLocked(camera3_stream_buffer *buffer) {
      * and try to lock bufferQueue lock.
      * Then there is circular locking dependency.
      */
-    sp<ANativeWindow> currentConsumer = mConsumer;
     mLock.unlock();
 
-    /*[ADD] ==2.x==. Camera3OutputStream::getBufferLocked() by currentConsumer->dequeueBuffer()*/
-#if 0
-    res = currentConsumer->dequeueBuffer(currentConsumer.get(), &anb, &fenceFd);
-    mLock.lock();
-    if (res != OK) {
-        ALOGE("%s: Stream %d: Can't dequeue next output buffer: %s (%d)",
-                __FUNCTION__, mId, strerror(-res), res);
-        return res;
-    }
-
-    /**
-     * FenceFD now owned by HAL except in case of error,
-     * in which case we reassign it to acquire_fence
-     */
-    handoutBufferLocked(*buffer, &(anb->handle), /*acquireFence*/fenceFd,
-                        /*releaseFence*/-1, CAMERA3_BUFFER_STATUS_OK, /*output*/true);
-#endif
-
     buffer_handle_t* handle = mBufferHandler->GetOneFreeBuffer();
+    ALOGV("Camera3OutputStream::%s: GetOneFreeBuffer handle %p", __FUNCTION__, handle);
 
     /**
      * FenceFD now owned by HAL except in case of error,
      * in which case we reassign it to acquire_fence
      */
-    //handoutBufferLocked(*buffer, &(anb->handle), /*acquireFence*/-1,
-    //                    /*releaseFence*/-1, CAMERA3_BUFFER_STATUS_OK, /*output*/true);
     handoutBufferLocked(*buffer, handle, /*acquireFence*/-1,
                         /*releaseFence*/-1, CAMERA3_BUFFER_STATUS_OK, /*output*/true);
-    ALOGV("Camera3OutputStream::%s: X", __FUNCTION__);
 
     return OK;
 }
@@ -162,7 +140,7 @@ status_t Camera3OutputStream::returnBufferCheckedLocked(
             sp<Fence> *releaseFenceOut) {
 
     (void)output;
-    ALOGE("%s: E", __FUNCTION__);
+    ALOGV("%s: timestamp %llu", __FUNCTION__, timestamp);
     ALOG_ASSERT(output, "Expected output to be true");
 
     status_t res;
@@ -177,54 +155,12 @@ status_t Camera3OutputStream::returnBufferCheckedLocked(
      * thread will go into StreamingProcessor::onFrameAvailable) during
      * queueBuffer
      */
-    sp<ANativeWindow> currentConsumer = mConsumer;
     mLock.unlock();
-#if 0
-    /**
-     * Return buffer back to ANativeWindow
-     */
-    if (buffer.status == CAMERA3_BUFFER_STATUS_ERROR) {
-        // Cancel buffer
-        res = currentConsumer->cancelBuffer(currentConsumer.get(),
-                container_of(buffer.buffer, ANativeWindowBuffer, handle),
-                anwReleaseFence);
-        if (res != OK) {
-            ALOGE("%s: Stream %d: Error cancelling buffer to native window:"
-                  " %s (%d)", __FUNCTION__, mId, strerror(-res), res);
-        }
-    } else {
-        if (mTraceFirstBuffer && (stream_type == CAMERA3_STREAM_OUTPUT)) {
-            {
-                char traceLog[48];
-                snprintf(traceLog, sizeof(traceLog), "Stream %d: first full buffer\n", mId);
-                ATRACE_NAME(traceLog);
-            }
-            mTraceFirstBuffer = false;
-        }
-
-        res = native_window_set_buffers_timestamp(mConsumer.get(), timestamp);
-        if (res != OK) {
-            ALOGE("%s: Stream %d: Error setting timestamp: %s (%d)",
-                  __FUNCTION__, mId, strerror(-res), res);
-            return res;
-        }
-        /*[ADD] ==3.3==return buffer to  allback, call CallbackProcessor::onFrameAvailable() */
-        res = currentConsumer->queueBuffer(currentConsumer.get(),
-                container_of(buffer.buffer, ANativeWindowBuffer, handle),
-                anwReleaseFence);
-        if (res != OK) {
-            ALOGE("%s: Stream %d: Error queueing buffer to native window: "
-                  "%s (%d)", __FUNCTION__, mId, strerror(-res), res);
-        }
-    }
-#endif
 
     /**
      * Return buffer back to buffermanager busybuffer list
      */
-    ALOGV("%s: before mBufferHandler %m BufferHandler->PutBusy(), timestamp %llu", __FUNCTION__,mBufferHandler,timestamp);
-    mBufferHandler->PutOneBusyBuffer(buffer.buffer,timestamp);
-    ALOGV("%s: done mBufferHandler %p mBufferHandler->PutBusy(), timestamp %llu", __FUNCTION__,mBufferHandler,timestamp);
+    mBufferHandler->PutOneBusyBuffer(buffer.buffer, timestamp);
 
     mLock.lock();
 
@@ -302,27 +238,7 @@ status_t Camera3OutputStream::disconnectLocked() {
     if ((res = Camera3IOStreamBase::disconnectLocked()) != OK) {
         return res;
     }
-#if 0
-    res = native_window_api_disconnect(mConsumer.get(),
-                                       NATIVE_WINDOW_API_CAMERA);
 
-    /**
-     * This is not an error. if client calling process dies, the window will
-     * also die and all calls to it will return DEAD_OBJECT, thus it's already
-     * "disconnected"
-     */
-    if (res == DEAD_OBJECT) {
-        ALOGW("%s: While disconnecting stream %d from native window, the"
-                " native window died from under us", __FUNCTION__, mId);
-    }
-    else if (res != OK) {
-        ALOGE("%s: Unable to disconnect stream %d from native window "
-              "(error %d %s)",
-              __FUNCTION__, mId, res, strerror(-res));
-        mState = STATE_ERROR;
-        return res;
-    }
-#endif
     mState = (mState == STATE_IN_RECONFIG) ? STATE_IN_CONFIG
                                            : STATE_CONSTRUCTED;
     return OK;

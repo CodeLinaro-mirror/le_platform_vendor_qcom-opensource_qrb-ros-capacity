@@ -37,6 +37,11 @@
 #include <string.h>
 #include <errno.h>
 
+#ifdef LOG_TAG
+#undef LOG_TAG
+#endif
+#define LOG_TAG "BufferHandler"
+
 namespace android {
 
 BufferHandler::BufferHandler():\
@@ -80,6 +85,7 @@ buffer_handle_t* BufferHandler::GetOneFreeBuffer()
     }
     buffer_handle_t* buffer = mFreeBuffersList.front();
     mFreeBuffersList.pop_front();
+
     return buffer;
 }
 
@@ -95,11 +101,13 @@ buffer_handle_t* BufferHandler::GetOneBusyBuffer()
    std::unique_lock<std::mutex> lock(mBusyBufMutex);
    if (mBusyBuffersList.size() == 0) {
        //wait for usable buf
-       ALOGE("%s: No busy buffer for callback....", __FUNCTION__);
+       ALOGE("%s: No busy buffer for callback.... busy/free:%d/%d",
+           __FUNCTION__, mBusyBuffersList.size(), mFreeBuffersList.size());
        return NULL;
    }
    buffer_handle_t* buffer = mBusyBuffersList.front();
    mBusyBuffersList.pop_front();
+
    return buffer;
 }
 
@@ -113,17 +121,18 @@ void BufferHandler::PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp)
         std::unique_lock<std::mutex> lock1(mBusyBufMutex);
         listener = mFrameAvailableListener.promote();
         mBusyBuffersList.push_back(buffer);
-        updateBufferInfo(buffer,timestamp);
+        updateBufferInfo(buffer, timestamp);
     }
 
     if (listener != NULL) {
-       ALOGE("%s: actually call listener.onFrameAvailable()", __FUNCTION__);
-       listener->onFrameAvailable();
+        listener->onFrameAvailable();
     } else {
-        ALOGE("%s: listener == NULL, call PutBuffer() buffer %p", __FUNCTION__, buffer);
         PutOneFreeBuffer(buffer);
     }
-    mBufCvBusy.notify_all();
+
+    ALOGV("%s: X listener:%p streamType:%d fd:%d busy/free:%d/%d ",
+        __FUNCTION__, listener, mBufferinfo[0].streamType, (*buffer)->data[0],
+        mBusyBuffersList.size(), mFreeBuffersList.size());
 }
 
 size_t BufferHandler::FreeBufferListSize()

@@ -123,8 +123,6 @@ void FrameProcessorBase::processNewFrames(const sp<CameraDeviceBase> &device) {
     ATRACE_CALL();
     CaptureResult result;
 
-    ALOGV("%s: Camera %d: Process new frames", __FUNCTION__, device->getId());
-
     while ( (res = device->getNextResult(&result)) == OK) {
 
         // TODO: instead of getting frame number from metadata, we should read
@@ -138,6 +136,7 @@ void FrameProcessorBase::processNewFrames(const sp<CameraDeviceBase> &device) {
             break;
         }
         ATRACE_INT("cam2_frame", entry.data.i32[0]);
+        ALOGV("%s: Camera %d: Process frame %d", __FUNCTION__, device->getId(), entry.data.i32[0]);
 
         if (!processSingleFrame(result, device)) {
             break;
@@ -159,8 +158,6 @@ void FrameProcessorBase::processNewFrames(const sp<CameraDeviceBase> &device) {
 
 bool FrameProcessorBase::processSingleFrame(CaptureResult &result,
                                             const sp<CameraDeviceBase> &device) {
-    ALOGV("%s: Camera %d: Process single frame (is empty? %d)",
-          __FUNCTION__, device->getId(), result.mMetadata.isEmpty());
     return processListeners(result, device) == OK;
 }
 
@@ -169,6 +166,10 @@ status_t FrameProcessorBase::processListeners(const CaptureResult &result,
     ATRACE_CALL();
 
     camera_metadata_ro_entry_t entry;
+
+    if (0 == mRangeListeners.size()) {
+        return OK;
+    }
 
     // Check if this result is partial.
     bool isPartialResult = false;
@@ -184,16 +185,9 @@ status_t FrameProcessorBase::processListeners(const CaptureResult &result,
         }
     }
 
-    // TODO: instead of getting requestID from CameraMetadata, we should get it
-    // from CaptureResultExtras. This will require changing Camera2Device.
-    // Currently Camera2Device uses MetadataQueue to store results, which does not
-    // include CaptureResultExtras.
-    entry = result.mMetadata.find(ANDROID_REQUEST_ID);
-    if (entry.count == 0) {
-        ALOGE("%s: Camera %d: Error reading frame id", __FUNCTION__, device->getId());
-        return BAD_VALUE;
-    }
-    int32_t requestId = entry.data.i32[0];
+    int32_t requestId = result.mResultExtras.requestId;
+    ALOGV("%s: Camera %d: reading requestId %d",
+        __FUNCTION__, device->getId(), result.mResultExtras.requestId);
 
     List<sp<FilteredListener> > listeners;
     {
