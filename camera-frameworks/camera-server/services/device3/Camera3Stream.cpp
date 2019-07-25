@@ -34,10 +34,10 @@ Camera3Stream::~Camera3Stream() {
     sp<StatusTracker> statusTracker = mStatusTracker.promote();
     if (statusTracker != 0 && mStatusId != StatusTracker::NO_STATUS_ID) {
         statusTracker->removeComponent(mStatusId);
-
-        /* free all buffer */
-        //mBufferHandler->FreeAllBuffers();
     }
+
+    ALOGV("%s: delete buffer handler",__FUNCTION__);
+    delete mBufferHandler;
 }
 
 Camera3Stream* Camera3Stream::cast(camera3_stream *stream) {
