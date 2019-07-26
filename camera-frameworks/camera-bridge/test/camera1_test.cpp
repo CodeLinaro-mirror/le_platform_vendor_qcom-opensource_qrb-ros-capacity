@@ -73,6 +73,10 @@ int Camera1Test::dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
         return -EPERM;
     }
 
+    if (numPanels > 2) {
+        return -EINVAL;
+    }
+
     for (int idx = 1; idx <= numPanels; idx++) {
         for (int h = 0; h < height / idx; h++) {
             fwrite(data, width, 1, fp);
@@ -106,16 +110,6 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
     static uint64_t pFrameCount     = 0;
     static uint64_t pTimeStampPrev  = 0;
 
-    ret = pthread_mutex_trylock(&mLock);
-    if (EBUSY == ret) {
-        CAM_DBG("taking picture, return\n");
-        return;
-    } else if ((true == mIsPicTaking) && (mConfig.pConfig.pFormat != RAW_FORMAT)) {
-        CAM_DBG("is taking picture, return\n");
-        pthread_mutex_unlock(&mLock);
-        return;
-    }
-
     diff = frame.timeStamp - pTimeStampPrev;
     if ((frame.timeStamp > 0) && (diff > 0))
         mPreviewFpsAvg = ((mPreviewFpsAvg * pFrameCount) + (1e9 / diff)) / (pFrameCount + 1);
@@ -125,7 +119,9 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
     //CAM_PRINT("Camera[%d] onPreviewFrame: mFrameCount %" PRIu64 ", mTimeStampPrev %" PRIu64 ",diff %" PRIu64 ", FpsAvg %.2f, dump %d\n",
     //          this->getCameraId(),this->mFrameCount,mTimeStampPrev,diff,mPreviewFpsAvg, this->mConfig.dumpFrames);
 
-    if (mConfig.dumpFrames == true && pFrameCount % mConfig.dumpFrameFreq == 0) {
+    if (mConfig.dumpFrames == true &&
+        pFrameCount % mConfig.dumpFrameFreq == 0 &&
+        false == mIsPicTaking) {
         if (mConfig.func == CAM_FUNC_TOF) {
             char name[MAX_BUF_SIZE];
             snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s_depth.raw",
@@ -153,7 +149,6 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
         }
 
     }
-    pthread_mutex_unlock(&mLock);
 }
 
 /**
@@ -270,11 +265,6 @@ void Camera1Test::onPictureFrame(CameraFrame frame)
     }
 
     dumpToFile(imageName, frame.data, frame.size);
-    /* notify the waiting thread about picture done */
-    pthread_mutex_lock(&mLock);
-    pthread_cond_signal(&cvPicDone);
-    pthread_mutex_unlock(&mLock);
-    CAM_PRINT("%s:%d\n", __func__, __LINE__);
 }
 
 /**
@@ -293,18 +283,6 @@ void Camera1Test::onMetadataFrame(CameraFrame frame)
 
 }
 
-Camera1Test::Camera1Test() :
-    mCameraIF(NULL),
-    mCamId(-1),
-    mRawFpsAvg(0.0f),
-    mVideoFpsAvg(0.0f),
-    mPreviewFpsAvg(0.0f),
-    mIsPicTaking(false)
-{
-    pthread_cond_init(&cvPicDone, NULL);
-    pthread_mutex_init(&mLock, NULL);
-}
-
 Camera1Test::Camera1Test(TestConfig config) :
     mCameraIF(NULL),
     mCamId(-1),
@@ -314,9 +292,6 @@ Camera1Test::Camera1Test(TestConfig config) :
     mIsPicTaking(false)
 {
     mConfig = config;
-    pthread_cond_init(&cvPicDone, NULL);
-    pthread_mutex_init(&mLock, NULL);
-
     char prop_val[PROPERTY_VALUE_MAX];
     property_get(PROP_DUMP_FRAME_FREQ, prop_val, DEFAULT_DUMP_FRAME_FREQ);
     mConfig.dumpFrameFreq = atoi(prop_val);
@@ -324,8 +299,7 @@ Camera1Test::Camera1Test(TestConfig config) :
 
 Camera1Test::~Camera1Test()
 {
-    pthread_cond_destroy(&cvPicDone);
-    pthread_mutex_destroy(&mLock);
+
 }
 
 int Camera1Test::initialize()
@@ -402,40 +376,14 @@ int Camera1Test::initialize()
 int Camera1Test::takePicture()
 {
     int rc = NO_ERROR;
-    pthread_mutex_lock(&mLock);
-    mIsPicTaking = true;
     CAM_PRINT("take picture\n");
-    rc = mCameraIF->takePicture();
+    mIsPicTaking = true;
+    rc = mCameraIF->takePicture(mConfig.sConfig.enableZSL);
     if (rc != NO_ERROR) {
         CAM_PRINT("takePicture failed\n");
-        pthread_mutex_unlock(&mLock);
         return rc;
     }
-
-    struct timespec waitTime = getNextTime(TAKEPICTURE_TIMEOUT_MS);
-
-    /* wait for picture done */
-    while (mIsPicTaking == true) {
-        rc = pthread_cond_timedwait(&cvPicDone, &mLock, &waitTime);
-        if (rc == ETIMEDOUT) {
-            CAM_PRINT("error: takePicture timed out\n");
-            break;
-        } else {
-            mIsPicTaking = false;
-        }
-    }
-    if (!mConfig.vConfig.testVideo && !mConfig.sConfig.enableZSL) {
-       rc = mCameraIF->stopPreview();
-       if (NO_ERROR != rc) {
-          CAM_PRINT("CamId[%d], stopPreview failed \n",getCameraId());
-       }
-
-       rc = mCameraIF->startPreview();
-       if (NO_ERROR != rc) {
-          CAM_PRINT("CamId[%d], startPreview failed \n",getCameraId());
-       }
-    }
-    pthread_mutex_unlock(&mLock);
+    mIsPicTaking = false;
     return rc;
 }
 

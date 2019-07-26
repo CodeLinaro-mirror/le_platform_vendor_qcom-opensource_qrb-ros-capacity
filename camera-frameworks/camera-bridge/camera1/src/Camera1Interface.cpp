@@ -68,69 +68,73 @@ void Camera1Callbacks::notify(int32_t msgType, int32_t ext1, int32_t ext2)
 void Camera1Callbacks::postData(int32_t msgType, const sp<IMemory>& dataPtr,
                           camera_frame_metadata_t *metadata)
 {
-    if (dataPtr != NULL) {
-        // Camx sets meta tag of org.quic.camera.qtimer.timestamp.
-        // But callback processer return NULL metadata without timestamp.
-        // So just set system time as timestamp.
-        CAM_DBG("msgType %d, just use the systemtime...", msgType);
-        nsecs_t timestamp = systemTime();
-        postDataTimestamp(timestamp, msgType, dataPtr);
-        return;
+    if (dataPtr == NULL) {
+        return onError();
     }
 
-    onError();
+    // Camx sets meta tag of org.quic.camera.qtimer.timestamp.
+    // But callback processer return NULL metadata without timestamp.
+    // So just set system time as timestamp.
+    CAM_DBG("msgType %d, just use the systemtime...", msgType);
+    nsecs_t timestamp = systemTime();
+    postDataTimestamp(timestamp, msgType, dataPtr);
 }
 
 void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
                           int32_t msgType, const sp<IMemory>& dataPtr)
 {
-    CAM_DBG("postDataTimestamp: %llu - msgType %d", timestamp, msgType);
-
-    if (dataPtr != NULL) {
-        ssize_t offset = 0;
-        size_t size = 0;
-        sp<IMemoryHeap> heap = dataPtr->getMemory(&offset, &size);
-        uint8_t *heapBase = (uint8_t*)heap->base();
-        if (NULL != heapBase) {
-            CameraFrame frame;
-            frame.data = (void *)(heapBase + offset);
-            if (IsSystemtime(timestamp))
-                frame.timeStamp = (uint64_t)timestamp;
-            else
-                frame.timeStamp = (uint64_t)timestamp + mTimestampOffset;
-            frame.size = size - sizeof(FrameInfo);
-            memcpy(&(frame.frameinfo), (void *)(heapBase + offset + size - sizeof(FrameInfo)), sizeof(FrameInfo));
-            switch (msgType) {
-                case CAMERA_MSG_PREVIEW_FRAME:
-                {
-                    onPreviewFrame(frame);
-                    break;
-                }
-                case CAMERA_MSG_VIDEO_FRAME:
-                {
-                    onVideoFrame(frame);
-                    break;
-                }
-                case CAMERA_MSG_COMPRESSED_IMAGE:
-                {
-                    onPictureFrame(frame);
-                    break;
-                }
-                case CAMERA_MSG_RAW_IMAGE:
-                {
-                    onRawFrame(frame);
-                    break;
-                }
-                default:
-                {
-                    break;
-                }
-            }
-        }
-    } else {
-        onError();
+    CAM_DBG("postDataTimestamp: %llu - msgType %d - dataPtr %p", timestamp, msgType, dataPtr);
+    if (dataPtr == NULL) {
+        return onError();
     }
 
+    ssize_t offset = 0;
+    size_t size = 0;
+    sp<IMemoryHeap> heap = dataPtr->getMemory(&offset, &size);
+    uint8_t *heapBase = (uint8_t*)heap->base();
+    if (NULL == heapBase) {
+        return onError();
+    }
+
+    CameraFrame frame;
+    frame.data = (void *)(heapBase + offset);
+    if (IsSystemtime(timestamp)) {
+        frame.timeStamp = (uint64_t)timestamp;
+    } else {
+        frame.timeStamp = (uint64_t)timestamp + mTimestampOffset;
+    }
+    frame.size = size - sizeof(FrameInfo);
+    memcpy(&(frame.frameinfo), (void *)(frame.data + frame.size), sizeof(FrameInfo));
+    switch (msgType) {
+        case CAMERA_MSG_PREVIEW_FRAME:
+        {
+            onPreviewFrame(frame);
+            break;
+        }
+        case CAMERA_MSG_VIDEO_FRAME:
+        {
+            onVideoFrame(frame);
+            break;
+        }
+        case CAMERA_MSG_COMPRESSED_IMAGE:
+        {
+            onPictureFrame(frame);
+            {
+                Mutex::Autolock l(mLock);
+                mPictureSignal.signal();
+            }
+            break;
+        }
+        case CAMERA_MSG_RAW_IMAGE:
+        {
+            onRawFrame(frame);
+            break;
+        }
+        default:
+        {
+            break;
+        }
+    }
 }
 
 ///////////////////////////////////////////////Camera1Params//////////////////////////////////////////////////////////////
@@ -305,8 +309,11 @@ Vector<Range> Camera1Params::getSupportedPreviewFpsRanges() const
 }
 
 ///////////////////////////////////////////////Camera1Interface///////////////////////////////////////////////////////////
-Camera1Interface::Camera1Interface() :
-    mStatus(CAMERA1STATUS_INVALID)
+Camera1Interface::Camera1Interface(int cameraId) :
+    mCameraId(cameraId),
+    mStatus(CAMERA1STATUS_INVALID),
+    mCb(NULL),
+    mVideoEncoderIF(NULL)
 {
 
 }

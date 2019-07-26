@@ -346,8 +346,8 @@ void Camera::dataCallbackTimestamp(nsecs_t timestamp, int32_t msgType, const sp<
     if (listener != NULL) {
         listener->postDataTimestamp(timestamp, msgType, dataPtr);
     } else {
-        ALOGW("No listener was set. Drop a recording frame.");
-        releaseRecordingFrame(dataPtr);
+        ALOGW("No listener was set. Drop this frame.");
+        //releaseRecordingFrame(dataPtr);
     }
 }
 

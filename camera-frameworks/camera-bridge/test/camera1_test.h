@@ -263,8 +263,6 @@ typedef struct TestConfig
 class Camera1Test : Camera1Callbacks
 {
 public:
-
-    Camera1Test();
     Camera1Test(TestConfig config);
     ~Camera1Test();
     void run();
@@ -338,11 +336,6 @@ private:
     TestConfig            mConfig;
     int                   mCamId;
     CameraCaps            mCaps;
-    pthread_cond_t        cvPicDone;
-    pthread_mutex_t       mLock;
-    //uint64_t              mFrameCount;
-    //uint64_t              mTimeStampPrev;
-    //uint64_t              mTimeStampCurr;
     float                 mPreviewFpsAvg, mVideoFpsAvg,mRawFpsAvg;
     bool                  mIsPicTaking;
 };

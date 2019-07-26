@@ -88,8 +88,6 @@ class StreamingProcessor:
 
     // Callback for new recording frames from HAL
     virtual void onFrameAvailable();
-    // Callback from stagefright which returns used recording frames
-    void releaseRecordingFrame(const sp<IMemory>& mem);
 
     status_t dump(int fd, const Vector<String16>& args);
 

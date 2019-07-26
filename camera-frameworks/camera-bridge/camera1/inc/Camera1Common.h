@@ -44,6 +44,8 @@
 #include <utils/Errors.h>
 #include <utils/Timers.h>
 #include <utils/Vector.h>
+#include <utils/Mutex.h>
+#include <utils/Condition.h>
 #include <signal.h>
 #include <stdio.h>
 #include <sys/time.h>

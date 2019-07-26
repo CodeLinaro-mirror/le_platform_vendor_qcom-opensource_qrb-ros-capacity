@@ -20,17 +20,6 @@ target_link_libraries (camera1-test camera1_bridge)
 
 install(TARGETS camera1-test RUNTIME DESTINATION /usr/bin/ )
 ################################################################################
-add_executable( camera1-concurrency-test
-     camera1_concurrency_test.cpp
-)
-
-target_link_libraries (camera1-concurrency-test cutils)
-target_link_libraries (camera1-concurrency-test utils)
-target_link_libraries (camera1-concurrency-test log)
-target_link_libraries (camera1-concurrency-test camera1_bridge)
-
-install(TARGETS camera1-concurrency-test RUNTIME DESTINATION /usr/bin/ )
-################################################################################
 add_executable( ros-camera-test
      ros_camera_test.cpp
 )

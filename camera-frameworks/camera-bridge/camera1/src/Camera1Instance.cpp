@@ -501,7 +501,7 @@ int Camera1Instance::takePicture()
     pthread_mutex_lock(&mLock);
     mIsPicTaking = true;
     CAM_PRINT("take picture\n");
-    rc = mCameraIF->takePicture();
+    rc = mCameraIF->takePicture(true);
     if (rc != NO_ERROR) {
         CAM_PRINT("takePicture failed\n");
         pthread_mutex_unlock(&mLock);
