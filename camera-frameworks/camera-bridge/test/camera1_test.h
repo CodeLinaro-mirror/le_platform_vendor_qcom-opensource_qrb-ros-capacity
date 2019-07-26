@@ -338,6 +338,8 @@ private:
     CameraCaps            mCaps;
     float                 mPreviewFpsAvg, mVideoFpsAvg,mRawFpsAvg;
     bool                  mIsPicTaking;
+    bool                  mPreviewOn;
+    bool                  mVideoOn;
 };
 
 inline void printUsageExit(int code);

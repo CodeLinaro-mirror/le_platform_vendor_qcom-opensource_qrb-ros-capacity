@@ -111,7 +111,12 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
     static uint64_t pTimeStampPrev  = 0;
 
     diff = frame.timeStamp - pTimeStampPrev;
-    if ((frame.timeStamp > 0) && (diff > 0))
+
+    /* Skip the first frames with unstable timeStamp */
+    if ((frame.timeStamp > 0) && (diff > 0) && (pFrameCount < 5))
+        mPreviewFpsAvg = ((float)1e9 / diff);
+
+    if ((frame.timeStamp > 0) && (diff > 0) && (pFrameCount >= 5) && mPreviewOn)
         mPreviewFpsAvg = ((mPreviewFpsAvg * pFrameCount) + (1e9 / diff)) / (pFrameCount + 1);
     pFrameCount++;
     pTimeStampPrev  = frame.timeStamp;
@@ -148,6 +153,8 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
                 frame.frameinfo.slice);
         }
 
+        CAM_INFO("Camera[%d] Average FPS = %.2f for preview, timestamp diff:%llu.\n",
+            getCameraId(), mPreviewFpsAvg, diff);
     }
 }
 
@@ -170,7 +177,12 @@ void Camera1Test::onRawFrame(CameraFrame frame)
     static uint64_t rawTimeStampPrev  = 0;
 
     diff = frame.timeStamp - rawTimeStampPrev;
-    if ((frame.timeStamp > 0) && (diff > 0))
+
+    /* Skip the first frames with unstable timeStamp */
+    if ((frame.timeStamp > 0) && (diff > 0) && (rawFrameCount < 10))
+        mRawFpsAvg = ((float)1e9 / diff);
+
+    if ((frame.timeStamp > 0) && (diff > 0) && (rawFrameCount >= 10) && mPreviewOn)
         mRawFpsAvg = ((mRawFpsAvg * rawFrameCount) + (1e9 / diff)) / (rawFrameCount + 1);
     rawFrameCount++;
     rawTimeStampPrev  = frame.timeStamp;
@@ -185,6 +197,9 @@ void Camera1Test::onRawFrame(CameraFrame frame)
             getStringFromEnum(mConfig.func).c_str());
 
         dumpToFile(name, frame.data, frame.size);
+
+        CAM_INFO("Camera[%d] Average FPS = %.2f for raw preview, timestamp diff:%llu.\n",
+            getCameraId(), mRawFpsAvg, diff);
     }
 }
 
@@ -204,9 +219,13 @@ void Camera1Test::onVideoFrame(CameraFrame frame)
 {
     static uint64_t vFrameCount     = 0;
     static uint64_t vTimeStampPrev  = 0;
-
     uint64_t diff = frame.timeStamp - vTimeStampPrev;
-    if ((frame.timeStamp > 0) && (diff > 0))
+
+    /* Skip the first frames with unstable timeStamp */
+    if ((frame.timeStamp > 0) && (diff > 0) && (vFrameCount < 5))
+        mVideoFpsAvg = ((float)1e9 / diff);
+
+    if ((frame.timeStamp > 0) && (diff > 0) && (vFrameCount >= 5) && mVideoOn)
         mVideoFpsAvg = ((mVideoFpsAvg * vFrameCount) + (1e9 / diff)) / (vFrameCount + 1);
     vFrameCount++;
     vTimeStampPrev  = frame.timeStamp;
@@ -225,6 +244,9 @@ void Camera1Test::onVideoFrame(CameraFrame frame)
                          frame.frameinfo.height,
                          frame.frameinfo.stride,
                          frame.frameinfo.slice);
+
+        CAM_INFO("Camera[%d] Average FPS = %.2f for video, timestamp diff:%llu.\n",
+            getCameraId(), mVideoFpsAvg, diff);
     }
 
     if (mConfig.vConfig.vFormat == H264_FORMAT ||
@@ -289,7 +311,9 @@ Camera1Test::Camera1Test(TestConfig config) :
     mRawFpsAvg(0.0f),
     mVideoFpsAvg(0.0f),
     mPreviewFpsAvg(0.0f),
-    mIsPicTaking(false)
+    mIsPicTaking(false),
+    mPreviewOn(false),
+    mVideoOn(false)
 {
     mConfig = config;
     char prop_val[PROPERTY_VALUE_MAX];
@@ -819,6 +843,7 @@ void Camera1Test::run()
         CAM_PRINT("Camera[%d] startPreview failed \n",getCameraId());
         goto del_camera;
     }
+    mPreviewOn = true;
     CAM_PRINT("Camera[%d] start preview done \n",getCameraId());
 
     // 6. set camera parameters after preview is ready
@@ -839,7 +864,8 @@ void Camera1Test::run()
             CAM_PRINT("Camera[%d] recording failed \n",getCameraId());
             goto del_camera;
         } else {
-          CAM_PRINT("Camera[%d] start recording done \n",getCameraId());
+            CAM_PRINT("Camera[%d] start recording done \n",getCameraId());
+            mVideoOn = true;
         }
     }
 
@@ -866,11 +892,13 @@ void Camera1Test::run()
     // 9. After the sleep interval stop preview stream, stop video stream and end application
     if (mConfig.vConfig.testVideo  == true) {
         CAM_PRINT("Camera[%d] stoping recording \n",getCameraId());
+        mVideoOn = false;
         mCameraIF->stopRecording();
     }
 
     // 10. stop preview
     CAM_PRINT("Camera[%d] stopping preview \n",getCameraId());
+    mPreviewOn = false;
     mCameraIF->stopPreview();
     CAM_PRINT("Camera[%d] stop preview done \n",getCameraId());
 
