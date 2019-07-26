@@ -345,6 +345,8 @@ private:
     //uint64_t              mTimeStampCurr;
     float                 mPreviewFpsAvg, mVideoFpsAvg,mRawFpsAvg;
     bool                  mIsPicTaking;
+    bool                  mPreviewOn;
+    bool                  mVideoOn;
 };
 
 inline void printUsageExit(int code);
