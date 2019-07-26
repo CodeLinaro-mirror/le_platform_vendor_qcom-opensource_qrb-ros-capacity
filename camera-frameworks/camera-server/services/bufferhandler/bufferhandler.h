@@ -68,15 +68,15 @@ typedef enum {
     STREAM_PREVIEW_RAW10    = 8,
 } StreamType;
 
-#define STREAM_PREVIEW_BUF_NUM    8
-#define STREAM_VIDEO_BUF_NUM      8
-#define STREAM_VIDEO_HFR_BUF_NUM 16
-#define STREAM_NON_ZSL_BUF_NUM    8
-#define STREAM_ZSL_BUF_NUM        8
-#define STREAM_DEPTH_Y16_BUF_NUM  7
+#define STREAM_PREVIEW_BUF_NUM           8
+#define STREAM_VIDEO_BUF_NUM             8
+#define STREAM_VIDEO_HFR_BUF_NUM         16
+#define STREAM_NON_ZSL_BUF_NUM           2
+#define STREAM_ZSL_BUF_NUM               2
+#define STREAM_DEPTH_Y16_BUF_NUM         7
 #define STREAM_DEPTH_RAWPLAINE16_BUF_NUM 7
-#define STREAM_PREVIEW_RAW10_BUF_NUM 7
-#define STREAM_BUF_NUM_DEFAULT    7
+#define STREAM_PREVIEW_RAW10_BUF_NUM     7
+#define STREAM_BUF_NUM_DEFAULT           7
 
 typedef const native_handle_t* buffer_handle_t;
 
