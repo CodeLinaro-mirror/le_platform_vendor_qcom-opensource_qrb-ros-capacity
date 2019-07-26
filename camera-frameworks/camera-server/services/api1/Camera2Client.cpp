@@ -1459,7 +1459,7 @@ void Camera2Client::releaseRecordingFrame(const sp<IMemory>& mem) {
     }
     if ( checkPid(__FUNCTION__) != OK) return;
 
-    mStreamingProcessor->releaseRecordingFrame(mem);
+    //mStreamingProcessor->releaseRecordingFrame(mem);
 }
 
 status_t Camera2Client::autoFocus() {
