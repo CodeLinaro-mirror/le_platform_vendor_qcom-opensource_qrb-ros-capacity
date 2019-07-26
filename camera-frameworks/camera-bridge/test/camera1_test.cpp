@@ -475,14 +475,13 @@ int Camera1Test::setFPSindex(TestConfig & cfg, int &pFpsIdx, int &vFpsIdx)
             mCaps.previewFpsRanges[i].max/1000,
             previewFps,
             cfg.fpsInfo.isFixed);
-        if ((mCaps.previewFpsRanges[i].max/1000 == previewFps) &&
-            (mCaps.previewFpsRanges[i].max == mCaps.previewFpsRanges[i].min) &&
-            (cfg.fpsInfo.isFixed == true)) {
-            break;
-        }
-        if ((mCaps.previewFpsRanges[i].max/1000 == previewFps) &&
-            (mCaps.previewFpsRanges[i].max != mCaps.previewFpsRanges[i].min)) {
-            break;
+        if (mCaps.previewFpsRanges[i].max/1000 == previewFps) {
+            if (cfg.fpsInfo.isFixed == false) {
+                break;
+            } else if ((cfg.fpsInfo.isFixed == true) &&
+                       (mCaps.previewFpsRanges[i].max == mCaps.previewFpsRanges[i].min)) {
+                break;
+            }
         }
     }
 

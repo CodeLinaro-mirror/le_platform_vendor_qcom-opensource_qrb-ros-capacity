@@ -290,7 +290,6 @@ Vector<Range> Camera1Params::getSupportedPreviewFpsRanges() const
 
     Vector<string> strRanges = parseParanthesis(
         get(CameraParameters::KEY_SUPPORTED_PREVIEW_FPS_RANGE));
-    ranges.resize(strRanges.size());
 
     Range range;
     range.step = 1;
