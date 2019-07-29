@@ -2016,8 +2016,8 @@ status_t Parameters::set(const String8& paramString) {
     if (previewFpsRange[1] > (int)(1e9/minFrameDurationNs + FPS_MARGIN)) {
         slowJpegMode = true;
     }
-    if (isDeviceZslSupported || slowJpegMode ||
-            property_get_bool("camera.disable_zsl_mode", false)) {
+    if (slowJpegMode ||
+        property_get_bool("camera.disable_zsl_mode", false)) {
         zslMode = false;
     } else {
         zslMode = isZslReprocessPresent;
@@ -2369,6 +2369,19 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
             (uint8_t)ANDROID_STATISTICS_FACE_DETECT_MODE_OFF;
     res = request->update(ANDROID_STATISTICS_FACE_DETECT_MODE,
             &reqFaceDetectMode, 1);
+    if (res != OK) return res;
+
+    uint8_t zslEnable = zslMode;
+    ALOGI("%s zslEnable %d", __func__, zslEnable);
+    res = request->update(ANDROID_CONTROL_ENABLE_ZSL,
+        &zslEnable, 1);
+    if (res != OK) return res;
+
+    uint32_t tagECR = 0;
+    uint8_t  enableECR = 0;
+    CameraMetadata::getTagFromName(META_QC_EARLY_PCR_VALUE,
+        vTags.get(), &tagECR);
+    res = request->update(tagECR, &(enableECR), 1);
     if (res != OK) return res;
 
     return OK;

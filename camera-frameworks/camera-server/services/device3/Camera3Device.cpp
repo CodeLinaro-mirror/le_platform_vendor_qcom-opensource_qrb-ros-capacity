@@ -1921,6 +1921,8 @@ status_t Camera3Device::configureStreamsLocked() {
         }
     }
 
+    bool hasVideoStream = false;
+    bool hasZslStream   = false;
     for (size_t i = 0; i < mOutputStreams.size(); i++) {
         sp<Camera3OutputStreamInterface> outputStream =
             mOutputStreams.editValueAt(i);
@@ -1934,12 +1936,24 @@ status_t Camera3Device::configureStreamsLocked() {
                 return res;
             }
         }
+        if (outputStream->isVideoStream()) {
+            hasVideoStream = true;
+        } else if (outputStream->isZslSnapshotStream()) {
+            hasZslStream = true;
+        }
     }
 
     // Request thread needs to know to avoid using repeat-last-settings protocol
     // across configure_streams() calls
-    ALOGV("%s: Camera %d: mRequestThread->configurationComplete()", __FUNCTION__, mId);
-    mRequestThread->configurationComplete();
+
+    uint32_t reqNumLimit = 0; //no limits
+    if (true == hasZslStream && false == hasVideoStream) {
+        ALOGV("%s: Camera %d: ZSL preview mode, set reqNumLimit = %d",
+             __FUNCTION__, mId, reqNumLimit);
+        reqNumLimit = kZslReqNumLimit;
+    }
+
+    mRequestThread->configurationComplete(reqNumLimit);
 
 #if 0
     // Boost priority of request thread for high speed recording to SCHED_FIFO
@@ -2340,7 +2354,9 @@ void Camera3Device::removeInFlightRequestIfReadyLocked(int idx) {
 
         mInFlightMap.removeItemsAt(idx, 1);
 
-        ALOGV("%s: removed frame %d from InFlightMap", __FUNCTION__, frameNumber);
+        mInFlightSignal.signal();
+
+        ALOGV("%s: removed frame %d from InFlightMap!!", __FUNCTION__, frameNumber);
      }
 
     // Sanity check - if we have too many in-flight frames, something has
@@ -2777,28 +2793,20 @@ void Camera3Device::notifyShutter(const camera3_shutter_msg_t &msg,
                     msg.frame_number, r.resultExtras.requestId, msg.timestamp);
             // Call listener, if any
             if (listener != NULL) {
-                //ALOGV("%s: before listener->notifyShutter(r.resultExtras, msg.timestamp)",__FUNCTION__);
                 listener->notifyShutter(r.resultExtras, msg.timestamp);
-                //ALOGV("%s: -done- listener->notifyShutter(r.resultExtras, msg.timestamp)",__FUNCTION__);
             }
 
             r.shutterTimestamp = msg.timestamp;
 
             // send pending result and buffers
-            //ALOGV("%s: before sendCaptureResult() framenumber %d",__FUNCTION__,msg.frame_number);
             sendCaptureResult(r.pendingMetadata, r.resultExtras,
                 r.partialResult.collectedResult, msg.frame_number,
                 r.hasInputBuffer, r.aeTriggerCancelOverride);
-            //ALOGV("%s: before ###returnOutputBuffers()###,framenumber %d",__FUNCTION__,msg.frame_number);
             returnOutputBuffers(r.pendingOutputBuffers.array(),
                 r.pendingOutputBuffers.size(), r.shutterTimestamp);
-            //ALOGV("%s: -done- ###returnOutputBuffers()### msg.frame_number %d",__FUNCTION__,msg.frame_number);
-            //ALOGV("%s: InFlightRequest r.pendingOutputBuffers(%p)->clear() framenumber %d",__FUNCTION__,r.pendingOutputBuffers, msg.frame_number);
             r.pendingOutputBuffers.clear();
 
-            //ALOGV("%s: before removeInFlightRequestIfReadyLocked(idx),framenumber %d",__FUNCTION__,msg.frame_number);
             removeInFlightRequestIfReadyLocked(idx);
-            //ALOGV("%s: -done- removeInFlightRequestIfReadyLocked(idx),framenumber %d",__FUNCTION__,msg.frame_number);
         }
     }
     if (idx < 0) {
@@ -2842,7 +2850,8 @@ Camera3Device::RequestThread::RequestThread(wp<Camera3Device> parent,
         mCurrentAfTriggerId(0),
         mCurrentPreCaptureTriggerId(0),
         mRepeatingLastFrameNumber(NO_IN_FLIGHT_REPEATING_FRAMES),
-        mAeLockAvailable(aeLockAvailable) {
+        mAeLockAvailable(aeLockAvailable),
+        mReqNumLimit(0) {
     mStatusId = statusTracker->addComponent();
 }
 
@@ -2852,9 +2861,10 @@ void Camera3Device::RequestThread::setNotificationListener(
     mListener = listener;
 }
 
-void Camera3Device::RequestThread::configurationComplete() {
+void Camera3Device::RequestThread::configurationComplete(uint32_t maxNumReqs) {
     Mutex::Autolock l(mRequestLock);
     mReconfigured = true;
+    mReqNumLimit = maxNumReqs;
 }
 
 status_t Camera3Device::RequestThread::queueRequestList(
@@ -3128,7 +3138,7 @@ bool Camera3Device::RequestThread::threadLoop() {
     ATRACE_CALL();
     status_t res;
 
-    ALOGV("%s: dCamera3Device::RequestThread::threadLoop() E mDoPause=%d",
+    ALOGV("%s: E mDoPause=%d",
         __FUNCTION__, mDoPause);
 
     // Handle paused state.
@@ -3545,6 +3555,21 @@ sp<Camera3Device::CaptureRequest>
                 }
             }
             // Stop waiting for now and let thread management happen
+            return NULL;
+        }
+    }
+
+    sp<Camera3Device> parent = mParent.promote();
+
+    ALOGV("%s mInFlightMap size = %d Max = %d",
+        __func__, parent->mInFlightMap.size(), mReqNumLimit);
+    while (mReqNumLimit > 0 &&
+           parent->mInFlightMap.size() > mReqNumLimit) {
+        Mutex::Autolock l(parent->mInFlightLock);
+        res = parent->mInFlightSignal.waitRelative(
+            parent->mInFlightLock, parent->kInFlightTimeout);
+        if (res == TIMED_OUT || exitPending()) {
+            ALOGE("%s TIMED_OUT for mInFlightSignal", __func__);
             return NULL;
         }
     }
