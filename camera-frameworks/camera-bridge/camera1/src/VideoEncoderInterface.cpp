@@ -38,6 +38,8 @@ namespace camera1_if
 ************************************************************************/
 VideoEncoderInterface::VideoEncoderInterface(VideoConfig config)
 {
+    nsecs_t timestampCurr = systemTime();
+
     mCoder =  QCamxHAL3TestOMXEncoder::getInstance();
     mConfig = {
         .componentName = (char *)"OMX.qcom.video.encoder.avc",
@@ -91,9 +93,9 @@ VideoEncoderInterface::VideoEncoderInterface(VideoConfig config)
         mConfig.codec    = OMX_VIDEO_CodingHEVC,
         mConfig.eprofile = OMX_VIDEO_HEVCProfileMain,
         mConfig.elevel   = OMX_VIDEO_HEVCHighTierLevel3,
-        snprintf(path, sizeof(path), "%s/camera_0.h265", CAMERA_STORAGE_DIR);
+        snprintf(path, sizeof(path), "%s/camera_0_%llu.h265", CAMERA_STORAGE_DIR,timestampCurr);
     } else {
-        snprintf(path, sizeof(path), "%s/camera_0.h264", CAMERA_STORAGE_DIR);
+        snprintf(path, sizeof(path), "%s/camera_0_%llu.h264", CAMERA_STORAGE_DIR,timestampCurr);
     }
     mCoder->setConfig(&mConfig, this);
 
