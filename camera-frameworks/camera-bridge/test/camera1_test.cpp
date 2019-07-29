@@ -107,34 +107,31 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
 {
     uint64_t diff;
     int ret;
-    static uint64_t pFrameCount     = 0;
-    static uint64_t pTimeStampPrev  = 0;
 
-    diff = frame.timeStamp - pTimeStampPrev;
+    diff = frame.timeStamp - this->mPreviewTimeStampPrev;
 
     /* Skip the first frames with unstable timeStamp */
-    if ((frame.timeStamp > 0) && (diff > 0) && (pFrameCount < 5))
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mPreviewFrameCount < 5))
         mPreviewFpsAvg = ((float)1e9 / diff);
 
-    if ((frame.timeStamp > 0) && (diff > 0) && (pFrameCount >= 5) && mPreviewOn)
-        mPreviewFpsAvg = ((mPreviewFpsAvg * pFrameCount) + (1e9 / diff)) / (pFrameCount + 1);
-    pFrameCount++;
-    pTimeStampPrev  = frame.timeStamp;
+    if ((frame.timeStamp > 0) && (diff > 0)
+        && (this->mPreviewFrameCount >= 5)
+        && mPreviewOn)
+        this->mPreviewFpsAvg = ((this->mPreviewFpsAvg * this->mPreviewFrameCount) + (1e9 / diff)) / (this->mPreviewFrameCount + 1);
+    this->mPreviewFrameCount++;
+    this->mPreviewTimeStampPrev  = frame.timeStamp;
 
-    //CAM_PRINT("Camera[%d] onPreviewFrame: mFrameCount %" PRIu64 ", mTimeStampPrev %" PRIu64 ",diff %" PRIu64 ", FpsAvg %.2f, dump %d\n",
-    //          this->getCameraId(),this->mFrameCount,mTimeStampPrev,diff,mPreviewFpsAvg, this->mConfig.dumpFrames);
-
-    if (mConfig.dumpFrames == true &&
-        pFrameCount % mConfig.dumpFrameFreq == 0 &&
-        false == mIsPicTaking) {
-        if (mConfig.func == CAM_FUNC_TOF) {
+    if (this->mConfig.dumpFrames == true
+        && this->mPreviewFrameCount % this->mConfig.dumpFrameFreq == 0
+        && false == mIsPicTaking) {
+        if (this->mConfig.func == CAM_FUNC_TOF) {
             char name[MAX_BUF_SIZE];
             snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s_depth.raw",
                 frame.frameinfo.width,
                 frame.frameinfo.height,
-                pFrameCount,
+                this->mPreviewFrameCount,
                 frame.timeStamp,
-                getStringFromEnum(mConfig.func).c_str());
+                getStringFromEnum(this->mConfig.func).c_str());
 
             dumpToFile(name, frame.data, frame.size);
         } else {
@@ -142,9 +139,9 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
             snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
                 frame.frameinfo.width,
                 frame.frameinfo.height,
-                pFrameCount,
+                this->mPreviewFrameCount,
                 frame.timeStamp,
-                getStringFromEnum(mConfig.func).c_str());
+                getStringFromEnum(this->mConfig.func).c_str());
 
              dumpPanelsToFile(name, frame.data, 2,
                 frame.frameinfo.width,
@@ -153,8 +150,8 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
                 frame.frameinfo.slice);
         }
 
-        CAM_INFO("Camera[%d] Average FPS = %.2f for preview, timestamp diff:%llu.\n",
-            getCameraId(), mPreviewFpsAvg, diff);
+        CAM_INFO("Camera[%d] Average FPS = %.2f for preview\n",
+            this->getCameraId(), this->mPreviewFpsAvg);
     }
 }
 
@@ -173,28 +170,26 @@ void Camera1Test::onRawFrame(CameraFrame frame)
 {
     uint64_t diff;
     int ret;
-    static uint64_t rawFrameCount     = 0;
-    static uint64_t rawTimeStampPrev  = 0;
 
-    diff = frame.timeStamp - rawTimeStampPrev;
+    diff = frame.timeStamp - this->mRawTimeStampPrev;
 
     /* Skip the first frames with unstable timeStamp */
-    if ((frame.timeStamp > 0) && (diff > 0) && (rawFrameCount < 10))
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mRawFrameCount < 10))
         mRawFpsAvg = ((float)1e9 / diff);
 
-    if ((frame.timeStamp > 0) && (diff > 0) && (rawFrameCount >= 10) && mPreviewOn)
-        mRawFpsAvg = ((mRawFpsAvg * rawFrameCount) + (1e9 / diff)) / (rawFrameCount + 1);
-    rawFrameCount++;
-    rawTimeStampPrev  = frame.timeStamp;
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mRawFrameCount < 10))
+        this->mRawFpsAvg = ((this->mRawFpsAvg * this->mRawFrameCount) + (1e9 / diff)) / (this->mRawFrameCount + 1);
+    this->mRawFrameCount++;
+    this->mRawTimeStampPrev  = frame.timeStamp;
 
-    if (mConfig.dumpFrames == true && rawFrameCount % mConfig.dumpFrameFreq == 0) {
+    if (this->mConfig.dumpFrames == true && this->mRawFrameCount % this->mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
         snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
             frame.frameinfo.width,
             frame.frameinfo.height,
-            rawFrameCount,
+            this->mRawFrameCount,
             frame.timeStamp,
-            getStringFromEnum(mConfig.func).c_str());
+            getStringFromEnum(this->mConfig.func).c_str());
 
         dumpToFile(name, frame.data, frame.size);
 
@@ -217,27 +212,26 @@ void Camera1Test::onRawFrame(CameraFrame frame)
  */
 void Camera1Test::onVideoFrame(CameraFrame frame)
 {
-    static uint64_t vFrameCount     = 0;
-    static uint64_t vTimeStampPrev  = 0;
-    uint64_t diff = frame.timeStamp - vTimeStampPrev;
+
+    uint64_t diff = frame.timeStamp - this->mVideoTimeStampPrev;
 
     /* Skip the first frames with unstable timeStamp */
-    if ((frame.timeStamp > 0) && (diff > 0) && (vFrameCount < 5))
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mVideoFrameCount < 5))
         mVideoFpsAvg = ((float)1e9 / diff);
 
-    if ((frame.timeStamp > 0) && (diff > 0) && (vFrameCount >= 5) && mVideoOn)
-        mVideoFpsAvg = ((mVideoFpsAvg * vFrameCount) + (1e9 / diff)) / (vFrameCount + 1);
-    vFrameCount++;
-    vTimeStampPrev  = frame.timeStamp;
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mVideoFrameCount >= 5) && mVideoOn)
+        this->mVideoFpsAvg = ((this->mVideoFpsAvg * this->mVideoFrameCount) + (1e9 / diff)) / (this->mVideoFrameCount + 1);
+    this->mVideoFrameCount++;
+    this->mVideoTimeStampPrev  = frame.timeStamp;
 
-    if (mConfig.dumpFrames == true && vFrameCount % mConfig.dumpFrameFreq == 0) {
+    if (this->mConfig.dumpFrames == true && this->mVideoFrameCount % this->mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
         snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "V_%dx%d_%04d_%llu_%s.yuv",
                   frame.frameinfo.width,
                   frame.frameinfo.height,
-                  (int)vFrameCount,
+                  (int)this->mVideoFrameCount,
                   frame.timeStamp,
-                  getStringFromEnum(mConfig.func).c_str());
+                  getStringFromEnum(this->mConfig.func).c_str());
 
         dumpPanelsToFile(name, frame.data, 2,
                          frame.frameinfo.width,
@@ -249,9 +243,9 @@ void Camera1Test::onVideoFrame(CameraFrame frame)
             getCameraId(), mVideoFpsAvg, diff);
     }
 
-    if (mConfig.vConfig.vFormat == H264_FORMAT ||
-        mConfig.vConfig.vFormat == H265_FORMAT) {
-        mCameraIF->GenerateVideoByFrame(frame);
+    if (this->mConfig.vConfig.vFormat == H264_FORMAT ||
+        this->mConfig.vConfig.vFormat == H265_FORMAT) {
+        this->mCameraIF->GenerateVideoByFrame(frame);
     }
 }
 
@@ -271,19 +265,19 @@ void Camera1Test::onPictureFrame(CameraFrame frame)
 {
     char imageName[MAX_BUF_SIZE];
 
-    if (mConfig.sConfig.sFormat == RAW_FORMAT) {
+    if (this->mConfig.sConfig.sFormat == RAW_FORMAT) {
         snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_mipi_raw10_%dx%d_%lld_%s.raw",
-            mConfig.sConfig.sSize.width,
-            mConfig.sConfig.sSize.height,
+            this->mConfig.sConfig.sSize.width,
+            this->mConfig.sConfig.sSize.height,
             frame.timeStamp,
-            getStringFromEnum(mConfig.func).c_str());
+            getStringFromEnum(this->mConfig.func).c_str());
 
     } else {
         snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_%dx%d_%lld_%s.jpg",
-            mConfig.sConfig.sSize.width,
-            mConfig.sConfig.sSize.height,
+            this->mConfig.sConfig.sSize.width,
+            this->mConfig.sConfig.sSize.height,
             frame.timeStamp,
-            getStringFromEnum(mConfig.func).c_str());
+            getStringFromEnum(this->mConfig.func).c_str());
     }
 
     dumpToFile(imageName, frame.data, frame.size);
@@ -308,6 +302,12 @@ void Camera1Test::onMetadataFrame(CameraFrame frame)
 Camera1Test::Camera1Test(TestConfig config) :
     mCameraIF(NULL),
     mCamId(-1),
+    mPreviewFrameCount(0),
+    mVideoFrameCount(0),
+    mRawFrameCount(0),
+    mPreviewTimeStampPrev(0),
+    mVideoTimeStampPrev(0),
+    mRawTimeStampPrev(0),
     mRawFpsAvg(0.0f),
     mVideoFpsAvg(0.0f),
     mPreviewFpsAvg(0.0f),
@@ -819,18 +819,18 @@ void Camera1Test::run()
     if (NO_ERROR != rc) {
         goto del_camera;
     }
-    CAM_PRINT("Camera[%d] initialize done \n",getCameraId());
+    CAM_PRINT("Camera[%d] initialize done \n",this->getCameraId());
 
     // 2. get initial parameters
     mCameraIF->mParams = mCameraIF->getParameters();
     //mCameraIF->mParams.dump();
-    CAM_PRINT("Camera[%d] getParameters done \n",getCameraId());
+    CAM_PRINT("Camera[%d] getParameters done \n",this->getCameraId());
 
     // 3. Query and print Capabilities
     queryCapabilities();
-    CAM_PRINT("Camera[%d] queryCapabilities done \n",getCameraId());
+    CAM_PRINT("Camera[%d] queryCapabilities done \n",this->getCameraId());
 
-    if (mConfig.infoMode) {
+    if (this->mConfig.infoMode) {
         printCapabilities();
         goto del_camera;
     }
@@ -838,23 +838,24 @@ void Camera1Test::run()
     // 4. Set camera parameters
     rc = setParameters();
     if (NO_ERROR != rc) {
-        CAM_PRINT("Camera[%d] setParameters failed \n",getCameraId());
+        CAM_PRINT("Camera[%d] setParameters failed \n",this->getCameraId());
         printUsageExit(0);
         goto del_camera;
     }
     //mCameraIF->mParams = mCameraIF->getParameters();
     mCameraIF->mParams.dump();
-    CAM_PRINT("Camera[%d] setParameters done \n",getCameraId());
+    CAM_PRINT("Camera[%d] setParameters done \n",this->getCameraId());
 
     // 5. starts the preview stream. At every preview frame onPreviewFrame( ) callback is invoked
-    CAM_PRINT("Camera[%d] starting preview \n",getCameraId());
+    CAM_PRINT("Camera[%d] starting preview \n",this->getCameraId());
     rc = mCameraIF->startPreview();
     if (NO_ERROR != rc) {
-        CAM_PRINT("Camera[%d] startPreview failed \n",getCameraId());
+        CAM_PRINT("Camera[%d] startPreview failed \n",this->getCameraId());
         goto del_camera;
     }
+
     mPreviewOn = true;
-    CAM_PRINT("Camera[%d] start preview done \n",getCameraId());
+    CAM_PRINT("Camera[%d] start preview done \n",this->getCameraId());
 
     // 6. set camera parameters after preview is ready
     rc = setPostParameters();
@@ -863,47 +864,46 @@ void Camera1Test::run()
         printUsageExit(0);
         goto del_camera;
     } else {
-       CAM_PRINT("Camera[%d] set post parameters done \n",getCameraId());
+       CAM_PRINT("Camera[%d] set post parameters done \n",this->getCameraId());
     }
 
     // 7. starts video stream. At every video frame onVideoFrame( )  callback is invoked
-    if (mConfig.vConfig.testVideo  == true) {
-        CAM_PRINT("Camera[%d] start recording \n",getCameraId());
+    if (this->mConfig.vConfig.testVideo  == true) {
+        CAM_PRINT("Camera[%d] start recording \n",this->getCameraId());
         rc = mCameraIF->startRecording(mConfig.vConfig);
         if (NO_ERROR != rc) {
-            CAM_PRINT("Camera[%d] recording failed \n",getCameraId());
+            CAM_PRINT("Camera[%d] recording failed \n",this->getCameraId());
             goto del_camera;
         } else {
-            CAM_PRINT("Camera[%d] start recording done \n",getCameraId());
             mVideoOn = true;
+            CAM_PRINT("Camera[%d] start recording done \n",this->getCameraId());
         }
     }
 
     // 8. snapshot
-    if (mConfig.sConfig.testSnapshot == true) {
+    if (this->mConfig.sConfig.testSnapshot == true) {
         CAM_PRINT("Camera[%d] waiting for 2 seconds for exposure to settle... \n",getCameraId());
         /* sleep required to settle the exposure before taking snapshot.
            This app does not provide interactive feedback to user
            about the exposure */
         sleep(2);
 
-        CAM_PRINT("Camera[%d] taking picture \n",getCameraId());
+        CAM_PRINT("Camera[%d] taking picture \n",this->getCameraId());
         rc = takePicture();
         if (NO_ERROR != rc) {
-            CAM_PRINT("Camera[%d] takePicture failed \n",getCameraId());
+            CAM_PRINT("Camera[%d] takePicture failed \n",this->getCameraId());
             goto del_camera;;
         }
     }
 
     /* Put the main/run thread to sleep and process the frames in the callbacks */
-    CAM_PRINT("Camera[%d] waiting for %d seconds ... \n",getCameraId(), mConfig.runTime);
-    sleep(mConfig.runTime);
+    CAM_PRINT("Camera[%d] waiting for %d seconds ... \n",this->getCameraId(), this->mConfig.runTime);
+    sleep(this->mConfig.runTime);
 
     // 9. After the sleep interval stop preview stream, stop video stream and end application
     if (mConfig.vConfig.testVideo  == true) {
-        CAM_PRINT("Camera[%d] stoping recording \n",getCameraId());
+        CAM_PRINT("Camera[%d] stoping recording \n",this->getCameraId());
         mVideoOn = false;
-        mCameraIF->stopRecording();
     }
 
     // 10. stop preview
@@ -912,15 +912,15 @@ void Camera1Test::run()
     mCameraIF->stopPreview();
     CAM_PRINT("Camera[%d] stop preview done \n",getCameraId());
 
-    CAM_PRINT("Camera[%d] Average preview FPS = %.2f \n",getCameraId(), mPreviewFpsAvg);
-    if (mConfig.vConfig.testVideo  == true)
-        CAM_PRINT("Camera[%d] Average video FPS = %.2f \n",getCameraId(), mVideoFpsAvg);
+    CAM_PRINT("Camera[%d] Average preview FPS = %.2f \n",getCameraId(), this->mPreviewFpsAvg);
+    if (this->mConfig.vConfig.testVideo  == true)
+        CAM_PRINT("Camera[%d] Average video FPS = %.2f \n",getCameraId(), this->mVideoFpsAvg);
     if (mConfig.pConfig.pFormat == RAW_FORMAT ||
         mConfig.pConfig.pFormat == DEPTH_Y16_FORMAT)
-        CAM_PRINT("Camera[%d] Average raw FPS = %.2f \n",getCameraId(), mRawFpsAvg);
+        CAM_PRINT("Camera[%d] Average raw FPS = %.2f \n",getCameraId(), this->mRawFpsAvg);
 del_camera:
     // 11. release camera device
-    Camera1Interface::deleteInstance(&mCameraIF);
+    Camera1Interface::deleteInstance(&(this->mCameraIF));
     //return rc;
 }
 
@@ -1640,16 +1640,19 @@ int main(int argc, char* argv[])
             camera2ThreadRet = pthread_create( &camera2Thread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(camera2Test));
         }
 
+        CAM_PRINT("waiting the first camera thread exit\n");
         pthread_join(camera0Thread, (void**)&camera0ThreadRet);
 
         if (camNums >= 2) {
+            CAM_PRINT("waiting the second camera thread exit\n");
             pthread_join(camera1Thread, (void**)&camera1ThreadRet);
         }
 
         if (camNums >= 3) {
-            pthread_join(camera1Thread, (void**)&camera2ThreadRet);
+            CAM_PRINT("waiting the third camera thread exit\n");
+            pthread_join(camera2Thread, (void**)&camera2ThreadRet);
         }
-
+        CAM_PRINT("camera1-test exit sucess\n");
         return EXIT_SUCCESS;
     } else {
 
