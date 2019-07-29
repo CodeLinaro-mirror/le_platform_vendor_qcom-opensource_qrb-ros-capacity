@@ -268,8 +268,8 @@ public:
     void run();
 
     int initialize();
-    int getCameraId() { return mCamId; }
-    TestConfig getTestConfig() { return mConfig; }
+    int getCameraId() { return this->mCamId; }
+    TestConfig getTestConfig() { return this->mConfig; }
 
     /* callback methods */
     virtual void onError();
@@ -336,7 +336,9 @@ private:
     TestConfig            mConfig;
     int                   mCamId;
     CameraCaps            mCaps;
-    float                 mPreviewFpsAvg, mVideoFpsAvg,mRawFpsAvg;
+    volatile uint64_t     mPreviewFrameCount,mVideoFrameCount,mRawFrameCount;
+    volatile uint64_t     mPreviewTimeStampPrev,mVideoTimeStampPrev,mRawTimeStampPrev;
+    volatile float        mPreviewFpsAvg, mVideoFpsAvg,mRawFpsAvg;
     bool                  mIsPicTaking;
     bool                  mPreviewOn;
     bool                  mVideoOn;
