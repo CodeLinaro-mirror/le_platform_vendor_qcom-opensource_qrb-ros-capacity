@@ -1457,6 +1457,7 @@ static int32_t ParseConfig(char *fileName, TestConfig *camconfig) {
                CAM_PRINT("Invalid fps values. Using default = %d ", camconfig->fpsInfo.fps);
                goto READ_FAILED;
            }
+           camconfig->vConfig.vFps = camconfig->fpsInfo.fps;
        } else if (!strncmp("ExposureValue", key, strlen("ExposureValue"))) {
            camconfig->expTimeNs= atoi(value);
        } else if (!strncmp("ISOValue", key, strlen("ISOValue"))) {
