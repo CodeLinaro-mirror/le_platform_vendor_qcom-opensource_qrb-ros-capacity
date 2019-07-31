@@ -925,7 +925,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                      && l.mParameters.state != Parameters::VIDEO_SNAPSHOT) {
                      ALOGI("%s: Camera %d: No longer streaming",
                            __FUNCTION__, mId);
-                    bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+                    bufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
                     return OK;
                 }
 
@@ -939,7 +939,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                      if (mRecordingHeap->mHeap->getSize() == 0) {
                           ALOGE("%s: Camera %d: Unable to allocate memory for recording",
                                 __FUNCTION__, mId);
-                          bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+                          bufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
                           return NO_MEMORY;
                      }
 
@@ -950,7 +950,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                 if (mRecordingHeapFree == 0) {
                      ALOGE("%s: Camera %d: No free recording buffers, dropping frame",
                            __FUNCTION__, mId);
-                     bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+                     bufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
                      return NO_MEMORY;
                 }
                 mRecordingHeapFree--;
@@ -974,7 +974,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                 memcpy(data + bufferSize, &videoframeInfo, sizeof(FrameInfo));
 
                 ALOGI("%s: camera %d, Freeing buffer", __FUNCTION__, mId);
-                bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+                bufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
             }
         }
 
@@ -1007,7 +1007,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                      && l.mParameters.state != Parameters::VIDEO_SNAPSHOT) {
                      ALOGI("%s: Camera %d: No longer streaming",
                            __FUNCTION__, mId);
-                    bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+                    bufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
                     return OK;
                 }
 
@@ -1021,7 +1021,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                      if (mPreviewHeap->mHeap->getSize() == 0) {
                           ALOGE("%s: Camera %d: Unable to allocate memory for preview",
                                 __FUNCTION__, mId);
-                          bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+                          bufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
                           return NO_MEMORY;
                      }
 
@@ -1032,7 +1032,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                 if (mPreviewHeapFree == 0) {
                      ALOGE("%s: Camera %d: No free preview buffers, dropping frame",
                            __FUNCTION__, mId);
-                     bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+                     bufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
                      return NO_MEMORY;
                 }
                 mPreviewHeapFree--;
@@ -1056,7 +1056,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                 memcpy(data + bufferSize, &previewframeInfo, sizeof(FrameInfo));
 
                 ALOGI("%s: camera %d, Freeing buffer", __FUNCTION__, mId);
-                bufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+                bufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
             }
         }
     }

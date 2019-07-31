@@ -29,17 +29,28 @@
 #ifndef __BUFFER_MANAGER__
 #define __BUFFER_MANAGER__
 
-#include <cutils/native_handle.h>
+
 #include <deque>
+#include <mutex>
+
 #include <stddef.h>
+#include <stdlib.h>
+#include <fcntl.h>
+#include <dlfcn.h>
+#include <string.h>
+#include <errno.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <linux/ion.h>
 #include <linux/msm_ion.h>
 #include <condition_variable>
-#include <mutex>
+#include <cutils/native_handle.h>
 #include <utils/RefBase.h>
-
 #include <utils/Log.h>
 #include <utils/Timers.h>
+#include <hardware/camera_common.h>
 
 #define  BUFFER_QUEUE_DEPTH  24
 
@@ -79,7 +90,7 @@ typedef struct _frameInfo {
 
 typedef struct _BufferInfo{
     void*                      vaddr;
-    buffer_handle_t*           handle;
+    buffer_handle_t*           bufHandle;
     int                        size;
     int                        width;
     int                        height;
@@ -89,6 +100,7 @@ typedef struct _BufferInfo{
     uint32_t                   format;
     StreamType                 streamType;
     nsecs_t                    timestamp;
+    bool                       useCache;
     struct ion_allocation_data allocData;
 } BufferHandlerInfo;
 
@@ -161,7 +173,7 @@ private:
     std::mutex          mFrameAvailableMutex;
     wp<CallbackFrameAvailableListener> mFrameAvailableListener;
 
-    int                 mIonBufFd;
+    int                 mIonFd;
 
     // Do not support the copy constructor or assignment operator
     BufferHandler(const BufferHandler&) = delete;
@@ -174,6 +186,8 @@ private:
         StreamType         streamType,
         buffer_handle_t*   pAllocatedBuffer,
         uint32_t           index);
+
+    int CleanCache(BufferHandlerInfo* info);
 
 };
 };
