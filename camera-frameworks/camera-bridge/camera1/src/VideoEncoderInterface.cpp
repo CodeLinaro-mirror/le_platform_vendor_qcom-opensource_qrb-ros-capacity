@@ -43,7 +43,7 @@ VideoEncoderInterface::VideoEncoderInterface(VideoConfig config)
     mCoder =  QCamxHAL3TestOMXEncoder::getInstance();
     mConfig = {
         .componentName = (char *)"OMX.qcom.video.encoder.avc",
-        .inputcolorfmt = HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS,
+        .inputcolorfmt = HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS,  //NV12
         /*
          * Support fmt: 0x7fa30c06 HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS_UBWC
          * Support fmt: 0x7fa30c04 HAL_PIXEL_FORMAT_YCbCr_420_SP_VENUS

@@ -247,14 +247,12 @@ status_t Camera3OutputStream::disconnectLocked() {
 status_t Camera3OutputStream::getEndpointUsage(uint32_t *usage) const {
 
     status_t res;
-    uint32_t u;
+    uint32_t u = GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN;
 
-    if (mStreamType == STREAM_SNAPSHOT_ZSL) {
-        u = GRALLOC_USAGE_HW_COMPOSER | GRALLOC_USAGE_HW_TEXTURE;
+    if (mStreamType == STREAM_PREVIEW) {
+        u = u | GRALLOC_USAGE_HW_COMPOSER | GRALLOC_USAGE_HW_TEXTURE;
     } else if (mStreamType == STREAM_RECORD || mStreamType == STREAM_RECORD_HFR) {
-        u = GRALLOC_USAGE_HW_VIDEO_ENCODER;
-    } else {
-        u = GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN;
+        u = u | GRALLOC_USAGE_HW_VIDEO_ENCODER;
     }
     // If an opaque output stream's endpoint is ImageReader, add
     // GRALLOC_USAGE_HW_CAMERA_ZSL to the usage so HAL knows it will be used

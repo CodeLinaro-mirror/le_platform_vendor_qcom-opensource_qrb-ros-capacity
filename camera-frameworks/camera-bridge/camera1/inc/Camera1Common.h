@@ -172,8 +172,8 @@ typedef struct VideoConfig {
 } VideoConfig;
 
 // Align size of preview/video must keep the same with bufferhandler.cpp
-#define ALIGN_PREVIEW_WIDTH  64
-#define ALIGN_PREVIEW_HEIGHT 64
+#define ALIGN_PREVIEW_WIDTH  128
+#define ALIGN_PREVIEW_HEIGHT 32
 #define ALIGN_VIDEO_WIDTH    128
 #define ALIGN_VIDEO_HEIGHT   32
 
