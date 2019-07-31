@@ -261,7 +261,7 @@ status_t JpegProcessor::processNewCapture() {
         void* captureMemory = mCaptureHeap->getBase();
         memcpy(captureMemory, imgBuffer.vaddr, jpegSize);
 
-        mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+        mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
     }
 
     sp<CaptureSequencer> sequencer = mSequencer.promote();

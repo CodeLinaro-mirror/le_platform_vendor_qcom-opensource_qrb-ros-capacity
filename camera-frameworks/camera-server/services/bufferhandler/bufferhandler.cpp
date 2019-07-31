@@ -27,15 +27,6 @@
 */
 
 #include "bufferhandler.h"
-#include <stdlib.h>
-#include <fcntl.h>
-#include <dlfcn.h>
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <sys/ioctl.h>
-#include <sys/mman.h>
-#include <string.h>
-#include <errno.h>
 
 #ifdef LOG_TAG
 #undef LOG_TAG
@@ -50,7 +41,7 @@ mBufferStrideValue(0)
 {
 
     HandlerInitialize();
-    mIonBufFd = -1;
+    mIonFd = -1;
 }
 
 BufferHandler::~BufferHandler()
@@ -62,7 +53,7 @@ void BufferHandler::HandlerDestroy()
 {
     ReleaseAllBuffers();
 
-    close(mIonBufFd);
+    close(mIonFd);
 
 }
 
@@ -108,6 +99,8 @@ buffer_handle_t* BufferHandler::GetOneBusyBuffer()
    buffer_handle_t* buffer = mBusyBuffersList.front();
    mBusyBuffersList.pop_front();
 
+   CleanCache(getBufferHandlerInfo(buffer));
+
    return buffer;
 }
 
@@ -145,7 +138,7 @@ BufferHandlerInfo* BufferHandler::getBufferHandlerInfo(buffer_handle_t* buffer)
 {
    std::unique_lock<std::mutex> lock(mBufInfoMutex);
    for (uint32_t i = 0;i < mNumTotalBuffers;i++){
-       if (*buffer == mBuffersList[i]){
+       if (*buffer == *mBufferinfo[i].bufHandle){
           return &(mBufferinfo[i]);
        }
    }
@@ -192,7 +185,6 @@ int BufferHandler::AllocateIONBufferList(
     {
         AllocateOneIONBuffer(width, height, format, streamType, &mBuffersList[i], i);
         mNumTotalBuffers++;
-        mBufferinfo[i].handle = &mBuffersList[i];
         mFreeBuffersList.push_back(&mBuffersList[i]);
     }
 
@@ -214,16 +206,20 @@ int BufferHandler::AllocateOneIONBuffer(
     native_handle_t* nh = nullptr;
     size_t buf_size;
     uint32_t stride = 0;
-    uint32_t slice = 0;;
+    uint32_t slice = 0;
 
-    if (mIonBufFd <= 0) {
-        mIonBufFd = open("/dev/ion", O_RDONLY);
+    bool useCache = false; //disable all cache by default
+
+    if (mIonFd <= 0) {
+        mIonFd = open("/dev/ion", O_RDONLY);
     }
-    if (mIonBufFd <= 0) {
+    if (mIonFd <= 0) {
         ALOGE("Ion dev open failed %s\n", strerror(errno));
         return NULL;
     }
+
     memset(&alloc, 0, sizeof(alloc));
+    memset(&ion_info_fd, 0, sizeof(ion_info_fd));
 
     if ((streamType == STREAM_DEPTH_Y16) || (streamType == STREAM_DEPTH_RAWPLAINE16)) {
         stride   = width * 2;
@@ -234,9 +230,14 @@ int BufferHandler::AllocateOneIONBuffer(
         slice    = height;
         buf_size = (size_t)(stride * slice);
     } else if (streamType == STREAM_PREVIEW) {
-        // ZSL or non-ZSL Preview
-        stride = ALIGN(width, 64);
-        slice  = ALIGN(height, 64);
+        // Preview
+        if (format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED) {
+            stride = ALIGN(width,  128);
+            slice  = ALIGN(height, 32);
+        } else {
+            stride = ALIGN(width,  64);
+            slice  = ALIGN(height, 64);
+        }
         buf_size = (size_t)(stride * slice * 3 / 2);
     } else if (streamType == STREAM_RECORD ||
                streamType == STREAM_RECORD_HFR) {
@@ -244,6 +245,7 @@ int BufferHandler::AllocateOneIONBuffer(
         stride = ALIGN(width, 128);
         slice  = ALIGN(height, 32);
         buf_size = (size_t)(stride * slice * 3 / 2);
+        useCache = false; // no cache for video
     } else {
         // Blob
         buf_size = (size_t)(width);
@@ -252,16 +254,20 @@ int BufferHandler::AllocateOneIONBuffer(
     alloc.len = (size_t)(buf_size);
     alloc.len = (alloc.len + 4095U) & (~4095U);
     alloc.align = 4096;
-    alloc.flags = ION_FLAG_CACHED;
     alloc.heap_id_mask = ION_HEAP(ION_SYSTEM_HEAP_ID);
-    rc = ioctl(mIonBufFd, ION_IOC_ALLOC, &alloc);
+
+    if (true == useCache) {
+        alloc.flags = ION_FLAG_CACHED;
+    }
+
+    rc = ioctl(mIonFd, ION_IOC_ALLOC, &alloc);
     if (rc < 0) {
-        ALOGE("ION allocation failed %s with rc = %d fd:%d\n", strerror(errno), rc, mIonBufFd);
+        ALOGE("ION allocation failed %s with rc = %d fd:%d\n", strerror(errno), rc, mIonFd);
         return NULL;
     }
     memset(&ion_info_fd, 0, sizeof(ion_info_fd));
     ion_info_fd.handle = alloc.handle;
-    rc = ioctl(mIonBufFd, ION_IOC_SHARE, &ion_info_fd);
+    rc = ioctl(mIonFd, ION_IOC_SHARE, &ion_info_fd);
     if (rc < 0) {
         ALOGE("ION map failed %s\n", strerror(errno));
         return NULL;
@@ -295,6 +301,7 @@ int BufferHandler::AllocateOneIONBuffer(
                                      MAP_SHARED,
                                      ion_info_fd.fd,
                                      0 );
+
     mBufferinfo[index].size       = alloc.len;
     mBufferinfo[index].allocData  = alloc;
     mBufferinfo[index].fd         = ion_info_fd.fd;
@@ -304,18 +311,23 @@ int BufferHandler::AllocateOneIONBuffer(
     mBufferinfo[index].slice      = slice;
     mBufferinfo[index].format     = format;
     mBufferinfo[index].streamType = streamType;
+    mBufferinfo[index].bufHandle  = pAllocatedBuffer;
+    mBufferinfo[index].useCache   = useCache;
 
-    ALOGV("%s: streamType:%d ion-fd:%d vaddr:%p handle:%d size:%d width:%d height:%d stride:%d slice:%d\n",
+    ALOGV("%s: streamType:%d ion-fd:%d vaddr:%p buf-handle:%d ion-handle:%d "
+          "size:%d width:%d height:%d stride:%d slice:%d useCache:%d ",
         __FUNCTION__,
-        streamType,
+        mBufferinfo[index].streamType,
         mBufferinfo[index].fd,
         mBufferinfo[index].vaddr,
-        alloc.handle,
-        alloc.len,
-        width,
-        height,
-        stride,
-        slice);
+        *mBufferinfo[index].bufHandle,
+        mBufferinfo[index].allocData.handle,
+        mBufferinfo[index].allocData.len,
+        mBufferinfo[index].width,
+        mBufferinfo[index].height,
+        mBufferinfo[index].stride,
+        mBufferinfo[index].slice,
+        mBufferinfo[index].useCache);
 
     return rc;
 
@@ -330,27 +342,31 @@ void BufferHandler::ReleaseAllBuffers()
     {
         if (NULL != mBuffersList[i])
         {
-            ALOGV("%s: stream type:%d ion-fd:%d vaddr:%p handle:%d size:%d width:%d height:%d stride:%d slice:%d\n",
+            ALOGV("%s: streamType:%d ion-fd:%d vaddr:%p buf-handle:%d ion-handle:%d"
+                  "    size:%d width:%d height:%d stride:%d slice:%d useCache:%d",
                 __FUNCTION__,
                 mBufferinfo[i].streamType,
                 mBufferinfo[i].fd,
                 mBufferinfo[i].vaddr,
+                *mBufferinfo[i].bufHandle,
                 mBufferinfo[i].allocData.handle,
-                mBufferinfo[i].size,
+                mBufferinfo[i].allocData.len,
                 mBufferinfo[i].width,
                 mBufferinfo[i].height,
                 mBufferinfo[i].stride,
-                mBufferinfo[i].slice);
+                mBufferinfo[i].slice,
+                mBufferinfo[i].useCache);
+
             ret = munmap(mBufferinfo[i].vaddr, mBufferinfo[i].size);
             if (ret != 0) {
                 ALOGE("%s unmap buffer %p handle %d failed, size %d ret %d ",
                     __FUNCTION__, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle, mBufferinfo[i].size, ret);
             }
 
-            ret = ioctl(mIonBufFd, ION_IOC_FREE, &mBufferinfo[i].allocData.handle);
+            ret = ioctl(mIonFd, ION_IOC_FREE, &mBufferinfo[i].allocData.handle);
             if (ret != 0) {
                 ALOGE("%s device fd %d, free buffer %p handle %d failed, ret %d ",
-                    __FUNCTION__, mIonBufFd, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle,ret);
+                    __FUNCTION__, mIonFd, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle,ret);
             }
 
             native_handle_close((native_handle_t *)mBuffersList[i]);
@@ -360,5 +376,36 @@ void BufferHandler::ReleaseAllBuffers()
         }
     }
 }
+
+int BufferHandler::CleanCache(BufferHandlerInfo* info)
+{
+    struct ion_flush_data  cache_inv_data;
+    struct ion_custom_data custom_data;
+    int rc= 0;
+
+    if (false == info->useCache) {
+        return rc;
+    }
+
+    memset(&cache_inv_data, 0, sizeof(cache_inv_data));
+    memset(&custom_data, 0, sizeof(custom_data));
+    cache_inv_data.vaddr  = info->vaddr;
+    cache_inv_data.fd     = info->fd;
+    cache_inv_data.handle = info->allocData.handle;
+    cache_inv_data.length = info->allocData.len;
+    custom_data.cmd       = ION_IOC_CLEAN_CACHES;
+    custom_data.arg       = (unsigned long)&cache_inv_data;
+
+    //ALOGV("%s: addr = %p, fd = %d, handle = %lx length = %d, ION Fd = %d",
+    //      __func__, cache_inv_data.vaddr, cache_inv_data.fd,
+    //     (unsigned long)cache_inv_data.handle, cache_inv_data.length, mIonFd);
+
+    rc = ioctl(mIonFd, ION_IOC_CUSTOM, &custom_data);
+    if (rc < 0) {
+        ALOGE("%s: failed: %s\n", __func__, strerror(errno));
+    }
+
+    return rc;
 }
 
+}
