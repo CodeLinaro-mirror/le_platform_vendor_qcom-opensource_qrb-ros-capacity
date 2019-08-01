@@ -121,6 +121,9 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
     this->mPreviewFrameCount++;
     this->mPreviewTimeStampPrev  = frame.timeStamp;
 
+    if (this->mPreviewFrameCount == 1)
+        CAM_INFO("Camera %d get the first preview frame\n", this->getCameraId());
+
     if (this->mConfig.dumpFrames == true
         && this->mPreviewFrameCount % this->mConfig.dumpFrameFreq == 0
         && false == mIsPicTaking) {
@@ -182,6 +185,9 @@ void Camera1Test::onRawFrame(CameraFrame frame)
     this->mRawFrameCount++;
     this->mRawTimeStampPrev  = frame.timeStamp;
 
+    if (this->mRawFrameCount == 1)
+        CAM_INFO("Camera %d get the first raw frame\n", this->getCameraId());
+
     if (this->mConfig.dumpFrames == true && this->mRawFrameCount % this->mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
         snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
@@ -223,6 +229,9 @@ void Camera1Test::onVideoFrame(CameraFrame frame)
         this->mVideoFpsAvg = ((this->mVideoFpsAvg * this->mVideoFrameCount) + (1e9 / diff)) / (this->mVideoFrameCount + 1);
     this->mVideoFrameCount++;
     this->mVideoTimeStampPrev  = frame.timeStamp;
+
+    if (this->mVideoFrameCount == 1)
+        CAM_INFO("Camera %d get the first video frame\n", this->getCameraId());
 
     if (this->mConfig.dumpFrames == true && this->mVideoFrameCount % this->mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
@@ -403,7 +412,7 @@ int Camera1Test::initialize()
 
     // 4. set callback functions
     mCameraIF->setCallbacks(this);
-
+    CAM_PRINT("camera %d set callback\n", mCamId);
     return NO_ERROR;
 }
 
