@@ -187,7 +187,7 @@ private:
         buffer_handle_t*   pAllocatedBuffer,
         uint32_t           index);
 
-    int CleanCache(BufferHandlerInfo* info);
+    int SyncCache(BufferHandlerInfo* info, unsigned int cmd);
 
 };
 };

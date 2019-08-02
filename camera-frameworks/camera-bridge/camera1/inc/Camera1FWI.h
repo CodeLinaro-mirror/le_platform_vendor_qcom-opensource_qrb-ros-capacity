@@ -57,6 +57,7 @@ public:
 
 private:
     int init(int cameraId);
+    void deinit();
     int getID() { return mCameraId; }
     sp<Camera> get_native_camera() { return mCamera;}
 

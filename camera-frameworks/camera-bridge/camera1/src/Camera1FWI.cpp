@@ -46,7 +46,7 @@ Camera1FWI::Camera1FWI(int cameraId) :
 
 Camera1FWI::~Camera1FWI()
 {
-
+    deinit();
 }
 
 int Camera1FWI::init(int cameraId)
@@ -79,6 +79,11 @@ int Camera1FWI::init(int cameraId)
     CAM_INFO("Connect success, client %p", mCamera);
 
     return NO_ERROR;
+}
+
+void Camera1FWI::deinit()
+{
+    mCamera = NULL;
 }
 
 int Camera1FWI::getNumberOfCameras()

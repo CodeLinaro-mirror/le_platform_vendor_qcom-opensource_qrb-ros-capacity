@@ -921,6 +921,7 @@ void Camera1Test::run()
 del_camera:
     // 11. release camera device
     Camera1Interface::deleteInstance(&(this->mCameraIF));
+    CAM_PRINT("Camera[%d] close done \n",getCameraId());
     //return rc;
 }
 

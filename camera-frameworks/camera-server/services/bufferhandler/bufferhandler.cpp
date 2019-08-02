@@ -66,7 +66,8 @@ int BufferHandler::HandlerInitialize()
     return result;
 }
 
-
+/// Buffer Sequence:
+/// GetOneFreeBuffer -> PutOneBusyBuffer -> GetOneBusyBuffer -> PutOneFreeBuffer
 buffer_handle_t* BufferHandler::GetOneFreeBuffer()
 {
     std::unique_lock<std::mutex> lock(mFreeBufMutex);
@@ -77,31 +78,9 @@ buffer_handle_t* BufferHandler::GetOneFreeBuffer()
     buffer_handle_t* buffer = mFreeBuffersList.front();
     mFreeBuffersList.pop_front();
 
+    SyncCache(getBufferHandlerInfo(buffer), ION_IOC_CLEAN_INV_CACHES);
+
     return buffer;
-}
-
-void BufferHandler::PutOneFreeBuffer(buffer_handle_t* buffer)
-{
-    std::unique_lock<std::mutex> lock(mFreeBufMutex);
-    mFreeBuffersList.push_back(buffer);
-    mBufListCv.notify_all();
-}
-
-buffer_handle_t* BufferHandler::GetOneBusyBuffer()
-{
-   std::unique_lock<std::mutex> lock(mBusyBufMutex);
-   if (mBusyBuffersList.size() == 0) {
-       //wait for usable buf
-       ALOGE("%s: No busy buffer for callback.... busy/free:%d/%d",
-           __FUNCTION__, mBusyBuffersList.size(), mFreeBuffersList.size());
-       return NULL;
-   }
-   buffer_handle_t* buffer = mBusyBuffersList.front();
-   mBusyBuffersList.pop_front();
-
-   CleanCache(getBufferHandlerInfo(buffer));
-
-   return buffer;
 }
 
 void BufferHandler::PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp)
@@ -126,6 +105,30 @@ void BufferHandler::PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp)
     ALOGV("%s: X listener:%p streamType:%d fd:%d busy/free:%d/%d ",
         __FUNCTION__, listener, mBufferinfo[0].streamType, (*buffer)->data[0],
         mBusyBuffersList.size(), mFreeBuffersList.size());
+
+    SyncCache(getBufferHandlerInfo(buffer), ION_IOC_CLEAN_INV_CACHES);
+}
+
+buffer_handle_t* BufferHandler::GetOneBusyBuffer()
+{
+   std::unique_lock<std::mutex> lock(mBusyBufMutex);
+   if (mBusyBuffersList.size() == 0) {
+       //wait for usable buf
+       ALOGE("%s: No busy buffer for callback.... busy/free:%d/%d",
+           __FUNCTION__, mBusyBuffersList.size(), mFreeBuffersList.size());
+       return NULL;
+   }
+   buffer_handle_t* buffer = mBusyBuffersList.front();
+   mBusyBuffersList.pop_front();
+
+   return buffer;
+}
+
+void BufferHandler::PutOneFreeBuffer(buffer_handle_t* buffer)
+{
+    std::unique_lock<std::mutex> lock(mFreeBufMutex);
+    mFreeBuffersList.push_back(buffer);
+    mBufListCv.notify_all();
 }
 
 size_t BufferHandler::FreeBufferListSize()
@@ -208,7 +211,9 @@ int BufferHandler::AllocateOneIONBuffer(
     uint32_t stride = 0;
     uint32_t slice = 0;
 
-    bool useCache = false; //disable all cache by default
+    /// Enable cache by default.
+    /// FPS will drop if disabling ION cache.
+    bool useCache = true;
 
     if (mIonFd <= 0) {
         mIonFd = open("/dev/ion", O_RDONLY);
@@ -245,7 +250,6 @@ int BufferHandler::AllocateOneIONBuffer(
         stride = ALIGN(width, 128);
         slice  = ALIGN(height, 32);
         buf_size = (size_t)(stride * slice * 3 / 2);
-        useCache = false; // no cache for video
     } else {
         // Blob
         buf_size = (size_t)(width);
@@ -377,9 +381,13 @@ void BufferHandler::ReleaseAllBuffers()
     }
 }
 
-int BufferHandler::CleanCache(BufferHandlerInfo* info)
+/// Cache cmd:
+/// - ION_IOC_CLEAN_INV_CACHES for CPU_HAS_READ_WRITTEN.
+/// - ION_IOC_INV_CACHES       for CPU_HAS_READ.
+/// - ION_IOC_CLEAN_CACHES     for CPU_HAS_WRITTEN.
+int BufferHandler::SyncCache(BufferHandlerInfo* info, unsigned int cmd)
 {
-    struct ion_flush_data  cache_inv_data;
+    struct ion_flush_data  cache_flush_data;
     struct ion_custom_data custom_data;
     int rc= 0;
 
@@ -387,22 +395,22 @@ int BufferHandler::CleanCache(BufferHandlerInfo* info)
         return rc;
     }
 
-    memset(&cache_inv_data, 0, sizeof(cache_inv_data));
+    memset(&cache_flush_data, 0, sizeof(cache_flush_data));
     memset(&custom_data, 0, sizeof(custom_data));
-    cache_inv_data.vaddr  = info->vaddr;
-    cache_inv_data.fd     = info->fd;
-    cache_inv_data.handle = info->allocData.handle;
-    cache_inv_data.length = info->allocData.len;
-    custom_data.cmd       = ION_IOC_CLEAN_CACHES;
-    custom_data.arg       = (unsigned long)&cache_inv_data;
+    cache_flush_data.vaddr  = info->vaddr;
+    cache_flush_data.fd     = info->fd;
+    cache_flush_data.handle = info->allocData.handle;
+    cache_flush_data.length = info->allocData.len;
+    custom_data.cmd         = cmd;
+    custom_data.arg         = (unsigned long)&cache_flush_data;
 
-    //ALOGV("%s: addr = %p, fd = %d, handle = %lx length = %d, ION Fd = %d",
-    //      __func__, cache_inv_data.vaddr, cache_inv_data.fd,
-    //     (unsigned long)cache_inv_data.handle, cache_inv_data.length, mIonFd);
+    //ALOGV("%s: CMD = %u, addr = %p, fd = %d, handle = %lx length = %d, ION Fd = %d",
+    //      __func__, cmd, cache_flush_data.vaddr, cache_flush_data.fd,
+    //     (unsigned long)cache_flush_data.handle, cache_flush_data.length, mIonFd);
 
     rc = ioctl(mIonFd, ION_IOC_CUSTOM, &custom_data);
     if (rc < 0) {
-        ALOGE("%s: failed: %s\n", __func__, strerror(errno));
+        ALOGE("%s: cmd %d failed: %s\n", __func__, cmd, strerror(errno));
     }
 
     return rc;
