@@ -152,6 +152,9 @@ const char KEY_QC_HORIZONTAL_MIRROR[]                     = "qc-horizontal-mirro
 // Early PCR
 const char META_QC_EARLY_PCR_VALUE[]                      = "org.quic.camera.EarlyPCRenable.EarlyPCRenable";
 
+// Sensor Name
+const char META_QC_SENSOR_NAME_VALUE[]                    = "org.codeaurora.qcamera3.sensor_meta_data.sensorName";
+
 // Values for raw image formats
 const char QC_PIXEL_FORMAT_YUV_RAW_8BIT_YUYV[]            = "yuv-raw8-yuyv";
 const char QC_PIXEL_FORMAT_YUV_RAW_8BIT_YVYU[]            = "yuv-raw8-yvyu";

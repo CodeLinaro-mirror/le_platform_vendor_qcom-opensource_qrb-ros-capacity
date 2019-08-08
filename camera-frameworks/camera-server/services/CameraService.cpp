@@ -69,7 +69,7 @@ volatile int32_t gLogLevel = 2;
 
 static void setLogLevel(int level) {
     //android_atomic_write(level, &gLogLevel);
-	android_atomic_write(2, &gLogLevel);
+    android_atomic_write(2, &gLogLevel);
 }
 
 // ----------------------------------------------------------------------------
@@ -138,7 +138,7 @@ CameraService::CameraService() : mEventLog(DEFAULT_EVENT_LOG_LENGTH), mAllowedUs
 
 void CameraService::onFirstRef()
 {
-	ALOGI("CameraService process starting");
+    ALOGI("CameraService process starting");
 
     BnCameraService::onFirstRef();
 
@@ -158,9 +158,9 @@ void CameraService::onFirstRef()
     }
     ALOGI("hw_get_module() -done-");
     mModule = new CameraModule(rawModule);
-	ALOGI("new CameraModule() done");
+    ALOGI("new CameraModule() done");
     err = mModule->init();
-	ALOGI("mModule->init() done");
+    ALOGI("mModule->init() done");
     if (err != OK) {
         ALOGE("Could not initialize camera HAL module: %d (%s)", err,
             strerror(-err));
@@ -175,14 +175,14 @@ void CameraService::onFirstRef()
 
     mNumberOfCameras = mModule->getNumberOfCameras();
     mNumberOfNormalCameras = mNumberOfCameras;
-	ALOGI("getNumberOfCameras() done mNumberOfNormalCameras %d", mNumberOfNormalCameras);
+    ALOGI("getNumberOfCameras() done mNumberOfNormalCameras %d", mNumberOfNormalCameras);
 
     // Setup vendor tags before we call get_camera_info the first time
     // because HAL might need to setup static vendor keys in get_camera_info
     VendorTagDescriptor::clearGlobalVendorTagDescriptor();
     if (mModule->getModuleApiVersion() >= CAMERA_MODULE_API_VERSION_2_2) {
         setUpVendorTags();
-		ALOGI("setUpVendorTags() done");
+        ALOGI("setUpVendorTags() done");
     }
 #if 0
     mFlashlight = new CameraFlashlight(*mModule, *this);
@@ -193,7 +193,7 @@ void CameraService::onFirstRef()
     }
 #endif
     int latestStrangeCameraId = INT_MAX;
-	ALOGI("%s: mNumberOfCameras %d",__FUNCTION__,mNumberOfCameras);
+    ALOGI("%s: mNumberOfCameras %d",__FUNCTION__,mNumberOfCameras);
     for (int i = 0; i < mNumberOfCameras; i++) {
         String8 cameraId = String8::format("%d", i);
 
@@ -202,7 +202,7 @@ void CameraService::onFirstRef()
         struct camera_info info;
         bool haveInfo = true;
         status_t rc = mModule->getCameraInfo(i, &info);
-		ALOGI("getCameraInfo(camera %d face %d) done",i,info.facing);
+        ALOGI("getCameraInfo(camera %d face %d) done",i,info.facing);
         if (rc != NO_ERROR) {
             ALOGE("%s: Received error loading camera info for device %d, cost and"
                     " conflicting devices fields set to defaults for this device.",
@@ -217,7 +217,7 @@ void CameraService::onFirstRef()
                 mModule = nullptr;
                 return;
             }
-			ALOGI("checkCameraCapabilities(camera %d) done",i);
+            ALOGI("checkCameraCapabilities(camera %d) done",i);
         }
 
         // Defaults to use for cost and conflicting devices
@@ -226,17 +226,17 @@ void CameraService::onFirstRef()
         size_t conflicting_devices_length = 0;
 
         ALOGE("%s: cameraId %d, info.resource_cost %d,info.conflicting_devices_length %d,info.conflicting_devices %s",
-			  __FUNCTION__,i,info.resource_cost,info.conflicting_devices_length,info.conflicting_devices);
-			
+              __FUNCTION__,i,info.resource_cost,info.conflicting_devices_length,info.conflicting_devices);
+
         // If using post-2.4 module version, query the cost + conflicting devices from the HAL
         if (mModule->getModuleApiVersion() >= CAMERA_MODULE_API_VERSION_2_4 && haveInfo) {
             //cost = info.resource_cost;
             //conflicting_devices = info.conflicting_devices;
             //conflicting_devices_length = info.conflicting_devices_length;
-			cost = 50;
+            cost = 50;
             conflicting_devices = info.conflicting_devices;
             conflicting_devices_length = 0;
-			ALOGE("%s: cameraId %d, cost %d,conflicting_devices_length %d,conflicting_devices %s,",__FUNCTION__,i,cost,conflicting_devices_length,conflicting_devices);
+            ALOGE("%s: cameraId %d, cost %d,conflicting_devices_length %d,conflicting_devices %s,",__FUNCTION__,i,cost,conflicting_devices_length,conflicting_devices);
         }
 
         std::set<String8> conflicting;
@@ -260,14 +260,14 @@ void CameraService::onFirstRef()
 
     if (mModule->getModuleApiVersion() >= CAMERA_MODULE_API_VERSION_2_1) {
         mModule->setCallbacks(this);
-		ALOGI("setCallbacks() done ");
+        ALOGI("setCallbacks() done ");
     }
 
     CameraDeviceFactory::registerService(this);
     ALOGI("registerService() done ");
 #if 0
     CameraService::pingCameraServiceProxy();
-	ALOGI("pingCameraServiceProxy() done ");
+    ALOGI("pingCameraServiceProxy() done ");
 #endif
 }
 
@@ -433,14 +433,13 @@ int32_t CameraService::getNumberOfCameras() {
 
 int32_t CameraService::getNumberOfCameras(int type) {
     ATRACE_CALL();
-	ALOGI("%s: getNumberOfCameras type %d",__FUNCTION__, type);
-	ALOGE("%s: getNumberOfCameras type %d",__FUNCTION__, type);
+    ALOGI("%s: getNumberOfCameras type %d",__FUNCTION__, type);
     switch (type) {
         case CAMERA_TYPE_BACKWARD_COMPATIBLE:
-			ALOGE("%s: getNumberOfCameras %d",__FUNCTION__, mNumberOfNormalCameras);
+            ALOGI("%s: getNumberOfCameras %d",__FUNCTION__, mNumberOfNormalCameras);
             return mNumberOfNormalCameras;
         case CAMERA_TYPE_ALL:
-			ALOGE("%s: getNumberOfCameras %d",__FUNCTION__, mNumberOfCameras);
+            ALOGI("%s: getNumberOfCameras %d",__FUNCTION__, mNumberOfCameras);
             return mNumberOfCameras;
         default:
             ALOGW("%s: Unknown camera type %d, returning 0",
@@ -463,8 +462,34 @@ status_t CameraService::getCameraInfo(int cameraId,
     struct camera_info info;
     status_t rc = filterGetInfoErrorCode(
         mModule->getCameraInfo(cameraId, &info));
-    cameraInfo->facing = info.facing;
-    cameraInfo->orientation = info.orientation;
+    cameraInfo->facing          = info.facing;
+    cameraInfo->orientation     = info.orientation;
+
+    /// Get Sensor Name from static mata
+    sp<VendorTagDescriptor> vTags =
+        VendorTagDescriptor::getGlobalVendorTagDescriptor();
+    uint32_t  sensorNameTag;
+    CameraMetadata::getTagFromName(META_QC_SENSOR_NAME_VALUE,
+        vTags.get(), &sensorNameTag);
+    camera_metadata_ro_entry_t sensorName;
+    find_camera_metadata_ro_entry(
+        const_cast<camera_metadata_t*>(info.static_camera_characteristics),
+        sensorNameTag, &sensorName);
+    if (sensorName.count != 0) {
+        cameraInfo->sensorName = reinterpret_cast<const char*>(sensorName.data.u8);
+    } else {
+        ALOGW("%s count %d, failed to get sensor name for camera %d",
+            __func__, sensorName.count, cameraId);
+    }
+
+    ALOGI("%s cameraId %d facing %d orientation %d sensorName %s(len %d)",
+        __func__,
+        cameraId,
+        cameraInfo->facing,
+        cameraInfo->orientation,
+        cameraInfo->sensorName,
+        sensorName.count);
+
     return rc;
 }
 
@@ -1049,13 +1074,13 @@ status_t CameraService::handleEvictionsLocked(const String8& cameraId, int clien
         std::map<int,int> pidToPriorityMap;
         for (size_t i = 0; i < ownerPids.size() - 1; i++) {
             pidToPriorityMap.emplace(ownerPids[i], getCameraPriorityFromProcState(priorities[i]));
-			ALOGE("(client PID %d) camID %s, Update active clients' priorities, -done- getCameraPriorityFromProcState ownerPids[i] %d )",clientPid, cameraId.string(),ownerPids[i]);
+            ALOGE("(client PID %d) camID %s, Update active clients' priorities, -done- getCameraPriorityFromProcState ownerPids[i] %d )",clientPid, cameraId.string(),ownerPids[i]);
         }
         mActiveClientManager.updatePriorities(pidToPriorityMap);
         ALOGE("(client PID %d) camID %s, Update active clients' priorities, -done- updatePriorities )",clientPid, cameraId.string());
         // Get state for the given cameraId
         auto state = getCameraState(cameraId);
-		ALOGE("(client PID %d) camID %s, Update active clients' priorities, -done- getCameraState() )",clientPid, cameraId.string());
+        ALOGE("(client PID %d) camID %s, Update active clients' priorities, -done- getCameraState() )",clientPid, cameraId.string());
         if (state == nullptr) {
             ALOGE("CameraService::connect X (PID %d) rejected (no camera device with ID %s)",
                 clientPid, cameraId.string());
@@ -1260,7 +1285,7 @@ status_t CameraService::connectDevice(
         sp<ICameraDeviceUser>& device) {
 
     ATRACE_CALL();
-	ALOGE("CameraService::connectDevice camera id %d, force using API_1",cameraId);
+    ALOGE("CameraService::connectDevice camera id %d, force using API_1",cameraId);
     status_t ret = NO_ERROR;
     String8 id = String8::format("%d", cameraId);
     sp<CameraDeviceClient> client = nullptr;
@@ -1278,7 +1303,7 @@ status_t CameraService::connectDevice(
     }
 
     device = client;
-	ALOGE("CameraService::connectDevice device %p",device);
+    ALOGE("CameraService::connectDevice device %p",device);
     return NO_ERROR;
 }
 
@@ -1816,12 +1841,12 @@ status_t CameraService::onTransact(uint32_t code, const Parcel& data, Parcel* re
         case BnCameraService::CONNECT:
         case BnCameraService::CONNECT_DEVICE:
         case BnCameraService::CONNECT_LEGACY: {
-			ALOGE("****LE platform: ingore permission check for CONNECT***");
+            ALOGE("****LE platform: ingore permission check for CONNECT***");
 #if 0
             if (pid != selfPid) {
                 // we're called from a different process, do the real check
                 ALOGE("****E: we're called from a different process, do the real check***");
-				ALOGI("****I: we're called from a different process, do the real check***");
+                ALOGI("****I: we're called from a different process, do the real check***");
                 if (!checkCallingPermission(
                         String16("android.permission.CAMERA"))) {
                     const int uid = getCallingUid();
@@ -1834,7 +1859,7 @@ status_t CameraService::onTransact(uint32_t code, const Parcel& data, Parcel* re
             break;
         }
         case BnCameraService::NOTIFY_SYSTEM_EVENT: {
-			ALOGE("****LE platform: ingore permission check for NOTIFY_SYSTEM_EVENT***");
+            ALOGE("****LE platform: ingore permission check for NOTIFY_SYSTEM_EVENT***");
 #if 0
             if (pid != selfPid) {
                 // Ensure we're being called by system_server, or similar process with
@@ -1873,7 +1898,7 @@ MediaPlayer* CameraService::newMediaPlayer(const char *file) {
 #endif
 void CameraService::loadSound() {
 #if 0
-	ATRACE_CALL();
+    ATRACE_CALL();
 
     Mutex::Autolock lock(mSoundLock);
     LOG1("CameraService::loadSound ref=%d", mSoundRef);
@@ -1887,7 +1912,7 @@ void CameraService::loadSound() {
 
 void CameraService::releaseSound() {
 #if 0
-	Mutex::Autolock lock(mSoundLock);
+    Mutex::Autolock lock(mSoundLock);
     LOG1("CameraService::releaseSound ref=%d", mSoundRef);
     if (--mSoundRef) return;
 
@@ -1902,7 +1927,7 @@ void CameraService::releaseSound() {
 
 void CameraService::playSound(sound_kind kind) {
 #if 0
-	ATRACE_CALL();
+    ATRACE_CALL();
 
     LOG1("playSound(%d)", kind);
     Mutex::Autolock lock(mSoundLock);
@@ -2176,7 +2201,7 @@ status_t CameraService::BasicClient::finishCameraOps() {
 
 void CameraService::BasicClient::opChanged(int32_t op, const String16& packageName) {
     ATRACE_CALL();
-	ALOGE("****LE platform: ingore opChanged()***");
+    ALOGE("****LE platform: ingore opChanged()***");
 #if 0
     String8 name(packageName);
     String8 myName(mClientPackageName);
@@ -2411,10 +2436,10 @@ static bool tryLock(Mutex& mutex)
 
 status_t CameraService::dump(int fd, const Vector<String16>& args) {
     ATRACE_CALL();
-	ALOGE("****LE platform: ingore Dump permision check of the Camera Service***");
+    ALOGE("****LE platform: ingore Dump permision check of the Camera Service***");
 
     String8 result("Dump of the Camera Service:\n");
-#if 0	
+#if 0
     if (checkCallingPermission(String16("android.permission.DUMP")) == false) {
         result = result.format("Permission Denial: "
                 "can't dump CameraService from pid=%d, uid=%d\n",
@@ -2596,7 +2621,7 @@ void CameraService::handleTorchClientBinderDied(const wp<IBinder> &who) {
             // turn off the torch mode that was turned on by dead client
             String8 cameraId = mTorchClientMap.keyAt(i);
 #if 0
-			status_t res = mFlashlight->setTorchMode(cameraId, false);
+            status_t res = mFlashlight->setTorchMode(cameraId, false);
             if (res) {
                 ALOGE("%s: torch client died but couldn't turn off torch: "
                     "%s (%d)", __FUNCTION__, strerror(-res), res);

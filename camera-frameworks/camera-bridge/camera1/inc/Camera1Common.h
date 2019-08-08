@@ -84,12 +84,12 @@ namespace camera1_if
 
 #define CAM_PRINT(fmt, args...) do { \
     ALOGI("%s %d:" fmt, __func__, __LINE__, ##args); \
-    printf(fmt, ##args); \
+    printf(fmt "\n", ##args); \
 } while (0)
 
 #define CAM_ERR_PRINT(fmt, args...) do { \
     ALOGE("%s %d:" fmt, __func__, __LINE__, ##args); \
-    printf(fmt, ##args); \
+    printf(fmt "\n", ##args); \
 } while (0)
 
 #define CAMERA_STORAGE_DIR "/data/misc/camera"
