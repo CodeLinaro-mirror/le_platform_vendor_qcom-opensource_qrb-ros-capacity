@@ -121,6 +121,8 @@ class StreamingProcessor:
     int mRecordingFrameCount;
     sp<BufferItemConsumer> mRecordingConsumer;
     sp<Surface>  mRecordingWindow;
+    BufferHandler* mPreviewBufferHandler;
+    BufferHandler* mVideoBufferHandler;
     CameraMetadata mRecordingRequest;
     sp<camera2::Camera2Heap> mPreviewHeap;
     sp<camera2::Camera2Heap> mRecordingHeap;

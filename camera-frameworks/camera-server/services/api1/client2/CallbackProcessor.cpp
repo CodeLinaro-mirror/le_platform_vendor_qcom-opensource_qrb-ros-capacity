@@ -177,8 +177,14 @@ status_t CallbackProcessor::updateStream(const Parameters &params) {
             return res;
         }
 
-        BufferHandler* mBufferHandler = device->getbufferhandler(mCallbackStreamId);
-        ALOGV("%s: mBufferHandler %p, mCallbackStreamId %d", __FUNCTION__,mBufferHandler, mCallbackStreamId);
+        mBufferHandler = device->getbufferhandler(mCallbackStreamId);
+        if (mBufferHandler == NULL) {
+            ALOGE("%s camera %d callback stream %d get buffer handler failed",
+                __FUNCTION__, mId, mCallbackStreamId);
+            return INVALID_OPERATION;
+        }
+
+        ALOGV("%s: buffer handler %p mCallbackStreamId %d", __FUNCTION__,mBufferHandler, mCallbackStreamId);
         mBufferHandler->setFrameAvailableListener(this);
     }
 
@@ -272,16 +278,27 @@ status_t CallbackProcessor::discardNewCallback() {
     }
 
     Mutex::Autolock m(mInputMutex);
-    sp<CameraDeviceBase> device = mDevice.promote();
-    BufferHandlerInfo* bufferinfo = device->getBufferInfoFromStream(mCallbackStreamId);
-    if ( NULL == bufferinfo ) {
-        ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
-              __FUNCTION__, mId,mCallbackStreamId);
-        return INVALID_OPERATION;
+    buffer_handle_t* buffer = mBufferHandler->GetOneBusyBuffer();
+    if (NULL == buffer) {
+        ALOGE("%s: Camera %d stream %d : No aviable busy buffer",
+            __FUNCTION__, mId,mCallbackStreamId);
+        return NOT_ENOUGH_DATA;
     }
 
-    BufferHandler* mBufferHandler = device->getbufferhandler(mCallbackStreamId);
-    mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+    BufferHandlerInfo* bufferinfo = mBufferHandler->getBufferHandlerInfo(buffer);
+    if (NULL == bufferinfo) {
+        ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
+            __FUNCTION__, mId,mCallbackStreamId);
+        return NOT_ENOUGH_DATA;
+    }
+
+    if (mBufferHandler) {
+        mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+    } else {
+        ALOGE("%s camera %d callback stream %d buffer handler is null",
+            __FUNCTION__, mId, mCallbackStreamId);
+        return INVALID_OPERATION;
+    }
 
     return OK;
 }
@@ -294,7 +311,6 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
     size_t heapIdx;
     nsecs_t timestamp; 
     BufferHandlerInfo* bufferinfo;
-    sp<Camera2Client> consumerclient;
     FrameInfo frameInfo;
 
     if (mCallbackStreamId == NO_STREAM) {
@@ -308,16 +324,18 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             with Camera2Client code calling into StreamingProcessor */
         SharedParameters::Lock l(client->getParameters());
         Mutex::Autolock m(mInputMutex);
-        //CpuConsumer::LockedBuffer imgBuffer;
-        sp<CameraDeviceBase> device = mDevice.promote();
-        bufferinfo = device->getBufferInfoFromStream(mCallbackStreamId);
+        buffer_handle_t* buffer = mBufferHandler->GetOneBusyBuffer();
+        if (NULL == buffer) {
+            ALOGE("%s: Camera %d stream %d : No aviable busy buffer",
+                  __FUNCTION__, mId,mCallbackStreamId);
+            return NOT_ENOUGH_DATA;
+        }
+        bufferinfo = mBufferHandler->getBufferHandlerInfo(buffer);
         if ( NULL == bufferinfo ) {
             ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
                   __FUNCTION__, mId,mCallbackStreamId);
             return NOT_ENOUGH_DATA;
         }
-        
-        BufferHandler* mBufferHandler = device->getbufferhandler(mCallbackStreamId);
 
         BufferHandlerInfo imgBuffer = *bufferinfo;
         timestamp = bufferinfo->timestamp;
@@ -328,7 +346,13 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                 && l.mParameters.state != Parameters::VIDEO_SNAPSHOT) {
             ALOGI("%s: Camera %d: No longer streaming",
                     __FUNCTION__, mId);
-            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+            if (mBufferHandler){
+                mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+            } else {
+                ALOGE("%s camera %d callback stream %d buffer handler is null",
+                    __FUNCTION__, mId, mCallbackStreamId);
+                return INVALID_OPERATION;
+            }
             return OK;
         }
 
@@ -338,7 +362,13 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                     " no longer valid, dropping",__FUNCTION__,
                     l.mParameters.previewWidth, l.mParameters.previewHeight,
                     imgBuffer.width, imgBuffer.height);
-            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+            if (mBufferHandler){
+                mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+            } else {
+                ALOGE("%s camera %d callback stream %d buffer handler is null",
+                    __FUNCTION__, mId, mCallbackStreamId);
+                return INVALID_OPERATION;
+            }
             return OK;
         }
 
@@ -361,7 +391,13 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             if (mCallbackHeap->mHeap->getSize() == 0) {
                 ALOGE("%s: Camera %d: Unable to allocate memory for callbacks",
                         __FUNCTION__, mId);
-                mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+                if (mBufferHandler){
+                    mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+                } else {
+                    ALOGE("%s camera %d callback stream %d buffer handler is null",
+                        __FUNCTION__, mId, mCallbackStreamId);
+                    return INVALID_OPERATION;
+                }
                 return INVALID_OPERATION;
             }
 
@@ -372,7 +408,13 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
         if (mCallbackHeapFree == 0) {
             ALOGE("%s: Camera %d: No free callback buffers, dropping frame",
                     __FUNCTION__, mId);
-            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+            if (mBufferHandler){
+                mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+            } else {
+                ALOGE("%s camera %d callback stream %d buffer handler is null",
+                    __FUNCTION__, mId, mCallbackStreamId);
+                return INVALID_OPERATION;
+            }
             return OK;
         }
         /*get the heapidx from callback heap head*/
@@ -402,8 +444,13 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
 
         }
 
-        mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
-
+        if (mBufferHandler){
+            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+        } else {
+            ALOGE("%s camera %d callback stream %d buffer handler is null",
+                __FUNCTION__, mId, mCallbackStreamId);
+            return INVALID_OPERATION;
+        }
         // mCallbackHeap may get freed up once input mutex is released
         callbackHeap = mCallbackHeap;
     }
@@ -419,36 +466,48 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
              || (bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
             msgType = CAMERA_MSG_RAW_IMAGE;
         }
-        l.mRemoteCallback->dataCallbackTimestamp(timestamp,
+
+        if (client->getStatus() != Camera2Client::State::DISCONNECTED) {
+            l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                 msgType,
                 callbackHeap->mBuffers[heapIdx]);
             ALOGV("%s: Camera %d: Invoking consumer client(pid %d) data callback timestamp %llu",
-            __FUNCTION__, mId, client->getClientPid(), timestamp);
+                __FUNCTION__, mId, client->getClientPid(), timestamp);
+        }
     }
 
     {
         Mutex::Autolock lock(client->mConsumerClientLock);
         ALOGV("%s: consumer client size %d",__FUNCTION__, client->mConsumerClient.size());
         for (auto& i : client->mConsumerClient) {
-            if((i == 0) || (i->isProducerClient())) {
-                ALOGE("%s: get invalid consumer client",__FUNCTION__);
-                break;
+            if (i == 0) {
+                ALOGV("%s: get invalid consumer client NULL in producer",__FUNCTION__);
+                continue;
+            } else {
+                if (i->isProducerClient())
+                    // skip to transfer the frame to producer again
+                    continue;
             }
-
+            ALOGV("%s: call consumer client ",__FUNCTION__);
             // Call outside parameter lock to allow re-entrancy from notification
             Camera2Client::SharedCameraCallbacks::Lock
                 l(i->mSharedCameraCallbacks);
+            {
+                int msgType = CAMERA_MSG_PREVIEW_FRAME;
+                if ((bufferinfo->streamType == STREAM_DEPTH_Y16)
+                    || (bufferinfo->streamType == STREAM_PREVIEW_RAW10)
+                    || (bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
+                    msgType = CAMERA_MSG_RAW_IMAGE;
+                }
 
-            int msgType = CAMERA_MSG_PREVIEW_FRAME;
-            if ((bufferinfo->streamType == STREAM_DEPTH_Y16)
-                 || (bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
-                msgType = CAMERA_MSG_RAW_IMAGE;
+                if (i->getStatus() < Camera2Client::State::DISCONNECTED) {
+                    l.mRemoteCallback->dataCallbackTimestamp(timestamp,
+                        msgType,
+                        callbackHeap->mBuffers[heapIdx]);
+                    ALOGV("%s: Camera %d: Invoking consumer client(pid %d) data callback timestamp %llu",
+                        __FUNCTION__, mId, i->getClientPid(), timestamp);
+                }
             }
-            l.mRemoteCallback->dataCallbackTimestamp(timestamp,
-                    msgType,
-                    callbackHeap->mBuffers[heapIdx]);
-            ALOGV("%s: Camera %d: Invoking consumer client(pid %d) data callback timestamp %llu",
-            __FUNCTION__, mId, client->getClientPid(), timestamp);
         }
     }
 
