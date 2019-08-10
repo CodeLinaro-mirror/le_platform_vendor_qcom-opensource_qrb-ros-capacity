@@ -134,7 +134,7 @@ public:
     buffer_handle_t* GetOneFreeBuffer();
 
     void PutOneFreeBuffer(buffer_handle_t* buffer);
-
+    void BufferHandler::QueueAllFreeBuffer();
     buffer_handle_t* GetOneBusyBuffer();
 
     void PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp);

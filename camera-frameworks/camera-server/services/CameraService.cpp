@@ -1990,9 +1990,10 @@ void CameraService::BasicClient::disconnect() {
       Mutex::Autolock lock(mCameraService->mServiceActiveClientLock);
       /* 1. judge the currently client is Producer instance or not.*/
       if (isProducerClient()) {
+         #if 0
          /* 2. if the currently client is Producer instance, identify the first
          /* consumer client as the new Producer client.*/
-         this->mIsProducerClient = false;
+         //this->mIsProducerClient = false;
          sp<Camera2Client> currentClient = this;
          if (currentClient->mConsumerClient.size() >= 1) {
             auto newProducerClient = currentClient->mConsumerClient.front();
@@ -2024,6 +2025,7 @@ void CameraService::BasicClient::disconnect() {
                 }
              }
          }
+         #endif
       } else {
          /* 3. if the currently client is consumer instance, delete the consumer instance.*/
          for (auto& i:mCameraService->mActiveClientList) {
@@ -2032,7 +2034,7 @@ void CameraService::BasicClient::disconnect() {
                  sp<Camera2Client> consumerClient = this;
                  sp<Camera2Client> ProducerClient = i;
                  if (ProducerClient->getCameraId() == consumerClient->getCameraId()) {
-                     if (ProducerClient->isProducerClient() && !consumerClient->isProducerClient()) {
+                     if (ProducerClient->isProducerClient() /*&& !consumerClient->isProducerClient()*/) {
                          ALOGV("%s: camera %d, found the relatived Producer client",__FUNCTION__,mCameraId);
                          auto iter = std::find(ProducerClient->mConsumerClient.begin(),ProducerClient->mConsumerClient.end(),this);
                          if (iter != ProducerClient->mConsumerClient.end()) {

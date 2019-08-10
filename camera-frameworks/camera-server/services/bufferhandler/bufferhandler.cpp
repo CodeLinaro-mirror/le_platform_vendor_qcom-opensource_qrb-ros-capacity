@@ -131,6 +131,28 @@ void BufferHandler::PutOneFreeBuffer(buffer_handle_t* buffer)
     mBufListCv.notify_all();
 }
 
+void BufferHandler::QueueAllFreeBuffer()
+{
+    ALOGE("%s ===1===",__FUNCTION__);
+    std::unique_lock<std::mutex> lock(mBusyBufMutex);
+    ALOGE("%s ===2===",__FUNCTION__);
+    if (!mBusyBuffersList.empty()) {
+        for (uint32_t i = 0; i < mBusyBuffersList.size(); i++ ) {
+            buffer_handle_t* buffer = mBusyBuffersList.front();
+            mBusyBuffersList.pop_front();
+            {
+                std::unique_lock<std::mutex> lock(mFreeBufMutex);
+                mFreeBuffersList.push_back(buffer);
+                mBufListCv.notify_all();
+            }
+        }
+    } else {
+        ALOGV("%s: No busy buffer busy/free:%d/%d",
+            __FUNCTION__, mBusyBuffersList.size(), mFreeBuffersList.size());
+    }
+    ALOGE("%s ===exit===",__FUNCTION__);
+}
+
 size_t BufferHandler::FreeBufferListSize()
 {
     std::unique_lock<std::mutex> lock(mFreeBufMutex);

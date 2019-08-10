@@ -49,6 +49,18 @@ class Camera2Client :
         public Camera2ClientBase<CameraService::Client>
 {
 public:
+    // Overall camera2client state
+    enum State {
+        UNINITIALIZED = 0,
+        INITIALIZED,
+        PREVIEW_ACTIVE,   //for producer&consumer, remote client preview active.
+        VIDEO_ACTIVE,     //for producer&consumer, remote client video active.
+        PREVIEW_STOPPED,  //for producer&consumer, remote client preview stopped.
+        VIDEO_STOPPED,    //for producer&consumer, remote client video stopped.
+        DISCONNECTED,     //for producer&consumer, remote client disconnected.
+        MAX
+    } State;
+
     /**
      * ICamera interface (see ICamera for details)
      */
@@ -136,9 +148,13 @@ public:
     status_t createJpegStreamL(camera2::Parameters &params);
 
     //status_t getConsumerClientList(int id, int count, sp<Camera2Client> &consumerclient);
-    bool isProducerClient() {return mIsProducerClient;}
-    void setProducerClientFlag( bool flag) {mIsProducerClient = flag;}
-    int getCameraId() {return mCameraId;}
+    bool isProducerClient() { return mIsProducerClient; }
+    void setProducerClientFlag( bool flag) { mIsProducerClient = flag; }
+    int getCameraId() { return mCameraId; }
+    int getStatus() { return mStatus; }
+    int getAcceptParamsFlag() { return mAcceptParams; }
+    int setAcceptParamsFlag(bool flag) { mAcceptParams = flag; }
+    int setOwnParamsClient(sp<Camera2Client> client) { mOwnParamClient = client; }
     // start the new producer client
     status_t startNewProducerClient();
     static size_t calculateBufferSize(int width, int height,
@@ -161,6 +177,8 @@ public:
     static const int NO_STREAM = -1;
 
     Mutex       mConsumerClientLock;
+    Mutex       mStatusLock;
+    Mutex       mOwnParamClientLock;
     std::vector<sp<Camera2Client>> mConsumerClient;
     std::vector<sp<Camera2Client>> mProducerClient;
 
@@ -231,6 +249,13 @@ private:
     // the consumer client info
     bool mIsProducerClient;
     int mCameraId;
+
+    //client status
+    int mStatus;
+    // can accept the patams from consumer client
+    bool mAcceptParams;
+    // the client who can transfer parameters
+    sp<Camera2Client> mOwnParamClient;
 
     // Wait until the camera device has received the latest control settings
     status_t syncWithDevice();
