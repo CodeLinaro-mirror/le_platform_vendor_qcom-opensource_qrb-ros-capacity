@@ -125,6 +125,7 @@ public:
         if (reply.readInt32() != 0) {
             cameraInfo->facing = reply.readInt32();
             cameraInfo->orientation = reply.readInt32();
+            cameraInfo->sensorName = reply.readCString();
         }
         return result;
     }
@@ -359,6 +360,7 @@ status_t BnCameraService::onTransact(
             reply->writeInt32(1); // means the parcelable is included
             reply->writeInt32(cameraInfo.facing);
             reply->writeInt32(cameraInfo.orientation);
+            reply->writeCString(cameraInfo.sensorName);
             return NO_ERROR;
         } break;
         case GET_CAMERA_CHARACTERISTICS: {

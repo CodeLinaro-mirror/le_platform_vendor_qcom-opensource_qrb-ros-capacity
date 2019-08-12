@@ -23,7 +23,6 @@
 struct camera_frame_metadata;
 
 namespace android {
-
 struct CameraInfo {
     /**
      * The direction that the camera faces to. It should be CAMERA_FACING_BACK
@@ -44,6 +43,11 @@ struct CameraInfo {
      * right of the screen, the value should be 270.
      */
     int orientation;
+
+    /**
+     * Sensor Name need to be gotten from static_camera_characteristics.
+     */
+    const char *sensorName;
 };
 
 template <typename TCam>

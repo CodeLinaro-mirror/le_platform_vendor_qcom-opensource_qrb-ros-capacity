@@ -62,7 +62,6 @@ using namespace camera1_if;
 
 #define QCAMERA_DUMP_LOCATION       "/data/misc/camera/"
 // Prop to set frequency of YUV data dumping
-#define PROPERTY_VALUE_MAX          200
 #define PROP_DUMP_FRAME_FREQ        "persist.camera1.test.dumpfreq"
 #define DEFAULT_DUMP_FRAME_FREQ     "30"
 
@@ -78,7 +77,7 @@ using namespace camera1_if;
 #define MS_PER_SEC                  1000
 #define NS_PER_MS                   1000000
 #define NS_PER_US                   1000
-#define MAX_BUF_SIZE                128
+#define MAX_BUF_SIZE                256
 
 #define TAKEPICTURE_TIMEOUT_MS      5000
 
@@ -90,22 +89,17 @@ static Size FHDSize(1920,1080);
 static Size HDSize(1280,720);
 static Size VGASize(640,480);
 static Size QVGASize(320,240);
-static Size stereoVGASize(1280, 480);
-static Size stereoQVGASize(640,240);
 
 static const char usageStr[] =
-    "Camera1 API test application                                                      \n"
+    "Usage: camera1-test [options]                                                     \n"
     "                                                                                  \n"
-    "usage: camera1-test [options]                                                     \n"
-    "                                                                                  \n"
-    "  -f <type>       camera type                                                     \n"
+    "  -f <type>       camera-type                                                     \n"
     "                    - hires                                                       \n"
     "                    - tracking                                                    \n"
-    "                    - stereo                                                      \n"
-    "                    - left                                                        \n"
-    "                    - right                                                       \n"
     "                    - depth                                                       \n"
     "                    - tof                                                         \n"
+    "  -F <id>         forcing camera-id (-f will become invalid in forcing-id mode)   \n"
+    "                    - id (0 ~ [MAX-ID])                                           \n"
     "  -t <duration>   capture duration in seconds [10s]                               \n"
     "                    - N (s)                                                       \n"
     "  -p <size>       Set resolution for preview frame                                \n"
@@ -148,7 +142,7 @@ static const char usageStr[] =
     "                    - jpeg : JPEG format (default)                                \n"
     "                    - raw  : Full-size MIPI RAW format                            \n"
     "  -b <num>        Snapshot burst mode                                             \n"
-    "                     num : is the number of burst snapshot (default = 1)          \n"
+    "                    - num : is the number of burst snapshot (default = 1)         \n"
     "  -r <fps>        set fps value (Enter supported fps for requested resolution)    \n"
     "                    - 15                                                          \n"
     "                    - 30 (default)                                                \n"
@@ -200,14 +194,24 @@ struct CameraFpsInfo
 };
 
 enum CamFunction {
-    CAM_FUNC_HIRES        = 0,   //hi-res
-    CAM_FUNC_TRACKING     = 1,   //tracking ov
-    CAM_FUNC_STEREO       = 2,   // _todo, stereo
-    CAM_FUNC_LEFT_SENSOR  = 3,   //left ov
-    CAM_FUNC_RIGHT_SENSOR = 4,   //right ov
-    CAM_FUNC_DEPTH        = 5,   //depth camera module
-    CAM_FUNC_TOF          = 6,   //TOF camera module
+    CAM_FUNC_INVALID      = -1,  // invalid
+    CAM_FUNC_HIRES        = 0,   // high-resolution
+    CAM_FUNC_TRACKING     = 1,   // tracking
+    CAM_FUNC_DEPTH        = 2,   // depth image module
+    CAM_FUNC_TOF          = 3,   // TOF camera module
     CAM_FUNC_MAX,
+};
+
+static const char* gCameraModuleList[CAM_FUNC_MAX][5] =
+{
+  /// CAM_FUNC_HIRES
+  {"imx318", "ov8856", "", "", ""},
+  /// CAM_FUNC_TRACKING
+  {"imx258", "ov7251", "", "", ""},
+  /// CAM_FUNC_DEPTH
+  {"al6100_ov9282", "", "", "", ""},
+  /// CAM_FUNC_TOF
+  {"mn34906", "", "", "", ""},
 };
 
 enum TOFCamMode {
@@ -308,24 +312,6 @@ private:
         time.tv_nsec = now.tv_usec * NS_PER_US + (TAKEPICTURE_TIMEOUT_MS % MS_PER_SEC) * NS_PER_MS;
         return time;
     }
-    
-    string getStringFromEnum(CamFunction e)
-    {
-        switch(e)
-        {
-            case CAM_FUNC_HIRES:        return "hires";
-            case CAM_FUNC_TRACKING:     return "tracking";
-            case CAM_FUNC_STEREO:       return "stereo";
-            case CAM_FUNC_LEFT_SENSOR:  return "left";
-            case CAM_FUNC_RIGHT_SENSOR: return "right";
-            case CAM_FUNC_DEPTH:        return "depth";
-            case CAM_FUNC_TOF:        return "tof";
-            default: 
-            printf("error: unknown camera type \n");
-            break;
-        }
-        return "unknown";
-    }
 
     uint32_t align_size(uint32_t size, uint32_t align)
     {
@@ -347,7 +333,8 @@ private:
 
 inline void printUsageExit(int code);
 static int setDefaultConfig(TestConfig *cfg);
-void setLogMask(TestConfig config);
+static void setLogMask(TestConfig config);
+static bool MatchCameraName(CamFunction func, const char* cameraName);
 
 static string getStringFromEnum(CamFunction e)
 {
@@ -355,9 +342,6 @@ static string getStringFromEnum(CamFunction e)
     {
         case CAM_FUNC_HIRES:        return "hires";
         case CAM_FUNC_TRACKING:     return "tracking";
-        case CAM_FUNC_STEREO:       return "stereo";
-        case CAM_FUNC_LEFT_SENSOR:  return "left";
-        case CAM_FUNC_RIGHT_SENSOR: return "right";
         case CAM_FUNC_DEPTH:        return "depth";
         case CAM_FUNC_TOF:          return "tof";
              default:
@@ -365,6 +349,29 @@ static string getStringFromEnum(CamFunction e)
                  break;
     }
     return "unknown";
+}
+
+inline void printUsageExit(int code)
+{
+    CAM_PRINT("[Camera1 API test application]\n");
+    CAM_PRINT("Supported module list:");
+
+    int sizeColumn = sizeof(gCameraModuleList[0]) / sizeof(gCameraModuleList[0][0]);
+    int sizeRow = sizeof(gCameraModuleList) / sizeof(gCameraModuleList[0][0]) / sizeColumn;
+    for (int i = 0; (i < sizeRow) && (i < CAM_FUNC_MAX); i++) {
+        char buf[MAX_BUF_SIZE];
+        int offset = 0;
+        for (int j = 0; (j < sizeColumn) && ('\0' != *gCameraModuleList[i][j]); j++) {
+            offset += snprintf((buf + offset), (MAX_BUF_SIZE - offset), " %s", gCameraModuleList[i][j]);
+            if (offset >= MAX_BUF_SIZE) {
+                break;
+            }
+        }
+        CAM_PRINT("[%d]%s:\n %s", i, getStringFromEnum((CamFunction)i).c_str(), buf);
+    }
+
+    CAM_PRINT("\n %s", usageStr);
+    exit(code);
 }
 
 #endif
