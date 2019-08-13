@@ -205,7 +205,7 @@ enum CamFunction {
 static const char* gCameraModuleList[CAM_FUNC_MAX][5] =
 {
   /// CAM_FUNC_HIRES
-  {"imx318", "ov8856", "", "", ""},
+  {"imx318", "ov8856", "ov5695", "", ""},
   /// CAM_FUNC_TRACKING
   {"imx258", "ov7251", "", "", ""},
   /// CAM_FUNC_DEPTH
