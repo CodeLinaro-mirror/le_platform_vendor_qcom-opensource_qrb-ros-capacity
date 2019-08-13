@@ -602,7 +602,6 @@ void Camera2Client::disconnect() {
                 __FUNCTION__, mCameraId, mClientPid);
         return;
     }
-    ALOGV("%s Camera %d shutting down", __FUNCTION__, mCameraId);
 
     /**
      * disconnect() cannot call any methods that might need to promote a
@@ -610,7 +609,18 @@ void Camera2Client::disconnect() {
      * which point all such promotions will fail.
      */
 
-    stopPreviewL();
+    Parameters::State state;
+
+    {
+        SharedParameters::Lock l(mParameters);
+        ALOGV("%s Camera %d state %d to shutting down", __FUNCTION__, mCameraId,l.mParameters.state);
+        state = l.mParameters.state;
+    }
+
+    if (state != Parameters::DISCONNECTED
+        && state != Parameters::STOPPED){
+        stopPreviewL();
+    }
 
     {
         SharedParameters::Lock l(mParameters);
