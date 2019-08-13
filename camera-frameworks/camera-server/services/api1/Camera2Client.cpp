@@ -202,7 +202,7 @@ status_t Camera2Client::initialize(CameraModule *module, bool reinitialize)
         }
     }
 
-    if (!reinitialize) {
+    if (isProducerClient()) {
         String8 threadName;
 
         mStreamingProcessor = new StreamingProcessor(this);
@@ -261,6 +261,9 @@ status_t Camera2Client::initialize(CameraModule *module, bool reinitialize)
                   mCameraId);
              ALOGD("%s", l.mParameters.paramsFlattened.string());
          }
+    } else {
+        ALOGV("%s: camera %d skip to create threads for consumer client(pid %d)",
+            __FUNCTION__, mCameraId, getCallingPid());
     }
 
     {
@@ -626,7 +629,8 @@ void Camera2Client::disconnect() {
     mZslProcessorThread->requestExit();
     mCallbackProcessor->requestExit();
 
-    ALOGV("Camera %d: Waiting for threads", mCameraId);
+    ALOGV("%s: camera %d client (pid %d) waiting for threads",
+        __FUNCTION__, mCameraId, mClientPid);
 
     {
         // Don't wait with lock held, in case the other threads need to
@@ -643,7 +647,8 @@ void Camera2Client::disconnect() {
         mBinderSerializationLock.lock();
     }
 
-    ALOGV("Camera %d: Deleting streams", mCameraId);
+    ALOGV("%s: camera %d client (pid %d) deleting streams",
+        __FUNCTION__, mCameraId, mClientPid);
 
     mStreamingProcessor->deletePreviewStream();
     mStreamingProcessor->deleteRecordingStream();
