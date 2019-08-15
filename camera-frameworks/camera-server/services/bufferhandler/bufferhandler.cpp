@@ -33,7 +33,8 @@
 #endif
 #define LOG_TAG "BufferHandler"
 
-namespace android {
+using namespace std;
+using namespace android;
 
 BufferHandler::BufferHandler():\
 mNumTotalBuffers(0),
@@ -66,45 +67,81 @@ int BufferHandler::HandlerInitialize()
     return result;
 }
 
-/// Buffer Sequence:
-/// GetOneFreeBuffer -> PutOneBusyBuffer -> GetOneBusyBuffer -> PutOneFreeBuffer
+/* Buffer Sequence:
+   GetOneFreeBuffer: free    --> request
+   PutOneBusyBuffer: request --> busy
+   GetOneBusyBuffer: busy    --> result
+   PutOneFreeBuffer: result  --> free
+   Total buffers = mFreeBuffersList + mRequestBuffersList + mBusyBuffersList + mResultBuffersList
+*/
 buffer_handle_t* BufferHandler::GetOneFreeBuffer()
 {
     std::unique_lock<std::mutex> lock(mFreeBufMutex);
-    if (mFreeBuffersList.size() == 0) {
-        //wait for usable buf
-        mBufListCv.wait(lock);
+    if (mFreeBuffersList.empty()) {
+        if (cv_status::timeout == mFreeBufListCv.wait_for(lock, TIMEOUT_WAIT_MS(200))
+            || mFreeBuffersList.empty()) {
+            ALOGW("%s waiting timeout for free buffers... streamType:%d free/req/busy/res:%d/%d/%d/%d",
+                __FUNCTION__,
+                mBufferinfo[0].streamType,
+                mFreeBuffersList.size(),
+                mRequestBuffersList.size(),
+                mBusyBuffersList.size(),
+                mResultBuffersList.size());
+            return NULL;
+        }
     }
     buffer_handle_t* buffer = mFreeBuffersList.front();
     mFreeBuffersList.pop_front();
+    mRequestBuffersList.push_back(buffer);
 
     SyncCache(getBufferHandlerInfo(buffer), ION_IOC_CLEAN_INV_CACHES);
+
+    ALOGV("%s: streamType:%d free/req/busy/res:%d/%d/%d/%d",
+        __FUNCTION__,
+        mBufferinfo[0].streamType,
+        mFreeBuffersList.size(),
+        mRequestBuffersList.size(),
+        mBusyBuffersList.size(),
+        mResultBuffersList.size());
 
     return buffer;
 }
 
 void BufferHandler::PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp)
 {
-    sp<CallbackFrameAvailableListener> listener;
-
+    std::unique_lock<std::mutex> lockf(mFrameAvailableMutex);
+    sp<CallbackFrameAvailableListener> listener = mFrameAvailableListener.promote();
     {
         // scope for the lock
-        std::unique_lock<std::mutex> lockf(mFrameAvailableMutex);
         std::unique_lock<std::mutex> lock1(mBusyBufMutex);
-        listener = mFrameAvailableListener.promote();
+
+        if (mRequestBuffersList.empty()) {
+            ALOGE("%s error: empty for mRequestBuffersList", __func__);
+        } else {
+            mRequestBuffersList.pop_front();
+        }
+
         mBusyBuffersList.push_back(buffer);
         updateBufferInfo(buffer, timestamp);
+
+        mBusyBufListCv.notify_all();
+
+        ALOGV("%s: streamType:%d fd:%d free/req/busy/res:%d/%d/%d/%d",
+            __FUNCTION__,
+            mBufferinfo[0].streamType,
+            (*buffer)->data[0],
+            mFreeBuffersList.size(),
+            mRequestBuffersList.size(),
+            mBusyBuffersList.size(),
+            mResultBuffersList.size());
     }
 
     if (listener != NULL) {
         listener->onFrameAvailable();
     } else {
+        ALOGW("%s no listener, directly to free list", __func__);
         PutOneFreeBuffer(buffer);
     }
-
-    ALOGV("%s: X listener:%p streamType:%d fd:%d busy/free:%d/%d ",
-        __FUNCTION__, listener, mBufferinfo[0].streamType, (*buffer)->data[0],
-        mBusyBuffersList.size(), mFreeBuffersList.size());
 
     SyncCache(getBufferHandlerInfo(buffer), ION_IOC_CLEAN_INV_CACHES);
 }
@@ -112,14 +149,32 @@ void BufferHandler::PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp)
 buffer_handle_t* BufferHandler::GetOneBusyBuffer()
 {
    std::unique_lock<std::mutex> lock(mBusyBufMutex);
-   if (mBusyBuffersList.size() == 0) {
-       //wait for usable buf
-       ALOGE("%s: No busy buffer for callback.... busy/free:%d/%d",
-           __FUNCTION__, mBusyBuffersList.size(), mFreeBuffersList.size());
-       return NULL;
+   if (mBusyBuffersList.empty()) {
+       /// Warning: cannot block callback functions for too long time
+       if (cv_status::timeout == mBusyBufListCv.wait_for(lock, TIMEOUT_WAIT_MS(10))
+            || mBusyBuffersList.empty()) {
+            ALOGV("%s waiting timeout for busy buffers... streamType:%d free/req/busy/res:%d/%d/%d/%d",
+                __FUNCTION__,
+                mBufferinfo[0].streamType,
+                mFreeBuffersList.size(),
+                mRequestBuffersList.size(),
+                mBusyBuffersList.size(),
+                mResultBuffersList.size());
+            return NULL;
+       }
    }
+
    buffer_handle_t* buffer = mBusyBuffersList.front();
    mBusyBuffersList.pop_front();
+   mResultBuffersList.push_back(buffer);
+
+   ALOGV("%s: streamType:%d free/req/busy/res:%d/%d/%d/%d",
+       __FUNCTION__,
+       mBufferinfo[0].streamType,
+       mFreeBuffersList.size(),
+       mRequestBuffersList.size(),
+       mBusyBuffersList.size(),
+       mResultBuffersList.size());
 
    return buffer;
 }
@@ -128,14 +183,27 @@ void BufferHandler::PutOneFreeBuffer(buffer_handle_t* buffer)
 {
     std::unique_lock<std::mutex> lock(mFreeBufMutex);
     mFreeBuffersList.push_back(buffer);
-    mBufListCv.notify_all();
+
+    if (mResultBuffersList.empty()) {
+        ALOGE("%s error: empty for mResultBuffersList", __func__);
+    } else {
+        mResultBuffersList.pop_front();
+    }
+
+    mFreeBufListCv.notify_all();
+
+    ALOGV("%s: streamType:%d free/req/busy/res:%d/%d/%d/%d",
+       __FUNCTION__,
+       mBufferinfo[0].streamType,
+       mFreeBuffersList.size(),
+       mRequestBuffersList.size(),
+       mBusyBuffersList.size(),
+       mResultBuffersList.size());
 }
 
 void BufferHandler::QueueAllFreeBuffer()
 {
-    ALOGE("%s ===1===",__FUNCTION__);
     std::unique_lock<std::mutex> lock(mBusyBufMutex);
-    ALOGE("%s ===2===",__FUNCTION__);
     if (!mBusyBuffersList.empty()) {
         for (uint32_t i = 0; i < mBusyBuffersList.size(); i++ ) {
             buffer_handle_t* buffer = mBusyBuffersList.front();
@@ -143,14 +211,17 @@ void BufferHandler::QueueAllFreeBuffer()
             {
                 std::unique_lock<std::mutex> lock(mFreeBufMutex);
                 mFreeBuffersList.push_back(buffer);
-                mBufListCv.notify_all();
+                mFreeBufListCv.notify_all();
             }
         }
-    } else {
-        ALOGV("%s: No busy buffer busy/free:%d/%d",
-            __FUNCTION__, mBusyBuffersList.size(), mFreeBuffersList.size());
     }
-    ALOGE("%s ===exit===",__FUNCTION__);
+    ALOGV("%s: streamType:%d free/req/busy/res:%d/%d/%d/%d",
+            __FUNCTION__,
+            mBufferinfo[0].streamType,
+            mFreeBuffersList.size(),
+            mRequestBuffersList.size(),
+            mBusyBuffersList.size(),
+            mResultBuffersList.size());
 }
 
 size_t BufferHandler::FreeBufferListSize()
@@ -364,6 +435,15 @@ void BufferHandler::ReleaseAllBuffers()
 {
     int ret;
 
+    /// TODO: double check whether have gotten all free buffers before release.
+    ALOGV("%s: streamType:%d free/req/busy/res:%d/%d/%d/%d",
+            __FUNCTION__,
+            mBufferinfo[0].streamType,
+            mFreeBuffersList.size(),
+            mRequestBuffersList.size(),
+            mBusyBuffersList.size(),
+            mResultBuffersList.size());
+
     for (uint32_t i = 0; i < mNumTotalBuffers; i++)
     {
         if (NULL != mBuffersList[i])
@@ -436,6 +516,4 @@ int BufferHandler::SyncCache(BufferHandlerInfo* info, unsigned int cmd)
     }
 
     return rc;
-}
-
 }

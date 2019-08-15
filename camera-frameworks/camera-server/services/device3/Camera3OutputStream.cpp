@@ -105,6 +105,10 @@ status_t Camera3OutputStream::getBufferLocked(camera3_stream_buffer *buffer) {
 
     buffer_handle_t* handle = mBufferHandler->GetOneFreeBuffer();
     ALOGV("Camera3OutputStream::%s: GetOneFreeBuffer handle %p", __FUNCTION__, handle);
+    if (NULL == handle) {
+        ALOGE("%s get free buffer failed", __func__);
+        return NOT_ENOUGH_DATA;
+    }
 
     /**
      * FenceFD now owned by HAL except in case of error,

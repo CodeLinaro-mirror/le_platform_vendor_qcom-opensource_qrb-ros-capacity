@@ -921,7 +921,6 @@ status_t StreamingProcessor::processNewRecordingFrame() {
             return UNKNOWN_ERROR;
         }
 
-        /// TODO: donot callback twice if have both mRecordingStreamId and mPreviewStreamId.
         if ((mRecordingStreamId != NO_STREAM) && (mVideoBufferHandler != NULL)) {
             buffer_handle_t* buffer = mVideoBufferHandler->GetOneBusyBuffer();
             if (NULL == buffer) {

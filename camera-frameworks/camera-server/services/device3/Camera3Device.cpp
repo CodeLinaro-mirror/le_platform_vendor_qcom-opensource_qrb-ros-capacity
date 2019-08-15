@@ -2289,7 +2289,6 @@ void Camera3Device::returnOutputBuffers(
 
     ALOGE("%s,numBuffers %d",__FUNCTION__,numBuffers);
     for (size_t i = 0; i < numBuffers; i++) {
-
         ALOGE("%s: [%d] camera3_stream::usage %d width %d width %d format 0x%x",__FUNCTION__,
               i,outputBuffers[i].stream->usage,outputBuffers[i].stream->width,
               outputBuffers[i].stream->height,outputBuffers[i].stream->format);
@@ -2349,16 +2348,16 @@ void Camera3Device::removeInFlightRequestIfReadyLocked(int idx) {
         // return.
         assert(request.requestStatus != OK ||
                request.pendingOutputBuffers.size() == 0);
-        //ALOGV("%s: before $$$returnOutputBuffers()$$$,framenumber %d",__FUNCTION__,frameNumber);
+
         returnOutputBuffers(request.pendingOutputBuffers.array(),
             request.pendingOutputBuffers.size(), 0);
-        //ALOGV("%s: -done- $$$returnOutputBuffers()$$$,framenumber %d",__FUNCTION__,frameNumber);
 
         mInFlightMap.removeItemsAt(idx, 1);
 
         mInFlightSignal.signal();
 
-        ALOGV("%s: removed frame %d from InFlightMap!!", __FUNCTION__, frameNumber);
+        ALOGV("%s: removed frame %d from InFlightMap, in-fligt = %d",
+            __FUNCTION__, frameNumber, mInFlightMap.size());
      }
 
     // Sanity check - if we have too many in-flight frames, something has
@@ -2604,8 +2603,9 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
         // the in-flight request. Otherwise, return the output buffers to
         // streams.
 
-        if ((shutterTimestamp == 0) && (NULL != result->output_buffers) &&
-            (0 < result->num_output_buffers)) {
+        if ((shutterTimestamp == 0)
+            && (NULL != result->output_buffers)
+            && (0 < result->num_output_buffers)) {
             ALOGE("%s, sensorTimestamp = %lld, shutterTimestamp = 0, frameNumber %d pendingOutputBuffers.appendArray",
                 __FUNCTION__, request.sensorTimestamp, frameNumber);
             request.pendingOutputBuffers.appendArray(result->output_buffers,
@@ -3378,7 +3378,7 @@ status_t Camera3Device::RequestThread::prepareHalRequests() {
                 /*hasInput*/halRequest->input_buffer != NULL,
                 captureRequest->mAeTriggerCancelOverride);
         ALOGV("%s: registered in flight requestId = %" PRId32 ", frameNumber = %" PRId64
-               ", burstId = %" PRId32 "mOutputStreams %d .",
+               ", burstId = %" PRId32 ", mOutputStreams %d .",
                 __FUNCTION__,
                 captureRequest->mResultExtras.requestId, captureRequest->mResultExtras.frameNumber,
                 captureRequest->mResultExtras.burstId, captureRequest->mOutputStreams.size());
@@ -3559,7 +3559,7 @@ sp<Camera3Device::CaptureRequest>
 
     sp<Camera3Device> parent = mParent.promote();
 
-    ALOGV("%s mInFlightMap size = %d Max = %d",
+    ALOGV("%s: in-fligt = %d,  Max = %d",
         __func__, parent->mInFlightMap.size(), mReqNumLimit);
     while (mReqNumLimit > 0 &&
            parent->mInFlightMap.size() > mReqNumLimit) {

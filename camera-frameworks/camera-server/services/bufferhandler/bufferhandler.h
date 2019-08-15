@@ -52,9 +52,11 @@
 #include <utils/Timers.h>
 #include <hardware/camera_common.h>
 
-#define  BUFFER_QUEUE_DEPTH  24
+using namespace std;
+using namespace android;
 
-namespace android {
+#define  BUFFER_QUEUE_DEPTH  24
+#define  TIMEOUT_WAIT_MS(ms) (chrono::milliseconds((ms)))
 
 typedef enum {
     STREAM_DEFAULT          = 0,
@@ -158,19 +160,22 @@ private:
         return (0 == remainder) ? operand : operand - remainder + alignment;
     }
 
-    buffer_handle_t     mBuffersList[BUFFER_QUEUE_DEPTH];
-    BufferHandlerInfo   mBufferinfo[BUFFER_QUEUE_DEPTH];
-    uint32_t            mNumTotalBuffers;
-    uint32_t            mBufferStrideValue;
-    std::deque<buffer_handle_t*> mFreeBuffersList;
-    std::deque<buffer_handle_t*> mBusyBuffersList;
-    uint32_t            mIsMetadataBuf;
-    uint32_t            mIsUBWCBuf;
-    std::mutex          mBufInfoMutex;
-    std::mutex          mFreeBufMutex;
-    std::mutex          mBusyBufMutex;
-    std::condition_variable  mBufListCv;
-    std::mutex          mFrameAvailableMutex;
+    buffer_handle_t         mBuffersList[BUFFER_QUEUE_DEPTH];
+    BufferHandlerInfo       mBufferinfo[BUFFER_QUEUE_DEPTH];
+    uint32_t                mNumTotalBuffers;
+    uint32_t                mBufferStrideValue;
+    deque<buffer_handle_t*> mFreeBuffersList;
+    deque<buffer_handle_t*> mRequestBuffersList;
+    deque<buffer_handle_t*> mBusyBuffersList;
+    deque<buffer_handle_t*> mResultBuffersList;
+    uint32_t                mIsMetadataBuf;
+    uint32_t                mIsUBWCBuf;
+    mutex                   mBufInfoMutex;
+    mutex                   mFreeBufMutex;
+    mutex                   mBusyBufMutex;
+    condition_variable      mFreeBufListCv;
+    condition_variable      mBusyBufListCv;
+    mutex                   mFrameAvailableMutex;
     wp<CallbackFrameAvailableListener> mFrameAvailableListener;
 
     int                 mIonFd;
@@ -189,7 +194,6 @@ private:
 
     int SyncCache(BufferHandlerInfo* info, unsigned int cmd);
 
-};
 };
 
 #endif //__BUFFER_MANAGER__
