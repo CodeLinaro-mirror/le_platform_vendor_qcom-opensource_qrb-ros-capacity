@@ -1165,13 +1165,22 @@ void Camera2Client::stopPreview() {
         mStatus = State::PREVIEW_STOPPED;
     }
     if (!isProducerClient()) {
-        ALOGV("%s: consumer client(pid %d, camera id %d)", __FUNCTION__, mClientPid,mCameraId);
-        return;
+        if (this->mProducerClient.front()->mConsumerClient.size() > 1) {
+            ALOGV("%s: consumer client(pid %d, camera id %d)", __FUNCTION__, mClientPid, mCameraId);
+            return;
+        } else if(this->mProducerClient.front()->mConsumerClient.size() == 1) {
+            ALOGV("%s: last consumer client(pid %d, camera id %d) to stop", __FUNCTION__, mClientPid, mCameraId);
+            this->mProducerClient.front()->stopPreviewL();
+            return;
+        } else {
+            ALOGV("%s: consumer client(pid %d, camera id %d) invalid", __FUNCTION__, mClientPid, mCameraId);
+            return;
+        }
     }
 
     if (this->isProducerClient() && this->mConsumerClient.size() > 1) {
         ALOGV("%s: the producer client(pid %d, camera id %d) have %d consumer return directly",
-            __FUNCTION__, mClientPid, mCameraId, this->mConsumerClient.size());\
+            __FUNCTION__, mClientPid, mCameraId, this->mConsumerClient.size());
         return;
     }
 
