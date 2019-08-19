@@ -274,6 +274,11 @@ status_t StreamingProcessor::deletePreviewStream() {
                     __FUNCTION__, strerror(-res), res);
             return res;
         }
+
+        ALOGV("%s: Camera %d: clear preview heap", __FUNCTION__, mId);
+        mPreviewHeap.clear();
+        mPreviewWindow.clear();
+
         mPreviewStreamId = NO_STREAM;
     }
     return OK;
@@ -558,6 +563,12 @@ status_t StreamingProcessor::deleteRecordingStream() {
                     __FUNCTION__, strerror(-res), res);
             return res;
         }
+
+        ALOGV("%s: Camera %d: clear recording heap", __FUNCTION__, mId);
+        mRecordingHeap.clear();
+        mRecordingWindow.clear();
+        mRecordingConsumer.clear();
+
         mRecordingStreamId = NO_STREAM;
     }
     return OK;
