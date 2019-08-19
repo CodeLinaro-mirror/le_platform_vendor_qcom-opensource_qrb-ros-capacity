@@ -2377,6 +2377,17 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
         &zslEnable, 1);
     if (res != OK) return res;
 
+    /*
+        There is a known issue in camx:
+        ANDROID_NOISE_REDUCTION_MODE_ZERO_SHUTTER_LAG will bypass TF module of IPE,
+        causing color noise issue in preview and snapshot.
+        Fixed set ANDROID_NOISE_REDUCTION_MODE_FAST instead to avoid noise issue.
+    */
+    uint8_t noiseMode = ANDROID_NOISE_REDUCTION_MODE_FAST;
+    res = request->update(ANDROID_NOISE_REDUCTION_MODE,
+            &noiseMode, 1);
+    if (res != OK) return res;
+
     uint32_t tagECR = 0;
     uint8_t  enableECR = 0;
     CameraMetadata::getTagFromName(META_QC_EARLY_PCR_VALUE,
