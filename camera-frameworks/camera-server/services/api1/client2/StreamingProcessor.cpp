@@ -112,7 +112,12 @@ status_t StreamingProcessor::updatePreviewRequest(const Parameters &params) {
         // Use CAMERA3_TEMPLATE_ZERO_SHUTTER_LAG for ZSL streaming case.
         if (client->getCameraDeviceVersion() >= CAMERA_DEVICE_API_VERSION_3_0) {
             if (params.zslMode && !params.recordingHint) {
-                res = device->createDefaultRequest(CAMERA3_TEMPLATE_ZERO_SHUTTER_LAG,
+                /*
+                    Align with SnapdroganCamera and camx-hal3-test,
+                    set CAMERA3_TEMPLATE_PREVIEW instead of CAMERA3_TEMPLATE_ZERO_SHUTTER_LAG in HAL-zsl mode.
+                    (CAMERA3_TEMPLATE_ZERO_SHUTTER_LAG is just for APP-zsl in SnapdroganCamera ?)
+                */
+                res = device->createDefaultRequest(CAMERA3_TEMPLATE_PREVIEW, // CAMERA3_TEMPLATE_ZERO_SHUTTER_LAG
                         &mPreviewRequest);
             } else {
                 res = device->createDefaultRequest(CAMERA3_TEMPLATE_PREVIEW,
