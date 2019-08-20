@@ -30,6 +30,9 @@ IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.-->
 <launch>
   <param name="use_sim_time" value="false" />
 
+  <arg name="urdf_file" default="$(find xacro)/xacro --inorder '$(find turtlebot3_description)/urdf/turtlebot3_waffle_pi.urdf.xacro'" />
+  <param name="robot_description" command="$(arg urdf_file)" />
+
   <!--node name="map_server" pkg="map_server" type="map_server" args="/data/pathplan/map/mymap.yaml"/-->
 
   <node pkg="move_base" type="move_base" respawn="false" name="move_base" output="screen" clear_params="true">
