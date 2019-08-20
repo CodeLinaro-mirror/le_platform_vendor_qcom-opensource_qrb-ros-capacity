@@ -23,7 +23,7 @@ namespace android {
 //Mutex gTracesLock;
 //Mutex gSignalLock;
 
-status_t CameraTraces::dump()
+status_t CameraTraces::dump(FILE *fd)
 {
     //Mutex::Autolock al(gTracesLock);
 
@@ -41,8 +41,18 @@ status_t CameraTraces::dump()
         _exit(EXIT_FAILURE);
     }
 
+    if (fd) {
+        char temp[32] = {0x00};
+        snprintf(temp, sizeof(temp), "\n[Trace Dump]\n");
+        fwrite(temp, strlen(temp), 1, fd);
+    }
+
     for (j = 0; j < nptrs; j++) {
-        TRACE_PRINT("[%02d] %s\n", j, strings[j]);
+        TRACE_PRINT("[%02d] %s", j, strings[j]);
+        if (fd) {
+            fwrite(strings[j], strlen(strings[j]), 1, fd);
+            fwrite("\n", 1, 1, fd);
+        }
     }
 
     free(strings);
@@ -52,7 +62,7 @@ status_t CameraTraces::dump()
 
 void CameraTraces::signal_handler(int signo)
 {
-    TRACE_PRINT("=========>>>catch signal %d <<<=========\n", signo);
+    TRACE_PRINT("=========>>>catch signal %d <<<=========", signo);
 
     //Mutex::Autolock al(gSignalLock);
 
@@ -67,16 +77,29 @@ void CameraTraces::signal_handler(int signo)
         _exit(0);
     }
 
+    char fileName[128] = {0x00};
+    snprintf(fileName, sizeof(fileName), "%s/trace_%d.txt", TRACE_DUNP_DIR, getpid());
+    FILE* fd = fopen(fileName, "wb");
+    if (!fd) {
+        TRACE_PRINT("fopen failed for %s", fileName);
+        return;
+    }
+
     /// Dump maps
-    char buff[64] = {0x00};
-    sprintf(buff,"cat /proc/%d/maps | grep '/usr' | grep 'r-xp'", getpid());
+    char buff[256] = {0x00};
+    snprintf(buff, sizeof(buff), "cat /proc/%d/maps | grep '/usr' | grep 'r-xp' | tee %s", getpid(), fileName);
+
+    TRACE_PRINT("Run cmd: %s", buff);
     system((const char*) buff);
 
-    /// Dump Trace
-    TRACE_PRINT("Dump stack start...\n");
-    CameraTraces::dump();
-    TRACE_PRINT("Dump stack end...\n");
+    fseek(fd, 0, SEEK_END);
 
+    /// Dump Trace
+    TRACE_PRINT("Dump stack start...");
+    CameraTraces::dump(fd);
+    TRACE_PRINT("Dump stack end...");
+
+    fclose(fd);
     _exit(0);
 }
 
@@ -117,7 +140,7 @@ status_t CameraTraces::registerSigMonitor()
     /// Register handler for signals
     for (int i = 0; i < SIG_MONITOR_SIZE; i++) {
         if(0 != sigaction(sigArray[i], &sig, NULL)) {
-            TRACE_PRINT("monitor signal %d failed \n", sigArray[i]);
+            TRACE_PRINT("monitor signal %d failed", sigArray[i]);
         }
     }
 

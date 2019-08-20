@@ -26,19 +26,22 @@
 #include <utils/Errors.h>
 #include <utils/Mutex.h>
 #include <utils/Log.h>
+#include <string.h>
 
 namespace android {
 
 #define TRACE_PRINT(fmt, args...) do { \
     ALOGI("%s %d:" fmt, __func__, __LINE__, ##args);  \
-    printf(fmt, ##args); \
+    printf(fmt "\n", ##args); \
 } while (0)
+
+#define TRACE_DUNP_DIR "/data/misc/camera"
 
 // Collect a list of the process's stack traces
 class CameraTraces {
 public:
 
-    static status_t dump();
+    static status_t dump(FILE   *fd = NULL);
     static status_t registerSigMonitor();
 
 private:
