@@ -224,6 +224,7 @@ status_t CallbackProcessor::deleteStream() {
     {
         Mutex::Autolock l(mInputMutex);
 
+        ALOGV("%s: Camera %d: clear callback heap", __FUNCTION__, mId);
         mCallbackHeap.clear();
         mCallbackWindow.clear();
         mCallbackConsumer.clear();
@@ -379,14 +380,17 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
         frameInfo.format = bufferinfo->format;
         //frameInfo.streamType = bufferinfo->streamType;
 
-        size_t bufferSize = bufferinfo->size;
+        size_t frameSize = bufferinfo->size;
+        size_t bufferSize = bufferinfo->size + sizeof(FrameInfo);
         size_t currentBufferSize = (mCallbackHeap == 0) ?
-                0 : (mCallbackHeap->mHeap->getSize() / kCallbackHeapCount - sizeof(FrameInfo));
+            0 : (mCallbackHeap->mHeap->getSize() / kCallbackHeapCount);
 
-        /*check if the Imomery heap size changed or not, if yes, create a new heap to load frame*/
-        if (bufferSize != currentBufferSize) {
+        if (bufferSize > currentBufferSize) {
+            ALOGV("%s: Camera %d: Creating callback heap with %zu buffers of "
+                "frame size %zu bytes & frame info size %zu bytes", __FUNCTION__, mId,
+                kCallbackHeapCount, frameSize, sizeof(FrameInfo));
             mCallbackHeap.clear();
-            mCallbackHeap = new Camera2Heap(bufferSize + sizeof(FrameInfo), kCallbackHeapCount,
+            mCallbackHeap = new Camera2Heap(bufferSize, kCallbackHeapCount,
                     "Camera2Client::CallbackHeap");
             if (mCallbackHeap->mHeap->getSize() == 0) {
                 ALOGE("%s: Camera %d: Unable to allocate memory for callbacks",
@@ -438,10 +442,9 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             ALOGI("%s: camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
                   __FUNCTION__,mId,mCallbackStreamId,imgBuffer.vaddr,bufferSize);
             /*copy the frame data to Imomery dataspace*/
-            memcpy(data, imgBuffer.vaddr, bufferSize);
+            memcpy(data, imgBuffer.vaddr, frameSize);
             /*copy the frame info to Imomery dataspace*/
-            memcpy(data + bufferSize, &frameInfo, sizeof(FrameInfo));
-
+            memcpy(data + frameSize, &frameInfo, sizeof(FrameInfo));
         }
 
         if (mBufferHandler){

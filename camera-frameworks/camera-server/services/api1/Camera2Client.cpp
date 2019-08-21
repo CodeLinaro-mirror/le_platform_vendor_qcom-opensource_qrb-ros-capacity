@@ -1259,6 +1259,15 @@ void Camera2Client::stopPreviewL() {
                         "stop preview: %s (%d)",
                         __FUNCTION__, mCameraId, strerror(-res), res);
             }
+
+            res = mCallbackProcessor->deleteStream();
+            if (res != OK) {
+                ALOGE("%s: Camera %d: Unable to delete callback stream before "
+                        "record: %s (%d)", __FUNCTION__, mCameraId,
+                        strerror(-res), res);
+                return res;
+            }
+
             // no break
         case Parameters::WAITING_FOR_PREVIEW_WINDOW: {
             SharedParameters::Lock l(mParameters);
@@ -1540,6 +1549,7 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
 
 void Camera2Client::stopRecording() {
     ATRACE_CALL();
+    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
     if (!isProducerClient()) {
         {
@@ -1576,7 +1586,7 @@ void Camera2Client::stopRecording() {
             return;
     };
 
-    mCameraService->playSound(CameraService::SOUND_RECORDING_STOP);
+    //mCameraService->playSound(CameraService::SOUND_RECORDING_STOP);
 
     // Remove recording stream to prevent it from slowing down takePicture later
     if (!l.mParameters.recordingHint && l.mParameters.isJpegSizeOverridden()) {
@@ -1606,6 +1616,7 @@ void Camera2Client::stopRecording() {
         Mutex::Autolock l(mStatusLock);
         mStatus = State::VIDEO_STOPPED;
     }
+    ALOGV("%s: X", __FUNCTION__);
 }
 
 bool Camera2Client::recordingEnabled() {
