@@ -103,7 +103,7 @@ status_t CallbackProcessor::updateStream(const Parameters &params) {
     } else if(params.fastInfo.useFlexibleYuv &&
             (params.previewFormat == HAL_PIXEL_FORMAT_YCrCb_420_SP ||
              params.previewFormat == HAL_PIXEL_FORMAT_YV12) ) {
-        callbackFormat = HAL_PIXEL_FORMAT_YCbCr_420_888;
+        callbackFormat = HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED;
     }
     
     ALOGV("%s: callbackFormat %d, params.previewFormat %d", __FUNCTION__,callbackFormat, params.previewFormat);
@@ -281,7 +281,7 @@ status_t CallbackProcessor::discardNewCallback() {
     }
 
     BufferHandler* mBufferHandler = device->getbufferhandler(mCallbackStreamId);
-    mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+    mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
 
     return OK;
 }
@@ -328,7 +328,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                 && l.mParameters.state != Parameters::VIDEO_SNAPSHOT) {
             ALOGI("%s: Camera %d: No longer streaming",
                     __FUNCTION__, mId);
-            mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
             return OK;
         }
 
@@ -338,7 +338,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                     " no longer valid, dropping",__FUNCTION__,
                     l.mParameters.previewWidth, l.mParameters.previewHeight,
                     imgBuffer.width, imgBuffer.height);
-            mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
             return OK;
         }
 
@@ -361,7 +361,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             if (mCallbackHeap->mHeap->getSize() == 0) {
                 ALOGE("%s: Camera %d: Unable to allocate memory for callbacks",
                         __FUNCTION__, mId);
-                mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+                mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
                 return INVALID_OPERATION;
             }
 
@@ -372,7 +372,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
         if (mCallbackHeapFree == 0) {
             ALOGE("%s: Camera %d: No free callback buffers, dropping frame",
                     __FUNCTION__, mId);
-            mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
             return OK;
         }
         /*get the heapidx from callback heap head*/
@@ -402,7 +402,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
 
         }
 
-        mBufferHandler->PutOneFreeBuffer(bufferinfo->handle);
+        mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
 
         // mCallbackHeap may get freed up once input mutex is released
         callbackHeap = mCallbackHeap;

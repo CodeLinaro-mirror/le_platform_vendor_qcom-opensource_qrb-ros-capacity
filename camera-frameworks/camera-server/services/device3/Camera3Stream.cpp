@@ -166,7 +166,7 @@ camera3_stream* Camera3Stream::startConfiguration() {
                 __FUNCTION__);
         return NULL;
     }
-	ALOGV("%s: getEndpointUsage() done camera3_stream::usage %d ", __FUNCTION__,camera3_stream::usage);
+    ALOGV("%s: getEndpointUsage() done camera3_stream::usage 0x%x ", __FUNCTION__,camera3_stream::usage);
 
     // Stop tracking if currently doing so
     if (mStatusId != StatusTracker::NO_STATUS_ID) {
@@ -176,7 +176,6 @@ camera3_stream* Camera3Stream::startConfiguration() {
         }
         mStatusId = StatusTracker::NO_STATUS_ID;
     }
-	ALOGV("%s: check statusTracker done", __FUNCTION__,oldUsage);
 
     if (mState == STATE_CONSTRUCTED) {
         mState = STATE_IN_CONFIG;
@@ -184,7 +183,7 @@ camera3_stream* Camera3Stream::startConfiguration() {
         LOG_ALWAYS_FATAL_IF(mState != STATE_CONFIGURED, "Invalid state: 0x%x", mState);
         mState = STATE_IN_RECONFIG;
     }
-	ALOGV("%s: X", __FUNCTION__);
+    ALOGV("%s: X mState %d", __FUNCTION__, mState);
 
     return this;
 }
@@ -459,9 +458,8 @@ status_t Camera3Stream::tearDown() {
     }
 
     mState = STATE_IN_CONFIG;
-	ALOGE("Camera3Stream::%s: before configureQueueLocked()", __FUNCTION__);
+
     res = configureQueueLocked();
-	ALOGE("Camera3Stream::%s: done configureQueueLocked()", __FUNCTION__);
     if (res != OK) {
         ALOGE("%s: Unable to configure stream %d queue: %s (%d)",
                 __FUNCTION__, mId, strerror(-res), res);
@@ -490,8 +488,8 @@ status_t Camera3Stream::getBuffer(camera3_stream_buffer *buffer) {
         return INVALID_OPERATION;
     }
 
-	
-	/*[ADD] ==2.x==. in mOutputStreams->getBuffer(),wait new buffer if running into the limit*/	
+
+    /*[ADD] ==2.x==. in mOutputStreams->getBuffer(),wait new buffer if running into the limit*/
 
     // Wait for new buffer returned back if we are running into the limit.
     if (getHandoutOutputBufferCountLocked() == camera3_stream::max_buffers) {
@@ -508,9 +506,6 @@ status_t Camera3Stream::getBuffer(camera3_stream_buffer *buffer) {
         }
     }
 
-	
-	/*[ADD] ==2.x==. in mOutputStreams->getBuffer() by get request buffer getBufferLocked()*/
-	
     res = getBufferLocked(buffer);
     if (res == OK) {
         fireBufferListenersLocked(*buffer, /*acquired*/true, /*output*/true);
@@ -533,9 +528,8 @@ status_t Camera3Stream::returnBuffer(const camera3_stream_buffer &buffer,
      * Do this for getBuffer as well.
      */
      /*****[ADD] ==3.0.1==. return buffer from HAL Camera3Stream, update buffer listener list in camera3stream***** */
-	ALOGE("%s: before returnBufferLocked", __FUNCTION__);
     status_t res = returnBufferLocked(buffer, timestamp);
-	ALOGE("%s: done returnBufferLocked", __FUNCTION__);
+
     if (res == OK) {
         fireBufferListenersLocked(buffer, /*acquired*/false, /*output*/true);
     }
