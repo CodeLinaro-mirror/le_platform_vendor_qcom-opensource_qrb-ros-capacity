@@ -649,12 +649,11 @@ void Camera1Test::setPreviewVideoParameters()
         mCameraIF->mParams.setVideoSize(mConfig.vConfig.vSize.width, mConfig.vConfig.vSize.height);
         CAM_PRINT("Camera[%d] setting RECORDING_HINT: true ", getCameraId());
         mCameraIF->mParams.set(CameraParameters::KEY_RECORDING_HINT, CameraParameters::TRUE);
-        //if (vFpsIdx >= 0) {
+        if (mConfig.vConfig.vFps >= 60) {
             CAM_PRINT("Camera[%d] setting video fps: %d ( idx = %d )", getCameraId(), mConfig.vConfig.vFps, vFpsIdx );
             mCameraIF->mParams.set(KEY_QC_VIDEO_HIGH_FRAME_RATE, mConfig.vConfig.vFps);
-        //}
+        }
     }
-
 }
 
 void Camera1Test::setAdvanceParameters()
@@ -884,6 +883,7 @@ void Camera1Test::run()
     if (mConfig.vConfig.testVideo  == true) {
         CAM_PRINT("Camera[%d] stoping recording ",this->getCameraId());
         mVideoOn = false;
+        mCameraIF->stopRecording();
     }
 
     // 10. stop preview
