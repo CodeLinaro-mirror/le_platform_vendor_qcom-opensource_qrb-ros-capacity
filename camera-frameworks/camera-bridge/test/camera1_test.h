@@ -230,6 +230,7 @@ enum AppLoglevel {
 typedef struct TestConfig
 {
     CamFunction    func;
+    int            camId;
     bool           dumpFrames;
     bool           infoMode;
     PreviewConfig  pConfig;
