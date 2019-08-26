@@ -123,11 +123,18 @@ VideoEncoderInterface::~VideoEncoderInterface()
         fclose(mOutFd);
         mOutFd = NULL;
     }
+
+    CAM_DBG("waitting for frame queue to empty");
+    while (mFrameQueue->size() > 0) {
+        CAM_INFO("frame queue size %d\n", mFrameQueue->size());
+        mFrameQueue->pop_front();
+    }
+
     delete mFrameQueue;
     mFrameQueue = NULL;
+
     delete mCoder;
     mCoder = NULL;
-
     pthread_mutex_destroy(&mLock);
     pthread_mutex_destroy(&mBufferLock);
     pthread_cond_destroy(&mCondBufSync);
