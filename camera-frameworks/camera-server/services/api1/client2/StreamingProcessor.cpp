@@ -975,6 +975,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                           ALOGE("%s: Camera %d: Unable to allocate memory for recording",
                                 __FUNCTION__, mId);
                           mVideoBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
+                          raise(SIGSEGV); //trigger dump
                           return NO_MEMORY;
                      }
 

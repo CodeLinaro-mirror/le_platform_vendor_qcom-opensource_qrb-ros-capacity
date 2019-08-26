@@ -94,6 +94,7 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
         if (mCaptureHeap->getSize() == 0) {
             ALOGE("%s: Camera %d: Unable to allocate memory for capture",
                     __FUNCTION__, mId);
+            raise(SIGSEGV); //trigger dump
             return NO_MEMORY;
         }
     }

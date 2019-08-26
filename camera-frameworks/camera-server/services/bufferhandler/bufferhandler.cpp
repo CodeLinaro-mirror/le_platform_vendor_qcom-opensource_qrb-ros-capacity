@@ -243,7 +243,7 @@ BufferHandlerInfo* BufferHandler::getBufferHandlerInfo(buffer_handle_t* buffer)
 
 int BufferHandler::updateBufferInfo(buffer_handle_t* buffer, nsecs_t timestamp)
 {
-   int ret = 0;
+   int ret = NO_ERROR;
    
    std::unique_lock<std::mutex> lock(mBufInfoMutex);
    for (uint32_t i = 0;i < mNumTotalBuffers;i++){
@@ -271,20 +271,25 @@ int BufferHandler::AllocateIONBufferList(
     uint32_t    isVideoMeta,
     uint32_t    isUBWC)
 {
-    int result = 0;
+    int result = NO_ERROR;
 
-    ALOGV("BufferManager::AllocateBuffers, Enter, numBuffersList %d",numBuffersList);
+    ALOGV("%s, Enter, numBuffersList %d", __func__, numBuffersList);
     mIsMetadataBuf = isVideoMeta;
     mIsUBWCBuf = isUBWC;
 
     for (uint32_t i = 0; i < numBuffersList; i++)
     {
-        AllocateOneIONBuffer(width, height, format, streamType, &mBuffersList[i], i);
+        result = AllocateOneIONBuffer(width, height, format, streamType, &mBuffersList[i], i);
+        if (NO_ERROR != result) {
+            ALOGE("%s, alloc failed %d and raise SIGSEGV for dumping", __func__, result);
+            raise(SIGSEGV);
+            return result;
+        }
         mNumTotalBuffers++;
         mFreeBuffersList.push_back(&mBuffersList[i]);
     }
 
-    ALOGV("BufferManager::AllocateBuffers, EXIT");
+    ALOGV("%s, EXIT", __func__);
     return result;
 }
 
@@ -296,7 +301,7 @@ int BufferHandler::AllocateOneIONBuffer(
     buffer_handle_t*   pAllocatedBuffer,
     uint32_t           index)
 {
-    int rc = 0;
+    int rc = NO_ERROR;
     struct ion_allocation_data alloc;
     struct ion_fd_data ion_info_fd;
     native_handle_t* nh = nullptr;
@@ -312,8 +317,8 @@ int BufferHandler::AllocateOneIONBuffer(
         mIonFd = open("/dev/ion", O_RDONLY);
     }
     if (mIonFd <= 0) {
-        ALOGE("Ion dev open failed %s\n", strerror(errno));
-        return NULL;
+        ALOGE("%s, Ion dev open failed %s\n", __func__, strerror(errno));
+        return NO_MEMORY;
     }
 
     memset(&alloc, 0, sizeof(alloc));
@@ -359,15 +364,15 @@ int BufferHandler::AllocateOneIONBuffer(
 
     rc = ioctl(mIonFd, ION_IOC_ALLOC, &alloc);
     if (rc < 0) {
-        ALOGE("ION allocation failed %s with rc = %d fd:%d\n", strerror(errno), rc, mIonFd);
-        return NULL;
+        ALOGE("%s ION allocation failed %s with rc = %d fd:%d\n", __func__, strerror(errno), rc, mIonFd);
+        return rc;
     }
     memset(&ion_info_fd, 0, sizeof(ion_info_fd));
     ion_info_fd.handle = alloc.handle;
     rc = ioctl(mIonFd, ION_IOC_SHARE, &ion_info_fd);
     if (rc < 0) {
-        ALOGE("ION map failed %s\n", strerror(errno));
-        return NULL;
+        ALOGE("%s ION map failed %s\n", __func__, strerror(errno));
+        return rc;
     }
 
     if (!mIsMetadataBuf) {
@@ -387,7 +392,7 @@ int BufferHandler::AllocateOneIONBuffer(
         } else {
             /*UBWC Mode*/
             ALOGE("%s Not support UBWC yet", __func__);
-            return NULL;
+            return -EINVAL;
         }
     }
     *pAllocatedBuffer = nh;
@@ -491,7 +496,7 @@ int BufferHandler::SyncCache(BufferHandlerInfo* info, unsigned int cmd)
 {
     struct ion_flush_data  cache_flush_data;
     struct ion_custom_data custom_data;
-    int rc= 0;
+    int rc = NO_ERROR;
 
     if (false == info->useCache) {
         return rc;

@@ -39,6 +39,7 @@
 #include <dlfcn.h>
 #include <string.h>
 #include <errno.h>
+#include <signal.h>
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/ioctl.h>
@@ -50,6 +51,7 @@
 #include <utils/RefBase.h>
 #include <utils/Log.h>
 #include <utils/Timers.h>
+#include <utils/Errors.h>
 #include <hardware/camera_common.h>
 
 using namespace std;

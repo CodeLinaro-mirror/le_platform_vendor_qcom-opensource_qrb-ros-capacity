@@ -396,7 +396,8 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                         __FUNCTION__, mId);
 
                 mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
-                return INVALID_OPERATION;
+                raise(SIGSEGV); //trigger dump
+                return NO_MEMORY;
             }
 
             mCallbackHeapHead = 0;
