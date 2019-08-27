@@ -286,15 +286,15 @@ status_t CallbackProcessor::discardNewCallback() {
         return NOT_ENOUGH_DATA;
     }
 
-    BufferHandlerInfo* bufferinfo = mBufferHandler->getBufferHandlerInfo(buffer);
-    if (NULL == bufferinfo) {
+    BufferHandlerInfo* bufferInfo = mBufferHandler->getBufferHandlerInfo(buffer);
+    if (NULL == bufferInfo) {
         ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
             __FUNCTION__, mId,mCallbackStreamId);
         return NOT_ENOUGH_DATA;
     }
 
     if (mBufferHandler) {
-        mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+        mBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
     } else {
         ALOGE("%s camera %d callback stream %d buffer handler is null",
             __FUNCTION__, mId, mCallbackStreamId);
@@ -311,8 +311,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
     sp<Camera2Heap> callbackHeap;
     size_t heapIdx;
     nsecs_t timestamp; 
-    BufferHandlerInfo* bufferinfo;
-    FrameInfo frameInfo;
+    BufferHandlerInfo* bufferInfo;
 
     if (mCallbackStreamId == NO_STREAM) {
         ALOGE("%s: Camera %d:No stream is available"
@@ -337,17 +336,17 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                   __FUNCTION__, mId,mCallbackStreamId);
             return NOT_ENOUGH_DATA;
         }
-        bufferinfo = mBufferHandler->getBufferHandlerInfo(buffer);
-        if ( NULL == bufferinfo ) {
+        bufferInfo = mBufferHandler->getBufferHandlerInfo(buffer);
+        if ( NULL == bufferInfo ) {
             ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
                   __FUNCTION__, mId,mCallbackStreamId);
 
-            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+            mBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
             return NOT_ENOUGH_DATA;
         }
 
-        BufferHandlerInfo imgBuffer = *bufferinfo;
-        timestamp = bufferinfo->timestamp;
+        BufferHandlerInfo imgBuffer = *bufferInfo;
+        timestamp = bufferInfo->timestamp;
 
         if ( l.mParameters.state != Parameters::PREVIEW
                 && l.mParameters.state != Parameters::RECORD
@@ -356,31 +355,24 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             ALOGI("%s: Camera %d: No longer streaming",
                     __FUNCTION__, mId);
 
-            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+            mBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
             return OK;
         }
 
-        if (imgBuffer.width != static_cast<uint32_t>(l.mParameters.previewWidth) ||
-                imgBuffer.height != static_cast<uint32_t>(l.mParameters.previewHeight)) {
+        if (imgBuffer.frameInfo.width != static_cast<uint32_t>(l.mParameters.previewWidth) ||
+                imgBuffer.frameInfo.height != static_cast<uint32_t>(l.mParameters.previewHeight)) {
             ALOGW("%s: The preview size has changed to %d x %d from %d x %d, this buffer is"
                     " no longer valid, dropping",__FUNCTION__,
                     l.mParameters.previewWidth, l.mParameters.previewHeight,
-                    imgBuffer.width, imgBuffer.height);
+                    imgBuffer.frameInfo.width, imgBuffer.frameInfo.height);
 
-            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+            mBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
 
             return OK;
         }
 
-        frameInfo.width  = bufferinfo->width;
-        frameInfo.height = bufferinfo->height;
-        frameInfo.stride = bufferinfo->stride;
-        frameInfo.slice  = bufferinfo->slice;
-        frameInfo.format = bufferinfo->format;
-        //frameInfo.streamType = bufferinfo->streamType;
-
-        size_t frameSize = bufferinfo->size;
-        size_t bufferSize = bufferinfo->size + sizeof(FrameInfo);
+        size_t frameSize = bufferInfo->frameInfo.size;
+        size_t bufferSize = frameSize + sizeof(FrameInfo);
         size_t currentBufferSize = (mCallbackHeap == 0) ?
             0 : (mCallbackHeap->mHeap->getSize() / kCallbackHeapCount);
 
@@ -395,7 +387,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                 ALOGE("%s: Camera %d: Unable to allocate memory for callbacks",
                         __FUNCTION__, mId);
 
-                mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+                mBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
                 raise(SIGSEGV); //trigger dump
                 return NO_MEMORY;
             }
@@ -408,7 +400,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             ALOGE("%s: Camera %d: No free callback buffers, dropping frame",
                     __FUNCTION__, mId);
 
-            mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+            mBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
             return OK;
         }
         /*get the heapidx from callback heap head*/
@@ -431,14 +423,12 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
         {
             ALOGI("%s: camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
                   __FUNCTION__,mId,mCallbackStreamId,imgBuffer.vaddr,bufferSize);
-            /*copy the frame data to Imomery dataspace*/
-            memcpy(data, imgBuffer.vaddr, frameSize);
-            /*copy the frame info to Imomery dataspace*/
-            memcpy(data + frameSize, &frameInfo, sizeof(FrameInfo));
+            memcpy(data, &bufferInfo->frameInfo, sizeof(FrameInfo));
+            memcpy(data + sizeof(FrameInfo), imgBuffer.vaddr, frameSize);
         }
 
 
-        mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
+        mBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
         // mCallbackHeap may get freed up once input mutex is released
         callbackHeap = mCallbackHeap;
     }
@@ -449,9 +439,9 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             l(client->mSharedCameraCallbacks);
 
         int msgType = CAMERA_MSG_PREVIEW_FRAME;
-        if ((bufferinfo->streamType == STREAM_DEPTH_Y16)
-             || (bufferinfo->streamType == STREAM_PREVIEW_RAW10)
-             || (bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
+        if ((bufferInfo->streamType == STREAM_DEPTH_Y16)
+             || (bufferInfo->streamType == STREAM_PREVIEW_RAW10)
+             || (bufferInfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
             msgType = CAMERA_MSG_RAW_IMAGE;
         }
 
@@ -482,9 +472,9 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                 l(i->mSharedCameraCallbacks);
             {
                 int msgType = CAMERA_MSG_PREVIEW_FRAME;
-                if ((bufferinfo->streamType == STREAM_DEPTH_Y16)
-                    || (bufferinfo->streamType == STREAM_PREVIEW_RAW10)
-                    || (bufferinfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
+                if ((bufferInfo->streamType == STREAM_DEPTH_Y16)
+                    || (bufferInfo->streamType == STREAM_PREVIEW_RAW10)
+                    || (bufferInfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
                     msgType = CAMERA_MSG_RAW_IMAGE;
                 }
 

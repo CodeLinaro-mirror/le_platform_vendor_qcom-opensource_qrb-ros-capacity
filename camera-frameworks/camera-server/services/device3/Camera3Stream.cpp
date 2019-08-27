@@ -79,41 +79,41 @@ Camera3Stream::Camera3Stream(int id,
     mBufferHandler = Bufferhandler;
     ALOGV("Camera3Stream::%s: buffer handler %p",__FUNCTION__,mBufferHandler);
 
-    int StreamBufferNumMax;
+    BufferHandlerInfo bufferListInfo;
     if (streamType == STREAM_PREVIEW) {
-        StreamBufferNumMax = STREAM_PREVIEW_BUF_NUM;
+        bufferListInfo.maxCount = STREAM_PREVIEW_BUF_NUM;
     } else if (streamType == STREAM_RECORD) {
-        StreamBufferNumMax = STREAM_VIDEO_BUF_NUM;
+        bufferListInfo.maxCount = STREAM_VIDEO_BUF_NUM;
     } else if (streamType == STREAM_RECORD_HFR) {
-        StreamBufferNumMax = STREAM_VIDEO_HFR_BUF_NUM;
+        bufferListInfo.maxCount = STREAM_VIDEO_HFR_BUF_NUM;
     } else if (streamType == STREAM_SNAPSHOT_NONZSL) {
-        StreamBufferNumMax = STREAM_NON_ZSL_BUF_NUM;
+        bufferListInfo.maxCount = STREAM_NON_ZSL_BUF_NUM;
     } else if (streamType == STREAM_SNAPSHOT_ZSL) {
-        StreamBufferNumMax = STREAM_ZSL_BUF_NUM;
+        bufferListInfo.maxCount = STREAM_ZSL_BUF_NUM;
     } else if (streamType == STREAM_DEPTH_Y16) {
-        StreamBufferNumMax = STREAM_DEPTH_Y16_BUF_NUM;
+        bufferListInfo.maxCount = STREAM_DEPTH_Y16_BUF_NUM;
     } else if (streamType == STREAM_DEPTH_RAWPLAINE16) {
-        StreamBufferNumMax = STREAM_DEPTH_RAWPLAINE16_BUF_NUM;
+        bufferListInfo.maxCount = STREAM_DEPTH_RAWPLAINE16_BUF_NUM;
     } else if (streamType == STREAM_PREVIEW_RAW10) {
-        StreamBufferNumMax = STREAM_PREVIEW_RAW10_BUF_NUM;
+        bufferListInfo.maxCount = STREAM_PREVIEW_RAW10_BUF_NUM;
     } else {
-        StreamBufferNumMax = STREAM_BUF_NUM_DEFAULT;
+        bufferListInfo.maxCount = STREAM_BUF_NUM_DEFAULT;
     }
+    camera3_stream::max_buffers = bufferListInfo.maxCount;
 
-    if (format == HAL_PIXEL_FORMAT_BLOB) {
-        ALOGV("%s: jpeg buffer size %d",__FUNCTION__, maxSize);
-        mBufferHandler->AllocateIONBufferList(StreamBufferNumMax,
-            maxSize /*jpeg blob size*/,
-            1,
-            format,
-            streamType);
-    } else {
-        mBufferHandler->AllocateIONBufferList(StreamBufferNumMax,
-            width,
-            height,
-            format,
-            streamType);
-    }
+    bufferListInfo.frameInfo.format = format;
+    bufferListInfo.frameInfo.size   = maxSize;
+    bufferListInfo.frameInfo.width  = width;
+    bufferListInfo.frameInfo.height = height;
+    bufferListInfo.streamType       = streamType;
+
+    /// Enable cache by default.
+    /// FPS will drop if disabling ION cache.
+    bufferListInfo.useCache         = true;
+    bufferListInfo.isMetadataBuf    = false;
+    bufferListInfo.isUBWCBuf        = false;
+
+    mBufferHandler->AllocateIONBufferList(bufferListInfo);
 
     if (format == HAL_PIXEL_FORMAT_BLOB && maxSize == 0) {
         ALOGE("%s: BLOB format with size == 0", __FUNCTION__);

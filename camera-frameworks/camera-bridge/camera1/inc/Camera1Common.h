@@ -119,11 +119,12 @@ typedef struct Range64
 } Range64;
 
 typedef struct FrameInfo {
-    int       width;
-    int       height;
-    int       stride;
-    int       slice;
-    uint32_t  format;
+    uint32_t                   size;
+    uint32_t                   width;
+    uint32_t                   height;
+    uint32_t                   stride;
+    uint32_t                   slice;
+    uint32_t                   format;
 } FrameInfo;
 
 /**

@@ -270,15 +270,15 @@ void Camera1Test::onPictureFrame(CameraFrame frame)
 
     if (this->mConfig.sConfig.sFormat == RAW_FORMAT) {
         snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_mipi_raw10_%dx%d_%lld_%s.raw",
-            this->mConfig.sConfig.sSize.width,
-            this->mConfig.sConfig.sSize.height,
+            frame.frameinfo.width,
+            frame.frameinfo.height,
             frame.timeStamp,
             getStringFromEnum(this->mConfig.func).c_str());
 
     } else {
         snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_%dx%d_%lld_%s.jpg",
-            this->mConfig.sConfig.sSize.width,
-            this->mConfig.sConfig.sSize.height,
+            frame.frameinfo.width,
+            frame.frameinfo.height,
             frame.timeStamp,
             getStringFromEnum(this->mConfig.func).c_str());
     }
@@ -822,7 +822,7 @@ void Camera1Test::run()
         goto del_camera;
     }
     //mCameraIF->mParams = mCameraIF->getParameters();
-    mCameraIF->mParams.dump();
+    //mCameraIF->mParams.dump();
     CAM_PRINT("Camera[%d] setParameters done ",this->getCameraId());
 
     // 5. starts the preview stream. At every preview frame onPreviewFrame( ) callback is invoked

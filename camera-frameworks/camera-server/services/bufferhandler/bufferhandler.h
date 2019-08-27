@@ -85,28 +85,33 @@ typedef enum {
 typedef const native_handle_t* buffer_handle_t;
 
 typedef struct _frameInfo {
-    int                        width;
-    int                        height;
-    int                        stride;
-    int                        slice;
+    uint32_t                   size;
+    uint32_t                   width;
+    uint32_t                   height;
+    uint32_t                   stride;
+    uint32_t                   slice;
     uint32_t                   format;
 } FrameInfo;
 
 typedef struct _BufferInfo{
     void*                      vaddr;
     buffer_handle_t*           bufHandle;
-    int                        size;
-    int                        width;
-    int                        height;
-    int                        stride;
-    int                        slice;
     int                        fd;
-    uint32_t                   format;
+    uint32_t                   idx;
+    uint32_t                   maxCount;
+    FrameInfo                  frameInfo;
+    bool                       useCache;
+    bool                       isMetadataBuf;
+    bool                       isUBWCBuf;
     StreamType                 streamType;
     nsecs_t                    timestamp;
-    bool                       useCache;
     struct ion_allocation_data allocData;
 } BufferHandlerInfo;
+
+typedef struct _pthreadInfo{
+    pthread_attr_t           attr;
+    pthread_t                pid;
+} PthreadInfo;
 
 class BufferHandler {
 public:
@@ -124,13 +129,7 @@ public:
     // Destroys an instance of the class
     void HandlerDestroy();
     // Pre allocate the max number of buffers the buffer manager needs to manage
-    int AllocateIONBufferList(uint32_t numBuffers,
-        uint32_t    width,
-        uint32_t    height,
-        uint32_t    format,
-        StreamType  streamType,
-        uint32_t    isVideoMeta = 0,
-        uint32_t    isUBWC = 0);
+    int AllocateIONBufferList(BufferHandlerInfo bufferListInfo);
 
     // release all buffers
     void ReleaseAllBuffers();
@@ -164,35 +163,33 @@ private:
 
     buffer_handle_t         mBuffersList[BUFFER_QUEUE_DEPTH];
     BufferHandlerInfo       mBufferinfo[BUFFER_QUEUE_DEPTH];
+    BufferHandlerInfo       mAllocateInfo;
+    PthreadInfo             mPthreadInfo;
     uint32_t                mNumTotalBuffers;
-    uint32_t                mBufferStrideValue;
     deque<buffer_handle_t*> mFreeBuffersList;
     deque<buffer_handle_t*> mRequestBuffersList;
     deque<buffer_handle_t*> mBusyBuffersList;
     deque<buffer_handle_t*> mResultBuffersList;
-    uint32_t                mIsMetadataBuf;
-    uint32_t                mIsUBWCBuf;
     mutex                   mBufInfoMutex;
     mutex                   mFreeBufMutex;
     mutex                   mBusyBufMutex;
+    mutex                   mFrameAvailableMutex;
     condition_variable      mFreeBufListCv;
     condition_variable      mBusyBufListCv;
-    mutex                   mFrameAvailableMutex;
     wp<CallbackFrameAvailableListener> mFrameAvailableListener;
 
-    int                 mIonFd;
+    int                     mIonFd;
 
     // Do not support the copy constructor or assignment operator
     BufferHandler(const BufferHandler&) = delete;
     BufferHandler& operator= (const BufferHandler&) = delete;
 
+    static void *AllocateThread(void *data);
+
     // Allocate one ION buffer
-    int AllocateOneIONBuffer(uint32_t           width,
-        uint32_t           height,
-        uint32_t           format,
-        StreamType         streamType,
-        buffer_handle_t*   pAllocatedBuffer,
-        uint32_t           index);
+    int AllocateOneIONBuffer(BufferHandlerInfo allocInfo,
+                                       buffer_handle_t*   pAllocatedBuffer,
+                                       uint32_t           index);
 
     int SyncCache(BufferHandlerInfo* info, unsigned int cmd);
 

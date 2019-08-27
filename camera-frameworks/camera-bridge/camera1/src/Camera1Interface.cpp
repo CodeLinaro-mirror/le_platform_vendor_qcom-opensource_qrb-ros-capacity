@@ -103,8 +103,12 @@ void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
     } else {
         frame.timeStamp = (uint64_t)timestamp + mTimestampOffset;
     }
-    frame.size = size - sizeof(FrameInfo);
-    memcpy(&(frame.frameinfo), (void *)(frame.data + frame.size), sizeof(FrameInfo));
+
+    memcpy(&frame.frameinfo, frame.data, sizeof(FrameInfo));
+
+    frame.data += sizeof(FrameInfo);
+    frame.size = frame.frameinfo.size;
+
     switch (msgType) {
         case CAMERA_MSG_PREVIEW_FRAME:
         {

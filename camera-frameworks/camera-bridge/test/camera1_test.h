@@ -344,9 +344,8 @@ static string getStringFromEnum(CamFunction e)
         case CAM_FUNC_TRACKING:     return "tracking";
         case CAM_FUNC_DEPTH:        return "depth";
         case CAM_FUNC_TOF:          return "tof";
-             default:
-                 printf("error: unknown camera type \n");
-                 break;
+        default:
+             break;
     }
     return "unknown";
 }

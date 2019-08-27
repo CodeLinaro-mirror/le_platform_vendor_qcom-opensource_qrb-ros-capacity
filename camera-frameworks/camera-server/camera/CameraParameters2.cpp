@@ -51,7 +51,7 @@ String8 CameraParameters2::flatten() const
             flattened += ";";
     }
 
-    ALOGV("%s: Flattened params size %d :%s", __FUNCTION__, size, flattened.string());
+    //ALOGV("%s: Flattened params size %d :%s", __FUNCTION__, size, flattened.string());
 
     return flattened;
 }

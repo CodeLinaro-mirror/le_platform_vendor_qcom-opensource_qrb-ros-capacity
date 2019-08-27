@@ -1263,7 +1263,7 @@ void Camera2Client::stopPreviewL() {
             res = mCallbackProcessor->deleteStream();
             if (res != OK) {
                 ALOGE("%s: Camera %d: Unable to delete callback stream before "
-                        "record: %s (%d)", __FUNCTION__, mCameraId,
+                        "stop preview: %s (%d)", __FUNCTION__, mCameraId,
                         strerror(-res), res);
                 return res;
             }

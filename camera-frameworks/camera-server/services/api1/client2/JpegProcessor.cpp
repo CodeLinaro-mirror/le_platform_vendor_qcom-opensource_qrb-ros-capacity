@@ -73,7 +73,7 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
     }
 
     // Find out buffer size for JPEG
-    ssize_t maxJpegSize = device->getJpegBufferSize(params.pictureWidth, params.pictureHeight);
+    ssize_t maxJpegSize = device->getJpegBufferSize(params.pictureWidth, params.pictureHeight) + sizeof(FrameInfo);
     if (maxJpegSize <= 0) {
         ALOGE("%s: Camera %d: Jpeg buffer size (%zu) is invalid ",
                 __FUNCTION__, mId, maxJpegSize);
@@ -236,19 +236,19 @@ status_t JpegProcessor::processNewCapture() {
         ALOGV("%s: Camera %d: Still capture available", __FUNCTION__,
                 mId);
 
-        if (imgBuffer.format != HAL_PIXEL_FORMAT_BLOB) {
+        if (imgBuffer.frameInfo.format != HAL_PIXEL_FORMAT_BLOB) {
             ALOGE("%s: Camera %d: Unexpected format for still image: "
                     "%x, expected %x", __FUNCTION__, mId,
-                    imgBuffer.format,
+                    imgBuffer.frameInfo.format,
                     HAL_PIXEL_FORMAT_BLOB);
             //mCaptureConsumer->unlockBuffer(imgBuffer);
             return OK;
         }
 
         // Find size of JPEG image
-        size_t jpegSize = findJpegSize(imgBuffer.vaddr, imgBuffer.width);
+        size_t jpegSize = findJpegSize(imgBuffer.vaddr, imgBuffer.frameInfo.size);
         if (jpegSize == 0) { // failed to find size, default to whole buffer
-            jpegSize = imgBuffer.width;
+            jpegSize = imgBuffer.frameInfo.size;
         }
         size_t heapSize = mCaptureHeap->getSize();
         if (jpegSize > heapSize) {
@@ -258,9 +258,10 @@ status_t JpegProcessor::processNewCapture() {
             jpegSize = heapSize;
         }
         // TODO: Optimize this to avoid memcopy
-        captureBuffer = new MemoryBase(mCaptureHeap, 0, jpegSize);
+        captureBuffer = new MemoryBase(mCaptureHeap, 0, jpegSize + sizeof(FrameInfo));
         void* captureMemory = mCaptureHeap->getBase();
-        memcpy(captureMemory, imgBuffer.vaddr, jpegSize);
+        memcpy(captureMemory, &bufferinfo->frameInfo, sizeof(FrameInfo));
+        memcpy(captureMemory + sizeof(FrameInfo), imgBuffer.vaddr, jpegSize);
 
         mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
     }

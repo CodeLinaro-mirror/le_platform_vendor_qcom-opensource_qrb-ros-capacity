@@ -887,8 +887,6 @@ status_t StreamingProcessor::processNewRecordingFrame() {
     //BufferHandlerInfo* videoBufferInfo;
     //BufferHandler* bufferHandler;
     //sp<Camera2Client> consumerclient;
-    FrameInfo previewframeInfo;
-    FrameInfo videoframeInfo;
 
     // Discard frames during shutdown or stream deleted
     if (client == 0) {
@@ -939,13 +937,6 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                 bufferInfo->streamType == STREAM_RECORD_HFR) {
                 mRecordingFrameCount++;
 
-                videoframeInfo.width  = bufferInfo->width;
-                videoframeInfo.height = bufferInfo->height;
-                videoframeInfo.stride = bufferInfo->stride;
-                videoframeInfo.slice  = bufferInfo->slice;
-                videoframeInfo.format = bufferInfo->format;
-                //videoframeInfo.streamType = bufferInfo->streamType;
-
                 timestamp = bufferInfo->timestamp;
                 ALOGV("%s: camera %d,  video stream %d, Get buffer info done, timestamp %llu",
                      __FUNCTION__,mId, mRecordingStreamId, timestamp);
@@ -959,8 +950,8 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                     return OK;
                 }
 
-                size_t frameSize = bufferInfo->size;
-                size_t bufferSize = bufferInfo->size + sizeof(FrameInfo);
+                size_t frameSize = bufferInfo->frameInfo.size;
+                size_t bufferSize = frameSize + sizeof(FrameInfo);
                 size_t currentBufferSize = (mRecordingHeap == 0) ?
                     0 : (mRecordingHeap->mHeap->getSize() / mRecordingHeapCount);
 
@@ -1003,10 +994,10 @@ status_t StreamingProcessor::processNewRecordingFrame() {
 
                 ALOGI("%s: camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
                        __FUNCTION__,mId,mRecordingStreamId,bufferInfo->vaddr,bufferSize);
+
                 /*copy the frame data to Imomery dataspace*/
-                memcpy(data, bufferInfo->vaddr, frameSize);
-                /*copy the frame info to Imomery dataspace*/
-                memcpy(data + frameSize, &videoframeInfo, sizeof(FrameInfo));
+                memcpy(data, &bufferInfo->frameInfo, sizeof(FrameInfo));
+                memcpy(data + sizeof(FrameInfo), bufferInfo->vaddr, frameSize);
 
                 ALOGI("%s: camera %d, Freeing buffer", __FUNCTION__, mId);
                 mVideoBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
@@ -1029,13 +1020,6 @@ status_t StreamingProcessor::processNewRecordingFrame() {
             if (bufferInfo->streamType == STREAM_DEPTH_RAWPLAINE16) {
                 mPreviewFrameCount++;
 
-                previewframeInfo.width  = bufferInfo->width;
-                previewframeInfo.height = bufferInfo->height;
-                previewframeInfo.stride = bufferInfo->stride;
-                previewframeInfo.slice  = bufferInfo->slice;
-                previewframeInfo.format = bufferInfo->format;
-                //previewframeInfo.streamType = bufferinfo->streamType;
-
                 timestamp = bufferInfo->timestamp;
                 ALOGV("%s: camera %d, preview stream %d, Get buffer info done, timestamp %llu",
                      __FUNCTION__,mId, mPreviewStreamId, timestamp);
@@ -1049,8 +1033,8 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                     return OK;
                 }
 
-                size_t frameSize = bufferInfo->size;
-                size_t bufferSize = bufferInfo->size + sizeof(FrameInfo);
+                size_t frameSize = bufferInfo->frameInfo.size;
+                size_t bufferSize = frameSize + sizeof(FrameInfo);
                 size_t currentBufferSize = (mPreviewHeap == 0) ?
                     0 : (mPreviewHeap->mHeap->getSize() / mPreviewHeapCount);
 
@@ -1094,9 +1078,8 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                 ALOGI("%s: camera %d, preview stream %d,copy the frame data %p size %d into Imomery dataspace",
                        __FUNCTION__,mId,mPreviewStreamId,bufferInfo->vaddr,bufferSize);
                 /*copy the frame data to Imomery dataspace*/
-                memcpy(data, bufferInfo->vaddr, frameSize);
-                /*copy the frame info to Imomery dataspace*/
-                memcpy(data + frameSize, &previewframeInfo, sizeof(FrameInfo));
+                memcpy(data, &bufferInfo->frameInfo, sizeof(FrameInfo));
+                memcpy(data + sizeof(FrameInfo), bufferInfo->vaddr, frameSize);
 
                 ALOGI("%s: camera %d, Freeing buffer", __FUNCTION__, mId);
                 mPreviewBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
