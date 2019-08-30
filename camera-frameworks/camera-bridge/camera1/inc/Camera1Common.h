@@ -176,6 +176,14 @@ typedef struct VideoConfig {
     OutputFormatType   vFormat;
 } VideoConfig;
 
+typedef struct _pthreadInfo{
+    pthread_t                pid;
+    pthread_attr_t           attr;
+    Mutex                    mutex; //pthread_mutex_t
+    Condition                cond;  //pthread_cond_t
+    volatile bool            isRunning;
+} PthreadInfo;
+
 // Align size of preview/video must keep the same with bufferhandler.cpp
 #define ALIGN_PREVIEW_WIDTH  128
 #define ALIGN_PREVIEW_HEIGHT 32

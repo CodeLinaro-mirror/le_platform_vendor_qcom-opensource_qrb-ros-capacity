@@ -54,6 +54,8 @@ public:
     virtual const Camera1Params getParameters();
     virtual int setParameters(Camera1Params& params);
     virtual int setCallbacks(Camera1Callbacks* cb);
+    virtual int sendCommand(int32_t cmd, int32_t arg1, int32_t arg2);
+    virtual int ErrorNotify();
 
 private:
     int init(int cameraId);

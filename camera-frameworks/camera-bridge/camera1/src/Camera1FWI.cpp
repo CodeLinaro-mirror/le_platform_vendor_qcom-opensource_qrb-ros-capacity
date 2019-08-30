@@ -60,7 +60,7 @@ int Camera1FWI::init(int cameraId)
     snprintf(rawClientName, VALUE_SIZE_MAX, "camera1_bridge_id_%d", cameraId);
     String16 clientName(rawClientName, strlen(rawClientName) + 1);
 
-    CAM_INFO("connect to service, client name = %s", rawClientName);
+    CAM_INFO("Camera[%d] connect to service, client name = %s", cameraId, rawClientName);
     camera = Camera::connect(cameraId, clientName, Camera::USE_CALLING_UID);
     if (camera == NULL) {
         CAM_ERR("Connect fail");
@@ -76,7 +76,7 @@ int Camera1FWI::init(int cameraId)
 
     mCamera = camera;
 
-    CAM_INFO("Connect success, client %p", mCamera);
+    CAM_INFO("Camera[%d] Connect success, client %p", cameraId, mCamera);
 
     return NO_ERROR;
 }
@@ -98,6 +98,8 @@ int Camera1FWI::getCameraInfo(int cameraId, struct CameraInfo& cameraInfo)
 
 int Camera1FWI::startPreview()
 {
+    StartCbMonitor();
+
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
         CAM_ERR("%s: native camera is NULL",__FUNCTION__);
@@ -109,6 +111,8 @@ int Camera1FWI::startPreview()
 
 int Camera1FWI::stopPreview()
 {
+    StopCbMonitor();
+
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
         CAM_ERR("%s: native camera is NULL",__FUNCTION__);
@@ -119,6 +123,7 @@ int Camera1FWI::stopPreview()
     camera->setListener(NULL);
 
     camera->stopPreview();
+
     return NO_ERROR;
 }
 
@@ -140,7 +145,7 @@ int Camera1FWI::takePicture(bool zsl)
     }
 
     /// Wait for jpeg cb
-    rc = mCb->mPictureSignal.waitRelative(mCb->mLock, kSnapshotTimeout);
+    rc = mCb->mPictureSignal.waitRelative(mCb->mLock, kTimeout);
     if (rc == TIMED_OUT) {
         CAM_PRINT("error: takePicture timed out! \n");
         return rc;
@@ -162,6 +167,8 @@ int Camera1FWI::takePicture(bool zsl)
 
 int Camera1FWI::startRecording(VideoConfig videoConfig)
 {
+    StartCbMonitor();
+
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
         CAM_ERR("%s: native camera is NULL",__FUNCTION__);
@@ -181,6 +188,8 @@ int Camera1FWI::startRecording(VideoConfig videoConfig)
 
 int Camera1FWI::stopRecording()
 {
+    StopCbMonitor();
+
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
         CAM_ERR("%s: native camera is NULL",__FUNCTION__);
@@ -237,10 +246,34 @@ int Camera1FWI::setCallbacks(Camera1Callbacks* cb)
         return -EPERM;
     }
 
-    mCb = cb;
+    Camera1Interface::setCallbacks(cb);
+
     camera->setListener(cb);
 
     return NO_ERROR;
+}
+
+int Camera1FWI::sendCommand(int32_t cmd, int32_t arg1, int32_t arg2)
+{
+    sp<Camera> camera = get_native_camera();
+    if (camera == NULL) {
+        CAM_ERR("%s: native camera is NULL",__FUNCTION__);
+        return -EPERM;
+    }
+
+    return camera->sendCommand(cmd, arg1, arg2);
+}
+
+int Camera1FWI::ErrorNotify()
+{
+    CAM_ERR("send CAMERA_MSG_ERROR");
+    int ret = sendCommand(CAMERA_CMD_PING, CAMERA_MSG_ERROR, CAMERA_ERROR_RELEASED);
+
+    /// TODO: catch useful info for camera-bridge before stopping camera-server
+    CAM_ERR("Raise error to dump");
+    raise(SIGSEGV);
+
+    return ret;
 }
 
 } /* namespace camera */

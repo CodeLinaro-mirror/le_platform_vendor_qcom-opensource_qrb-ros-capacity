@@ -2021,6 +2021,10 @@ status_t Camera2Client::sendCommand(int32_t cmd, int32_t arg1, int32_t arg2) {
         case CAMERA_CMD_ENABLE_FOCUS_MOVE_MSG:
             return commandEnableFocusMoveMsgL(arg1 == 1);
         case CAMERA_CMD_PING:
+            if (arg1 == CAMERA_MSG_ERROR) {
+                ALOGE("%s recieved CAMERA_MSG_ERROR from client", __func__);
+                raise(SIGSEGV); // trigger dump
+            }
             return commandPingL();
         case CAMERA_CMD_SET_VIDEO_BUFFER_COUNT:
             return commandSetVideoBufferCountL(arg1);

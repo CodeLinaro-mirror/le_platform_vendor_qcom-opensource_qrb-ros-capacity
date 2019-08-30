@@ -286,7 +286,6 @@ private:
 private:
     Camera1Interface*     mCameraIF;
     CameraInstanceConfig  mConfig;
-    int                   mCamId;
     CameraCaps            mCaps;
     pthread_cond_t        cvPicDone;
     pthread_mutex_t       mLock;

@@ -37,54 +37,6 @@ using namespace std;
 using namespace android;
 using namespace camera1_if;
 
-void Camera1Test::onError()
-{
-    CAM_PRINT("camera error! but Do Nothing now");
-    //exit(EXIT_FAILURE);
-}
-
-int Camera1Test::dumpToFile(char* name, void* data, uint32_t size)
-{
-    FILE* fp;
-    fp = fopen(name, "wb");
-    if (!fp) {
-        CAM_PRINT("Camera[%d] fopen failed for %s", this->getCameraId(), name);
-        return -EPERM;
-    }
-    fwrite(data, size, 1, fp);
-    CAM_PRINT("Camera[%d] saved filename %s", this->getCameraId(), name);
-    fclose(fp);
-    return NO_ERROR;
-}
-
-int Camera1Test::dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
-                                          int width,  int height, uint32_t stride, uint32_t slice)
-{
-    FILE* fp;
-    fp = fopen(name, "wb");
-    if (!fp) {
-        CAM_PRINT("Camera[%d] fopen failed for %s", this->getCameraId(), name);
-        return -EPERM;
-    }
-
-    if (numPanels > 2) {
-        return -EINVAL;
-    }
-
-    for (int idx = 1; idx <= numPanels; idx++) {
-        for (int h = 0; h < height / idx; h++) {
-            fwrite(data, width, 1, fp);
-            data += stride;
-        }
-        data += stride * (slice - height);
-    }
-
-    CAM_PRINT("Camera[%d] saved filename %s", this->getCameraId(), name);
-    fclose(fp);
-    return NO_ERROR;
-}
-
-
 /**
  *
  * FUNCTION: onPreviewFrame
@@ -105,24 +57,30 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
     diff = frame.timeStamp - this->mPreviewTimeStampPrev;
 
     /* Skip the first frames with unstable timeStamp */
-    if ((frame.timeStamp > 0) && (diff > 0) && (this->mPreviewFrameCount < 5))
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mPreviewFrameCount < 5)) {
         mPreviewFpsAvg = ((float)1e9 / diff);
+    }
 
-    if ((frame.timeStamp > 0) && (diff > 0)
+    if ((frame.timeStamp > 0)
+        && (diff > 0)
         && (this->mPreviewFrameCount >= 5)
-        && mPreviewOn)
-        this->mPreviewFpsAvg = ((this->mPreviewFpsAvg * this->mPreviewFrameCount) + (1e9 / diff)) / (this->mPreviewFrameCount + 1);
+        && mPreviewOn) {
+        this->mPreviewFpsAvg =
+            ((this->mPreviewFpsAvg * this->mPreviewFrameCount) + ((float)1e9 / diff)) / (this->mPreviewFrameCount + 1);
+    }
+
     this->mPreviewFrameCount++;
     this->mPreviewTimeStampPrev  = frame.timeStamp;
 
-    if (this->mPreviewFrameCount == 1)
-        CAM_INFO("Camera %d get the first preview frame\n", this->getCameraId());
+    if (this->mPreviewFrameCount == 1) {
+        CAM_INFO("Camera %d get the first preview frame", this->getCameraId());
+    }
 
     if (this->mConfig.dumpFrames == true
         && this->mPreviewFrameCount % this->mConfig.dumpFrameFreq == 0
         && false == mIsPicTaking) {
+        char name[MAX_BUF_SIZE];
         if (this->mConfig.func == CAM_FUNC_TOF) {
-            char name[MAX_BUF_SIZE];
             snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s_depth.raw",
                 frame.frameinfo.width,
                 frame.frameinfo.height,
@@ -130,25 +88,18 @@ void Camera1Test::onPreviewFrame(CameraFrame frame)
                 frame.timeStamp,
                 getStringFromEnum(this->mConfig.func).c_str());
 
-            dumpToFile(name, frame.data, frame.size);
         } else {
-            char name[MAX_BUF_SIZE];
             snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
                 frame.frameinfo.width,
                 frame.frameinfo.height,
                 this->mPreviewFrameCount,
                 frame.timeStamp,
                 getStringFromEnum(this->mConfig.func).c_str());
-
-             dumpPanelsToFile(name, frame.data, 2,
-                frame.frameinfo.width,
-                frame.frameinfo.height,
-                frame.frameinfo.stride,
-                frame.frameinfo.slice);
         }
 
+        dumpFrameToFile(name, frame);
         CAM_INFO("Camera[%d] Average FPS = %.2f for preview",
-            this->getCameraId(), this->mPreviewFpsAvg);
+            this->getCameraId(), mPreviewFpsAvg);
     }
 }
 
@@ -171,16 +122,24 @@ void Camera1Test::onRawFrame(CameraFrame frame)
     diff = frame.timeStamp - this->mRawTimeStampPrev;
 
     /* Skip the first frames with unstable timeStamp */
-    if ((frame.timeStamp > 0) && (diff > 0) && (this->mRawFrameCount < 10))
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mRawFrameCount < 10)) {
         mRawFpsAvg = ((float)1e9 / diff);
+    }
 
-    if ((frame.timeStamp > 0) && (diff > 0) && (this->mRawFrameCount < 10))
-        this->mRawFpsAvg = ((this->mRawFpsAvg * this->mRawFrameCount) + (1e9 / diff)) / (this->mRawFrameCount + 1);
+    if ((frame.timeStamp > 0)
+        && (diff > 0)
+        && (this->mRawFrameCount >= 10)
+        && mPreviewOn) {
+        this->mRawFpsAvg =
+            ((this->mRawFpsAvg * this->mRawFrameCount) + ((float)1e9 / diff)) / (this->mRawFrameCount + 1);
+    }
+
     this->mRawFrameCount++;
     this->mRawTimeStampPrev  = frame.timeStamp;
 
-    if (this->mRawFrameCount == 1)
-        CAM_INFO("Camera %d get the first raw frame\n", this->getCameraId());
+    if (this->mRawFrameCount == 1) {
+        CAM_INFO("Camera %d get the first raw frame", this->getCameraId());
+    }
 
     if (this->mConfig.dumpFrames == true && this->mRawFrameCount % this->mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
@@ -191,10 +150,9 @@ void Camera1Test::onRawFrame(CameraFrame frame)
             frame.timeStamp,
             getStringFromEnum(this->mConfig.func).c_str());
 
-        dumpToFile(name, frame.data, frame.size);
-
-        CAM_INFO("Camera[%d] Average FPS = %.2f for raw preview, timestamp diff:%llu.",
-            getCameraId(), mRawFpsAvg, diff);
+        dumpFrameToFile(name, frame);
+        CAM_INFO("Camera[%d] Average FPS = %.2f for raw preview",
+            getCameraId(), mRawFpsAvg);
     }
 }
 
@@ -216,18 +174,28 @@ void Camera1Test::onVideoFrame(CameraFrame frame)
     uint64_t diff = frame.timeStamp - this->mVideoTimeStampPrev;
 
     /* Skip the first frames with unstable timeStamp */
-    if ((frame.timeStamp > 0) && (diff > 0) && (this->mVideoFrameCount < 5))
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mVideoFrameCount < 5)) {
         mVideoFpsAvg = ((float)1e9 / diff);
+    }
 
-    if ((frame.timeStamp > 0) && (diff > 0) && (this->mVideoFrameCount >= 5) && mVideoOn)
-        this->mVideoFpsAvg = ((this->mVideoFpsAvg * this->mVideoFrameCount) + (1e9 / diff)) / (this->mVideoFrameCount + 1);
+    if ((frame.timeStamp > 0)
+        && (diff > 0)
+        && (this->mVideoFrameCount >= 5)
+        && mVideoOn) {
+        this->mVideoFpsAvg =
+            ((this->mVideoFpsAvg * this->mVideoFrameCount) + ((float)1e9 / diff)) / (this->mVideoFrameCount + 1);
+    }
+
     this->mVideoFrameCount++;
     this->mVideoTimeStampPrev  = frame.timeStamp;
 
-    if (this->mVideoFrameCount == 1)
-        CAM_INFO("Camera %d get the first video frame\n", this->getCameraId());
+    if (this->mVideoFrameCount == 1) {
+        CAM_INFO("Camera %d get the first video frame", this->getCameraId());
+    }
 
-    if (this->mConfig.dumpFrames == true && this->mVideoFrameCount % this->mConfig.dumpFrameFreq == 0) {
+    if (this->mConfig.vConfig.vFormat == YUV_FORMAT
+        && this->mConfig.dumpFrames == true
+        && this->mVideoFrameCount % this->mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
         snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "V_%dx%d_%04d_%llu_%s.yuv",
                   frame.frameinfo.width,
@@ -236,14 +204,9 @@ void Camera1Test::onVideoFrame(CameraFrame frame)
                   frame.timeStamp,
                   getStringFromEnum(this->mConfig.func).c_str());
 
-        dumpPanelsToFile(name, frame.data, 2,
-                         frame.frameinfo.width,
-                         frame.frameinfo.height,
-                         frame.frameinfo.stride,
-                         frame.frameinfo.slice);
-
-        CAM_INFO("Camera[%d] Average FPS = %.2f for video, timestamp diff:%llu.",
-            getCameraId(), mVideoFpsAvg, diff);
+        dumpFrameToFile(name, frame);
+        CAM_INFO("Camera[%d] Average FPS = %.2f for video",
+            getCameraId(), mVideoFpsAvg);
     }
 
     if (this->mConfig.vConfig.vFormat == H264_FORMAT ||
@@ -283,7 +246,7 @@ void Camera1Test::onPictureFrame(CameraFrame frame)
             getStringFromEnum(this->mConfig.func).c_str());
     }
 
-    dumpToFile(imageName, frame.data, frame.size);
+    dumpFrameToFile(imageName, frame);
 }
 
 /**
@@ -304,7 +267,6 @@ void Camera1Test::onMetadataFrame(CameraFrame frame)
 
 Camera1Test::Camera1Test(TestConfig config) :
     mCameraIF(NULL),
-    mCamId(-1),
     mPreviewFrameCount(0),
     mVideoFrameCount(0),
     mRawFrameCount(0),

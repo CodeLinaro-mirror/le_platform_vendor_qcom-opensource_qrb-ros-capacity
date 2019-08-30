@@ -992,14 +992,13 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                     mRecordingHeap->mBuffers[heapIdx]->getMemory(&offset, &size);
                 uint8_t *data = (uint8_t*)heap->getBase() + offset;
 
-                ALOGI("%s: camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
+                ALOGV("%s: camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
                        __FUNCTION__,mId,mRecordingStreamId,bufferInfo->vaddr,bufferSize);
 
                 /*copy the frame data to Imomery dataspace*/
                 memcpy(data, &bufferInfo->frameInfo, sizeof(FrameInfo));
                 memcpy(data + sizeof(FrameInfo), bufferInfo->vaddr, frameSize);
 
-                ALOGI("%s: camera %d, Freeing buffer", __FUNCTION__, mId);
                 mVideoBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
             }
         } else if ((mPreviewStreamId != NO_STREAM) && (mPreviewBufferHandler != NULL)) {
@@ -1075,13 +1074,12 @@ status_t StreamingProcessor::processNewRecordingFrame() {
                     mPreviewHeap->mBuffers[heapIdx]->getMemory(&offset, &size);
                 uint8_t *data = (uint8_t*)heap->getBase() + offset;
 
-                ALOGI("%s: camera %d, preview stream %d,copy the frame data %p size %d into Imomery dataspace",
+                ALOGV("%s: camera %d, preview stream %d,copy the frame data %p size %d into Imomery dataspace",
                        __FUNCTION__,mId,mPreviewStreamId,bufferInfo->vaddr,bufferSize);
                 /*copy the frame data to Imomery dataspace*/
                 memcpy(data, &bufferInfo->frameInfo, sizeof(FrameInfo));
                 memcpy(data + sizeof(FrameInfo), bufferInfo->vaddr, frameSize);
 
-                ALOGI("%s: camera %d, Freeing buffer", __FUNCTION__, mId);
                 mPreviewBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
             }
         } else {
@@ -1130,8 +1128,7 @@ status_t StreamingProcessor::processNewRecordingFrame() {
             if (i == 0) {
                 ALOGV("%s: get invalid consumer client NULL in producer",__FUNCTION__);
                 continue;
-            } else {
-                if (i->isProducerClient())
+            } else if (i->isProducerClient()) {
                     // skip to transfer the frame to producer again
                     continue;
             }
@@ -1174,7 +1171,6 @@ status_t StreamingProcessor::processNewRecordingFrame() {
           }
        }
     }
-    ALOGV("%s: exit",__FUNCTION__);
     return OK;
 }
 

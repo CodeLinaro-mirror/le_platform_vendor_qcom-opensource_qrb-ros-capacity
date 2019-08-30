@@ -271,7 +271,6 @@ void Camera1Instance::onMetadataFrame(CameraFrame frame)
 
 Camera1Instance::Camera1Instance() :
     mCameraIF(NULL),
-    mCamId(-1),
     mFrameCount(0),
     mTimeStampPrev(0),
     mTimeStampCurr(0),
@@ -286,7 +285,6 @@ Camera1Instance::Camera1Instance() :
 
 Camera1Instance::Camera1Instance(cameraAppParameters appParam) :
     mCameraIF(NULL),
-    mCamId(-1),
     mFrameCount(0),
     mTimeStampPrev(0),
     mTimeStampCurr(0),
@@ -303,7 +301,6 @@ Camera1Instance::Camera1Instance(cameraAppParameters appParam) :
 
 Camera1Instance::Camera1Instance(CameraInstanceConfig config) :
     mCameraIF(NULL),
-    mCamId(-1),
     mFrameCount(0),
     mTimeStampPrev(0),
     mTimeStampCurr(0),

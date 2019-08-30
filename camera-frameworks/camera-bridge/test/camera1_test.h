@@ -277,7 +277,6 @@ public:
     TestConfig getTestConfig() { return this->mConfig; }
 
     /* callback methods */
-    virtual void onError();
     virtual void onPreviewFrame(CameraFrame frame);
     virtual void onVideoFrame(CameraFrame frame);
     virtual void onPictureFrame(CameraFrame frame);
@@ -285,10 +284,6 @@ public:
     virtual void onRawFrame(CameraFrame frame);
 
 private:
-
-    int dumpToFile(char* name, void* data, uint32_t size);
-    int dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
-                                 int width,  int height, uint32_t stride, uint32_t slice);
     void queryCapabilities();
     void printCapabilities();
     void setSnapshotParameters();
@@ -321,7 +316,6 @@ private:
 private:
     Camera1Interface*     mCameraIF;
     TestConfig            mConfig;
-    int                   mCamId;
     CameraCaps            mCaps;
     volatile uint64_t     mPreviewFrameCount,mVideoFrameCount,mRawFrameCount;
     volatile uint64_t     mPreviewTimeStampPrev,mVideoTimeStampPrev,mRawTimeStampPrev;

@@ -421,7 +421,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
         uint8_t *data = (uint8_t*)heap->getBase() + offset;
 
         {
-            ALOGI("%s: camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
+            ALOGV("%s: Camera %d, stream %d,copy the frame data %p size %d into Imomery dataspace",
                   __FUNCTION__,mId,mCallbackStreamId,imgBuffer.vaddr,bufferSize);
             memcpy(data, &bufferInfo->frameInfo, sizeof(FrameInfo));
             memcpy(data + sizeof(FrameInfo), imgBuffer.vaddr, frameSize);
@@ -461,12 +461,11 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             if (i == 0) {
                 ALOGV("%s: get invalid consumer client NULL in producer",__FUNCTION__);
                 continue;
-            } else {
-                if (i->isProducerClient())
+            } else if (i->isProducerClient()) {
                     // skip to transfer the frame to producer again
                     continue;
             }
-            ALOGV("%s: call consumer client ",__FUNCTION__);
+
             // Call outside parameter lock to allow re-entrancy from notification
             Camera2Client::SharedCameraCallbacks::Lock
                 l(i->mSharedCameraCallbacks);
