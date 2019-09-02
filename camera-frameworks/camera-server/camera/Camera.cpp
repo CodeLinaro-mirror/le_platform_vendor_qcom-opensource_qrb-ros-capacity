@@ -29,6 +29,8 @@
 #include <camera/ICameraService.h>
 #include <camera/ICamera.h>
 
+#include "utils/CameraTraces.h"
+
 #include <gui/IGraphicBufferProducer.h>
 #include <gui/Surface.h>
 
@@ -42,6 +44,7 @@ namespace android {
 Camera::Camera(int cameraId)
     : CameraBase(cameraId)
 {
+    CameraTraces::registerSigMonitor();
 }
 
 CameraTraits<Camera>::TCamConnectService CameraTraits<Camera>::fnConnectService =
@@ -343,8 +346,8 @@ void Camera::dataCallbackTimestamp(nsecs_t timestamp, int32_t msgType, const sp<
     if (listener != NULL) {
         listener->postDataTimestamp(timestamp, msgType, dataPtr);
     } else {
-        ALOGW("No listener was set. Drop a recording frame.");
-        releaseRecordingFrame(dataPtr);
+        ALOGW("No listener was set. Drop this frame.");
+        //releaseRecordingFrame(dataPtr);
     }
 }
 

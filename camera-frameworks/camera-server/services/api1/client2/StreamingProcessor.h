@@ -23,6 +23,8 @@
 
 #include "camera/CameraMetadata.h"
 
+#include <bufferhandler/bufferhandler.h>
+
 namespace android {
 
 class Camera2Client;
@@ -68,6 +70,9 @@ class StreamingProcessor:
         PREVIEW,
         RECORD
     };
+
+    status_t startHfrStream(const Vector<int32_t> &outputStreams, int32_t batchSize);
+
     status_t startStream(StreamType type,
             const Vector<int32_t> &outputStreams);
 
@@ -83,14 +88,11 @@ class StreamingProcessor:
 
     // Callback for new recording frames from HAL
     virtual void onFrameAvailable();
-    // Callback from stagefright which returns used recording frames
-    void releaseRecordingFrame(const sp<IMemory>& mem);
 
     status_t dump(int fd, const Vector<String16>& args);
 
   private:
     mutable Mutex mMutex;
-
     enum {
         NO_STREAM = -1
     };
@@ -115,30 +117,48 @@ class StreamingProcessor:
 
     int32_t mRecordingRequestId;
     int mRecordingStreamId;
+    int mPreviewFrameCount;
     int mRecordingFrameCount;
     sp<BufferItemConsumer> mRecordingConsumer;
     sp<Surface>  mRecordingWindow;
+    BufferHandler* mPreviewBufferHandler;
+    BufferHandler* mVideoBufferHandler;
     CameraMetadata mRecordingRequest;
+    sp<camera2::Camera2Heap> mPreviewHeap;
     sp<camera2::Camera2Heap> mRecordingHeap;
 
     bool mRecordingFrameAvailable;
     Condition mRecordingFrameAvailableSignal;
+
+    static const size_t kDefaultPreviewHeapCount = 8;
+    size_t mPreviewHeapCount;
+    Vector<BufferItem> mPreviewBuffers;
+    size_t mPreviewHeapHead, mPreviewHeapFree;
 
     static const size_t kDefaultRecordingHeapCount = 8;
     size_t mRecordingHeapCount;
     Vector<BufferItem> mRecordingBuffers;
     size_t mRecordingHeapHead, mRecordingHeapFree;
 
+    static const int kDefaultPreviewFormat =
+            HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED;
     static const int kDefaultRecordingFormat =
             HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED;
+    int mPreviewFormat;
     int mRecordingFormat;
 
+    static const android_dataspace kDefaultPreviewDataSpace =
+            HAL_DATASPACE_UNKNOWN;
     static const android_dataspace kDefaultRecordingDataSpace =
             HAL_DATASPACE_BT709;
+    android_dataspace mPreviewDataSpace;
     android_dataspace mRecordingDataSpace;
 
+    static const int kDefaultPreviewGrallocUsage =
+            GRALLOC_USAGE_SW_READ_OFTEN;
     static const int kDefaultRecordingGrallocUsage =
             GRALLOC_USAGE_HW_VIDEO_ENCODER;
+    int mPreviewGrallocUsage;
     int mRecordingGrallocUsage;
 
     virtual bool threadLoop();

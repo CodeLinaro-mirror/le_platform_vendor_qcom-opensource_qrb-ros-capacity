@@ -18,6 +18,9 @@
 #define ATRACE_TAG ATRACE_TAG_CAMERA
 // #define LOG_NDEBUG 0
 
+#define __ALOGV(...) ((void)ALOG(LOG_ERROR, LOG_TAG, __VA_ARGS__))
+#define ALOGV(...) do { if (1) { __ALOGV(__VA_ARGS__); } } while (0)
+
 #include <utils/Log.h>
 #include <utils/Trace.h>
 #include <utils/Vector.h>
@@ -30,6 +33,7 @@
 #include "Parameters.h"
 #include "system/camera.h"
 #include "hardware/camera_common.h"
+
 //#include <media/MediaProfiles.h>
 //#include <media/mediarecorder.h>
 
@@ -68,7 +72,7 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     //Vector<video_encoder> encoders = videoEncoderProfiles->getVideoEncoders();
     int32_t maxVideoWidth = 0;
     int32_t maxVideoHeight = 0;
-	#if 0
+    #if 0
     for (size_t i = 0; i < encoders.size(); i++) {
         int width = videoEncoderProfiles->getVideoEncoderParamByName(
                 "enc.vid.width.max", encoders[i]);
@@ -83,11 +87,11 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             maxVideoHeight = height;
         }
     }
-	#endif
-	
-	maxVideoWidth = MAX_VIDEO_WIDTH;
-	maxVideoHeight = MAX_VIDEO_HEIGHT;
-	ALOGE("%s: configure the maxVideoWidth %d maxVideoHeight %d!", __FUNCTION__,maxVideoWidth,maxVideoHeight);
+    #endif
+
+    maxVideoWidth = MAX_VIDEO_WIDTH;
+    maxVideoHeight = MAX_VIDEO_HEIGHT;
+    ALOGE("%s: configure the maxVideoWidth %d maxVideoHeight %d!", __FUNCTION__,maxVideoWidth,maxVideoHeight);
     // This is just an upper bound and may not be an actually valid video size
     const Size VIDEO_SIZE_UPPER_BOUND = {maxVideoWidth, maxVideoHeight};
 
@@ -208,10 +212,16 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             case HAL_PIXEL_FORMAT_BLOB:
                 addComma = false;
                 break;
+            case HAL_PIXEL_FORMAT_RAW10:
+                supportedPreviewFormats +=
+                    CameraParameters::PIXEL_FORMAT_BAYER_RAW10;
+                ALOGV("%s: Supported preview frame format: --HAL_PIXEL_FORMAT_RAW10: %s",
+                    __FUNCTION__, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
+                break;
             case HAL_PIXEL_FORMAT_Y16:
                 supportedPreviewFormats +=
                     CameraParameters::PIXEL_FORMAT_DEPTH_Y16;
-                ALOGV("%s: Supported preview frame format: --HAL_PIXEL_FORMAT_Y16: %s",
+                ALOGV("%s: %s supported",
                     __FUNCTION__, CameraParameters::PIXEL_FORMAT_DEPTH_Y16);
                 break;
             default:
@@ -800,6 +810,10 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             (float)exposureCompensationStep.data.r[0].numerator /
             exposureCompensationStep.data.r[0].denominator);
 
+    exposureMeteringMode = AECAlgoMeteringModeFrameAverage;
+    params.set(KEY_QC_EXPOSURE_METERING_MODE,
+                exposureMeteringMode);
+
     autoExposureLock = false;
     params.set(CameraParameters::KEY_AUTO_EXPOSURE_LOCK,
             CameraParameters::FALSE);
@@ -811,6 +825,16 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             CameraParameters::FALSE);
     params.set(CameraParameters::KEY_AUTO_WHITEBALANCE_LOCK_SUPPORTED,
             CameraParameters::TRUE);
+
+    exposureTimeNs = 0;
+    params.set(KEY_QC_EXPOSURE_TIME, exposureTimeNs);
+
+    iso = 0;
+    params.set(KEY_QC_ISO_VALUE, iso);
+
+    FrameDuration = -1;
+    params.set(KEY_QC_FRAME_DURATION,
+            FrameDuration);
 
     meteringAreas.add(Parameters::Area(0, 0, 0, 0, 0));
     params.set(CameraParameters::KEY_MAX_NUM_METERING_AREAS,
@@ -861,6 +885,10 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     params.set(CameraParameters::KEY_RECORDING_HINT,
             CameraParameters::FALSE);
 
+    zslForceEnabled = false;
+    params.set(KEY_QC_ZSL,
+            CameraParameters::FALSE);
+
     params.set(CameraParameters::KEY_VIDEO_SNAPSHOT_SUPPORTED,
             CameraParameters::TRUE);
 
@@ -904,9 +932,9 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
     int64_t minFrameDurationNs = getJpegStreamMinFrameDurationNs(maxJpegSize);
 
     slowJpegMode = false;
-	ALOGI("%s: minFrameDurationNs: %llu kSlowJpegModeThreshold: %llu", __FUNCTION__, minFrameDurationNs, kSlowJpegModeThreshold);
-    //if (minFrameDurationNs > kSlowJpegModeThreshold) {
-    if (1) {
+    ALOGI("%s: minFrameDurationNs: %llu kSlowJpegModeThreshold: %llu",
+        __FUNCTION__, minFrameDurationNs, kSlowJpegModeThreshold);
+    if (minFrameDurationNs > kSlowJpegModeThreshold) {
         slowJpegMode = true;
         // Slow jpeg devices does not support video snapshot without
         // slowing down preview.
@@ -915,18 +943,43 @@ status_t Parameters::initialize(const CameraMetadata *info, int deviceVersion) {
             CameraParameters::FALSE);
     }
 
+    isZslReprocessPresent = false;
+    camera_metadata_ro_entry_t availableCapabilities =
+         staticInfo(ANDROID_REQUEST_AVAILABLE_CAPABILITIES);
+    if (0 < availableCapabilities.count) {
+        const uint8_t *caps = availableCapabilities.data.u8;
+        for (size_t i = 0; i < availableCapabilities.count; i++) {
+            if (ANDROID_REQUEST_AVAILABLE_CAPABILITIES_PRIVATE_REPROCESSING ==
+                caps[i]) {
+                isZslReprocessPresent = true;
+                break;
+            }
+        }
+    }
+
     char value[PROPERTY_VALUE_MAX];
     property_get("camera.disable_zsl_mode", value, "0");
     if (!strcmp(value,"1") || slowJpegMode) {
         ALOGI("Camera %d: Disabling ZSL mode", cameraId);
         zslMode = false;
     } else {
-        zslMode = true;
+        zslMode = isZslReprocessPresent;
     }
 
-    ALOGI("%s: zslMode: %d slowJpegMode %d", __FUNCTION__, zslMode, slowJpegMode);
+    if (zslMode) {
+        slowJpegMode = false;
+    } else {
+        slowJpegMode = true;
+    }
+
+    ALOGV("%s: isZslReprocessPresent %d zslMode: %d slowJpegMode %d",
+        __FUNCTION__, isZslReprocessPresent, zslMode, slowJpegMode);
 
     lightFx = LIGHTFX_NONE;
+
+    hfrMode = HFR_MODE_NORMAL;
+    batchSize = 1;
+    params.set(KEY_QC_VIDEO_HIGH_FRAME_RATE, HFR_MODE_NORMAL);
 
     state = STOPPED;
 
@@ -1241,6 +1294,8 @@ status_t Parameters::set(const String8& paramString) {
     // RECORDING_HINT (always supported)
     validatedParams.recordingHint = boolFromString(
         newParams.get(CameraParameters::KEY_RECORDING_HINT) );
+    ALOGV("%s: recording hint  %d",
+                  __FUNCTION__, validatedParams.recordingHint);
     IF_ALOGV() { // Avoid unused variable warning
         bool recordingHintChanged =
                 validatedParams.recordingHint != recordingHint;
@@ -1249,6 +1304,30 @@ status_t Parameters::set(const String8& paramString) {
                   __FUNCTION__, validatedParams.recordingHint);
         }
     }
+
+    // ZSL (always supported)
+    validatedParams.zslForceEnabled = boolFromString(
+        newParams.get(KEY_QC_ZSL) );
+    IF_ALOGV() { // Avoid unused variable warning
+        bool zslForceChanged =
+                validatedParams.zslForceEnabled!= zslForceEnabled;
+        if (zslForceChanged) {
+            ALOGV("%s: zsl force changed to %d",
+                  __FUNCTION__, validatedParams.zslForceEnabled);
+        }
+    }
+
+    // RANGE Mode Avaiable(always supported)
+    validatedParams.rangeModeAvaiable= boolFromString(
+        newParams.get(KEY_QC_RANGE_MODE_AVAIABLE) );
+    ALOGV("%s: range mode avaiable %d",
+                  __FUNCTION__, validatedParams.rangeModeAvaiable);
+
+    // RANGE Mode (always supported)
+    validatedParams.rangeMode = rangeModeStringToEnum(
+        newParams.get(KEY_QC_RANGE_MODE) );
+    ALOGV("%s: tof range mode  %d",
+                  __FUNCTION__, validatedParams.rangeMode);
 
     // PREVIEW_FPS_RANGE
 
@@ -1260,8 +1339,8 @@ status_t Parameters::set(const String8& paramString) {
     {
         const char *fpsRange, *fpsSingle;
 
-        fpsRange = newParams.get(CameraParameters::KEY_PREVIEW_FRAME_RATE);
-        fpsSingle = newParams.get(CameraParameters::KEY_PREVIEW_FPS_RANGE);
+        fpsRange = newParams.get(CameraParameters::KEY_PREVIEW_FPS_RANGE);
+        fpsSingle = newParams.get(CameraParameters::KEY_PREVIEW_FRAME_RATE);
 
         /**
          * Pick either the range or the single key if only one was set.
@@ -1282,15 +1361,8 @@ status_t Parameters::set(const String8& paramString) {
             ALOGV("%s: FPS single not set, using FPS range value",
                   __FUNCTION__);
         } else {
-            int fpsKeyOrder;
-            res = newParams.compareSetOrder(
-                    CameraParameters::KEY_PREVIEW_FRAME_RATE,
-                    CameraParameters::KEY_PREVIEW_FPS_RANGE,
-                    &fpsKeyOrder);
-            LOG_ALWAYS_FATAL_IF(res != OK, "Impossibly bad FPS keys");
-
-            fpsUseSingleValue = (fpsKeyOrder > 0);
-
+            ALOGV("%s: using FPS range value", __FUNCTION__);
+            fpsUseSingleValue = false;
         }
 
         ALOGV("%s: Preview FPS value is used from '%s'",
@@ -1311,9 +1383,9 @@ status_t Parameters::set(const String8& paramString) {
         camera_metadata_ro_entry_t availablePreviewFpsRanges =
             staticInfo(ANDROID_CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES, 2);
         for (i = 0; i < availablePreviewFpsRanges.count; i += 2) {
-            if ((availablePreviewFpsRanges.data.i32[i] ==
+            if ((availablePreviewFpsRanges.data.i32[i] <=
                     validatedParams.previewFpsRange[0]) &&
-                (availablePreviewFpsRanges.data.i32[i+1] ==
+                (availablePreviewFpsRanges.data.i32[i+1] >=
                     validatedParams.previewFpsRange[1]) ) {
                 break;
             }
@@ -1329,7 +1401,7 @@ status_t Parameters::set(const String8& paramString) {
     // PREVIEW_FORMAT
     validatedParams.previewFormat =
             formatStringToEnum(newParams.getPreviewFormat());
-	ALOGE("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
+    ALOGV("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
     if (validatedParams.previewFormat != previewFormat) {
         if (state >= PREVIEW) {
             ALOGE("%s: Preview format cannot be updated when preview "
@@ -1356,7 +1428,7 @@ status_t Parameters::set(const String8& paramString) {
             }
         }
     }
-    ALOGE("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
+    ALOGV("%s: Preview format : %d",__FUNCTION__, validatedParams.previewFormat);
     // PREVIEW_FRAME_RATE Deprecated
     // - Use only if the single FPS value was set later than the FPS range
     if (fpsUseSingleValue) {
@@ -1431,6 +1503,20 @@ status_t Parameters::set(const String8& paramString) {
                 validatedParams.recordingHint);
         }
     }
+
+    // VIDEO HFR
+    validatedParams.hfrMode = newParams.getInt(KEY_QC_VIDEO_HIGH_FRAME_RATE);
+    ALOGV("%s: HFR Mode: %d", __FUNCTION__, validatedParams.hfrMode);
+    if (validatedParams.recordingHint && validatedParams.hfrMode >= HFR_MODE_60) {
+        validatedParams.previewFpsRange[0] = validatedParams.previewFpsRange[1] = hfrMode;
+        ALOGV("%s: HFR mode, reset FPS range: %d, %d",
+                __FUNCTION__,
+                validatedParams.previewFpsRange[0],
+                validatedParams.previewFpsRange[1]);
+    }
+
+    /// TODO: get preview max fps of non_hfr from HAL. (SDM845 is 60fps)
+    validatedParams.batchSize = ceil(((float)validatedParams.hfrMode) / HFR_MODE_60);
 
     /**
      * Update Preview FPS and Preview FPS ranges based on
@@ -1804,6 +1890,10 @@ status_t Parameters::set(const String8& paramString) {
         return BAD_VALUE;
     }
 
+    // EXPOSURE METERING MODE
+    validatedParams.exposureMeteringMode =
+        newParams.getInt(KEY_QC_EXPOSURE_METERING_MODE);
+
     // AUTO_EXPOSURE_LOCK (always supported)
     validatedParams.autoExposureLock = boolFromString(
         newParams.get(CameraParameters::KEY_AUTO_EXPOSURE_LOCK));
@@ -1811,6 +1901,18 @@ status_t Parameters::set(const String8& paramString) {
     // AUTO_WHITEBALANCE_LOCK (always supported)
     validatedParams.autoWhiteBalanceLock = boolFromString(
         newParams.get(CameraParameters::KEY_AUTO_WHITEBALANCE_LOCK));
+
+    // EXPOSURE TIME
+    validatedParams.exposureTimeNs =
+        newParams.getInt64(KEY_QC_EXPOSURE_TIME);
+
+    // ISO
+    validatedParams.iso =
+        newParams.getInt(KEY_QC_ISO_VALUE);
+
+    // FRAME DURATION
+    validatedParams.FrameDuration =
+        newParams.getInt64(KEY_QC_FRAME_DURATION);
 
     // METERING_AREAS
     size_t maxAeRegions = (size_t)staticInfo(ANDROID_CONTROL_MAX_REGIONS,
@@ -1906,12 +2008,46 @@ status_t Parameters::set(const String8& paramString) {
     paramsFlattened = newParams.flatten();
     params = newParams;
 
+    slowJpegMode = false;
+    Size pictureSize = { pictureWidth, pictureHeight };
+
+    int64_t minFrameDurationNs = getJpegStreamMinFrameDurationNs(pictureSize);
+
+    if (previewFpsRange[1] > (int)(1e9/minFrameDurationNs + FPS_MARGIN)) {
+        slowJpegMode = true;
+    }
+    if (slowJpegMode ||
+        property_get_bool("camera.disable_zsl_mode", false)) {
+        zslMode = false;
+    } else {
+        zslMode = isZslReprocessPresent;
+    }
+
+    if (property_get_bool("camera.force_control_zsl", true)) {
+        // ZSL force enabled by application
+        zslMode = zslForceEnabled;
+        ALOGV("%s: zsl enforced to %d",__FUNCTION__,zslForceEnabled);
+    }
+
+    if (zslMode) {
+        slowJpegMode = false;
+    } else {
+        slowJpegMode = true;
+    }
+
+    ALOGI("%s: isZslReprocessPresent %d zslMode: %d slowJpegMode %d",
+        __FUNCTION__, isZslReprocessPresent, zslMode, slowJpegMode);
+
+
     return OK;
 }
 
 status_t Parameters::updateRequest(CameraMetadata *request) const {
     ATRACE_CALL();
     status_t res;
+
+    sp<VendorTagDescriptor> vTags =
+        android::VendorTagDescriptor::getGlobalVendorTagDescriptor();
 
     /**
      * Mixin default important security values
@@ -2027,6 +2163,80 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
             &reqAeLock, 1);
     if (res != OK) return res;
 
+    // exposure/iso/frame_duration metadata set.
+    ALOGD("%s %d: exposureTimeNs %lld iso %d",
+        __func__, __LINE__, exposureTimeNs, iso);
+    if (previewFormat == HAL_PIXEL_FORMAT_RAW10) {
+        if (iso) {
+            res = request->update(ANDROID_SENSOR_SENSITIVITY,
+                &iso, 1);
+            if (res != OK) return res;
+        }
+        if (exposureTimeNs) {
+            res = request->update(ANDROID_SENSOR_EXPOSURE_TIME,
+                   &exposureTimeNs, 1);
+            if (res != OK) return res;
+        }
+    } else {
+        int32_t  selPriority = DisablePriority;
+        uint32_t tagSelPriority = 0, tagIsoExpValue = 0;
+        CameraMetadata::getTagFromName(META_QC_ISO_EXP_SELECT_PRIORITY,
+            vTags.get(), &tagSelPriority);
+        CameraMetadata::getTagFromName(META_QC_ISO_EXP_VALUE,
+            vTags.get(), &tagIsoExpValue);
+
+        if (exposureTimeNs > 0 && iso > 0) {
+            reqAeMode = ANDROID_CONTROL_AE_MODE_OFF;
+            res = request->update(ANDROID_CONTROL_AE_MODE, &reqAeMode, 1);
+            if (res != OK) return res;
+
+            request->update(ANDROID_SENSOR_EXPOSURE_TIME, &exposureTimeNs, 1);
+            if (res != OK) return res;
+
+            request->update(ANDROID_SENSOR_SENSITIVITY, &iso, 1);
+            if (res != OK) return res;
+        } else if (exposureTimeNs == 0 && iso > 0) {
+            selPriority = ISOPriority;
+            res = request->update(tagSelPriority, &selPriority, 1);
+            if (res != OK) return res;
+
+            int64_t isoExpValue = ISOModeAbsolute;
+            res = request->update(tagIsoExpValue, &isoExpValue, 1);
+            if (res != OK) return res;
+
+            uint32_t tagAbsoluteIso = 0;
+            CameraMetadata::getTagFromName(META_QC_ABSOLUTE_ISO_VALUE,
+                vTags.get(), &tagAbsoluteIso);
+            res = request->update(tagAbsoluteIso, &iso, 1);
+            if (res != OK) return res;
+        } else if (exposureTimeNs > 0 && iso == 0) {
+            selPriority = ExposureTimePriority;
+            res = request->update(tagSelPriority, &selPriority, 1);
+            if (res != OK) return res;
+
+            res = request->update(tagIsoExpValue, &exposureTimeNs, 1);
+            if (res != OK) return res;
+        } else if (exposureTimeNs == 0 && iso == 0) {
+            selPriority = DisablePriority;
+            res = request->update(tagSelPriority, &selPriority, 1);
+            if (res != OK) return res;
+        }
+    }
+
+    if (FrameDuration >= 0) {
+        res = request->update(ANDROID_SENSOR_FRAME_DURATION,
+                &FrameDuration, 1);
+        if (res != OK) return res;
+    }
+
+    // frame duration need to be set correctly or invalid for raw format usecase.
+    if (previewFormat == HAL_PIXEL_FORMAT_RAW10) {
+        int64_t Duration = 0;
+        res = request->update(ANDROID_SENSOR_FRAME_DURATION,
+                &Duration, 1);
+        if (res != OK) return res;
+    }
+
     res = request->update(ANDROID_CONTROL_AWB_MODE,
             &wbMode, 1);
     if (res != OK) return res;
@@ -2084,6 +2294,13 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
 
     res = request->update(ANDROID_CONTROL_AE_EXPOSURE_COMPENSATION,
             &exposureCompensation, 1);
+    if (res != OK) return res;
+
+    uint32_t tagExpMeteringMode = 0;
+    CameraMetadata::getTagFromName(META_QC_EXP_METERING_VALUE,
+        vTags.get(), &tagExpMeteringMode);
+    res = request->update(tagExpMeteringMode,
+            &exposureMeteringMode, 1);
     if (res != OK) return res;
 
     size_t reqMeteringAreasSize = meteringAreas.size() * 5;
@@ -2152,6 +2369,30 @@ status_t Parameters::updateRequest(CameraMetadata *request) const {
             (uint8_t)ANDROID_STATISTICS_FACE_DETECT_MODE_OFF;
     res = request->update(ANDROID_STATISTICS_FACE_DETECT_MODE,
             &reqFaceDetectMode, 1);
+    if (res != OK) return res;
+
+    uint8_t zslEnable = zslMode;
+    ALOGI("%s zslEnable %d", __func__, zslEnable);
+    res = request->update(ANDROID_CONTROL_ENABLE_ZSL,
+        &zslEnable, 1);
+    if (res != OK) return res;
+
+    /*
+        There is a known issue in camx:
+        ANDROID_NOISE_REDUCTION_MODE_ZERO_SHUTTER_LAG will bypass TF module of IPE,
+        causing color noise issue in preview and snapshot.
+        Fixed set ANDROID_NOISE_REDUCTION_MODE_FAST instead to avoid noise issue.
+    */
+    uint8_t noiseMode = ANDROID_NOISE_REDUCTION_MODE_FAST;
+    res = request->update(ANDROID_NOISE_REDUCTION_MODE,
+            &noiseMode, 1);
+    if (res != OK) return res;
+
+    uint32_t tagECR = 0;
+    uint8_t  enableECR = 0;
+    CameraMetadata::getTagFromName(META_QC_EARLY_PCR_VALUE,
+        vTags.get(), &tagECR);
+    res = request->update(tagECR, &(enableECR), 1);
     if (res != OK) return res;
 
     return OK;
@@ -2265,6 +2506,16 @@ const char* Parameters::getStateName(State state) {
     }
 #undef CASE_ENUM_TO_CHAR
 }
+int Parameters::rangeModeStringToEnum(const char *rangeMode) {
+    return
+        !rangeMode ?
+            RANGE_MODE_INVALID :
+        !strcmp(rangeMode, KEY_QC_SHORT_RANGE_MODE) ?
+            SHORT_RANGE_MODE :
+        !strcmp(rangeMode, KEY_QC_LONG_RANGE_MODE) ?
+            LONG_RANGE_MODE :
+        -1;
+}
 
 int Parameters::formatStringToEnum(const char *format) {
     return CameraParameters::previewFormatToEnum(format);
@@ -2292,8 +2543,12 @@ const char* Parameters::formatEnumToString(int format) {
             fmt = CameraParameters::PIXEL_FORMAT_RGBA8888;
             break;
         case HAL_PIXEL_FORMAT_RAW16:
-            ALOGW("Raw sensor preview format requested.");
+            ALOGW("Raw sensor preview raw16 format requested.");
             fmt = CameraParameters::PIXEL_FORMAT_BAYER_RGGB;
+            break;
+        case HAL_PIXEL_FORMAT_RAW10:
+            ALOGW("Raw sensor preview raw10 format requested.");
+            fmt = CameraParameters::PIXEL_FORMAT_BAYER_RAW10;
             break;
         default:
             ALOGE("%s: Unknown preview format: %x",
@@ -2750,7 +3005,10 @@ status_t Parameters::getFilteredSizes(Size limit, Vector<Size> *sizes) {
         for (size_t i=0; i < scs.size(); i++) {
             const StreamConfiguration &sc = scs[i];
             if (sc.isInput == ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS_OUTPUT &&
+//Raw and depth Y16 format also need to be supported in Preview mode.
+#if 0
                     sc.format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED &&
+#endif
                     sc.width <= limit.width && sc.height <= limit.height) {
                 Size sz = {sc.width, sc.height};
                 sizes->push(sz);
@@ -2815,6 +3073,9 @@ Parameters::Size Parameters::getMaxSize(const Vector<Parameters::Size> &sizes) {
             maxSize = sizes[i];
         }
     }
+
+    ALOGV("%s: max width %d, max height %d", __FUNCTION__, maxSize.width, maxSize.height);
+
     return maxSize;
 }
 
@@ -2845,6 +3106,8 @@ Vector<Parameters::StreamConfiguration> Parameters::getStreamConfigurations() {
 
 int64_t Parameters::getJpegStreamMinFrameDurationNs(Parameters::Size size) {
     if (mDeviceVersion >= CAMERA_DEVICE_API_VERSION_3_2) {
+        bool isMatch = false;
+        int minDuration = kSlowJpegModeThreshold;
         const int STREAM_DURATION_SIZE = 4;
         const int STREAM_FORMAT_OFFSET = 0;
         const int STREAM_WIDTH_OFFSET = 1;
@@ -2857,9 +3120,16 @@ int64_t Parameters::getJpegStreamMinFrameDurationNs(Parameters::Size size) {
             int64_t width = availableStreamMinDurations.data.i64[i + STREAM_WIDTH_OFFSET];
             int64_t height = availableStreamMinDurations.data.i64[i + STREAM_HEIGHT_OFFSET];
             int64_t duration = availableStreamMinDurations.data.i64[i + STREAM_DURATION_OFFSET];
-            if (format == HAL_PIXEL_FORMAT_BLOB && width == size.width && height == size.height) {
-                return duration;
+            if (format == HAL_PIXEL_FORMAT_BLOB &&
+                width == size.width && height == size.height &&
+                duration <= minDuration) {
+                isMatch = true;
+                minDuration = duration;
             }
+        }
+        if (isMatch) {
+            ALOGV("%s isMatch duration %lld width %lld height %lld", __FUNCTION__, minDuration, size.width, size.height);
+            return minDuration;
         }
     } else {
         Vector<Size> availableJpegSizes = getAvailableJpegSizes();

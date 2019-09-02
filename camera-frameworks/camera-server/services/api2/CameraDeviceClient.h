@@ -36,6 +36,7 @@ struct CameraDeviceClientBase : public CameraService::BasicClient, public BnCame
     }
 
 protected:
+
     CameraDeviceClientBase(const sp<CameraService>& cameraService,
             const sp<ICameraDeviceCallbacks>& remoteCallback,
             const String16& clientPackageName,
@@ -43,7 +44,8 @@ protected:
             int cameraFacing,
             int clientPid,
             uid_t clientUid,
-            int servicePid);
+            int servicePid,
+            bool isProducerClient);
 
     sp<ICameraDeviceCallbacks> mRemoteCallback;
 };
@@ -128,10 +130,11 @@ public:
             int cameraFacing,
             int clientPid,
             uid_t clientUid,
-            int servicePid);
+            int servicePid,
+            bool isProducerClient);
     virtual ~CameraDeviceClient();
 
-    virtual status_t      initialize(CameraModule *module);
+    virtual status_t      initialize(CameraModule *module, bool reinitialize);
 
     virtual status_t      dump(int fd, const Vector<String16>& args);
 

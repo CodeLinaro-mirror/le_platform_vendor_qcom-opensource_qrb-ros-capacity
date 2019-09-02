@@ -32,33 +32,24 @@ namespace android {
 namespace camera3 {
 
 Camera3OutputStream::Camera3OutputStream(int id,
-        sp<Surface> consumer,
         uint32_t width, uint32_t height, int format,
-        android_dataspace dataSpace, camera3_stream_rotation_t rotation) :
+        android_dataspace dataSpace, camera3_stream_rotation_t rotation, StreamType streamType) :
         Camera3IOStreamBase(id, CAMERA3_STREAM_OUTPUT, width, height,
-                            /*maxSize*/0, format, dataSpace, rotation),
-        //mConsumer(consumer),
+                            /*maxSize*/0, format, dataSpace, rotation, streamType),
         mTransform(0),
-        mTraceFirstBuffer(true) {
-        /*[ADD] ==1==. new buffer manage and allocate framebuffer for each output stream when construct stream.*/
+        mTraceFirstBuffer(true),
+        mStreamType(streamType) {
     ALOGE("%s:NOT to check Surface consumer since we not to use!!! ", __FUNCTION__);
-#if 0
-    if (mConsumer == NULL) {
-        ALOGE("%s: Consumer is NULL!", __FUNCTION__);
-        mState = STATE_ERROR;
-    }
-#endif
 }
 
 Camera3OutputStream::Camera3OutputStream(int id,
-        sp<Surface> consumer,
         uint32_t width, uint32_t height, size_t maxSize, int format,
-        android_dataspace dataSpace, camera3_stream_rotation_t rotation) :
+        android_dataspace dataSpace, camera3_stream_rotation_t rotation, StreamType streamType) :
         Camera3IOStreamBase(id, CAMERA3_STREAM_OUTPUT, width, height, maxSize,
-                            format, dataSpace, rotation),
-        //mConsumer(consumer),
+                            format, dataSpace, rotation, streamType),
         mTransform(0),
-        mTraceFirstBuffer(true) {
+        mTraceFirstBuffer(true),
+        mStreamType(streamType) {
 
     if (format != HAL_PIXEL_FORMAT_BLOB) {
         ALOGE("%s: Bad format for size-only stream: %d", __FUNCTION__,
@@ -66,8 +57,9 @@ Camera3OutputStream::Camera3OutputStream(int id,
         mState = STATE_ERROR;
     }
 
-    ALOGV("%s:BLOB: NOT to check Surface consumer since we not to use! ", __FUNCTION__);
+    ALOGV("%s:output stream usage inited %d ", __FUNCTION__, usage);
 }
+
 
 Camera3OutputStream::Camera3OutputStream(int id, camera3_stream_type_t type,
                                          uint32_t width, uint32_t height,
@@ -76,7 +68,7 @@ Camera3OutputStream::Camera3OutputStream(int id, camera3_stream_type_t type,
                                          camera3_stream_rotation_t rotation) :
         Camera3IOStreamBase(id, type, width, height,
                             /*maxSize*/0,
-                            format, dataSpace, rotation),
+                            format, dataSpace, rotation, STREAM_DEFAULT),
         mTransform(0) {
 
     // Subclasses expected to initialize mConsumer themselves
@@ -90,12 +82,10 @@ Camera3OutputStream::~Camera3OutputStream() {
 status_t Camera3OutputStream::getBufferLocked(camera3_stream_buffer *buffer) {
     ATRACE_CALL();
     status_t res;
-	ALOGE("Camera3OutputStream::%s: E", __FUNCTION__);
 
     if ((res = getBufferPreconditionCheckLocked()) != OK) {
         return res;
     }
-	ALOGE("Camera3OutputStream::%s: done EgetBufferPreconditionCheckLocked()", __FUNCTION__);
 
     ANativeWindowBuffer* anb;
     int fenceFd;
@@ -111,39 +101,17 @@ status_t Camera3OutputStream::getBufferLocked(camera3_stream_buffer *buffer) {
      * and try to lock bufferQueue lock.
      * Then there is circular locking dependency.
      */
-    sp<ANativeWindow> currentConsumer = mConsumer;
     mLock.unlock();
-	
-	/*[ADD] ==2.x==. Camera3OutputStream::getBufferLocked() by currentConsumer->dequeueBuffer()*/
-#if 0
-    res = currentConsumer->dequeueBuffer(currentConsumer.get(), &anb, &fenceFd);
-    mLock.lock();
-    if (res != OK) {
-        ALOGE("%s: Stream %d: Can't dequeue next output buffer: %s (%d)",
-                __FUNCTION__, mId, strerror(-res), res);
-        return res;
-    }
+
+    buffer_handle_t* handle = mBufferHandler->GetOneFreeBuffer();
+    ALOGV("Camera3OutputStream::%s: GetOneFreeBuffer handle %p", __FUNCTION__, handle);
 
     /**
      * FenceFD now owned by HAL except in case of error,
      * in which case we reassign it to acquire_fence
      */
-    handoutBufferLocked(*buffer, &(anb->handle), /*acquireFence*/fenceFd,
-                        /*releaseFence*/-1, CAMERA3_BUFFER_STATUS_OK, /*output*/true);
-#endif
-	ALOGE("Camera3OutputStream::%s: before  mBufferHandler %p mBufferManager->GetBuffer()", __FUNCTION__,mBufferHandler);
-	buffer_handle_t* handle = mBufferHandler->GetOneFreeBuffer();
-	ALOGE("Camera3OutputStream::%s: done mBufferManager %p mBufferManager->GetBuffer()", __FUNCTION__,mBufferHandler);
-
-    /**
-     * FenceFD now owned by HAL except in case of error,
-     * in which case we reassign it to acquire_fence
-     */
-    //handoutBufferLocked(*buffer, &(anb->handle), /*acquireFence*/-1,
-    //                    /*releaseFence*/-1, CAMERA3_BUFFER_STATUS_OK, /*output*/true);
     handoutBufferLocked(*buffer, handle, /*acquireFence*/-1,
                         /*releaseFence*/-1, CAMERA3_BUFFER_STATUS_OK, /*output*/true);
-	ALOGE("Camera3OutputStream::%s: done handoutBufferLocked()", __FUNCTION__);
 
     return OK;
 }
@@ -153,9 +121,7 @@ status_t Camera3OutputStream::returnBufferLocked(
         nsecs_t timestamp) {
     ATRACE_CALL();
     /*[ADD] ==3.1==. return buffer in output stream*/
-	ALOGE("%s: before returnAnyBufferLocked", __FUNCTION__);
     status_t res = returnAnyBufferLocked(buffer, timestamp, /*output*/true);
-	ALOGE("%s: done returnAnyBufferLocked", __FUNCTION__);
 
     if (res != OK) {
         return res;
@@ -174,7 +140,7 @@ status_t Camera3OutputStream::returnBufferCheckedLocked(
             sp<Fence> *releaseFenceOut) {
 
     (void)output;
-	ALOGE("%s: E", __FUNCTION__);
+    ALOGV("%s: timestamp %llu", __FUNCTION__, timestamp);
     ALOG_ASSERT(output, "Expected output to be true");
 
     status_t res;
@@ -189,54 +155,12 @@ status_t Camera3OutputStream::returnBufferCheckedLocked(
      * thread will go into StreamingProcessor::onFrameAvailable) during
      * queueBuffer
      */
-    sp<ANativeWindow> currentConsumer = mConsumer;
     mLock.unlock();
-#if 0
-    /**
-     * Return buffer back to ANativeWindow
-     */
-    if (buffer.status == CAMERA3_BUFFER_STATUS_ERROR) {
-        // Cancel buffer
-        res = currentConsumer->cancelBuffer(currentConsumer.get(),
-                container_of(buffer.buffer, ANativeWindowBuffer, handle),
-                anwReleaseFence);
-        if (res != OK) {
-            ALOGE("%s: Stream %d: Error cancelling buffer to native window:"
-                  " %s (%d)", __FUNCTION__, mId, strerror(-res), res);
-        }
-    } else {
-        if (mTraceFirstBuffer && (stream_type == CAMERA3_STREAM_OUTPUT)) {
-            {
-                char traceLog[48];
-                snprintf(traceLog, sizeof(traceLog), "Stream %d: first full buffer\n", mId);
-                ATRACE_NAME(traceLog);
-            }
-            mTraceFirstBuffer = false;
-        }
-
-        res = native_window_set_buffers_timestamp(mConsumer.get(), timestamp);
-        if (res != OK) {
-            ALOGE("%s: Stream %d: Error setting timestamp: %s (%d)",
-                  __FUNCTION__, mId, strerror(-res), res);
-            return res;
-        }
-        /*[ADD] ==3.3==return buffer to  allback, call CallbackProcessor::onFrameAvailable() */
-        res = currentConsumer->queueBuffer(currentConsumer.get(),
-                container_of(buffer.buffer, ANativeWindowBuffer, handle),
-                anwReleaseFence);
-        if (res != OK) {
-            ALOGE("%s: Stream %d: Error queueing buffer to native window: "
-                  "%s (%d)", __FUNCTION__, mId, strerror(-res), res);
-        }
-    }
-#endif
 
     /**
      * Return buffer back to buffermanager busybuffer list
      */
-    ALOGV("%s: before mBufferHandler %m BufferHandler->PutBusy(), timestamp %llu", __FUNCTION__,mBufferHandler,timestamp);
-    mBufferHandler->PutOneBusyBuffer(buffer.buffer,timestamp);
-    ALOGV("%s: done mBufferHandler %p mBufferHandler->PutBusy(), timestamp %llu", __FUNCTION__,mBufferHandler,timestamp);
+    mBufferHandler->PutOneBusyBuffer(buffer.buffer, timestamp);
 
     mLock.lock();
 
@@ -293,132 +217,18 @@ status_t Camera3OutputStream::setTransformLocked(int transform) {
 status_t Camera3OutputStream::configureQueueLocked() {
     status_t res;
 
-	ALOGE("%s: Camera3OutputStream::configureQueueLocked()  mId %d",__FUNCTION__, mId);
-
     mTraceFirstBuffer = true;
     if ((res = Camera3IOStreamBase::configureQueueLocked()) != OK) {
         return res;
     }
 
-	ALOGE("Camera3OutputStream::%s: ******SKIP CHECK THE mConsumer, mId %d*****",__FUNCTION__, mId);
-#if 0
-	//ALOG_ASSERT(mConsumer != 0, "mConsumer should never be NULL");
+    mTotalBufferCount = mBufferHandler->getTotalBufferNums();
+    ALOGV("%s: totally buffer numbers %d", __FUNCTION__, mTotalBufferCount);
 
-    // Configure consumer-side ANativeWindow interface
-    res = native_window_api_connect(mConsumer.get(),
-            NATIVE_WINDOW_API_CAMERA);
-    if (res != OK) {
-        ALOGE("%s: Unable to connect to native window for stream %d",
-                __FUNCTION__, mId);
-        return res;
-    }
-
-    //mConsumerName = mConsumer->getConsumerName();
-
-    res = native_window_set_usage(mConsumer.get(), camera3_stream::usage);
-    if (res != OK) {
-        ALOGE("%s: Unable to configure usage %08x for stream %d",
-                __FUNCTION__, camera3_stream::usage, mId);
-        return res;
-    }
-
-    res = native_window_set_scaling_mode(mConsumer.get(),
-            NATIVE_WINDOW_SCALING_MODE_SCALE_TO_WINDOW);
-    if (res != OK) {
-        ALOGE("%s: Unable to configure stream scaling: %s (%d)",
-                __FUNCTION__, strerror(-res), res);
-        return res;
-    }
-
-    if (mMaxSize == 0) {
-        // For buffers of known size
-        res = native_window_set_buffers_dimensions(mConsumer.get(),
-                camera3_stream::width, camera3_stream::height);
-    } else {
-        // For buffers with bounded size
-        res = native_window_set_buffers_dimensions(mConsumer.get(),
-                mMaxSize, 1);
-    }
-    if (res != OK) {
-        ALOGE("%s: Unable to configure stream buffer dimensions"
-                " %d x %d (maxSize %zu) for stream %d",
-                __FUNCTION__, camera3_stream::width, camera3_stream::height,
-                mMaxSize, mId);
-        return res;
-    }
-    res = native_window_set_buffers_format(mConsumer.get(),
-            camera3_stream::format);
-    if (res != OK) {
-        ALOGE("%s: Unable to configure stream buffer format %#x for stream %d",
-                __FUNCTION__, camera3_stream::format, mId);
-        return res;
-    }
-
-    res = native_window_set_buffers_data_space(mConsumer.get(),
-            camera3_stream::data_space);
-    if (res != OK) {
-        ALOGE("%s: Unable to configure stream dataspace %#x for stream %d",
-                __FUNCTION__, camera3_stream::data_space, mId);
-        return res;
-    }
-
-    int maxConsumerBuffers;
-    res = static_cast<ANativeWindow*>(mConsumer.get())->query(
-            mConsumer.get(),
-            NATIVE_WINDOW_MIN_UNDEQUEUED_BUFFERS, &maxConsumerBuffers);
-    if (res != OK) {
-        ALOGE("%s: Unable to query consumer undequeued"
-                " buffer count for stream %d", __FUNCTION__, mId);
-        return res;
-    }
-
-    ALOGV("%s: Consumer wants %d buffers, HAL wants %d", __FUNCTION__,
-            maxConsumerBuffers, camera3_stream::max_buffers);
-    if (camera3_stream::max_buffers == 0) {
-        ALOGE("%s: Camera HAL requested max_buffer count: %d, requires at least 1",
-                __FUNCTION__, camera3_stream::max_buffers);
-        return INVALID_OPERATION;
-    }
-#endif
-
-	int maxConsumerBuffers = 12;
-	camera3_stream::max_buffers = 12;
-	
-    ALOGV("%s: Consumer wants %d buffers, HAL wants %d", __FUNCTION__,
-            maxConsumerBuffers, camera3_stream::max_buffers);
-
-	ALOGE("Camera3OutputStream::%s: ********************************** mId %d**************************",__FUNCTION__, mId);
-	ALOGE("Camera3OutputStream::%s: camera3_stream::usage %d",__FUNCTION__,camera3_stream::usage);
-	ALOGE("Camera3OutputStream::%s: camera3_stream::width %d",__FUNCTION__,camera3_stream::width);
-	ALOGE("Camera3OutputStream::%s: camera3_stream::height %d",__FUNCTION__,camera3_stream::height);
-	ALOGE("Camera3OutputStream::%s: camera3_stream::format 0x%x",__FUNCTION__,camera3_stream::format);
-	ALOGE("Camera3OutputStream::%s: camera3_stream::data_space 0x%x",__FUNCTION__,camera3_stream::data_space);
-	ALOGE("Camera3OutputStream::%s: camera3_stream::max_buffers %d",__FUNCTION__,camera3_stream::max_buffers);
-	ALOGE("Camera3OutputStream::%s: ************************************************************",__FUNCTION__);
-
-    /* in LE buffer manager, refer to HAL3_test_app, buffer numbers in HAL is  PREVIEW_STREAM_BUFFER_MAX(12),
-    ** allocate the same buffer for camera APPlication, so mTotalBufferCount = 12+12 = 24.
-	*/
-    mTotalBufferCount = maxConsumerBuffers + camera3_stream::max_buffers;
     mHandoutTotalBufferCount = 0;
     mFrameCount = 0;
     mLastTimestamp = 0;
-#if 0
-    res = native_window_set_buffer_count(mConsumer.get(),
-            mTotalBufferCount);
-    if (res != OK) {
-        ALOGE("%s: Unable to set buffer count for stream %d",
-                __FUNCTION__, mId);
-        return res;
-    }
 
-    res = native_window_set_buffers_transform(mConsumer.get(),
-            mTransform);
-    if (res != OK) {
-        ALOGE("%s: Unable to configure stream transform to %x: %s (%d)",
-                __FUNCTION__, mTransform, strerror(-res), res);
-    }
-#endif
     return OK;
 }
 
@@ -428,27 +238,7 @@ status_t Camera3OutputStream::disconnectLocked() {
     if ((res = Camera3IOStreamBase::disconnectLocked()) != OK) {
         return res;
     }
-#if 0
-    res = native_window_api_disconnect(mConsumer.get(),
-                                       NATIVE_WINDOW_API_CAMERA);
 
-    /**
-     * This is not an error. if client calling process dies, the window will
-     * also die and all calls to it will return DEAD_OBJECT, thus it's already
-     * "disconnected"
-     */
-    if (res == DEAD_OBJECT) {
-        ALOGW("%s: While disconnecting stream %d from native window, the"
-                " native window died from under us", __FUNCTION__, mId);
-    }
-    else if (res != OK) {
-        ALOGE("%s: Unable to disconnect stream %d from native window "
-              "(error %d %s)",
-              __FUNCTION__, mId, res, strerror(-res));
-        mState = STATE_ERROR;
-        return res;
-    }
-#endif
     mState = (mState == STATE_IN_RECONFIG) ? STATE_IN_CONFIG
                                            : STATE_CONSTRUCTED;
     return OK;
@@ -457,14 +247,13 @@ status_t Camera3OutputStream::disconnectLocked() {
 status_t Camera3OutputStream::getEndpointUsage(uint32_t *usage) const {
 
     status_t res;
-    int32_t u = GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN;
+    uint32_t u = GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN;
 
-	ALOGE("%s: ***FIX usage to %d (GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_OFTEN) for preview streaming",__FUNCTION__,u);
-
-	
-    //res = static_cast<ANativeWindow*>(mConsumer.get())->query(mConsumer.get(),
-    //        NATIVE_WINDOW_CONSUMER_USAGE_BITS, &u);
-
+    if (mStreamType == STREAM_PREVIEW) {
+        u = u | GRALLOC_USAGE_HW_COMPOSER | GRALLOC_USAGE_HW_TEXTURE;
+    } else if (mStreamType == STREAM_RECORD || mStreamType == STREAM_RECORD_HFR) {
+        u = u | GRALLOC_USAGE_HW_VIDEO_ENCODER;
+    }
     // If an opaque output stream's endpoint is ImageReader, add
     // GRALLOC_USAGE_HW_CAMERA_ZSL to the usage so HAL knows it will be used
     // for the ZSL use case.
@@ -480,18 +269,17 @@ status_t Camera3OutputStream::getEndpointUsage(uint32_t *usage) const {
     }
 
     *usage = u;
+    ALOGV("%s: configure stream usage to 0x%x for stream type %d", __FUNCTION__, u, mStreamType);
+
     return res;
 }
 
 bool Camera3OutputStream::isVideoStream() const {
-    uint32_t usage = 0;
-    status_t res = getEndpointUsage(&usage);
-    if (res != OK) {
-        ALOGE("%s: getting end point usage failed: %s (%d).", __FUNCTION__, strerror(-res), res);
-        return false;
-    }
+    return (mStreamType == STREAM_RECORD || mStreamType == STREAM_RECORD_HFR);
+}
 
-    return (usage & GRALLOC_USAGE_HW_VIDEO_ENCODER) != 0;
+bool Camera3OutputStream::isZslSnapshotStream() const {
+    return (mStreamType == STREAM_SNAPSHOT_ZSL);
 }
 
 }; // namespace camera3

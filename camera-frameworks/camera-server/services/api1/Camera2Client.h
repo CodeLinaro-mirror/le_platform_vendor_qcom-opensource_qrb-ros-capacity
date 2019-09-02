@@ -49,6 +49,18 @@ class Camera2Client :
         public Camera2ClientBase<CameraService::Client>
 {
 public:
+    // Overall camera2client state
+    enum State {
+        UNINITIALIZED = 0,
+        INITIALIZED,
+        PREVIEW_ACTIVE,   //for producer&consumer, remote client preview active.
+        VIDEO_ACTIVE,     //for producer&consumer, remote client video active.
+        PREVIEW_STOPPED,  //for producer&consumer, remote client preview stopped.
+        VIDEO_STOPPED,    //for producer&consumer, remote client video stopped.
+        DISCONNECTED,     //for producer&consumer, remote client disconnected.
+        MAX
+    } State;
+
     /**
      * ICamera interface (see ICamera for details)
      */
@@ -92,11 +104,12 @@ public:
             int clientPid,
             uid_t clientUid,
             int servicePid,
-            bool legacyMode);
+            bool legacyMode,
+            bool isProducerClient);
 
     virtual ~Camera2Client();
 
-    status_t initialize(CameraModule *module);
+    status_t initialize(CameraModule *module, bool reinitialize);
 
     virtual status_t dump(int fd, const Vector<String16>& args);
 
@@ -134,6 +147,16 @@ public:
     // For the slowJpegMode to create jpeg stream when precapture sequence is done
     status_t createJpegStreamL(camera2::Parameters &params);
 
+    //status_t getConsumerClientList(int id, int count, sp<Camera2Client> &consumerclient);
+    bool isProducerClient() { return mIsProducerClient; }
+    void setProducerClientFlag( bool flag) { mIsProducerClient = flag; }
+    int getCameraId() { return mCameraId; }
+    int getStatus() { return mStatus; }
+    int getAcceptParamsFlag() { return mAcceptParams; }
+    int setAcceptParamsFlag(bool flag) { mAcceptParams = flag; }
+    int setOwnParamsClient(sp<Camera2Client> client) { mOwnParamClient = client; }
+    // start the new producer client
+    status_t startNewProducerClient();
     static size_t calculateBufferSize(int width, int height,
             int format, int stride);
 
@@ -152,6 +175,12 @@ public:
 
     // Used with stream IDs
     static const int NO_STREAM = -1;
+
+    Mutex       mConsumerClientLock;
+    Mutex       mStatusLock;
+    Mutex       mOwnParamClientLock;
+    std::vector<sp<Camera2Client>> mConsumerClient;
+    std::vector<sp<Camera2Client>> mProducerClient;
 
 private:
     /** ICamera interface-related private members */
@@ -179,6 +208,7 @@ private:
 
     // Current camera device configuration
     camera2::SharedParameters mParameters;
+    camera2::SharedParameters mParametersRecovery;
 
     /** Camera device-related private members */
 
@@ -215,6 +245,17 @@ private:
 
     /** Utility members */
     bool mLegacyMode;
+
+    // the consumer client info
+    bool mIsProducerClient;
+    int mCameraId;
+
+    //client status
+    int mStatus;
+    // can accept the patams from consumer client
+    bool mAcceptParams;
+    // the client who can transfer parameters
+    sp<Camera2Client> mOwnParamClient;
 
     // Wait until the camera device has received the latest control settings
     status_t syncWithDevice();

@@ -19,6 +19,7 @@
 
 #include <utils/KeyedVector.h>
 #include <utils/String8.h>
+#include "QCameraParamExt.h"
 
 namespace android {
 
@@ -52,6 +53,7 @@ public:
     void setFloat(const char *key, float value);
     const char *get(const char *key) const;
     int getInt(const char *key) const;
+    int64_t getInt64(const char *key) const;
     float getFloat(const char *key) const;
 
     void remove(const char *key);
@@ -358,6 +360,8 @@ public:
     // not supported.
     static const char KEY_AUTO_WHITEBALANCE_LOCK_SUPPORTED[];
 
+    static const char KEY_FRAME_DURATION[];
+
     // The maximum number of metering areas supported. This is the maximum
     // length of KEY_METERING_AREAS.
     // Example value: "0" or "2". Read only.
@@ -623,8 +627,10 @@ public:
     // Raw bayer format used for images, which is 10 bit precision samples
     // stored in 16 bit words. The filter pattern is RGGB.
     static const char PIXEL_FORMAT_BAYER_RGGB[];
-	// Depth format for altelk al6100
-	static const char PIXEL_FORMAT_DEPTH_Y16[];
+    // Raw bayer format used for RAW10 images.
+    static const char PIXEL_FORMAT_BAYER_RAW10[];
+    // Depth format for altelk al6100
+    static const char PIXEL_FORMAT_DEPTH_Y16[];
     // Pixel format is not known to the framework
     static const char PIXEL_FORMAT_ANDROID_OPAQUE[];
 

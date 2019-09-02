@@ -46,6 +46,7 @@ public:
     //    or until the map gets cleared.
     const char *get(const char *key) const;
     int getInt(const char *key) const;
+    int64_t getInt64(const char *key) const;
     float getFloat(const char *key) const;
 
     // Compare the order that key1 was set vs the order that key2 was set.

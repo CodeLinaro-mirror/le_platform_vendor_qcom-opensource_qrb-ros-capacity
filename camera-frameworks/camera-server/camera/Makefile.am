@@ -21,7 +21,8 @@ libcamera1_client_la_SOURCES += camera2/OutputConfiguration.cpp
 libcamera1_client_la_SOURCES += CameraBase.cpp
 libcamera1_client_la_SOURCES += CameraUtils.cpp
 libcamera1_client_la_SOURCES += VendorTagDescriptor.cpp
+libcamera1_client_la_SOURCES += $(top_srcdir)/services/utils/CameraTraces.cpp
 
-libcamera1_client_la_CPPFLAGS := -I$(top_srcdir)/include
-libcamera1_client_la_CPPFLAGS += -std=c++11
+libcamera1_client_la_CPPFLAGS := -I$(top_srcdir)/include -I$(top_srcdir)/services/
+libcamera1_client_la_CPPFLAGS += -std=c++11 -O0 -g -rdynamic -funwind-tables
 libcamera1_client_la_LDFLAGS  := -lcutils -lutils -llog -lbinder -lhardware -lui -lcamera_metadata

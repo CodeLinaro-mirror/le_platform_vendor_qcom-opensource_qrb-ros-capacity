@@ -65,10 +65,11 @@ public:
             int clientPid,
             int clientUid,
             int servicePid,
-            bool legacyMode = false);
+            bool legacyMode,
+            bool isProducerClient);
     ~CameraClient();
 
-    status_t initialize(CameraModule *module);
+    status_t initialize(CameraModule *module, bool reinitialize);
 
     virtual status_t dump(int fd, const Vector<String16>& args);
 

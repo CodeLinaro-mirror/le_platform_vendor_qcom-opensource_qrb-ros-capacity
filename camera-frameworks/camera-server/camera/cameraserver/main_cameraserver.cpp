@@ -19,6 +19,7 @@
 
 // from LOCAL_C_INCLUDES
 #include "CameraService.h"
+#include "utils/CameraTraces.h"
 #include <signal.h>
 
 using namespace android;
@@ -26,6 +27,8 @@ using namespace android;
 int main(int argc, char** argv)
 {
     signal(SIGPIPE, SIG_IGN);
+
+    CameraTraces::registerSigMonitor();
 
     sp<ProcessState> proc(ProcessState::self());
     sp<IServiceManager> sm = defaultServiceManager();

@@ -41,7 +41,8 @@ CameraDeviceClientBase::CameraDeviceClientBase(
         int cameraFacing,
         int clientPid,
         uid_t clientUid,
-        int servicePid) :
+        int servicePid,
+        bool isProducerClient) :
     BasicClient(cameraService,
             IInterface::asBinder(remoteCallback),
             clientPackageName,
@@ -49,7 +50,8 @@ CameraDeviceClientBase::CameraDeviceClientBase(
             cameraFacing,
             clientPid,
             clientUid,
-            servicePid),
+            servicePid,
+            isProducerClient),
     mRemoteCallback(remoteCallback) {
 }
 
@@ -62,9 +64,10 @@ CameraDeviceClient::CameraDeviceClient(const sp<CameraService>& cameraService,
                                    int cameraFacing,
                                    int clientPid,
                                    uid_t clientUid,
-                                   int servicePid) :
+                                   int servicePid,
+                                   bool isProducerClient) :
     Camera2ClientBase(cameraService, remoteCallback, clientPackageName,
-                cameraId, cameraFacing, clientPid, clientUid, servicePid),
+                cameraId, cameraFacing, clientPid, clientUid, servicePid, isProducerClient),
     mInputStream(),
     mRequestIdCounter(0) {
 
@@ -72,12 +75,12 @@ CameraDeviceClient::CameraDeviceClient(const sp<CameraService>& cameraService,
     ALOGI("CameraDeviceClient %d: Opened", cameraId);
 }
 
-status_t CameraDeviceClient::initialize(CameraModule *module)
+status_t CameraDeviceClient::initialize(CameraModule *module, bool reinitialize)
 {
     ATRACE_CALL();
     status_t res;
 
-    res = Camera2ClientBase::initialize(module);
+    res = Camera2ClientBase::initialize(module, reinitialize);
     if (res != OK) {
         return res;
     }

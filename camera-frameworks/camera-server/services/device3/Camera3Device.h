@@ -95,9 +95,10 @@ class Camera3Device :
     // Actual stream creation/deletion is delayed until first request is submitted
     // If adding streams while actively capturing, will pause device before adding
     // stream, reconfiguring device, and unpausing.
-    virtual status_t createStream(sp<Surface> consumer,
-            uint32_t width, uint32_t height, int format,
-            android_dataspace dataSpace, camera3_stream_rotation_t rotation, int *id);
+    virtual status_t createStream(
+            uint32_t width, uint32_t height,
+            int format, android_dataspace dataSpace, StreamType streamType,
+            camera3_stream_rotation_t rotation, int *id);
     virtual status_t createInputStream(
             uint32_t width, uint32_t height, int format,
             int *id);
@@ -157,15 +158,19 @@ class Camera3Device :
     // Methods called by subclasses
     void             notifyStatus(bool idle); // updates from StatusTracker
 
+    virtual void setHfrMode(uint32_t hfrFpsMode, uint32_t batchSize);
+    virtual void setForceResMode(int32_t resMode);
   private:
     static const size_t        kDumpLockAttempts  = 10;
     static const size_t        kDumpSleepDuration = 100000; // 0.10 sec
     static const nsecs_t       kShutdownTimeout   = 5000000000; // 5 sec
     static const nsecs_t       kActiveTimeout     = 500000000;  // 500 ms
+    static const nsecs_t       kInFlightTimeout   = 50000000;   // 50 ms
     static const size_t        kInFlightWarnLimit = 20;
     static const size_t        kInFlightWarnLimitHighSpeed = 256; // batch size 32 * pipe depth 8
     // SCHED_FIFO priority for request submission thread in HFR mode
     static const int           kConstrainedHighSpeedThreadPriority = 1;
+    static const int           kZslReqNumLimit   = 4;
 
     struct                     RequestTrigger;
     // minimal jpeg buffer size: 256KB + blob header
@@ -189,6 +194,10 @@ class Camera3Device :
 
     // Flag indicating is the current active stream configuration is constrained high speed.
     bool                       mIsConstrainedHighSpeedConfiguration;
+    uint32_t                   mHfrFpsMode;
+
+    bool                       mForceResModeAvaiable;
+    int32_t                    mForceResMode;
 
     /**** Scope for mLock ****/
 
@@ -348,6 +357,11 @@ class Camera3Device :
     sp<CaptureRequest> createCaptureRequest(const CameraMetadata &request);
 
     /**
+     * Get operation mode by HFR settings.
+     */
+    uint32_t           getOpMode(Vector<camera3_stream_t*> streams, int fps, int forceResMode);
+
+    /**
      * Take the currently-defined set of streams and configure the HAL to use
      * them. This is a long-running operation (may be several hundered ms).
      */
@@ -426,7 +440,7 @@ class Camera3Device :
         /**
          * Call after stream (re)-configuration is completed.
          */
-        void     configurationComplete();
+        void     configurationComplete(uint32_t maxNumReqs);
 
         /**
          * Set or clear the list of repeating requests. Does not block
@@ -608,6 +622,8 @@ class Camera3Device :
 
         // Whether the device supports AE lock
         bool               mAeLockAvailable;
+
+        uint32_t           mReqNumLimit;
     };
     sp<RequestThread> mRequestThread;
 
@@ -687,6 +703,7 @@ class Camera3Device :
     typedef KeyedVector<uint32_t, InFlightRequest> InFlightMap;
 
     Mutex                  mInFlightLock; // Protects mInFlightMap
+    Condition              mInFlightSignal;
     InFlightMap            mInFlightMap;
 
     status_t registerInFlight(uint32_t frameNumber,

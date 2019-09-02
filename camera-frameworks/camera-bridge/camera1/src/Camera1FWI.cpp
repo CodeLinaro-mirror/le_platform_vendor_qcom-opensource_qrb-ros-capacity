@@ -27,28 +27,26 @@
  *
  */
 
-#include "Camera1Common.h"
 #include "Camera1FWI.h"
 
 namespace camera1_if
 {
 
-Camera1FWI::Camera1FWI() :
-    mCamera(NULL),
-    mCameraId(-1)
+Camera1FWI::Camera1FWI(int cameraId) :
+    Camera1Interface(cameraId),
+    mCamera(NULL)
 {
     mStatus = CAMERA1STATUS_INVALID;
-}
-
-Camera1FWI::Camera1FWI(int cameraId) :
-    mCamera(NULL),
-    mCameraId(cameraId)
-{
     int rc = init(cameraId);
     if (rc != NO_ERROR) {
         mStatus = CAMERA1STATUS_INITED;
     }
-    CAM_INFO("init client = %p, rc = %d", mCamera, rc);
+    CAM_INFO("init cameraId = %d. client = %p, rc = %d", cameraId, mCamera, rc);
+}
+
+Camera1FWI::~Camera1FWI()
+{
+    deinit();
 }
 
 int Camera1FWI::init(int cameraId)
@@ -83,9 +81,9 @@ int Camera1FWI::init(int cameraId)
     return NO_ERROR;
 }
 
-Camera1FWI::~Camera1FWI()
+void Camera1FWI::deinit()
 {
-
+    mCamera = NULL;
 }
 
 int Camera1FWI::getNumberOfCameras()
@@ -117,27 +115,65 @@ int Camera1FWI::stopPreview()
         return -EPERM;
     }
 
+    /// Set listener to NULL befere stopping stream
+    camera->setListener(NULL);
+
     camera->stopPreview();
     return NO_ERROR;
 }
 
-int Camera1FWI::takePicture()
+int Camera1FWI::takePicture(bool zsl)
+{
+    int rc = NO_ERROR;
+    sp<Camera> camera = get_native_camera();
+    if (camera == NULL || mCb == NULL) {
+        CAM_ERR("%s: failed camera %p cb %p", __FUNCTION__, camera, mCb);
+        return -EPERM;
+    }
+
+    Mutex::Autolock _l(mCb->mLock);
+
+    int msgType = CAMERA_MSG_COMPRESSED_IMAGE | CAMERA_MSG_SHUTTER;
+    rc = camera->takePicture(msgType);
+    if (NO_ERROR != rc) {
+        return rc;
+    }
+
+    /// Wait for jpeg cb
+    rc = mCb->mPictureSignal.waitRelative(mCb->mLock, kSnapshotTimeout);
+    if (rc == TIMED_OUT) {
+        CAM_PRINT("error: takePicture timed out! \n");
+        return rc;
+    } else {
+        CAM_INFO("takePicture wait for snapshot cb signal done \n");
+    }
+
+    if (false == zsl) {
+       //camera->stopPreview();
+       rc = camera->startPreview();
+       if (NO_ERROR != rc) {
+          CAM_PRINT("restart preview failed \n");
+       }
+       CAM_INFO("restart preview successfully for non-zsl \n");
+    }
+
+    return rc;
+}
+
+int Camera1FWI::startRecording(VideoConfig videoConfig)
 {
     sp<Camera> camera = get_native_camera();
     if (camera == NULL) {
         CAM_ERR("%s: native camera is NULL",__FUNCTION__);
         return -EPERM;
     }
-    int msgType = CAMERA_MSG_COMPRESSED_IMAGE | CAMERA_MSG_SHUTTER;
-    return camera->takePicture(msgType);
-}
 
-int Camera1FWI::startRecording()
-{
-    sp<Camera> camera = get_native_camera();
-    if (camera == NULL) {
-        CAM_ERR("%s: native camera is NULL",__FUNCTION__);
-        return -EPERM;
+    if (videoConfig.vFormat == H264_FORMAT ||
+        videoConfig.vFormat == H265_FORMAT) {
+        CreateVideoEncoder(videoConfig);
+        if (mVideoEncoderIF) {
+            mVideoEncoderIF->run();
+        }
     }
 
     return camera->startRecording();;
@@ -151,7 +187,16 @@ int Camera1FWI::stopRecording()
         return -EPERM;
     }
 
+    /// Set listener to NULL befere stopping stream
+    camera->setListener(NULL);
+
+    if (mVideoEncoderIF) {
+        mVideoEncoderIF->stop();
+        ReleaseVideoEncoder();
+    }
+
     camera->stopRecording();
+
     return NO_ERROR;
 }
 
@@ -188,11 +233,13 @@ int Camera1FWI::setCallbacks(Camera1Callbacks* cb)
     sp<Camera> camera = get_native_camera();
 
     if (camera == NULL || cb == NULL) {
-        CAM_ERR("%s: native camera or callback is NULL",__FUNCTION__);
+        CAM_ERR("%s: failed camera %p cb %p", __FUNCTION__, camera, cb);
         return -EPERM;
     }
 
+    mCb = cb;
     camera->setListener(cb);
+
     return NO_ERROR;
 }
 

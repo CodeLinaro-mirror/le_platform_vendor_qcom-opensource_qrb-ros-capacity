@@ -31,9 +31,9 @@ namespace camera3 {
 
 Camera3IOStreamBase::Camera3IOStreamBase(int id, camera3_stream_type_t type,
         uint32_t width, uint32_t height, size_t maxSize, int format,
-        android_dataspace dataSpace, camera3_stream_rotation_t rotation) :
+        android_dataspace dataSpace, camera3_stream_rotation_t rotation, StreamType streamType) :
         Camera3Stream(id, type,
-                width, height, maxSize, format, dataSpace, rotation),
+                width, height, maxSize, format, dataSpace, rotation, streamType),
         mTotalBufferCount(0),
         mHandoutTotalBufferCount(0),
         mHandoutOutputBufferCount(0),
@@ -231,11 +231,9 @@ status_t Camera3IOStreamBase::returnAnyBufferLocked(
     }
 
     sp<Fence> releaseFence;
-	/*[ADD] ==3.2==. return buffer in  Camera3IOStreamBase*/
-	ALOGE("%s: before returnBufferCheckedLocked buffer %p", __FUNCTION__,buffer);
+    /*return buffer in  Camera3IOStreamBase*/
     res = returnBufferCheckedLocked(buffer, timestamp, output,
                                     &releaseFence);
-	ALOGE("%s: done returnBufferCheckedLocked buffer %p", __FUNCTION__,buffer);
     // Res may be an error, but we still want to decrement our owned count
     // to enable clean shutdown. So we'll just return the error but otherwise
     // carry on
@@ -263,8 +261,7 @@ status_t Camera3IOStreamBase::returnAnyBufferLocked(
             statusTracker->markComponentIdle(mStatusId, mCombinedFence);
         }
     }
-    /*[ADD] ==2.3==. return buffer in output stream*/
-	ALOGE("%s: mBufferReturnedSignal.signal()", __FUNCTION__);
+    /*return buffer in output stream*/
     mBufferReturnedSignal.signal();
 
     if (output) {

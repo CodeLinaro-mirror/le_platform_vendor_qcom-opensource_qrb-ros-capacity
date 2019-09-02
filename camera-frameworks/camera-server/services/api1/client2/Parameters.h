@@ -25,10 +25,12 @@
 #include <utils/Mutex.h>
 #include <utils/String8.h>
 #include <utils/Vector.h>
+#include <utils/RefBase.h>
 
 #include <camera/CameraParameters.h>
 #include <camera/CameraParameters2.h>
 #include <camera/CameraMetadata.h>
+#include <camera/VendorTagDescriptor.h>
 
 namespace android {
 namespace camera2 {
@@ -71,6 +73,13 @@ struct Parameters {
     uint8_t effectMode;
     uint8_t antibandingMode;
     uint8_t sceneMode;
+
+    enum rangeMode{
+        RANGE_MODE_INVALID = -1,
+        SHORT_RANGE_MODE   = 0,
+        LONG_RANGE_MODE    = 1,
+        RANGE_MODE_MAX
+    };
 
     enum flashMode_t {
         FLASH_MODE_OFF = 0,
@@ -116,8 +125,12 @@ struct Parameters {
     };
 
     int32_t exposureCompensation;
-    bool autoExposureLock;
-    bool autoWhiteBalanceLock;
+    int32_t exposureMeteringMode;
+    bool    autoExposureLock;
+    bool    autoWhiteBalanceLock;
+    int64_t exposureTimeNs;
+    int64_t FrameDuration;
+    int32_t iso;
 
     // 3A region types, for use with ANDROID_CONTROL_MAX_REGIONS
     enum region_t {
@@ -135,6 +148,13 @@ struct Parameters {
 
     bool recordingHint;
     bool videoStabilization;
+
+    // zsl force enabled by application
+    bool zslForceEnabled;
+
+    // Camera range mode
+    int rangeModeAvaiable;
+    int rangeMode;
 
     enum lightFxMode_t {
         LIGHTFX_NONE = 0,
@@ -165,6 +185,9 @@ struct Parameters {
     bool previewCallbackOneShot;
     bool previewCallbackSurface;
 
+    // Whether ZSL reprocess is supported by the device.
+    bool isZslReprocessPresent;
+    // Whether enableZsl.
     bool zslMode;
     // Whether the jpeg stream is slower than 30FPS and can slow down preview.
     // When slowJpegMode is true, zslMode must be false to avoid slowing down preview.
@@ -186,8 +209,8 @@ struct Parameters {
     // Max preview size allowed
     // This is set to a 1:1 value to allow for any aspect ratio that has
     // a max long side of 1920 pixels
-    static const unsigned int MAX_PREVIEW_WIDTH = 1920;
-    static const unsigned int MAX_PREVIEW_HEIGHT = 1920;
+    static const unsigned int MAX_PREVIEW_WIDTH = 6000;
+    static const unsigned int MAX_PREVIEW_HEIGHT = 6000;
     static const unsigned int MAX_VIDEO_WIDTH = 3840;
     static const unsigned int MAX_VIDEO_HEIGHT = 2160;
     // Initial max preview/recording size bound
@@ -201,6 +224,8 @@ struct Parameters {
     // Full static camera info, object owned by someone else, such as
     // Camera2Device.
     const CameraMetadata *info;
+
+    static const int32_t FPS_MARGIN = 1;
 
     // Fast-access static device information; this is a subset of the
     // information available through the staticInfo() method, used for
@@ -235,6 +260,17 @@ struct Parameters {
         bool meteringCropRegion;
         bool partialResults;
     } quirks;
+
+    // HFR settings
+    enum hfrMode_t {
+        HFR_MODE_NORMAL = 30,
+        HFR_MODE_60     = 60,
+        HFR_MODE_90     = 90,
+        HFR_MODE_120    = 120,
+        HFR_MODE_240    = 240,
+    };
+    hfrMode_t hfrMode;
+    int32_t   batchSize;
 
     /**
      * Parameter manipulation and setup methods
@@ -296,7 +332,7 @@ struct Parameters {
     // parameters
 
     static const char *getStateName(State state);
-
+    static int rangeModeStringToEnum(const char *rangeMode);
     static int formatStringToEnum(const char *format);
     static const char *formatEnumToString(int format);
 

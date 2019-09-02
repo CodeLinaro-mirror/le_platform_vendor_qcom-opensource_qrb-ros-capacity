@@ -43,6 +43,7 @@
 #include "utils/AutoConditionLock.h"
 #include "utils/ClientManager.h"
 
+
 #include <set>
 #include <string>
 #include <map>
@@ -192,7 +193,7 @@ public:
 
     class BasicClient : public virtual RefBase {
     public:
-        virtual status_t    initialize(CameraModule *module) = 0;
+        virtual status_t    initialize(CameraModule *module, bool reinitialize) = 0;
         virtual void        disconnect();
 
         // because we can't virtually inherit IInterface, which breaks
@@ -221,7 +222,9 @@ public:
 
         // Get the PID of the application client using this
         virtual int getClientPid() const;
-
+        bool isProducerClient() {return mIsProducerClient;}
+        void setProducerClientFlag( bool flag) {mIsProducerClient = flag;}
+        int getClientCameraId() {return mCameraId;}
         // Check what API level is used for this client. This is used to determine which
         // superclass this can be cast to.
         virtual bool canCastToApiClient(apiLevel level) const;
@@ -233,7 +236,8 @@ public:
                 int cameraFacing,
                 int clientPid,
                 uid_t clientUid,
-                int servicePid);
+                int servicePid,
+                bool isProducerClient);
 
         virtual ~BasicClient();
 
@@ -252,6 +256,7 @@ public:
         uid_t                           mClientUid;      // immutable after constructor
         pid_t                           mServicePid;     // immutable after constructor
         bool                            mDisconnected;
+        bool                            mIsProducerClient;
 
         // - The app-side Binder interface to receive callbacks from us
         sp<IBinder>                     mRemoteBinder;   // immutable after constructor
@@ -319,14 +324,15 @@ public:
                 int cameraFacing,
                 int clientPid,
                 uid_t clientUid,
-                int servicePid);
+                int servicePid,
+                bool isProducerClient);
         ~Client();
 
         // return our camera client
         const sp<ICameraClient>&    getRemoteCallback() {
             return mRemoteCallback;
         }
-
+        bool isProducerClient() {return mIsProducerClient;}
         virtual sp<IBinder> asBinderWrapper() {
             return asBinder(this);
         }
@@ -345,7 +351,7 @@ public:
 
         // - The app-side Binder interface to receive callbacks from us
         sp<ICameraClient>               mRemoteCallback;
-
+        bool mIsProducerClient;
     }; // class Client
 
     /**
@@ -374,7 +380,7 @@ public:
      * implementation in utils/ClientManager for the specifics of this behavior.
      */
     class CameraClientManager : public resource_policy::ClientManager<String8,
-            sp<CameraService::BasicClient>, ClientEventListener> {
+            sp<CameraService::BasicClient>, ClientEventListener>{
     public:
         CameraClientManager();
         virtual ~CameraClientManager();
@@ -405,7 +411,10 @@ public:
                 const CameraService::DescriptorPtr& partial);
 
     }; // class CameraClientManager
-
+    // Container for managing currently active application-layer clients
+    CameraClientManager     mActiveClientManager;
+    Mutex                   mServiceActiveClientLock;
+    std::vector<sp<Client>> mActiveClientList;
 private:
 
     /**
@@ -512,8 +521,6 @@ private:
     // Return NO_ERROR if the device with a give ID can be connected to
     status_t checkIfDeviceIsUsable(const String8& cameraId) const;
 
-    // Container for managing currently active application-layer clients
-    CameraClientManager mActiveClientManager;
 
     // Mapping from camera ID -> state for each device, map is protected by mCameraStatesLock
     std::map<String8, std::shared_ptr<CameraState>> mCameraStates;
@@ -741,7 +748,7 @@ private:
     static status_t makeClient(const sp<CameraService>& cameraService,
             const sp<IInterface>& cameraCb, const String16& packageName, const String8& cameraId,
             int facing, int clientPid, uid_t clientUid, int servicePid, bool legacyMode,
-            int halVersion, int deviceVersion, apiLevel effectiveApiLevel,
+            int halVersion, int deviceVersion, apiLevel effectiveApiLevel,bool isProducerClient,
             /*out*/sp<BasicClient>* client);
 
     status_t checkCameraAccess(const String16& opPackageName);
@@ -803,6 +810,7 @@ status_t CameraService::connectHelper(const sp<CALLBACK>& cameraCb, const String
         apiLevel effectiveApiLevel, bool legacyMode, bool shimUpdateOnly,
         /*out*/sp<CLIENT>& device) {
     status_t ret = NO_ERROR;
+    bool isProducerClient = false;
     String8 clientName8(clientPackageName);
     int clientPid = getCallingPid();
 
@@ -811,15 +819,11 @@ status_t CameraService::connectHelper(const sp<CALLBACK>& cameraCb, const String
             (halVersion == -1) ? "default" : std::to_string(halVersion).c_str(),
             static_cast<int>(effectiveApiLevel));
 
-	ALOGE("CameraService::connectHelper cameraId %s",cameraId.string());
-
     sp<CLIENT> client = nullptr;
     {
         // Acquire mServiceLock and prevent other clients from connecting
-        ALOGE("CameraService::connectHelper cameraId %s before Acquire mServiceLock",cameraId.string());
         std::unique_ptr<AutoConditionLock> lock =
                 AutoConditionLock::waitAndAcquire(mServiceLockWrapper, DEFAULT_CONNECT_TIMEOUT_NS);
-		ALOGE("CameraService::connectHelper cameraId %s done Acquire mServiceLock",cameraId.string());
 
         if (lock == nullptr) {
             ALOGE("CameraService::connect X (PID %d) rejected (too many other clients connecting)."
@@ -831,7 +835,6 @@ status_t CameraService::connectHelper(const sp<CALLBACK>& cameraCb, const String
         if((ret = validateConnectLocked(cameraId, /*inout*/clientUid)) != NO_ERROR) {
             return ret;
         }
-		ALOGE("CameraService::connectHelper cameraId %s shimUpdateOnly %d done validateConnectLocked()",cameraId.string(),shimUpdateOnly);
 
         // Check the shim parameters after acquiring lock, if they have already been updated and
         // we were doing a shim update, return immediately
@@ -839,13 +842,11 @@ status_t CameraService::connectHelper(const sp<CALLBACK>& cameraCb, const String
             auto cameraState = getCameraState(cameraId);
             if (cameraState != nullptr) {
                 if (!cameraState->getShimParams().isEmpty()){
-					ALOGE("CameraService::connectHelper getCameraState is not empty, return NO_ERROR");
-					return NO_ERROR;
-				}
-				ALOGE("CameraService::connectHelper cameraId %s done cameraState->getShimParams().isEmpty()",cameraId.string());
+                    ALOGE("CameraService::connectHelper getCameraState is not empty, return NO_ERROR");
+                    return NO_ERROR;
+                }
             }
         }
-		ALOGE("CameraService::connectHelper cameraId %s shimUpdateOnly %d done getCameraState()",cameraId.string());
 
         sp<BasicClient> clientTmp = nullptr;
         std::shared_ptr<resource_policy::ClientDescriptor<String8, sp<BasicClient>>> partial;
@@ -855,12 +856,13 @@ status_t CameraService::connectHelper(const sp<CALLBACK>& cameraCb, const String
             ALOGE("CameraService::connectHelper handleEvictionsLocked return ret %d",ret);
             return ret;
         }
-		ALOGE("CameraService::connectHelper cameraId %s shimUpdateOnly %d done handleEvictionsLocked()",cameraId.string(),shimUpdateOnly);
+        ALOGV("CameraService::connectHelper cameraId %s shimUpdateOnly %d handle evictions completed",
+              cameraId.string(),shimUpdateOnly);
 
         if (clientTmp.get() != nullptr) {
             // Handle special case for API1 MediaRecorder where the existing client is returned
             device = static_cast<CLIENT*>(clientTmp.get());
-			ALOGE("CameraService::connectHelper clientTmp.get() != nullptr  return NO_ERROR");
+            ALOGV("CameraService::connectHelper clientTmp.get() != nullptr  return NO_ERROR");
             return NO_ERROR;
         }
 
@@ -875,27 +877,35 @@ status_t CameraService::connectHelper(const sp<CALLBACK>& cameraCb, const String
             return BAD_VALUE;
         }
 
+        // the first one who access the camera will be the producer client
+        // all others will be the consumer clients.
+        auto existClient = mActiveClientManager.get(cameraId);
+        if (existClient == nullptr) {
+            isProducerClient = true;
+            ALOGE("the producer client for camera id %d found!!!!", id);
+        }
+
         int facing = -1;
         int deviceVersion = getDeviceVersion(id, /*out*/&facing);
-		ALOGE("CameraService::connectHelper done deviceVersion %d,cameraId %s",deviceVersion,cameraId.string());
         sp<BasicClient> tmp = nullptr;
         if((ret = makeClient(this, cameraCb, clientPackageName, cameraId, facing, clientPid,
-                clientUid, getpid(), legacyMode, halVersion, deviceVersion, effectiveApiLevel,
+                clientUid, getpid(), legacyMode, halVersion, deviceVersion, effectiveApiLevel,isProducerClient,
                 /*out*/&tmp)) != NO_ERROR) {
-                ALOGE("CameraService::connectHelper makeClient return ret %d",ret);
+                ALOGE("CameraService::connectHelper makec lient failed ret %d",ret);
             return ret;
         }
         client = static_cast<CLIENT*>(tmp.get());
 
         LOG_ALWAYS_FATAL_IF(client.get() == nullptr, "%s: CameraService in invalid state",
                 __FUNCTION__);
-		ALOGE("CameraService::connectHelper cameraId %s, done makeClient()",cameraId.string());
+        ALOGV("CameraService::connectHelper cameraId %s, done make client completed",cameraId.string());
 
-        if ((ret = client->initialize(mModule)) != OK) {
-            ALOGE("%s: Could not initialize client from HAL module.", __FUNCTION__);
-            return ret;
+        if ((ret = client->initialize(mModule, false)) != OK) {
+             ALOGE("%s: Could not initialize client from HAL module.", __FUNCTION__);
+             return ret;
         }
-		ALOGE("CameraService::connectHelper cameraId %s,  done client->initialize(mModule)",cameraId.string());
+
+        ALOGV("CameraService::connectHelper cameraId %s, client initialize completed",cameraId.string());
         // Update shim paremeters for legacy clients
         if (effectiveApiLevel == API_1) {
             // Assume we have always received a Client subclass for API1
@@ -926,7 +936,7 @@ status_t CameraService::connectHelper(const sp<CALLBACK>& cameraCb, const String
     // Important: release the mutex here so the client can call back into the service from its
     // destructor (can be at the end of the call)
     device = client;
-	ALOGE("CameraService::connectHelper cameraId %s X ",cameraId.string());
+    ALOGV("CameraService::connectHelper cameraId %s X ",cameraId.string());
     return NO_ERROR;
 }
 

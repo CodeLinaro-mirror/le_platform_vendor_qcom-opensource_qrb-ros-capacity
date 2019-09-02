@@ -47,6 +47,8 @@
 #include <algorithm>
 
 #include <syslog.h>
+#include <cutils/properties.h>
+
 // Note: need undefine LOG_PRI from syslog.h here,
 //       as Log.h will have new definition for it.
 #undef LOG_PRI
@@ -58,166 +60,127 @@ using namespace std;
 using namespace android;
 using namespace camera1_if;
 
-#define QCAMERA_DUMP_LOCATION       "/data/misc/camera/dumps/"
+#define QCAMERA_DUMP_LOCATION       "/data/misc/camera/"
+// Prop to set frequency of YUV data dumping
+#define PROP_DUMP_FRAME_FREQ        "persist.camera1.test.dumpfreq"
+#define DEFAULT_DUMP_FRAME_FREQ     "30"
 
-#define DEFAULT_EXPOSURE_VALUE      250
-#define MIN_EXPOSURE_VALUE          1
-#define MAX_EXPOSURE_VALUE          65535
-#define DEFAULT_GAIN_VALUE          300
-#define MIN_GAIN_VALUE              256
-#define MAX_GAIN_VALUE              2048
 #define DEFAULT_EXPOSURE_TIME_VALUE 0
+#define DEFAULT_ISO_VALUE           0
+#define MIN_ISO_VALUE               100
+#define MAX_ISO_VALUE               3200
+
+#define DEFAULT_ZOOM_VALUE          0
+#define MAX_ZOOM_VALUE              99
 
 #define DEFAULT_CAMERA_FPS          30
 #define MS_PER_SEC                  1000
 #define NS_PER_MS                   1000000
 #define NS_PER_US                   1000
-#define MAX_BUF_SIZE                128
+#define MAX_BUF_SIZE                256
 
-#define SNAPSHOT_WIDTH_ALIGN        64
-#define SNAPSHOT_HEIGHT_ALIGN       64
 #define TAKEPICTURE_TIMEOUT_MS      5000
 
-Size UHDSize(3840,2160);
-Size FIVEMegaSize(2592,1944);
-Size TWOMegaSize(1600,1200);
-Size FHDSize(1920,1080);
-Size HDSize(1280,720);
-Size VGASize(640,480);
-Size QVGASize(320,240);
-Size stereoVGASize(1280, 480);
-Size stereoQVGASize(640,240);
+static Size TwentyOneMegaSize(5488,4112);
+static Size UHDSize(3840,2160);
+static Size FIVEMegaSize(2592,1944);
+static Size TWOMegaSize(1600,1200);
+static Size FHDSize(1920,1080);
+static Size HDSize(1280,720);
+static Size VGASize(640,480);
+static Size QVGASize(320,240);
 
-const char usageStr[] =
-    "Camera1 API test application \n"
-    "\n"
-    "usage: camera1-test [options]\n"
-    "\n"
-    "  -t <duration>   capture duration in seconds [10] \n"
-    "  -d              dump frames \n"
-    "  -i              info mode (enable by default) \n"
-    "                    - print camera capabilities to find ranges of some parameters \n"
-    "                    - streaming will not be started \n"
-    "  -f <type>       camera type  \n"
-    "                    - hires    \n"
-    "                    - tracking \n"
-    "                    - stereo   \n"
-    "                    - left     \n"
-    "                    - right    \n"
-    "  -p <size>       Set resolution for preview frame \n"
-    "                    - 4k             ( 3840x2160 ) \n"
-    "                    - 1080p          ( 1920x1080 ) \n"
-    "                    - 720p           ( 1280x720 )  \n"
-    "                    - VGA            ( 640x480 )   \n"
-    "                    - QVGA           ( 320x240 )   \n"
-    "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )\n"
-    "                    - stereoQVGA     ( 640x240  : Stereo only )\n"
-    "  -v <size>       Set resolution for video frame   \n"
-    "                    - 4k             ( 3840x2160 ) \n"
-    "                    - 1080p          ( 1920x1080 ) \n"
-    "                    - 720p           ( 1280x720 )  \n"
-    "                    - VGA            ( 640x480 )   \n"
-    "                    - QVGA           ( 320x240 )   \n"
-    "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )\n"
-    "                    - stereoQVGA     ( 640x240  : Stereo only )\n"
-    "                    - disable        ( do not start video stream )\n"
-    "  -j <value>      Snapshot Format\n"
-    "                     jpeg : JPEG format (default)     \n"
-    "                     raw  : Full-size MIPI RAW format \n"
-    "  -s <size>       take pickture at set resolution ( disabled by default) \n"
-    "                    - MAX            ( max picture resolution supported by sensor)\n"            
-    "                    - 4k             ( 3840x2160 ) \n"
-    "                    - 5M             ( 2592x1944)  \n"
-    "                    - 1080p          ( 1920x1080 ) \n"
-    "                    - 720p           ( 1280x720 )  \n"
-    "                    - VGA            ( 640x480 )   \n"
-    "                    - QVGA           ( 320x240 )   \n"
-    "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )\n"
-    "                    - stereoQVGA     ( 640x240  : Stereo only )\n"
-    "  -b <num>        Snapshot burst mode \n"
-    "                     num : is the number of burst snapshot (default = 1) \n"
-    "  -e <value>      set exposure control (only for ov7251) \n"
-    "                     min - 0     \n"
-    "                     max - 65535 \n"
-    "  -g <value>      set gain value       (only for ov7251) \n"
-    "                     min - 0     \n"
-    "                     max - 255   \n"
-    "  -E <value>      set exposure time (ms) manual control \n"
-    "                     min - 1     \n"
-    "                     max - 1000  \n"
-    "  -r <value>      set fps value (Enter supported fps for requested resolution) \n"
-    "                    -  30 (default)\n"
-    "                    -  60 \n"
-    "                    -  90 \n"
-    "  -o <value>      Output format \n"
-    "                     0 : YUV format (default)\n"
-    "                     1 : RAW format [tracking, left and right only] (default of tracking)\n"
-    "  -V <level>      syslog level [0] \n"
-    "                    0: silent      \n"
-    "                    1: error       \n"
-    "                    2: info        \n"
-    "                    3: debug       \n"
-    "  -S <MASK>       Enable stats log                      \n"
-    "                    0x00:  STATS_NO_LOG  ( Default )    \n"
-    "                    0x01:  STATS_AEC_LOG_MASK  (1 << 0) \n"
-    "                    0x02:  STATS_AWB_LOG_MASK  (1 << 1) \n"
-    "                    0x04:  STATS_AF_LOG_MASK   (1 << 2) \n"
-    "                    0x08:  STATS_ASD_LOG_MASK  (1 << 3) \n"
-    "                    0x10:  STATS_AFD_LOG_MASK  (1 << 4) \n"
-    "                    0x1F:  STATS_ALL_LOG\n"
-    " -u <value>      focus mode                \n"
-    "                     auto                  \n"
-    "                     infinity              \n"
-    "                     macro                 \n"
-    "                     fixed (default)       \n"
-    "                     continuous-video      \n"
-    "                     continuous-picture    \n"
-    "                     manual                \n"
-    "                     off                   \n"
-    "                     (use -i to get supported values) \n"
-    " -P              picture storage path \n"
-    "                    0: default path \n"
-    "                    1: Customization storage path \n"
-    " -A <value>      set anti-banding  \n"
-    "                    auto           \n"
-    "                    50hz           \n"
-    "                    60hz           \n"
-    "                    off (default)  \n"
-    " -W  <value>     set White Balance    \n"
-    "                    auto              \n"
-    "                    incandescent      \n"
-    "                    fluorescent       \n"
-    "                    warm-fluorescent  \n"
-    "                    daylight          \n"
-    "                    cloudy-daylight   \n"
-    "                    twilight          \n"
-    "                    shade             \n"
-    "                    off               \n"
-    "                    (use -i to get supported values) \n"
-    "  -I <value>      set ISO mode \n"
-    "                    auto       \n"
-    "                    hjr        \n"
-    "                    100        \n"
-    "                    200        \n"
-    "                    400        \n"
-    "                    800        \n"
-    "                    1600       \n"
-    "                    3200       \n"
-    "                    (use -i to get supported values) \n"
-    " -N <value>      set sharpness \n"
-    "                    (use -i to get supported values) \n"
-    " -C              test contrast tonemap\n"
-    "                    reverse the values of each color channel \n"
-    " -h              print this message \n"
+static const char usageStr[] =
+    "Usage: camera1-test [options]                                                     \n"
+    "                                                                                  \n"
+    "  -f <type>       camera-type                                                     \n"
+    "                    - hires                                                       \n"
+    "                    - tracking                                                    \n"
+    "                    - depth                                                       \n"
+    "                    - tof                                                         \n"
+    "  -F <id>         forcing camera-id (-f will become invalid in forcing-id mode)   \n"
+    "                    - id (0 ~ [MAX-ID])                                           \n"
+    "  -t <duration>   capture duration in seconds [10s]                               \n"
+    "                    - N (s)                                                       \n"
+    "  -p <size>       Set resolution for preview frame                                \n"
+    "                    - 4k             ( 3840x2160 )                                \n"
+    "                    - 5M             ( 2592x1944)                                 \n"
+    "                    - 1080p          ( 1920x1080 )                                \n"
+    "                    - 720p           ( 1280x720 )                                 \n"
+    "                    - VGA            ( 640x480 )                                  \n"
+    "                    - QVGA           ( 320x240 )                                  \n"
+    "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )  \n"
+    "                    - stereoQVGA     ( 640x240  : Stereo only )                   \n"
+    "  -P <format>     Preview format                                                  \n"
+    "                    - yuv : YUV format (default)                                  \n"
+    "                    - raw : RAW format                                            \n"
+    "                    - y16 : Depth format                                          \n"
+    "  -v <size>       Set resolution for video frame                                  \n"
+    "                    - 4k             ( 3840x2160 )                                \n"
+    "                    - 1080p          ( 1920x1080 )                                \n"
+    "                    - 720p           ( 1280x720 )                                 \n"
+    "                    - VGA            ( 640x480 )                                  \n"
+    "                    - QVGA           ( 320x240 )                                  \n"
+    "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )  \n"
+    "                    - stereoQVGA     ( 640x240  : Stereo only )                   \n"
+    "                    - disable        ( do not start video stream )                \n"
+    "  -V <format>     Video Format                                                    \n"
+    "                    - yuv  : yuv  format (default)                                \n"
+    "                    - h264 : h264 format                                          \n"
+    "                    - h265 : h265 format                                          \n"
+    "  -s <size>       take pickture at set resolution ( disabled by default)          \n"
+    "                    - MAX            ( max picture resolution supported by sensor)\n"
+    "                    - 4k             ( 3840x2160 )                                \n"
+    "                    - 5M             ( 2592x1944)                                 \n"
+    "                    - 1080p          ( 1920x1080 )                                \n"
+    "                    - 720p           ( 1280x720 )                                 \n"
+    "                    - VGA            ( 640x480 )                                  \n"
+    "                    - QVGA           ( 320x240 )                                  \n"
+    "                    - stereoVGA      ( 1280x480 : Stereo only - Max resolution )  \n"
+    "                    - stereoQVGA     ( 640x240  : Stereo only )                   \n"
+    "  -S <format>     Snapshot Format                                                 \n"
+    "                    - jpeg : JPEG format (default)                                \n"
+    "                    - raw  : Full-size MIPI RAW format                            \n"
+    "  -b <num>        Snapshot burst mode                                             \n"
+    "                    - num : is the number of burst snapshot (default = 1)         \n"
+    "  -r <fps>        set fps value (Enter supported fps for requested resolution)    \n"
+    "                    - 15                                                          \n"
+    "                    - 30 (default)                                                \n"
+    "                    - 60                                                          \n"
+    "                    - 90                                                          \n"
+    "                    - 120                                                         \n"
+    "  -A <type>       set anti-banding                                                \n"
+    "                    - auto                                                        \n"
+    "                    - 50hz                                                        \n"
+    "                    - 60hz                                                        \n"
+    "                    - off (default)                                               \n"
+    "  -e <type>       set exposure metering mode                                      \n"
+    "                    - average (default)                                           \n"
+    "                    - center                                                      \n"
+    "                    - spot                                                        \n"
+    "  -E <value>      set manual exposure time (ms)                                   \n"
+    "                    - N (0 ~ 1000 ms)                                             \n"
+    "  -I <value>      set manual iso value                                            \n"
+    "                    - N (100 ~ 3200)                                              \n"
+    "  -m <value>      TOF range mode                                                  \n"
+    "                    - 0: short range mode                                         \n"
+    "                    - 1: long range mode                                          \n"
+    "  -z <level>      set zoom level                                                  \n"
+    "                    - N (0 ~ 99)                                                  \n"
+    "  -l <level>      syslog level [0]                                                \n"
+    "                    - 0: silent                                                   \n"
+    "                    - 1: error                                                    \n"
+    "                    - 2: info                                                     \n"
+    "                    - 3: debug                                                    \n"
+    "  -d              dump frames                                                     \n"
+    "  -Z              enable ZSL                                                      \n"
+    "  -i              info mode (print camera capabilities)                           \n"
+    "  -h              print this message                                              \n"
 ;
 
 struct CameraCaps
 {
     Vector<Size> pSizes, vSizes, picSizes,rawPicSizes;
-    Vector<string> focusModes, wbModes, isoModes;
-    //vector<string> sharpnessEdgeModes, tonemap_modes;
-    Range brightness, sharpness, contrast, gainRange;
-    Range64 exposureRange;
     Vector<string> previewFormats;
     Vector<Range>  previewFpsRanges;
     Vector<int>    videoFpsMode;
@@ -230,21 +193,31 @@ struct CameraFpsInfo
     int  fps;
 };
 
-enum OutputFormatType{
-    YUV_FORMAT,
-    RAW_FORMAT,
-    JPEG_FORMAT,
-    DEPTH_Y16_FORMAT
+enum CamFunction {
+    CAM_FUNC_INVALID      = -1,  // invalid
+    CAM_FUNC_HIRES        = 0,   // high-resolution
+    CAM_FUNC_TRACKING     = 1,   // tracking
+    CAM_FUNC_DEPTH        = 2,   // depth image module
+    CAM_FUNC_TOF          = 3,   // TOF camera module
+    CAM_FUNC_MAX,
 };
 
-enum CamFunction {
-    CAM_FUNC_HIRES        = 0,   //hi-res
-    CAM_FUNC_TRACKING     = 1,   //tracking ov
-    CAM_FUNC_STEREO       = 2,   // _todo, stereo
-    CAM_FUNC_LEFT_SENSOR  = 3,   //left ov
-    CAM_FUNC_RIGHT_SENSOR = 4,   //right ov
-    CAM_FUNC_DEPTH        = 5,   //depth image module
-    CAM_FUNC_MAX,
+static const char* gCameraModuleList[CAM_FUNC_MAX][5] =
+{
+  /// CAM_FUNC_HIRES
+  {"imx318", "ov8856", "ov5695", "", ""},
+  /// CAM_FUNC_TRACKING
+  {"imx258", "ov7251", "", "", ""},
+  /// CAM_FUNC_DEPTH
+  {"al6100_ov9282", "", "", "", ""},
+  /// CAM_FUNC_TOF
+  {"mn34906", "", "", "", ""},
+};
+
+enum TOFCamMode {
+    TOF_SHORT_RANGE_MODE    = 0,
+    TOF_LONG_RANGE_MODE     = 1,
+    TOF_MODE_MAX,
 };
 
 enum AppLoglevel {
@@ -258,34 +231,26 @@ enum AppLoglevel {
 /**
 *  Helper class to store all parameter settings
 */
-struct TestConfig
+typedef struct TestConfig
 {
-    CamFunction func;
-    bool dumpFrames;
-    bool infoMode;
-    bool testSnapshot;
-    bool testVideo;
-    bool testContrastToneMap;
-    int runTime;
-    int exposureValue;
-    int gainValue;
-    int expTimeValue;
-    int storagePath;
-    int statsLogMask;
-    int numSnapshot;
-    int sharpnessValue;
-    OutputFormatType outputFormat;
-    OutputFormatType snapshotFormat;
-    Size pSize;
-    Size vSize;
-    Size picSize;
-    CameraFpsInfo fpsInfo;
-    AppLoglevel logLevel;
-    string focusModeStr;
-    string antibanding;
-    string isoMode;
-    string wbMode;
-};
+    CamFunction    func;
+    int            camId;
+    bool           dumpFrames;
+    bool           infoMode;
+    PreviewConfig  pConfig;
+    SnapshotConfig sConfig;
+    VideoConfig    vConfig;
+    uint32_t       runTime;
+    uint32_t       dumpFrameFreq;
+    uint64_t       expTimeNs;
+    uint32_t       iso;
+    CameraFpsInfo  fpsInfo;
+    AppLoglevel    logLevel;
+    string         antibanding;
+    uint32_t       tofMode;
+    int32_t        zoom;
+    uint32_t       expMeteringMode;
+}TestConfig;
 
 /**
  * CLASS  Camera1Test
@@ -303,32 +268,36 @@ struct TestConfig
 class Camera1Test : Camera1Callbacks
 {
 public:
-
-    Camera1Test();
     Camera1Test(TestConfig config);
     ~Camera1Test();
     void run();
 
     int initialize();
-    int getCameraId() { return mCamId; }
-	TestConfig getTestConfig() { return mConfig; }
-	
+    int getCameraId() { return this->mCamId; }
+    TestConfig getTestConfig() { return this->mConfig; }
+
     /* callback methods */
     virtual void onError();
-    virtual void onPreviewFrame(Camera1Frame frame);
-    virtual void onVideoFrame(Camera1Frame frame);
-    virtual void onPictureFrame(Camera1Frame frame);
-    virtual void onMetadataFrame(Camera1Frame frame);
+    virtual void onPreviewFrame(CameraFrame frame);
+    virtual void onVideoFrame(CameraFrame frame);
+    virtual void onPictureFrame(CameraFrame frame);
+    virtual void onMetadataFrame(CameraFrame frame);
+    virtual void onRawFrame(CameraFrame frame);
 
 private:
 
-	int dumpToFile(void* data, uint32_t size, char* name, uint64_t timestamp);
+    int dumpToFile(char* name, void* data, uint32_t size);
+    int dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
+                                 int width,  int height, uint32_t stride, uint32_t slice);
     void queryCapabilities();
     void printCapabilities();
     void setSnapshotParameters();
-    int setHiresCameraParameters();
-    int setTrackingCameraParameters();
-    int setDepthCameraParameters();
+    void setPreviewVideoParameters();
+    void setAdvanceParameters();
+    void setHiresCameraParameters();
+    void setTrackingCameraParameters();
+    void setDepthCameraParameters();
+    void setTOFCameraParameters();
     int setParameters();
     int setPostParameters();
     int takePicture();
@@ -343,23 +312,6 @@ private:
         time.tv_nsec = now.tv_usec * NS_PER_US + (TAKEPICTURE_TIMEOUT_MS % MS_PER_SEC) * NS_PER_MS;
         return time;
     }
-    
-    string getStringFromEnum(CamFunction e)
-    {
-        switch(e)
-        {
-            case CAM_FUNC_HIRES:        return "hires";
-            case CAM_FUNC_TRACKING:     return "tracking";
-            case CAM_FUNC_STEREO:       return "stereo";
-            case CAM_FUNC_LEFT_SENSOR:  return "left";
-            case CAM_FUNC_RIGHT_SENSOR: return "right";
-            case CAM_FUNC_DEPTH:        return "depth";
-            default: 
-            printf("error: unknown camera type \n");
-            break;
-        }
-        return "unknown";
-    }
 
     uint32_t align_size(uint32_t size, uint32_t align)
     {
@@ -367,17 +319,59 @@ private:
     }
 
 private:
-    TestConfig            mConfig;
     Camera1Interface*     mCameraIF;
+    TestConfig            mConfig;
     int                   mCamId;
     CameraCaps            mCaps;
-    pthread_cond_t        cvPicDone;
-    pthread_mutex_t       mLock;
-	uint64_t              mFrameCount;
-    uint64_t              mTimeStampPrev;
-	uint64_t              mTimeStampCurr;
-    float                 mPreviewFpsAvg, mVideoFpsAvg;
-	bool                  mIsPicTaking;
+    volatile uint64_t     mPreviewFrameCount,mVideoFrameCount,mRawFrameCount;
+    volatile uint64_t     mPreviewTimeStampPrev,mVideoTimeStampPrev,mRawTimeStampPrev;
+    volatile float        mPreviewFpsAvg, mVideoFpsAvg,mRawFpsAvg;
+    bool                  mIsPicTaking;
+    bool                  mPreviewOn;
+    bool                  mVideoOn;
 };
+
+inline void printUsageExit(int code);
+static int setDefaultConfig(TestConfig *cfg);
+static void setLogMask(TestConfig config);
+static bool MatchCameraName(CamFunction func, const char* cameraName);
+
+static string getStringFromEnum(CamFunction e)
+{
+    switch(e)
+    {
+        case CAM_FUNC_HIRES:        return "hires";
+        case CAM_FUNC_TRACKING:     return "tracking";
+        case CAM_FUNC_DEPTH:        return "depth";
+        case CAM_FUNC_TOF:          return "tof";
+             default:
+                 printf("error: unknown camera type \n");
+                 break;
+    }
+    return "unknown";
+}
+
+inline void printUsageExit(int code)
+{
+    CAM_PRINT("[Camera1 API test application]\n");
+    CAM_PRINT("Supported module list:");
+
+    int sizeColumn = sizeof(gCameraModuleList[0]) / sizeof(gCameraModuleList[0][0]);
+    int sizeRow = sizeof(gCameraModuleList) / sizeof(gCameraModuleList[0][0]) / sizeColumn;
+    for (int i = 0; (i < sizeRow) && (i < CAM_FUNC_MAX); i++) {
+        char buf[MAX_BUF_SIZE];
+        int offset = 0;
+        for (int j = 0; (j < sizeColumn) && ('\0' != *gCameraModuleList[i][j]); j++) {
+            offset += snprintf((buf + offset), (MAX_BUF_SIZE - offset), " %s", gCameraModuleList[i][j]);
+            if (offset >= MAX_BUF_SIZE) {
+                break;
+            }
+        }
+        CAM_PRINT("[%d]%s:\n %s", i, getStringFromEnum((CamFunction)i).c_str(), buf);
+    }
+
+    CAM_PRINT("\n %s", usageStr);
+    exit(code);
+}
 
 #endif

@@ -33,32 +33,57 @@
 *
 ****************************************************************************/
 #include "camera1_test.h"
-
-static inline void printUsageExit(int code)
-{
-    CAM_PRINT("%s", usageStr);
-    exit(code);
-}
+using namespace std;
+using namespace android;
+using namespace camera1_if;
 
 void Camera1Test::onError()
 {
-    CAM_PRINT("camera error! but Do Nothing now\n");
+    CAM_PRINT("camera error! but Do Nothing now");
     //exit(EXIT_FAILURE);
 }
 
-int Camera1Test::dumpToFile(void* data, uint32_t size, char* name, uint64_t timestamp)
+int Camera1Test::dumpToFile(char* name, void* data, uint32_t size)
 {
     FILE* fp;
     fp = fopen(name, "wb");
     if (!fp) {
-        CAM_PRINT("fopen failed for %s\n", name);
+        CAM_PRINT("Camera[%d] fopen failed for %s", this->getCameraId(), name);
         return -EPERM;
     }
     fwrite(data, size, 1, fp);
-    CAM_PRINT("saved filename %s\n", name);
+    CAM_PRINT("Camera[%d] saved filename %s", this->getCameraId(), name);
     fclose(fp);
     return NO_ERROR;
 }
+
+int Camera1Test::dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
+                                          int width,  int height, uint32_t stride, uint32_t slice)
+{
+    FILE* fp;
+    fp = fopen(name, "wb");
+    if (!fp) {
+        CAM_PRINT("Camera[%d] fopen failed for %s", this->getCameraId(), name);
+        return -EPERM;
+    }
+
+    if (numPanels > 2) {
+        return -EINVAL;
+    }
+
+    for (int idx = 1; idx <= numPanels; idx++) {
+        for (int h = 0; h < height / idx; h++) {
+            fwrite(data, width, 1, fp);
+            data += stride;
+        }
+        data += stride * (slice - height);
+    }
+
+    CAM_PRINT("Camera[%d] saved filename %s", this->getCameraId(), name);
+    fclose(fp);
+    return NO_ERROR;
+}
+
 
 /**
  *
@@ -72,71 +97,105 @@ int Camera1Test::dumpToFile(void* data, uint32_t size, char* name, uint64_t time
  * @param frame
  *
  */
-void Camera1Test::onPreviewFrame(Camera1Frame frame)
+void Camera1Test::onPreviewFrame(CameraFrame frame)
 {
     uint64_t diff;
     int ret;
 
-    ret = pthread_mutex_trylock(&mLock);
-    if (EBUSY == ret) {
-        CAM_PRINT("taking picture, return\n");
-        return;
-    } else if(true == mIsPicTaking) {
-        CAM_PRINT("is taking picture, return\n");
-        pthread_mutex_unlock(&mLock);
-        return;
-    }
+    diff = frame.timeStamp - this->mPreviewTimeStampPrev;
 
-    mTimeStampCurr = systemTime();
-    diff = mTimeStampCurr - mTimeStampPrev;
-    mPreviewFpsAvg = ((mPreviewFpsAvg * mFrameCount) + (1e9 / diff)) / (mFrameCount + 1);
-    mFrameCount++;
-    mTimeStampPrev  = mTimeStampCurr;
+    /* Skip the first frames with unstable timeStamp */
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mPreviewFrameCount < 5))
+        mPreviewFpsAvg = ((float)1e9 / diff);
 
-    //CAM_PRINT("Camera[%d] onPreviewFrame: mFrameCount %" PRIu64 ", mTimeStampPrev %" PRIu64 ",diff %" PRIu64 ", FpsAvg %.2f, dump %d\n",
-    //          this->getCameraId(),this->mFrameCount,mTimeStampPrev,diff,mPreviewFpsAvg, this->mConfig.dumpFrames);
+    if ((frame.timeStamp > 0) && (diff > 0)
+        && (this->mPreviewFrameCount >= 5)
+        && mPreviewOn)
+        this->mPreviewFpsAvg = ((this->mPreviewFpsAvg * this->mPreviewFrameCount) + (1e9 / diff)) / (this->mPreviewFrameCount + 1);
+    this->mPreviewFrameCount++;
+    this->mPreviewTimeStampPrev  = frame.timeStamp;
 
-    if (mFrameCount % 30 == 0) {
-        char name[MAX_BUF_SIZE];
-        if (mConfig.outputFormat == RAW_FORMAT) {
-            if (mConfig.storagePath == 1) {
-                snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
-                    mConfig.pSize.width,
-                    mConfig.pSize.height,
-                    mFrameCount,
-                    frame.timeStamp,
-                    getStringFromEnum(mConfig.func).c_str());
-            } else {
-                snprintf(name, MAX_BUF_SIZE, "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
-                    mConfig.pSize.width,
-                    mConfig.pSize.height,
-                    mFrameCount,
-                    frame.timeStamp,
-                    getStringFromEnum(mConfig.func).c_str());
-            }
+    if (this->mPreviewFrameCount == 1)
+        CAM_INFO("Camera %d get the first preview frame\n", this->getCameraId());
+
+    if (this->mConfig.dumpFrames == true
+        && this->mPreviewFrameCount % this->mConfig.dumpFrameFreq == 0
+        && false == mIsPicTaking) {
+        if (this->mConfig.func == CAM_FUNC_TOF) {
+            char name[MAX_BUF_SIZE];
+            snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s_depth.raw",
+                frame.frameinfo.width,
+                frame.frameinfo.height,
+                this->mPreviewFrameCount,
+                frame.timeStamp,
+                getStringFromEnum(this->mConfig.func).c_str());
+
+            dumpToFile(name, frame.data, frame.size);
         } else {
-            if (mConfig.storagePath == 1) {
-                snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
-                    mConfig.pSize.width,
-                    mConfig.pSize.height,
-                    mFrameCount,
-                    frame.timeStamp,
-                    getStringFromEnum(mConfig.func).c_str());
-            } else {
-                snprintf(name, MAX_BUF_SIZE, "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
-                    mConfig.pSize.width,
-                    mConfig.pSize.height,
-                    mFrameCount,
-                    frame.timeStamp,
-                    getStringFromEnum(mConfig.func).c_str());
-            }
+            char name[MAX_BUF_SIZE];
+            snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.yuv",
+                frame.frameinfo.width,
+                frame.frameinfo.height,
+                this->mPreviewFrameCount,
+                frame.timeStamp,
+                getStringFromEnum(this->mConfig.func).c_str());
 
-            frame.size = (mConfig.pSize.width * mConfig.pSize.height * 3) / 2;
+             dumpPanelsToFile(name, frame.data, 2,
+                frame.frameinfo.width,
+                frame.frameinfo.height,
+                frame.frameinfo.stride,
+                frame.frameinfo.slice);
         }
 
-        dumpToFile(frame.data, frame.size, name, frame.timeStamp);
+        CAM_INFO("Camera[%d] Average FPS = %.2f for preview",
+            this->getCameraId(), this->mPreviewFpsAvg);
     }
-    pthread_mutex_unlock(&mLock);
+}
+
+/**
+ *
+ * FUNCTION: onRawFrame
+ *
+ *  - This is called every raw frame.
+ *  - In parameter frame (Camera1Frame) also has the timestamps
+ *    field which is public.
+ *
+ * @param frame
+ *
+ */
+void Camera1Test::onRawFrame(CameraFrame frame)
+{
+    uint64_t diff;
+    int ret;
+
+    diff = frame.timeStamp - this->mRawTimeStampPrev;
+
+    /* Skip the first frames with unstable timeStamp */
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mRawFrameCount < 10))
+        mRawFpsAvg = ((float)1e9 / diff);
+
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mRawFrameCount < 10))
+        this->mRawFpsAvg = ((this->mRawFpsAvg * this->mRawFrameCount) + (1e9 / diff)) / (this->mRawFrameCount + 1);
+    this->mRawFrameCount++;
+    this->mRawTimeStampPrev  = frame.timeStamp;
+
+    if (this->mRawFrameCount == 1)
+        CAM_INFO("Camera %d get the first raw frame\n", this->getCameraId());
+
+    if (this->mConfig.dumpFrames == true && this->mRawFrameCount % this->mConfig.dumpFrameFreq == 0) {
+        char name[MAX_BUF_SIZE];
+        snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "P_%dx%d_%" PRIu64 "_%" PRIu64 "_%s.raw",
+            frame.frameinfo.width,
+            frame.frameinfo.height,
+            this->mRawFrameCount,
+            frame.timeStamp,
+            getStringFromEnum(this->mConfig.func).c_str());
+
+        dumpToFile(name, frame.data, frame.size);
+
+        CAM_INFO("Camera[%d] Average FPS = %.2f for raw preview, timestamp diff:%llu.",
+            getCameraId(), mRawFpsAvg, diff);
+    }
 }
 
 /**
@@ -151,35 +210,45 @@ void Camera1Test::onPreviewFrame(Camera1Frame frame)
  * @param frame
  *
  */
-void Camera1Test::onVideoFrame(Camera1Frame frame)
+void Camera1Test::onVideoFrame(CameraFrame frame)
 {
-    static uint64_t vFrameCount     = 0;
-    static uint64_t vTimeStampPrev  = 0;
 
-    uint64_t diff = frame.timeStamp - vTimeStampPrev;
-    mVideoFpsAvg = ((mVideoFpsAvg * vFrameCount) + (1e9 / diff)) / (vFrameCount + 1);
-    vFrameCount++;
-    vTimeStampPrev  = frame.timeStamp;
+    uint64_t diff = frame.timeStamp - this->mVideoTimeStampPrev;
 
-    if (mConfig.dumpFrames == true && vFrameCount % 30 == 0) {
+    /* Skip the first frames with unstable timeStamp */
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mVideoFrameCount < 5))
+        mVideoFpsAvg = ((float)1e9 / diff);
+
+    if ((frame.timeStamp > 0) && (diff > 0) && (this->mVideoFrameCount >= 5) && mVideoOn)
+        this->mVideoFpsAvg = ((this->mVideoFpsAvg * this->mVideoFrameCount) + (1e9 / diff)) / (this->mVideoFrameCount + 1);
+    this->mVideoFrameCount++;
+    this->mVideoTimeStampPrev  = frame.timeStamp;
+
+    if (this->mVideoFrameCount == 1)
+        CAM_INFO("Camera %d get the first video frame\n", this->getCameraId());
+
+    if (this->mConfig.dumpFrames == true && this->mVideoFrameCount % this->mConfig.dumpFrameFreq == 0) {
         char name[MAX_BUF_SIZE];
-        if(mConfig.storagePath == 1){
-            snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "V_%dx%d_%04d_%llu_%s.yuv",
-                      mConfig.vSize.width,
-                      mConfig.vSize.height,
-                      (int)vFrameCount,
-                      frame.timeStamp,
-                      getStringFromEnum(mConfig.func).c_str());
-        } else {
-            snprintf(name, MAX_BUF_SIZE, "V_%dx%d_%04d_%llu_%s.yuv",
-                      mConfig.vSize.width,
-                      mConfig.vSize.height,
-                      (int)vFrameCount,
-                      frame.timeStamp,
-                      getStringFromEnum(mConfig.func).c_str());
-        }
+        snprintf(name, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "V_%dx%d_%04d_%llu_%s.yuv",
+                  frame.frameinfo.width,
+                  frame.frameinfo.height,
+                  (int)this->mVideoFrameCount,
+                  frame.timeStamp,
+                  getStringFromEnum(this->mConfig.func).c_str());
 
-        dumpToFile(frame.data, frame.size, name, frame.timeStamp);
+        dumpPanelsToFile(name, frame.data, 2,
+                         frame.frameinfo.width,
+                         frame.frameinfo.height,
+                         frame.frameinfo.stride,
+                         frame.frameinfo.slice);
+
+        CAM_INFO("Camera[%d] Average FPS = %.2f for video, timestamp diff:%llu.",
+            getCameraId(), mVideoFpsAvg, diff);
+    }
+
+    if (this->mConfig.vConfig.vFormat == H264_FORMAT ||
+        this->mConfig.vConfig.vFormat == H265_FORMAT) {
+        this->mCameraIF->GenerateVideoByFrame(frame);
     }
 }
 
@@ -195,46 +264,26 @@ void Camera1Test::onVideoFrame(Camera1Frame frame)
  * @param frame
  *
  */
-void Camera1Test::onPictureFrame(Camera1Frame frame)
+void Camera1Test::onPictureFrame(CameraFrame frame)
 {
     char imageName[MAX_BUF_SIZE];
 
-    if (mConfig.snapshotFormat == RAW_FORMAT) {
-        if (mConfig.storagePath == 1){
-            snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_mipi_raw10_%dx%d_%lld_%s.raw",
-                mConfig.picSize.width,
-                mConfig.picSize.height,
-                frame.timeStamp,
-                getStringFromEnum(mConfig.func).c_str());
-        } else {
-            snprintf(imageName, MAX_BUF_SIZE, "snapshot_mipi_raw10_%dx%d_%lld_%s.raw",
-                mConfig.picSize.width,
-                mConfig.picSize.height,
-                frame.timeStamp,
-                getStringFromEnum(mConfig.func).c_str());
-        }
+    if (this->mConfig.sConfig.sFormat == RAW_FORMAT) {
+        snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_mipi_raw10_%dx%d_%lld_%s.raw",
+            this->mConfig.sConfig.sSize.width,
+            this->mConfig.sConfig.sSize.height,
+            frame.timeStamp,
+            getStringFromEnum(this->mConfig.func).c_str());
+
     } else {
-        if(mConfig.storagePath == 1){
-            snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_%dx%d_%lld_%s.jpg",
-                mConfig.picSize.width,
-                mConfig.picSize.height,
-                frame.timeStamp,
-                getStringFromEnum(mConfig.func).c_str());
-        } else {
-            snprintf(imageName, MAX_BUF_SIZE, "snapshot_%dx%d_%lld_%s.jpg",
-                mConfig.picSize.width,
-                mConfig.picSize.height,
-                frame.timeStamp,
-                getStringFromEnum(mConfig.func).c_str());
-        }
+        snprintf(imageName, MAX_BUF_SIZE, QCAMERA_DUMP_LOCATION "snapshot_%dx%d_%lld_%s.jpg",
+            this->mConfig.sConfig.sSize.width,
+            this->mConfig.sConfig.sSize.height,
+            frame.timeStamp,
+            getStringFromEnum(this->mConfig.func).c_str());
     }
 
-    dumpToFile(frame.data, frame.size, imageName, frame.timeStamp);
-    /* notify the waiting thread about picture done */
-    pthread_mutex_lock(&mLock);
-    pthread_cond_signal(&cvPicDone);
-    pthread_mutex_unlock(&mLock);
-    CAM_PRINT("%s:%d\n", __func__, __LINE__);
+    dumpToFile(imageName, frame.data, frame.size);
 }
 
 /**
@@ -248,142 +297,121 @@ void Camera1Test::onPictureFrame(Camera1Frame frame)
  * @param frame
  *
  */
-void Camera1Test::onMetadataFrame(Camera1Frame frame)
+void Camera1Test::onMetadataFrame(CameraFrame frame)
 {
 
-}
-
-Camera1Test::Camera1Test() :
-    mCameraIF(NULL),
-    mCamId(-1),
-    mFrameCount(0),
-    mTimeStampPrev(0),
-    mTimeStampCurr(0),
-    mVideoFpsAvg(0.0f),
-    mPreviewFpsAvg(0.0f),
-    mIsPicTaking(false)
-{
-    pthread_cond_init(&cvPicDone, NULL);
-    pthread_mutex_init(&mLock, NULL);
 }
 
 Camera1Test::Camera1Test(TestConfig config) :
     mCameraIF(NULL),
     mCamId(-1),
-    mFrameCount(0),
-    mTimeStampPrev(0),
-    mTimeStampCurr(0),
+    mPreviewFrameCount(0),
+    mVideoFrameCount(0),
+    mRawFrameCount(0),
+    mPreviewTimeStampPrev(0),
+    mVideoTimeStampPrev(0),
+    mRawTimeStampPrev(0),
+    mRawFpsAvg(0.0f),
     mVideoFpsAvg(0.0f),
     mPreviewFpsAvg(0.0f),
-    mIsPicTaking(false)
+    mIsPicTaking(false),
+    mPreviewOn(false),
+    mVideoOn(false)
 {
     mConfig = config;
-    pthread_cond_init(&cvPicDone, NULL);
-    pthread_mutex_init(&mLock, NULL);
+    char prop_val[PROPERTY_VALUE_MAX];
+    property_get(PROP_DUMP_FRAME_FREQ, prop_val, DEFAULT_DUMP_FRAME_FREQ);
+    mConfig.dumpFrameFreq = atoi(prop_val);
 }
 
 Camera1Test::~Camera1Test()
 {
-    pthread_cond_destroy(&cvPicDone);
-    pthread_mutex_destroy(&mLock);
+
 }
 
 int Camera1Test::initialize()
 {
     int rc = NO_ERROR;
 
+    // initialize Camera1Callbacks
+    this->Init(SYSTEMTIME_TYPE);
+
     // 1. returns the number of camera-modules connected on the board
     int numCamera = Camera1Interface::getNumberOfCameras(Camera1Interface::MODE_FWI);
 
     if (numCamera < 0) {
-        CAM_PRINT("getNumberOfCameras() failed, rc = %d\n", numCamera);
+        CAM_PRINT("getNumberOfCameras() failed, rc = %d", numCamera);
         return EXIT_FAILURE;
     }
 
-    CAM_PRINT("num_cameras = %d\n", numCamera);
+    CAM_PRINT("num_cameras = %d", numCamera);
 
     if (numCamera < 1) {
-        CAM_PRINT("No cameras found.\n");
+        CAM_PRINT("No cameras found.");
         return EXIT_FAILURE;
     }
 
-    // 2. get camera information
-    if ( mConfig.func < CAM_FUNC_MAX ) {
-        /* find camera based on function */
+    // 2. find camera id
+    if ((mConfig.func == CAM_FUNC_INVALID || mConfig.func >= CAM_FUNC_MAX) &&
+        (mConfig.camId < 0 || mConfig.camId > numCamera)) {
+        mCamId = -1;
+        CAM_ERR_PRINT("Camera function or id invalid");
+        return EXIT_FAILURE;
+    }
+
+    CameraInfo camInfo;
+    if (mConfig.camId >= 0) {
+        // force-id mode
+        CAM_PRINT("force-id mode: cam-id %d", mConfig.camId);
+        rc = Camera1Interface::getCameraInfo(Camera1Interface::MODE_FWI, mConfig.camId, camInfo);
+        if (rc != NO_ERROR) {
+            CAM_ERR_PRINT("get the camera device info failed for camera %d", mConfig.camId);
+            return EXIT_FAILURE;
+        }
+        mCamId = mConfig.camId;
+    } else {
         for ( int i = 0; i < numCamera; i++ ) {
-            CameraInfo camInfo;
             Camera1Interface::getCameraInfo(Camera1Interface::MODE_FWI, i, camInfo);
-            CAM_INFO(" i = %d , info.func = %d \n",i, camInfo.facing);
-            if ( mConfig.func == CAM_FUNC_DEPTH) {
-               if ( camInfo.facing == 0 ) {
-                  mCamId = i;
-                  CAM_INFO("mCamId = %d , camera func = %d \n",mCamId, mConfig.func);
-                  break;
-               }
-            } else {
-               if ( camInfo.facing == mConfig.func ) {
-                  mCamId = i;
-                  CAM_INFO("mCamId = %d , camera func = %d \n",mCamId, mConfig.func);
-                  break;
-               }
+            CAM_INFO("id = %d, facing = %d, name = %s", i, camInfo.facing, camInfo.sensorName);
+            if (MatchCameraName(mConfig.func, camInfo.sensorName)) {
+                mCamId = i;
+                break;
             }
         }
-    } else {
-        mCamId = -1;
-        CAM_PRINT("Camera not found, ID be forced to -1\n");
-        return EXIT_FAILURE;
     }
 
-    CAM_PRINT("Selected camera success, id is %d\n", mCamId);
+    if (mCamId < 0) {
+        CAM_ERR_PRINT("Failed to find camera by func %d camId %d", mConfig.func, mConfig.camId);
+        return EXIT_FAILURE;
+    }
+    CAM_PRINT("Selected camera success: id %d, name %s", mCamId, camInfo.sensorName);
+
     // 3. create camera instance
     rc = Camera1Interface::createInstance(Camera1Interface::MODE_FWI, mCamId, &mCameraIF);
     if (rc != NO_ERROR) {
-        CAM_PRINT("could not open camera %d, rc %d\n", mCamId, rc);
+        CAM_ERR_PRINT("could not open camera %d, rc %d", mCamId, rc);
         return rc;
     }
 
-    CAM_PRINT("Testing camera id=%d\n", mCamId);
+    CAM_PRINT("Testing camera id=%d", mCamId);
 
     // 4. set callback functions
     mCameraIF->setCallbacks(this);
-
+    CAM_PRINT("camera %d set callback\n", mCamId);
     return NO_ERROR;
 }
 
 int Camera1Test::takePicture()
 {
     int rc = NO_ERROR;
-    pthread_mutex_lock(&mLock);
+    CAM_PRINT("take picture");
     mIsPicTaking = true;
-    CAM_PRINT("take picture\n");
-    rc = mCameraIF->takePicture();
+    rc = mCameraIF->takePicture(mConfig.sConfig.enableZSL);
     if (rc != NO_ERROR) {
-        CAM_PRINT("takePicture failed\n");
-        pthread_mutex_unlock(&mLock);
+        CAM_PRINT("takePicture failed");
         return rc;
     }
-
-    struct timespec waitTime = getNextTime(TAKEPICTURE_TIMEOUT_MS);
-
-    /* wait for picture done */
-    while (mIsPicTaking == true) {
-        rc = pthread_cond_timedwait(&cvPicDone, &mLock, &waitTime);
-        if (rc == ETIMEDOUT) {
-            CAM_PRINT("error: takePicture timed out\n");
-            break;
-        } else {
-            mIsPicTaking = false;
-        }
-    }
-    rc = mCameraIF->stopPreview();
-    if (NO_ERROR != rc) {
-        CAM_PRINT("CamId[%d], stopPreview failed \n",getCameraId());
-    }
-    rc = mCameraIF->startPreview();
-    if (NO_ERROR != rc) {
-        CAM_PRINT("CamId[%d], startPreview failed \n",getCameraId());
-    }
-    pthread_mutex_unlock(&mLock);
+    mIsPicTaking = false;
     return rc;
 }
 
@@ -395,91 +423,52 @@ void Camera1Test::queryCapabilities()
     mCameraIF->mParams.getSupportedPictureSizes(mCaps.picSizes);
     mCameraIF->mParams.getSupportedPictureSizes(mCaps.rawPicSizes);
 
+    /// TODO: Need to check the fps range values: why have not 60/90/120 fps?
     mCaps.previewFpsRanges   = mCameraIF->mParams.getSupportedPreviewFpsRanges();
+
     mCaps.previewFormats     = mCameraIF->mParams.getStringV(CameraParameters::KEY_SUPPORTED_PREVIEW_FORMATS);
-    mCaps.focusModes         = mCameraIF->mParams.getStringV(CameraParameters::KEY_SUPPORTED_FOCUS_MODES);
-    mCaps.wbModes            = mCameraIF->mParams.getStringV(CameraParameters::KEY_SUPPORTED_WHITE_BALANCE);
-    mCaps.isoModes           = mCameraIF->mParams.getStringV(KEY_QC_SUPPORTED_ISO_MODES);
+
     mCaps.videoFpsMode       = mCameraIF->mParams.getIntV(KEY_QC_SUPPORTED_VIDEO_HIGH_FRAME_RATE_MODES);
 
-    mCaps.brightness.min     = mCameraIF->mParams.getInt(KEY_QC_MIN_BRIGHTNESS);
-    mCaps.brightness.max     = mCameraIF->mParams.getInt(KEY_QC_MAX_BRIGHTNESS);
-    mCaps.brightness.step    = mCameraIF->mParams.getInt(KEY_QC_BRIGHTNESS_STEP);
-
-    mCaps.sharpness.min      = mCameraIF->mParams.getInt(KEY_QC_MIN_SHARPNESS);
-    mCaps.sharpness.max      = mCameraIF->mParams.getInt(KEY_QC_MAX_SHARPNESS);
-    mCaps.sharpness.step     = mCameraIF->mParams.getInt(KEY_QC_SHARPNESS_STEP);
-
-    mCaps.contrast.min       = mCameraIF->mParams.getInt(KEY_QC_MIN_CONTRAST);
-    mCaps.contrast.max       = mCameraIF->mParams.getInt(KEY_QC_MAX_CONTRAST);
-    mCaps.contrast.step      = mCameraIF->mParams.getInt(KEY_QC_CONTRAST_STEP);
-
     mCaps.rawSize            = mCameraIF->mParams.getString(KEY_QC_RAW_PICUTRE_SIZE);
-
-    //mCaps.exposureRange      = mCameraIF->mParams.getManualExposureRange(mConfig.pSize, mConfig.fpsInfo.fps);
-    //mCaps.gainRange          = mCameraIF->mParams.getManualGainRange(mConfig.pSize, mConfig.fpsInfo.fps);
 }
 
 void Camera1Test::printCapabilities()
 {
-    CAM_PRINT("Camera capabilities\n");
+    CAM_PRINT("Camera capabilities");
 
-    CAM_PRINT("available preview sizes:\n");
+    // Basical capabilities
+    CAM_PRINT("available preview sizes:");
     for (size_t i = 0; i < mCaps.pSizes.size(); i++) {
-        CAM_PRINT("%d: %d x %d\n", i, mCaps.pSizes[i].width, mCaps.pSizes[i].height);
+        CAM_PRINT("%d: %d x %d", i, mCaps.pSizes[i].width, mCaps.pSizes[i].height);
     }
-    CAM_PRINT("available video sizes:\n");
+    CAM_PRINT("available video sizes:");
     for (size_t i = 0; i < mCaps.vSizes.size(); i++) {
-        CAM_PRINT("%d: %d x %d\n", i, mCaps.vSizes[i].width, mCaps.vSizes[i].height);
+        CAM_PRINT("%d: %d x %d", i, mCaps.vSizes[i].width, mCaps.vSizes[i].height);
     }
-    CAM_PRINT("available jpeg picture sizes:\n");
+    CAM_PRINT("available jpeg picture sizes:");
     for (size_t i = 0; i < mCaps.picSizes.size(); i++) {
-        CAM_PRINT("%d: %d x %d\n", i, mCaps.picSizes[i].width, mCaps.picSizes[i].height);
+        CAM_PRINT("%d: %d x %d", i, mCaps.picSizes[i].width, mCaps.picSizes[i].height);
     }
-    CAM_PRINT("available raw picture sizes:\n");
+    CAM_PRINT("available raw picture sizes:");
     for (size_t i = 0; i < mCaps.rawPicSizes.size(); i++) {
-        CAM_PRINT("%d: %d x %d\n", i, mCaps.rawPicSizes[i].width, mCaps.rawPicSizes[i].height);
+        CAM_PRINT("%d: %d x %d", i, mCaps.rawPicSizes[i].width, mCaps.rawPicSizes[i].height);
     }
-    CAM_PRINT("available preview formats:\n");
+    CAM_PRINT("available preview formats:");
     for (size_t i = 0; i < mCaps.previewFormats.size(); i++) {
-        CAM_PRINT("%d: %s\n", i, mCaps.previewFormats[i].c_str());
+        CAM_PRINT("%d: %s", i, mCaps.previewFormats[i].c_str());
     }
-    CAM_PRINT("available focus modes:\n");
-    for (size_t i = 0; i < mCaps.focusModes.size(); i++) {
-        CAM_PRINT("%d: %s\n", i, mCaps.focusModes[i].c_str());
-    }
-    CAM_PRINT("available whitebalance modes:\n");
-    for (size_t i = 0; i < mCaps.wbModes.size(); i++) {
-        CAM_PRINT("%d: %s\n", i, mCaps.wbModes[i].c_str());
-    }
-    CAM_PRINT("available ISO modes:\n");
-    for (size_t i = 0; i < mCaps.isoModes.size(); i++) {
-        CAM_PRINT("%d: %s\n", i, mCaps.isoModes[i].c_str());
-    }
-    CAM_PRINT("available brightness values:\n");
-    CAM_PRINT("min=%d, max=%d, step=%d\n", mCaps.brightness.min,
-           mCaps.brightness.max, mCaps.brightness.step);
-
-    CAM_PRINT("available sharpness values:\n");
-    CAM_PRINT("min=%d, max=%d, step=%d\n", mCaps.sharpness.min,
-           mCaps.sharpness.max, mCaps.sharpness.step);
-
-    CAM_PRINT("available contrast values:\n");
-    CAM_PRINT("min=%d, max=%d, step=%d\n", mCaps.contrast.min,
-           mCaps.contrast.max, mCaps.contrast.step);
-
-    CAM_PRINT("available preview fps ranges:\n");
+    CAM_PRINT("available preview fps ranges:");
     for (size_t i = 0; i < mCaps.previewFpsRanges.size(); i++) {
-        CAM_PRINT("%d: [%d, %d]\n", i, mCaps.previewFpsRanges[i].min,
+        CAM_PRINT("%d: [%d, %d]", i, mCaps.previewFpsRanges[i].min,
                mCaps.previewFpsRanges[i].max);
     }
-    CAM_PRINT("available video fps values:\n");
+    CAM_PRINT("available video fps values:");
     for (size_t i = 0; i < mCaps.videoFpsMode.size(); i++) {
-        CAM_PRINT("%d: %d\n", i, mCaps.videoFpsMode[i]);
+        CAM_PRINT("%d: %d", i, mCaps.videoFpsMode[i]);
     }
 
-    CAM_PRINT("available manual exposure range: min = %lld , max = %lld \n", mCaps.exposureRange.min, mCaps.exposureRange.max);
-    CAM_PRINT("available manual gain range: min = %d , max = %d \n", mCaps.gainRange.min, mCaps.gainRange.max);
+    // Advance capabilities
 
     return;
 }
@@ -490,35 +479,37 @@ void Camera1Test::printCapabilities()
  * scans through the supported fps values and returns index of
  * requested fps in the array of supported fps
  *
- * @param fps      : Required FPS  (Input)
- * @param pFpsIdx  : preview fps index (output)
- * @param vFpsIdx  : video fps index   (output)
+ * @param cfg      : configure information (input)
+ * @param pFpsIdx  : preview fps index     (output)
+ * @param vFpsIdx  : video fps index       (output)
  *
  *  */
 int Camera1Test::setFPSindex(TestConfig & cfg, int &pFpsIdx, int &vFpsIdx)
 {
-    size_t i     =  0;
-    int rc       =  NO_ERROR;
-    int fps      =  cfg.fpsInfo.fps;
+    size_t i          =  0;
+    int rc            =  NO_ERROR;
+    int previewFps    =  cfg.fpsInfo.fps;
+    int videoFps      =  cfg.fpsInfo.fps;
 
-    if (cfg.testVideo == true) {
-        fps = DEFAULT_CAMERA_FPS;
+    /// Get preview FPS idx
+    if (cfg.vConfig.testVideo == true) {
+        previewFps = DEFAULT_CAMERA_FPS;
     }
+
     for (i = 0; i < mCaps.previewFpsRanges.size(); i++) {
-        CAM_INFO("previewFpsRanges[%d] %d - %d, previewFps %d, fpsInfo.isFixed %d\n",
+        CAM_INFO("previewFpsRanges[%d] %d - %d, previewFps %d, fpsInfo.isFixed %d",
             i,
             mCaps.previewFpsRanges[i].min/1000,
             mCaps.previewFpsRanges[i].max/1000,
-            fps,
+            previewFps,
             cfg.fpsInfo.isFixed);
-        if ((mCaps.previewFpsRanges[i].max/1000 == fps) &&
-            (mCaps.previewFpsRanges[i].max == mCaps.previewFpsRanges[i].min) &&
-            (cfg.fpsInfo.isFixed == true)) {
-            break;
-        }
-        if ((mCaps.previewFpsRanges[i].max/1000 == fps) &&
-            (mCaps.previewFpsRanges[i].max != mCaps.previewFpsRanges[i].min)) {
-            break;
+        if (mCaps.previewFpsRanges[i].max/1000 == previewFps) {
+            if (cfg.fpsInfo.isFixed == false) {
+                break;
+            } else if ((cfg.fpsInfo.isFixed == true) &&
+                       (mCaps.previewFpsRanges[i].max == mCaps.previewFpsRanges[i].min)) {
+                break;
+            }
         }
     }
 
@@ -530,28 +521,33 @@ int Camera1Test::setFPSindex(TestConfig & cfg, int &pFpsIdx, int &vFpsIdx)
     }
     CAM_INFO("preview FPS: i %d, pFpsIdx %d", i, pFpsIdx);
 
-    for (i = 0; i < mCaps.videoFpsMode.size(); i++) {
-        CAM_INFO("videoFpsMode[%d] %d, video fps %d \n",
-            i,
-            mCaps.videoFpsMode[i],
-            fps);
+    /// Get video FPS idx
+    if (mCaps.videoFpsMode.size() > 0) {
+        for (i = 0; i < mCaps.videoFpsMode.size(); i++) {
+            CAM_INFO("videoFpsMode[%d] %d, video fps %d ",
+                i,
+                mCaps.videoFpsMode[i],
+                videoFps);
 
-        if (fps == 30 * mCaps.videoFpsMode[i]) {
-            break;
+            if (videoFps == 30 * mCaps.videoFpsMode[i]) {
+                break;
+            }
+            if (DEFAULT_CAMERA_FPS == 30 * mCaps.videoFpsMode[i]) {
+                break;
+            }
         }
-        if (DEFAULT_CAMERA_FPS == 30 * mCaps.videoFpsMode[i]) {
-            break;
-        }
-    }
 
-    if (i >= mCaps.videoFpsMode.size()) {
-        vFpsIdx = -1;
-        // Currently do not support KEY_QC_VIDEO_HIGH_FRAME_RATE in C1H3.
-        // So ingore the err of video HFR mdoe selecting.
-        //rc = -EINVAL;
+        if (i >= mCaps.videoFpsMode.size()) {
+            vFpsIdx = -1;
+            //rc = -EINVAL;
+        } else {
+            vFpsIdx = i;
+        }
     } else {
-        vFpsIdx = i;
+        vFpsIdx = -1;
+        //rc = -EINVAL;
     }
+
     CAM_INFO("video FPS: i %d, vFpsIdx %d", i, vFpsIdx);
 
     return rc;
@@ -563,327 +559,149 @@ void Camera1Test::setSnapshotParameters()
     size_t index;
     Vector<Size> supportedSnapshotSizes;
 
-    if (mConfig.snapshotFormat == RAW_FORMAT) {
-        CAM_PRINT("Camera[%d] Setting snapshot format : raw \n",getCameraId());
+    if (mConfig.sConfig.sFormat == RAW_FORMAT) {
+        CAM_PRINT("Camera[%d] Setting snapshot format : raw",getCameraId());
         mCameraIF->mParams.setPictureFormat(QC_PIXEL_FORMAT_BAYER_MIPI_RAW_10BGGR);
 
-        CAM_PRINT("Camera[%d] raw picture size: %s\n",getCameraId(), mCaps.rawSize.c_str());
+        CAM_PRINT("Camera[%d] raw picture size: %s",getCameraId(), mCaps.rawSize.c_str());
         supportedSnapshotSizes = mCaps.rawPicSizes;
         mCameraIF->mParams.set(KEY_QC_RAW_PICUTRE_SIZE, "640x480");
     } else {
-        CAM_PRINT("Camera[%d] Setting snapshot format : jpeg \n", getCameraId());
+        CAM_PRINT("Camera[%d] Setting snapshot format : jpeg", getCameraId());
         supportedSnapshotSizes = mCaps.picSizes;
     }
 
     // Check requested snapshot resolution is supported for requested format
-    if (mConfig.picSize.width == 99999 && mConfig.picSize.height == 99999 ) {
+    if (mConfig.sConfig.sSize.width == 99999 && mConfig.sConfig.sSize.height == 99999 ) {
         if (supportedSnapshotSizes.size() == 0) {
-            CAM_PRINT("Camera[%d] Error: No snapshot resolution found for requested format \n",getCameraId());
+            CAM_PRINT("Camera[%d] Error: No snapshot resolution found for requested format",getCameraId());
             exit(1);
         }
-        mConfig.picSize = supportedSnapshotSizes[0];
+        mConfig.sConfig.sSize = supportedSnapshotSizes[0];
     } else {
         for (index = 0 ; index < supportedSnapshotSizes.size() ; index++) {
-            if ( mConfig.picSize.width == supportedSnapshotSizes[index].width
-                && mConfig.picSize.height == supportedSnapshotSizes[index].height)
+            if ( mConfig.sConfig.sSize.width == supportedSnapshotSizes[index].width
+                && mConfig.sConfig.sSize.height == supportedSnapshotSizes[index].height)
             {
-                mConfig.picSize = supportedSnapshotSizes[index];
+                mConfig.sConfig.sSize = supportedSnapshotSizes[index];
                 break;
             }
         }
         if (index >= supportedSnapshotSizes.size()) {
-            CAM_PRINT("Camera[%d] Error: Snapshot resolution %d x %d not supported for requested format \n",
-                getCameraId(),mConfig.picSize.width,mConfig.picSize.height);
+            CAM_PRINT("Camera[%d] Error: Snapshot resolution %d x %d not supported for requested format",
+                getCameraId(),mConfig.sConfig.sSize.width,mConfig.sConfig.sSize.height);
             exit(1);
         }
     }
 
-    mCameraIF->mParams.setPictureSize(mConfig.picSize.width, mConfig.picSize.height);
-    CAM_PRINT("Camera[%d] Setting snapshot size : %d x %d \n", getCameraId(),
-        mConfig.picSize.width, mConfig.picSize.height);
+    mCameraIF->mParams.setPictureSize(mConfig.sConfig.sSize.width, mConfig.sConfig.sSize.height);
+    CAM_PRINT("Camera[%d] Setting snapshot size : %d x %d", getCameraId(),
+        mConfig.sConfig.sSize.width, mConfig.sConfig.sSize.height);
 
-    if (mConfig.snapshotFormat == JPEG_FORMAT) {
-        //mCameraIF->mParams.setPictureThumbNailSize(mConfig.picSize);
+    if (mConfig.sConfig.sFormat == JPEG_FORMAT) {
+        //mCameraIF->mParams.setPictureThumbNailSize(mConfig.sConfig.sSize);
     }
 }
 
-int Camera1Test::setHiresCameraParameters()
+void Camera1Test::setPreviewVideoParameters()
 {
-    int focusModeIdx = 0;
     int pFpsIdx = 3;
     int vFpsIdx = 3;
 
-    // focus mode
-    for (size_t i = 0; i < mCaps.focusModes.size(); i++) {
-        if (strcmp(mCaps.focusModes[i].c_str(),mConfig.focusModeStr.c_str()) == 0) {
-           /*ignore focuse mode since no reqiurement*/
-           //focusModeIdx=i;
-        }
-    }
-    CAM_PRINT("Camera[%d] setting focus mode: idx = %d , str = %s\n",
-              getCameraId(),focusModeIdx,mCaps.focusModes[focusModeIdx].c_str());
-    if (std::find(mCaps.focusModes.begin(), mCaps.focusModes.end(), mConfig.focusModeStr.c_str()) != mCaps.focusModes.end()){
-         mCameraIF->mParams.setString(CameraParameters::KEY_FOCUS_MODE, mConfig.focusModeStr);
-         CAM_PRINT("Camera[%d] setting focusMode = %s \n", getCameraId(),mConfig.focusModeStr.c_str());
-    } else {
-       CAM_PRINT("Camera[%d] Requested focusMode = %s not available \n", getCameraId(),mConfig.focusModeStr.c_str());
-    }
-
-    // ISO
-    if (std::find(mCaps.isoModes.begin(), mCaps.isoModes.end(), mConfig.isoMode.c_str()) != mCaps.isoModes.end()){
-       mCameraIF->mParams.setString(KEY_QC_ISO_MODE, mConfig.isoMode);
-       CAM_PRINT("Camera[%d] setting isoMode = %s \n", getCameraId(),mConfig.isoMode.c_str());
-    } else {
-       CAM_PRINT("Camera[%d] Requested isoMode = %s not available \n",getCameraId(),mConfig.isoMode.c_str());
-    }
-
-    // WhiteBalance mode
-    if (std::find(mCaps.wbModes.begin(), mCaps.wbModes.end(), mConfig.wbMode.c_str()) != mCaps.wbModes.end()){
-        mCameraIF->mParams.setString(CameraParameters::KEY_WHITE_BALANCE, mConfig.wbMode);
-        CAM_PRINT("Camera[%d] setting wbMode = %s \n", getCameraId(), mConfig.wbMode.c_str());
-    } else {
-        CAM_PRINT("Camera[%d] Requested wbMode = %s not available \n", getCameraId(),mConfig.wbMode.c_str());
-    }
-
-    // Sharpness
-    if (mConfig.sharpnessValue != -1) {
-        if (mConfig.sharpnessValue >= mCaps.sharpness.min && mConfig.sharpnessValue <= mCaps.sharpness.max){
-            mCameraIF->mParams.set(KEY_QC_SHARPNESS, mConfig.sharpnessValue);
-            CAM_PRINT("Camera[%d] setting sharpness = %d \n", getCameraId(),mConfig.sharpnessValue);
-        } else {
-            CAM_PRINT("Camera[%d] Requested sharpness value = %d not in range \n", getCameraId(),mConfig.sharpnessValue);
-        }
-    }
-
-    if (mConfig.outputFormat == RAW_FORMAT) {
+    // Preview parameters
+    if (mConfig.pConfig.pFormat == RAW_FORMAT) {
         /* Do not turn on videostream for tracking camera in RAW format */
-        mConfig.testVideo = false;
-        CAM_PRINT("Camera[%d] Setting output = RAW_FORMAT for camera\n", getCameraId());
-        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RGGB);
-    }
-
-    CAM_PRINT("Camera[%d] setting preview size: %dx%d\n", getCameraId(), mConfig.pSize.width, mConfig.pSize.height);
-    mCameraIF->mParams.setPreviewSize(mConfig.pSize.width, mConfig.pSize.height);
-
-    setSnapshotParameters();
-
-    CAM_PRINT("Camera[%d] setting video size: %dx%d\n", getCameraId(), mConfig.vSize.width, mConfig.vSize.height);
-    mCameraIF->mParams.setVideoSize(mConfig.vSize.width, mConfig.vSize.height);
-
-    /* Find index and set FPS  */
-    int rc = setFPSindex(mConfig, pFpsIdx, vFpsIdx);
-    if (NO_ERROR != rc) {
-        return rc;
-    }
-
-    CAM_PRINT("Camera[%d] setting preview fps range: %d, %d ( idx = %d ) \n",
-        getCameraId(), mCaps.previewFpsRanges[pFpsIdx].min,
-        mCaps.previewFpsRanges[pFpsIdx].max, pFpsIdx);
-    mCameraIF->mParams.setPreviewFpsRange(mCaps.previewFpsRanges[pFpsIdx].min,
-                               mCaps.previewFpsRanges[pFpsIdx].max);
-
-    if (vFpsIdx >= 0) {
-        CAM_PRINT("Camera[%d] setting video fps: %d ( idx = %d )\n", getCameraId(), mCaps.videoFpsMode[vFpsIdx], vFpsIdx );
-        mCameraIF->mParams.set(KEY_QC_VIDEO_HIGH_FRAME_RATE, mCaps.videoFpsMode[vFpsIdx]);
-    }
-
-    CAM_PRINT("Camera[%d] setting antibanding: %s \n", getCameraId(),mConfig.antibanding.c_str());
-    mCameraIF->mParams.setString(CameraParameters::KEY_ANTIBANDING, mConfig.antibanding);
-
-    CAM_PRINT("Camera[%d] setting log mask: 0x%x \n", getCameraId(), mConfig.statsLogMask);
-    mCameraIF->mParams.set(KEY_QC_STATS_LOGGING_MASK, mConfig.statsLogMask);
-
-    if (mConfig.testVideo  == true) {
-        CAM_PRINT("Camera[%d] setting RECORDING_HINT: true \n", getCameraId());
-        mCameraIF->mParams.set(CameraParameters::KEY_RECORDING_HINT, CameraParameters::TRUE);
-    }
-
-    return mCameraIF->setParameters(mCameraIF->mParams);
-}
-
-int Camera1Test::setTrackingCameraParameters()
-{
-    int focusModeIdx = 0;
-    int pFpsIdx = 3;
-    int vFpsIdx = 3;
-
-    // focus mode
-    for (size_t i = 0; i < mCaps.focusModes.size(); i++) {
-        if (strcmp(mCaps.focusModes[i].c_str(),mConfig.focusModeStr.c_str()) == 0) {
-           /*ignore focuse mode since no reqiurement*/
-           //focusModeIdx=i;
-        }
-    }
-    CAM_PRINT("Camera[%d] setting focus mode: idx = %d , str = %s\n",
-              getCameraId(),focusModeIdx,mCaps.focusModes[focusModeIdx].c_str());
-    if (std::find(mCaps.focusModes.begin(), mCaps.focusModes.end(), mConfig.focusModeStr.c_str()) != mCaps.focusModes.end()){
-         mCameraIF->mParams.setString(CameraParameters::KEY_FOCUS_MODE, mConfig.focusModeStr);
-         CAM_PRINT("Camera[%d] setting focusMode = %s \n", getCameraId(),mConfig.focusModeStr.c_str());
-    } else {
-       CAM_PRINT("Camera[%d] Requested focusMode = %s not available \n", getCameraId(),mConfig.focusModeStr.c_str());
-    }
-
-    // ISO
-    if (std::find(mCaps.isoModes.begin(), mCaps.isoModes.end(), mConfig.isoMode.c_str()) != mCaps.isoModes.end()){
-       mCameraIF->mParams.setString(KEY_QC_ISO_MODE, mConfig.isoMode);
-       CAM_PRINT("Camera[%d] setting isoMode = %s \n", getCameraId(),mConfig.isoMode.c_str());
-    } else {
-       CAM_PRINT("Camera[%d] Requested isoMode = %s not available \n",getCameraId(),mConfig.isoMode.c_str());
-    }
-
-    // WhiteBalance mode
-    if (std::find(mCaps.wbModes.begin(), mCaps.wbModes.end(), mConfig.wbMode.c_str()) != mCaps.wbModes.end()){
-        mCameraIF->mParams.setString(CameraParameters::KEY_WHITE_BALANCE, mConfig.wbMode);
-        CAM_PRINT("Camera[%d] setting wbMode = %s \n", getCameraId(), mConfig.wbMode.c_str());
-    } else {
-        CAM_PRINT("Camera[%d] Requested wbMode = %s not available \n", getCameraId(),mConfig.wbMode.c_str());
-    }
-
-    // Sharpness
-    if (mConfig.sharpnessValue != -1) {
-        if (mConfig.sharpnessValue >= mCaps.sharpness.min && mConfig.sharpnessValue <= mCaps.sharpness.max){
-            mCameraIF->mParams.set(KEY_QC_SHARPNESS, mConfig.sharpnessValue);
-            CAM_PRINT("Camera[%d] setting sharpness = %d \n", getCameraId(),mConfig.sharpnessValue);
+        mConfig.vConfig.testVideo = false;
+        CAM_PRINT("Camera[%d] Setting output = RAW_FORMAT for camera", getCameraId());
+        if (mConfig.func == CAM_FUNC_TOF) {
+            mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RGGB);
         } else {
-            CAM_PRINT("Camera[%d] Requested sharpness value = %d not in range \n", getCameraId(),mConfig.sharpnessValue);
+            mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RAW10);
         }
-    }
-
-    if (mConfig.outputFormat == RAW_FORMAT) {
-        /* Do not turn on videostream for tracking camera in RAW format */
-        mConfig.testVideo = false;
-        CAM_PRINT("Camera[%d] Setting output = RAW_FORMAT for camera\n", getCameraId());
-        mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_BAYER_RGGB);
-    }
-
-    CAM_PRINT("Camera[%d] setting preview size: %dx%d\n", getCameraId(), mConfig.pSize.width, mConfig.pSize.height);
-    mCameraIF->mParams.setPreviewSize(mConfig.pSize.width, mConfig.pSize.height);
-
-    setSnapshotParameters();
-
-    CAM_PRINT("Camera[%d] setting video size: %dx%d\n", getCameraId(), mConfig.vSize.width, mConfig.vSize.height);
-    mCameraIF->mParams.setVideoSize(mConfig.vSize.width, mConfig.vSize.height);
-
-    /* Find index and set FPS  */
-    int rc = setFPSindex(mConfig, pFpsIdx, vFpsIdx);
-    if (NO_ERROR != rc) {
-        return rc;
-    }
-
-    CAM_PRINT("Camera[%d] setting preview fps range: %d, %d ( idx = %d ) \n",
-        getCameraId(), mCaps.previewFpsRanges[pFpsIdx].min,
-        mCaps.previewFpsRanges[pFpsIdx].max, pFpsIdx);
-    mCameraIF->mParams.setPreviewFpsRange(mCaps.previewFpsRanges[pFpsIdx].min,
-                               mCaps.previewFpsRanges[pFpsIdx].max);
-
-    if (vFpsIdx >= 0) {
-        CAM_PRINT("Camera[%d] setting video fps: %d ( idx = %d )\n", getCameraId(), mCaps.videoFpsMode[vFpsIdx], vFpsIdx );
-        mCameraIF->mParams.set(KEY_QC_VIDEO_HIGH_FRAME_RATE, mCaps.videoFpsMode[vFpsIdx]);
-    }
-
-    CAM_PRINT("Camera[%d] setting antibanding: %s \n", getCameraId(),mConfig.antibanding.c_str());
-    mCameraIF->mParams.setString(CameraParameters::KEY_ANTIBANDING, mConfig.antibanding);
-
-    CAM_PRINT("Camera[%d] setting log mask: 0x%x \n", getCameraId(), mConfig.statsLogMask);
-    mCameraIF->mParams.set(KEY_QC_STATS_LOGGING_MASK, mConfig.statsLogMask);
-
-    if (mConfig.testVideo  == true) {
-        CAM_PRINT("Camera[%d] setting RECORDING_HINT: true \n", getCameraId());
-        mCameraIF->mParams.set(CameraParameters::KEY_RECORDING_HINT, CameraParameters::TRUE);
-    }
-
-    return mCameraIF->setParameters(mCameraIF->mParams);
-}
-
-int Camera1Test::setDepthCameraParameters()
-{
-    int focusModeIdx = 0;
-    int pFpsIdx = 3;
-    int vFpsIdx = 3;
-
-    // focus mode
-    for (size_t i = 0; i < mCaps.focusModes.size(); i++) {
-        if (strcmp(mCaps.focusModes[i].c_str(),mConfig.focusModeStr.c_str()) == 0) {
-           /*ignore focuse mode since no reqiurement*/
-           //focusModeIdx=i;
-        }
-    }
-    CAM_PRINT("Camera[%d] setting focus mode: idx = %d , str = %s\n",
-              getCameraId(),focusModeIdx,mCaps.focusModes[focusModeIdx].c_str());
-    if (std::find(mCaps.focusModes.begin(), mCaps.focusModes.end(), mConfig.focusModeStr.c_str()) != mCaps.focusModes.end()){
-         mCameraIF->mParams.setString(CameraParameters::KEY_FOCUS_MODE, mConfig.focusModeStr);
-         CAM_PRINT("Camera[%d][Depth]: setting focusMode = %s \n", getCameraId(),mConfig.focusModeStr.c_str());
-    } else {
-       CAM_PRINT("Camera[%d][Depth]: Requested focusMode = %s not available \n", getCameraId(),mConfig.focusModeStr.c_str());
-    }
-
-    // ISO
-    if (std::find(mCaps.isoModes.begin(), mCaps.isoModes.end(), mConfig.isoMode.c_str()) != mCaps.isoModes.end()){
-       mCameraIF->mParams.setString(KEY_QC_ISO_MODE, mConfig.isoMode);
-       CAM_PRINT("Camera[%d][Depth]: setting isoMode = %s \n", getCameraId(),mConfig.isoMode.c_str());
-    } else {
-       CAM_PRINT("Camera[%d][Depth]: Requested isoMode = %s not available \n",getCameraId(),mConfig.isoMode.c_str());
-    }
-
-    // WhiteBalance mode
-    if (std::find(mCaps.wbModes.begin(), mCaps.wbModes.end(), mConfig.wbMode.c_str()) != mCaps.wbModes.end()){
-        mCameraIF->mParams.setString(CameraParameters::KEY_WHITE_BALANCE, mConfig.wbMode);
-        CAM_PRINT("Camera[%d][Depth]: setting wbMode = %s \n", getCameraId(), mConfig.wbMode.c_str());
-    } else {
-        CAM_PRINT("Camera[%d][Depth]: Requested wbMode = %s not available \n", getCameraId(),mConfig.wbMode.c_str());
-    }
-
-    // Sharpness
-    if (mConfig.sharpnessValue != -1) {
-        if (mConfig.sharpnessValue >= mCaps.sharpness.min && mConfig.sharpnessValue <= mCaps.sharpness.max){
-            mCameraIF->mParams.set(KEY_QC_SHARPNESS, mConfig.sharpnessValue);
-            CAM_PRINT("Camera[%d][Depth]: setting sharpness = %d \n", getCameraId(),mConfig.sharpnessValue);
-        } else {
-            CAM_PRINT("Camera[%d][Depth]: Requested sharpness value = %d not in range \n", getCameraId(),mConfig.sharpnessValue);
-        }
-    }
-
-    if (mConfig.outputFormat == DEPTH_Y16_FORMAT) {
-        /* Do not turn on videostream for tracking camera in RAW format */
-        mConfig.testVideo = false;
-        mConfig.testSnapshot= false;
-        CAM_PRINT("Camera[%d][Depth] Setting output = DEPTH_Y16_FORMAT for camera	\n", getCameraId());
+    } else if (mConfig.pConfig.pFormat == DEPTH_Y16_FORMAT) {
+        /* Do not turn on videostream for depth camera in RAW format */
+        mConfig.vConfig.testVideo = false;
+        mConfig.sConfig.testSnapshot= false;
+        CAM_PRINT("Camera[%d] Setting output = DEPTH_Y16_FORMAT for camera    ", getCameraId());
         mCameraIF->mParams.set(CameraParameters::KEY_PREVIEW_FORMAT, CameraParameters::PIXEL_FORMAT_DEPTH_Y16);
-   }
+    }
 
-    CAM_PRINT("Camera[%d][Depth]: setting preview size: %dx%d\n", getCameraId(), mConfig.pSize.width, mConfig.pSize.height);
-    mCameraIF->mParams.setPreviewSize(mConfig.pSize.width, mConfig.pSize.height);
-
-    setSnapshotParameters();
-
-    CAM_PRINT("Camera[%d][Depth]: setting video size: %dx%d\n", getCameraId(), mConfig.vSize.width, mConfig.vSize.height);
-    mCameraIF->mParams.setVideoSize(mConfig.vSize.width, mConfig.vSize.height);
+    CAM_PRINT("Camera[%d] setting preview size: %dx%d",
+        getCameraId(), mConfig.pConfig.pSize.width, mConfig.pConfig.pSize.height);
+    mCameraIF->mParams.setPreviewSize(mConfig.pConfig.pSize.width, mConfig.pConfig.pSize.height);
 
     /* Find index and set FPS  */
     int rc = setFPSindex(mConfig, pFpsIdx, vFpsIdx);
     if (NO_ERROR != rc) {
-        return rc;
+        CAM_PRINT("Camera[%d] get fps index failed !" , getCameraId());
+        return;
     }
 
-    CAM_PRINT("Camera[%d][Depth]: setting preview fps range: %d, %d ( idx = %d ) \n",
+    CAM_PRINT("Camera[%d] setting preview fps range: %d, %d ( idx = %d ) ",
         getCameraId(), mCaps.previewFpsRanges[pFpsIdx].min,
         mCaps.previewFpsRanges[pFpsIdx].max, pFpsIdx);
+    mCameraIF->mParams.setPreviewFrameRate(mCaps.previewFpsRanges[pFpsIdx].max/1000);
     mCameraIF->mParams.setPreviewFpsRange(mCaps.previewFpsRanges[pFpsIdx].min,
                                mCaps.previewFpsRanges[pFpsIdx].max);
 
-    if (vFpsIdx >= 0) {
-        CAM_PRINT("Camera[%d][Depth]: setting video fps: %d ( idx = %d )\n", getCameraId(), mCaps.videoFpsMode[vFpsIdx], vFpsIdx );
-        mCameraIF->mParams.set(KEY_QC_VIDEO_HIGH_FRAME_RATE, mCaps.videoFpsMode[vFpsIdx]);
+    if (mConfig.vConfig.testVideo  == true) {
+        CAM_PRINT("Camera[%d] setting video size: %dx%d", getCameraId(), mConfig.vConfig.vSize.width, mConfig.vConfig.vSize.height);
+        mCameraIF->mParams.setVideoSize(mConfig.vConfig.vSize.width, mConfig.vConfig.vSize.height);
+        CAM_PRINT("Camera[%d] setting RECORDING_HINT: true ", getCameraId());
+        mCameraIF->mParams.set(CameraParameters::KEY_RECORDING_HINT, CameraParameters::TRUE);
+        //if (vFpsIdx >= 0) {
+            CAM_PRINT("Camera[%d] setting video fps: %d ( idx = %d )", getCameraId(), mConfig.vConfig.vFps, vFpsIdx );
+            mCameraIF->mParams.set(KEY_QC_VIDEO_HIGH_FRAME_RATE, mConfig.vConfig.vFps);
+        //}
     }
 
-    CAM_PRINT("Camera[%d][Depth]: setting antibanding: %s \n", getCameraId(),mConfig.antibanding.c_str());
+}
+
+void Camera1Test::setAdvanceParameters()
+{
+    if (mConfig.sConfig.enableZSL) {
+        CAM_PRINT("Camera[%d] setting ZSL: true ", getCameraId());
+        mCameraIF->mParams.set(KEY_QC_ZSL, CameraParameters::TRUE);
+    }
+
+    // Antibanding
+    CAM_PRINT("Camera[%d] setting antibanding: %s ", getCameraId(),mConfig.antibanding.c_str());
     mCameraIF->mParams.setString(CameraParameters::KEY_ANTIBANDING, mConfig.antibanding);
 
-    CAM_PRINT("Camera[%d][Depth]: setting log mask: 0x%x \n", getCameraId(), mConfig.statsLogMask);
-    mCameraIF->mParams.set(KEY_QC_STATS_LOGGING_MASK, mConfig.statsLogMask);
-
-    return mCameraIF->setParameters(mCameraIF->mParams);
+    // Exposure metering mode
+    CAM_PRINT("Camera[%d] setting exposure metering mode: %d ", getCameraId(),mConfig.expMeteringMode);
+    mCameraIF->mParams.set(KEY_QC_EXPOSURE_METERING_MODE, mConfig.expMeteringMode);
 }
+
+void Camera1Test::setHiresCameraParameters()
+{
+
+}
+
+void Camera1Test::setTrackingCameraParameters()
+{
+
+}
+
+void Camera1Test::setDepthCameraParameters()
+{
+
+}
+
+void Camera1Test::setTOFCameraParameters()
+{
+    if (mConfig.func == CAM_FUNC_TOF) {
+       if (mConfig.tofMode == TOF_SHORT_RANGE_MODE) {
+          mCameraIF->mParams.set(KEY_QC_RANGE_MODE, "short-range");
+       } else if (mConfig.tofMode == TOF_LONG_RANGE_MODE){
+          mCameraIF->mParams.set(KEY_QC_RANGE_MODE, "long-range");
+       }
+
+       mCameraIF->mParams.set(KEY_QC_RANGE_MODE_AVAIABLE, "true");
+       CAM_PRINT("Camera[%d] TOF range mode: 0x%x ", getCameraId(), mConfig.tofMode);
+    }
+}
+
 /**
  *  FUNCTION : setParameters
  *
@@ -904,31 +722,35 @@ int Camera1Test::setDepthCameraParameters()
  *  */
 int Camera1Test::setParameters()
 {
-    int focusModeIdx = 0;
-    int pFpsIdx = 3;
-    int vFpsIdx = 3;
-    int ret = 0;
+    int rc = NO_ERROR;
+
+    setPreviewVideoParameters();
+
+    if (mConfig.sConfig.testSnapshot  == true) {
+        setSnapshotParameters();
+    }
 
     switch ( mConfig.func ) {
         case CAM_FUNC_HIRES:
-            ret = this->setHiresCameraParameters();
+            setHiresCameraParameters();
             break;
         case CAM_FUNC_TRACKING:
-            ret = this->setTrackingCameraParameters();
-            break;
-        case CAM_FUNC_STEREO:
-        case CAM_FUNC_LEFT_SENSOR:
-        case CAM_FUNC_RIGHT_SENSOR:
+            setTrackingCameraParameters();
             break;
         case CAM_FUNC_DEPTH:
-            ret = this->setDepthCameraParameters();
+            setDepthCameraParameters();
+            break;
+        case CAM_FUNC_TOF:
+            setTOFCameraParameters();
             break;
         default:
-            CAM_PRINT("invalid sensor function \n");
-            ret = EXIT_FAILURE;
+            break;
     }
 
-    return ret;
+    setAdvanceParameters();
+    rc = mCameraIF->setParameters(mCameraIF->mParams);
+
+    return rc;
 }
 
 /**
@@ -943,45 +765,29 @@ int Camera1Test::setPostParameters()
     switch(mConfig.func)
     {
         case CAM_FUNC_HIRES:
-            {
-                mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeValue);
-                mCameraIF->mParams.setString(KEY_QC_ISO_MODE, mConfig.isoMode);
-                CAM_PRINT("camera[%d] Setting exposure time value = %d , iso value = %s\n",
-                    getCameraId(),mConfig.expTimeValue, mConfig.isoMode.c_str());
-            }
-            break;
         case CAM_FUNC_TRACKING:
             {
-                 mCameraIF->mParams.set(KEY_QC_EXPOSURE_MANUAL, mConfig.exposureValue);
-                 mCameraIF->mParams.set(KEY_QC_GAIN_MANUAL, mConfig.gainValue);
-                 CAM_PRINT("camera[%d] Setting exposure value =  %d , gain value = %d \n",
-                     getCameraId(),mConfig.exposureValue, mConfig.gainValue );
-            }
-            break;
-        case CAM_FUNC_STEREO:
-        case CAM_FUNC_LEFT_SENSOR:
-        case CAM_FUNC_RIGHT_SENSOR:
-            {
-                 mCameraIF->mParams.set(KEY_QC_EXPOSURE_MANUAL, mConfig.exposureValue);
-                 mCameraIF->mParams.set(KEY_QC_GAIN_MANUAL, mConfig.gainValue);
-                 mCameraIF->mParams.set(KEY_QC_VERTICAL_FLIP, (int)true);
-                 mCameraIF->mParams.set(KEY_QC_HORIZONTAL_MIRROR, (int)true);
-                 CAM_PRINT("camera[%d] Setting exposure value =  %d , gain value = %d \n",
-                     getCameraId(),mConfig.exposureValue, mConfig.gainValue);
+                mCameraIF->mParams.set(KEY_QC_EXPOSURE_TIME, mConfig.expTimeNs);
+                mCameraIF->mParams.set(KEY_QC_ISO_VALUE, mConfig.iso);
+                CAM_PRINT("camera[%d] Setting exposure time value = %lld , iso value = %d",
+                    getCameraId(),mConfig.expTimeNs, mConfig.iso);
+
+                if (mConfig.zoom > 0) {
+                    mCameraIF->mParams.set(CameraParameters::KEY_ZOOM, mConfig.zoom);
+                    CAM_PRINT("camera[%d] set zoom value = %d.", getCameraId(), mConfig.zoom);
+                }
             }
             break;
         case CAM_FUNC_DEPTH:
             break;
+        case CAM_FUNC_TOF:
+            return NO_ERROR;
         default:
-            {
-                CAM_PRINT("camera[%d] Invalid camera cofig type \n");
-                return -EINVAL;
-            }
             break;
 
     }
 
-    return mCameraIF->setParameters(mCameraIF->mParams);;
+    return mCameraIF->setParameters(mCameraIF->mParams);
 }
 
 void Camera1Test::run()
@@ -993,18 +799,18 @@ void Camera1Test::run()
     if (NO_ERROR != rc) {
         goto del_camera;
     }
-    CAM_PRINT("Camera[%d] initialize done \n",getCameraId());
+    CAM_PRINT("Camera[%d] initialize done ",this->getCameraId());
 
     // 2. get initial parameters
     mCameraIF->mParams = mCameraIF->getParameters();
     //mCameraIF->mParams.dump();
-    CAM_PRINT("Camera[%d] getParameters done \n",getCameraId());
+    CAM_PRINT("Camera[%d] getParameters done ",this->getCameraId());
 
     // 3. Query and print Capabilities
     queryCapabilities();
-    CAM_PRINT("Camera[%d] queryCapabilities done \n",getCameraId());
+    CAM_PRINT("Camera[%d] queryCapabilities done ",this->getCameraId());
 
-    if (mConfig.infoMode) {
+    if (this->mConfig.infoMode) {
         printCapabilities();
         goto del_camera;
     }
@@ -1012,76 +818,90 @@ void Camera1Test::run()
     // 4. Set camera parameters
     rc = setParameters();
     if (NO_ERROR != rc) {
-        CAM_PRINT("Camera[%d] setParameters failed \n",getCameraId());
+        CAM_PRINT("Camera[%d] setParameters failed ",this->getCameraId());
         printUsageExit(0);
         goto del_camera;
     }
     //mCameraIF->mParams = mCameraIF->getParameters();
     mCameraIF->mParams.dump();
-    CAM_PRINT("Camera[%d] setParameters done \n",getCameraId());
+    CAM_PRINT("Camera[%d] setParameters done ",this->getCameraId());
 
     // 5. starts the preview stream. At every preview frame onPreviewFrame( ) callback is invoked
-    CAM_PRINT("Camera[%d] starting preview \n",getCameraId());
+    CAM_PRINT("Camera[%d] starting preview ",this->getCameraId());
     rc = mCameraIF->startPreview();
     if (NO_ERROR != rc) {
-        CAM_PRINT("Camera[%d] startPreview failed \n",getCameraId());
+        CAM_PRINT("Camera[%d] startPreview failed ",this->getCameraId());
         goto del_camera;
     }
-    CAM_PRINT("Camera[%d] start preview done \n",getCameraId());
 
-#if 0
+    mPreviewOn = true;
+    CAM_PRINT("Camera[%d] start preview done ",this->getCameraId());
+
     // 6. set camera parameters after preview is ready
     rc = setPostParameters();
     if (NO_ERROR != rc) {
-        CAM_PRINT("setPostParameters failed \n");
+        CAM_PRINT("setPostParameters failed ");
         printUsageExit(0);
         goto del_camera;
+    } else {
+       CAM_PRINT("Camera[%d] set post parameters done ",this->getCameraId());
     }
-#endif
+
     // 7. starts video stream. At every video frame onVideoFrame( )  callback is invoked
-    if (mConfig.testVideo  == true) {
-        CAM_PRINT("Camera[%d] start recording \n",getCameraId());
-        mCameraIF->startRecording();
+    if (this->mConfig.vConfig.testVideo  == true) {
+        CAM_PRINT("Camera[%d] start recording ",this->getCameraId());
+        rc = mCameraIF->startRecording(mConfig.vConfig);
+        if (NO_ERROR != rc) {
+            CAM_PRINT("Camera[%d] recording failed ",this->getCameraId());
+            goto del_camera;
+        } else {
+            mVideoOn = true;
+            CAM_PRINT("Camera[%d] start recording done ",this->getCameraId());
+        }
     }
 
     // 8. snapshot
-    if (mConfig.testSnapshot == true) {
-        CAM_PRINT("Camera[%d] waiting for 2 seconds for exposure to settle... \n",getCameraId());
+    if (this->mConfig.sConfig.testSnapshot == true) {
+        CAM_PRINT("Camera[%d] waiting for 2 seconds for exposure to settle... ",getCameraId());
         /* sleep required to settle the exposure before taking snapshot.
            This app does not provide interactive feedback to user
            about the exposure */
         sleep(2);
 
-        CAM_PRINT("Camera[%d] taking picture \n",getCameraId());
+        CAM_PRINT("Camera[%d] taking picture ",this->getCameraId());
         rc = takePicture();
         if (NO_ERROR != rc) {
-            CAM_PRINT("Camera[%d] takePicture failed \n",getCameraId());
+            CAM_PRINT("Camera[%d] takePicture failed ",this->getCameraId());
             goto del_camera;;
         }
     }
 
     /* Put the main/run thread to sleep and process the frames in the callbacks */
-    CAM_PRINT("Camera[%d] waiting for %d seconds ... \n",getCameraId(), mConfig.runTime);
-    sleep(mConfig.runTime);
+    CAM_PRINT("Camera[%d] waiting for %d seconds ... ",this->getCameraId(), this->mConfig.runTime);
+    sleep(this->mConfig.runTime);
 
     // 9. After the sleep interval stop preview stream, stop video stream and end application
-    if (mConfig.testVideo  == true) {
-        CAM_PRINT("Camera[%d] stop recording \n",getCameraId());
-        mCameraIF->stopRecording();
+    if (mConfig.vConfig.testVideo  == true) {
+        CAM_PRINT("Camera[%d] stoping recording ",this->getCameraId());
+        mVideoOn = false;
     }
 
     // 10. stop preview
-    CAM_PRINT("Camera[%d] stopping preview \n",getCameraId());
+    CAM_PRINT("Camera[%d] stopping preview ",getCameraId());
+    mPreviewOn = false;
     mCameraIF->stopPreview();
-    CAM_PRINT("Camera[%d] stop preview done \n",getCameraId());
+    CAM_PRINT("Camera[%d] stop preview done ",getCameraId());
 
-    CAM_PRINT("Camera[%d] Average preview FPS = %.2f \n",getCameraId(), mPreviewFpsAvg);
-    if (mConfig.testVideo  == true)
-        CAM_PRINT("Camera[%d] Average video FPS = %.2f \n",getCameraId(), mVideoFpsAvg);
-
+    CAM_PRINT("Camera[%d] Average preview FPS = %.2f ",getCameraId(), this->mPreviewFpsAvg);
+    if (this->mConfig.vConfig.testVideo  == true)
+        CAM_PRINT("Camera[%d] Average video FPS = %.2f ",getCameraId(), this->mVideoFpsAvg);
+    if (mConfig.pConfig.pFormat == RAW_FORMAT ||
+        mConfig.pConfig.pFormat == DEPTH_Y16_FORMAT)
+        CAM_PRINT("Camera[%d] Average raw FPS = %.2f ",getCameraId(), this->mRawFpsAvg);
 del_camera:
     // 11. release camera device
-    Camera1Interface::deleteInstance(&mCameraIF);
+    Camera1Interface::deleteInstance(&(this->mCameraIF));
+    CAM_PRINT("Camera[%d] close done ",getCameraId());
     //return rc;
 }
 
@@ -1091,369 +911,76 @@ del_camera:
  *  set default config based on camera module
  *
  * */
-static int setDefaultConfig(TestConfig &cfg) {
+static int setDefaultConfig(TestConfig *cfg) {
 
-    cfg.outputFormat        = YUV_FORMAT;
-    cfg.dumpFrames          = false;
-    cfg.runTime             = 10;
-    cfg.infoMode            = false;
-    cfg.testVideo           = false;
-    cfg.testSnapshot        = false;
-    cfg.exposureValue       = DEFAULT_EXPOSURE_VALUE;  /* Default exposure value */
-    cfg.gainValue           = DEFAULT_GAIN_VALUE;      /* Default gain value */
-    cfg.expTimeValue        = DEFAULT_EXPOSURE_TIME_VALUE;
-    cfg.fpsInfo.fps         = DEFAULT_CAMERA_FPS;
-    cfg.fpsInfo.isFixed     = false;
-    cfg.logLevel            = CAM_LOG_DEBUG;
-    cfg.snapshotFormat      = JPEG_FORMAT;
-    cfg.statsLogMask        = STATS_NO_LOG;
-    cfg.storagePath         = 0;
-    cfg.numSnapshot         = 1;
-    cfg.sharpnessValue      = -1;
-    cfg.testContrastToneMap = false;
-    cfg.focusModeStr        = string(VALUE_OFF);
-    cfg.antibanding         = string(VALUE_OFF);
-    cfg.isoMode             = string(ISO_AUTO);
-    cfg.wbMode              = string(CameraParameters::WHITE_BALANCE_AUTO);
+    cfg->pConfig.pFormat              = YUV_FORMAT;
+    cfg->dumpFrames                   = false;
+    cfg->runTime                      = 10;
+    cfg->infoMode                     = false;
+    cfg->vConfig.testVideo            = false;
+    cfg->sConfig.testSnapshot         = false;
+    cfg->sConfig.enableZSL            = false;
+    cfg->expTimeNs                    = DEFAULT_EXPOSURE_TIME_VALUE;
+    cfg->fpsInfo.fps                  = DEFAULT_CAMERA_FPS;
+    cfg->fpsInfo.isFixed              = false;
+    cfg->logLevel                     = CAM_LOG_DEBUG;
+    cfg->sConfig.sFormat              = JPEG_FORMAT;
+    cfg->sConfig.numSnapshot          = 1;
+    cfg->antibanding                  = string(VALUE_OFF);
+    cfg->iso                          = DEFAULT_ISO_VALUE;
+    cfg->zoom                         = DEFAULT_ZOOM_VALUE;
+    cfg->expMeteringMode              = AECAlgoMeteringModeFrameAverage;
 
-    switch (cfg.func) {
+    switch (cfg->func) {
     case CAM_FUNC_HIRES:
-        cfg.pSize        = HDSize;
-        cfg.vSize        = HDSize;
-        cfg.picSize      = HDSize;
+        cfg->pConfig.pSize      = HDSize;
+        cfg->vConfig.vSize      = HDSize;
+        cfg->sConfig.sSize      = HDSize;
         break;
     case CAM_FUNC_TRACKING:
-        cfg.pSize        = VGASize;
-        cfg.vSize        = VGASize;
-        cfg.picSize      = VGASize;
-        cfg.outputFormat = RAW_FORMAT;
-        break;
-    case CAM_FUNC_STEREO:
-        cfg.pSize       = stereoVGASize;
-        cfg.vSize       = stereoVGASize;
-        cfg.picSize     = stereoVGASize;
-        break;
-    case CAM_FUNC_RIGHT_SENSOR:
-        cfg.pSize       = VGASize;
-        cfg.vSize       = VGASize;
-        cfg.picSize     = VGASize;
-        break;
-    case CAM_FUNC_LEFT_SENSOR:
-        cfg.pSize       = VGASize;
-        cfg.vSize       = VGASize;
-        cfg.picSize     = VGASize;
+        cfg->pConfig.pSize      = VGASize;
+        cfg->vConfig.vSize      = VGASize;
+        cfg->sConfig.sSize      = VGASize;
         break;
     case CAM_FUNC_DEPTH:
-        cfg.pSize       = HDSize;
-        cfg.vSize       = HDSize;
-        cfg.picSize     = HDSize;
-        cfg.outputFormat= DEPTH_Y16_FORMAT;
+        cfg->pConfig.pSize      = HDSize;
+        cfg->vConfig.vSize      = HDSize;
+        cfg->sConfig.sSize      = HDSize;
+        cfg->pConfig.pFormat    = DEPTH_Y16_FORMAT;
+        break;
+    case CAM_FUNC_TOF:
+        cfg->pConfig.pSize      = VGASize;
+        cfg->vConfig.vSize      = VGASize;
+        cfg->sConfig.sSize      = VGASize;
+        cfg->pConfig.pFormat    = RAW_FORMAT;
+        cfg->tofMode            = 0; //long range mode by default.
         break;
     default:
-        CAM_PRINT("invalid sensor function \n");
+        cfg->pConfig.pSize      = VGASize;
+        cfg->vConfig.vSize      = VGASize;
+        cfg->sConfig.sSize      = VGASize;
         break;
     }
+    cfg->pConfig.pStride = ALIGN(cfg->pConfig.pSize.width,  ALIGN_PREVIEW_WIDTH);
+    cfg->pConfig.pSlice  = ALIGN(cfg->pConfig.pSize.height, ALIGN_PREVIEW_HEIGHT);
+    cfg->vConfig.vStride = ALIGN(cfg->vConfig.vSize.width,  ALIGN_VIDEO_WIDTH);
+    cfg->vConfig.vSlice  = ALIGN(cfg->vConfig.vSize.height, ALIGN_VIDEO_HEIGHT);
+
+    cfg->vConfig.bitrate            = 0;
+    cfg->vConfig.targetBitrate      = 0;
+    cfg->vConfig.vFps               = DEFAULT_CAMERA_FPS;
+    cfg->vConfig.isBitRateConstant  = false;
+    cfg->vConfig.vFormat            = YUV_FORMAT;
+
     return 0;
 }
 
 /**
- *  FUNCTION: parseCommandline
+ *  FUNCTION: setLogMask
  *
- *  parses commandline options and populates the config
- *  data structure
+ *  set APP log level
  *
  *  */
-static TestConfig parseCommandline(int argc, char* argv[])
-{
-    TestConfig cfg;
-    int c;
-
-    cfg.func = CAM_FUNC_HIRES;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:C")) != -1) {
-        switch (c) {
-        case 'f':
-            {
-                string str(optarg);
-                if (str == "hires") {
-                    cfg.func = CAM_FUNC_HIRES;
-                } else if (str == "tracking") {
-                    cfg.func = CAM_FUNC_TRACKING;
-                } else if (str == "stereo") {
-                    cfg.func = CAM_FUNC_STEREO;
-                } else if (str == "left") {
-                    cfg.func = CAM_FUNC_LEFT_SENSOR;
-                } else if (str == "right") {
-                    cfg.func = CAM_FUNC_RIGHT_SENSOR;
-                } else if (str == "depth") {
-                    cfg.func = CAM_FUNC_DEPTH;
-                }
-                break;
-            }
-        case '?':
-            break;
-        default:
-            break;
-        }
-    }
-    setDefaultConfig(cfg);
-
-    optind = 1;
-    while ((c = getopt(argc, argv, "hdt:io:e:g:p:v:s:f:r:V:j:S:u:P:b:A:W:E:I:N:C")) != -1) {
-        switch (c) {
-        case 't':
-            cfg.runTime = atoi(optarg);
-            break;
-         case 'p':
-            {
-                string str(optarg);
-                if (str == "4k") {
-                    cfg.pSize = UHDSize;
-                } else if (str == "2M") {
-                    cfg.pSize = TWOMegaSize;
-                }else if (str == "1080p") {
-                    cfg.pSize = FHDSize;
-                } else if (str == "720p") {
-                    cfg.pSize = HDSize;
-                } else if (str == "VGA") {
-                    cfg.pSize = VGASize;
-                } else if (str == "QVGA") {
-                    cfg.pSize = QVGASize;
-                } else if (str == "stereoVGA") {
-                    cfg.pSize = stereoVGASize;
-                } else if (str == "stereoQVGA") {
-                    cfg.pSize = stereoQVGASize;
-                }
-                break;
-            }
-        case 'v':
-            {
-                string str(optarg);
-                if (str == "4k") {
-                    cfg.vSize = UHDSize;
-                    cfg.testVideo = true;
-                } else if (str == "2M") {
-                    cfg.vSize = TWOMegaSize;
-                } else if (str == "1080p") {
-                    cfg.vSize = FHDSize;
-                    cfg.testVideo = true;
-                } else if (str == "720p") {
-                    cfg.vSize = HDSize;
-                    cfg.testVideo = true;
-                } else if (str == "VGA") {
-                    cfg.vSize = VGASize;
-                    cfg.testVideo = true;
-                } else if (str == "QVGA") {
-                    cfg.vSize = QVGASize;
-                    cfg.testVideo = true;
-                } else if (str == "stereoVGA") {
-                    cfg.vSize = stereoVGASize;
-                    cfg.testVideo = true;
-                } else if (str == "stereoQVGA"){
-                    cfg.vSize = stereoQVGASize;
-                    cfg.testVideo = true;
-                } else if (str == "disable"){
-                    cfg.testVideo = false;
-                }
-                break;
-            }
-        case 'b':
-            cfg.numSnapshot = atoi(optarg);
-            CAM_PRINT("Not support setting numbers of snapshot now \n");
-            break;
-       case 's':
-            {
-                string str(optarg);
-                if (str == "MAX") {
-                    cfg.picSize.height = 99999;
-                    cfg.picSize.width  = 99999;
-                } else if (str == "4k") {
-                    cfg.picSize = UHDSize;
-                } else if (str == "5M") {
-                    cfg.picSize = FIVEMegaSize;
-                } else if (str == "2M") {
-                    cfg.picSize = TWOMegaSize;
-                } else if (str == "1080p") {
-                    cfg.picSize = FHDSize;
-                } else if (str == "720p") {
-                    cfg.picSize = HDSize;
-                } else if (str == "VGA") {
-                    cfg.picSize = VGASize;
-                } else if (str == "QVGA") {
-                    cfg.picSize = QVGASize;
-                } else if (str == "stereoVGA") {
-                    cfg.picSize = stereoVGASize;
-                } else if (str == "stereoQVGA") {
-                    cfg.picSize = stereoQVGASize;
-                }
-                cfg.testSnapshot = true;
-                break;
-            }
-        case 'd':
-            cfg.dumpFrames = true;
-            break;
-        case 'i':
-            cfg.infoMode = true;
-            break;
-        case 'e':
-            cfg.exposureValue =  atoi(optarg);
-            if (cfg.exposureValue < MIN_EXPOSURE_VALUE || cfg.exposureValue > MAX_EXPOSURE_VALUE) {
-                CAM_PRINT("Invalid exposure value. Using default\n");
-                cfg.exposureValue = DEFAULT_EXPOSURE_VALUE;
-            }
-            break;
-        case 'g':
-            cfg.gainValue =  atoi(optarg);
-            if (cfg.gainValue < MIN_GAIN_VALUE || cfg.gainValue > MAX_GAIN_VALUE) {
-                CAM_PRINT("Invalid exposure value. Using default\n");
-                cfg.gainValue = DEFAULT_GAIN_VALUE;
-            }
-            break;
-        case 'E':
-            cfg.expTimeValue = atoi(optarg);
-            if (cfg.expTimeValue <= 0 || cfg.expTimeValue > 1000) {
-                CAM_PRINT("Invalid exposure time value. Using default\n");
-                cfg.expTimeValue = DEFAULT_EXPOSURE_TIME_VALUE;
-            }
-            break;
-        case 'r':
-            cfg.fpsInfo.fps = atoi(optarg);
-            cfg.fpsInfo.isFixed = true;
-            if (!(cfg.fpsInfo.fps    == 15
-                  || cfg.fpsInfo.fps == 30
-                  || cfg.fpsInfo.fps == 60
-                  || cfg.fpsInfo.fps == 90
-                  || cfg.fpsInfo.fps == 120)) {
-                cfg.fpsInfo.fps = DEFAULT_CAMERA_FPS;
-                CAM_PRINT("Invalid fps values. Using default = %d ", cfg.fpsInfo.fps);
-            }
-            break;
-        case 'o':
-            {
-                int outputFormat = atoi(optarg);
-                switch (outputFormat) {
-                case YUV_FORMAT: // 0
-                    cfg.outputFormat = YUV_FORMAT;
-                    break;
-                case RAW_FORMAT: // 1
-                    if (cfg.func == CAM_FUNC_TRACKING
-                        || cfg.func == CAM_FUNC_LEFT_SENSOR
-                        || cfg.func == CAM_FUNC_RIGHT_SENSOR) {
-                        cfg.outputFormat = RAW_FORMAT;
-                        cfg.testVideo = false;
-                    } else {
-                        CAM_PRINT("Invalid format for sensor \n");
-                        printUsageExit(0);
-                    }
-                    break;
-                case DEPTH_Y16_FORMAT: //2//2, only for depth camera module
-                    cfg.outputFormat = DEPTH_Y16_FORMAT;
-                    break;
-                default:
-                    CAM_PRINT("Invalid format. Setting to default YUV_FORMAT");
-                    cfg.outputFormat = YUV_FORMAT;
-                    break;
-                }
-            }
-            break;
-        case 'j':
-            {
-                string str(optarg);
-                if (str == "jpeg") {
-                    cfg.snapshotFormat = JPEG_FORMAT;
-                } else if (str == "raw") {
-                    cfg.snapshotFormat = RAW_FORMAT;
-                }else {
-                    CAM_PRINT("invalid snapshot format \"%s\", using default\n", optarg);
-                }
-                break;
-            }
-        case 'V':
-            cfg.logLevel = (AppLoglevel)atoi(optarg);
-            break;
-        case 'S':
-            cfg.statsLogMask = (int)strtol(optarg, NULL, 0);
-            break;
-        case 'f':
-            break;
-        case 'u':
-            cfg.focusModeStr = optarg;
-            break;
-        case 'P':
-            cfg.storagePath = (int)atoi(optarg);
-            switch (cfg.storagePath) {
-                 case 0: /* Default Path */
-                     CAM_PRINT("Default Path\n");
-                     break;
-                 case 1:
-                     if(access(QCAMERA_DUMP_LOCATION, 0)==0)
-                         CAM_PRINT("%s already created!\n",QCAMERA_DUMP_LOCATION);
-                     else{
-                         int status = mkdir(QCAMERA_DUMP_LOCATION, 0666);
-                         if(status==0)
-                             CAM_PRINT("create %s!\n",QCAMERA_DUMP_LOCATION);
-                         else{
-                             CAM_PRINT("create storage path failed, Setting to default path\n");
-                             cfg.storagePath = 0;
-                         }
-                     }
-                     break;
-                 default:
-                     CAM_PRINT("Invalid storage path. Setting to default path\n");
-                     cfg.storagePath = 0;
-                     break;
-            }
-            break;
-        case 'A':
-            {
-                cfg.antibanding = optarg;
-            }
-            break;
-        case 'I':
-            {
-                string str(optarg);
-                if (str == "auto") {
-                    cfg.isoMode = string(ISO_AUTO);
-                }else if (str == "hjr") {
-                    cfg.isoMode = string(ISO_HJR);
-                }else if (str == "100") {
-                    cfg.isoMode = string(ISO_100);
-                }else if (str == "100") {
-                    cfg.isoMode = string(ISO_200);
-                }else if (str == "200") {
-                    cfg.isoMode = string(ISO_200);
-                }else if (str == "400") {
-                    cfg.isoMode = string(ISO_400);
-                }else if (str == "800") {
-                    cfg.isoMode = string(ISO_800);
-                }else if (str == "1600") {
-                    cfg.isoMode = string(ISO_1600);
-                }else if (str == "3200") {
-                    cfg.isoMode = string(ISO_3200);
-                }else{
-                    CAM_PRINT("Error: Invalid iso mode requested \n");
-                }
-            }
-            break;
-        case 'W':
-            cfg.wbMode = optarg;
-            break;
-        case 'N':
-            cfg.sharpnessValue = atoi(optarg);
-            break;
-        case 'C':
-            cfg.testContrastToneMap = true;
-            CAM_PRINT("Not support test contrast tone map now \n");
-            break;
-        case 'h':
-        case '?':
-            printUsageExit(0);
-        default:
-            abort();
-        }
-    }
-    return cfg;
-}
-
 static void setLogMask(TestConfig config)
 {
     /* setup syslog level */
@@ -1469,6 +996,550 @@ static void setLogMask(TestConfig config)
     openlog(NULL, LOG_NDELAY, LOG_DAEMON);
 }
 
+/**
+ *  FUNCTION: MatchCameraName
+ *
+ *  */
+static bool MatchCameraName(CamFunction func, const char* cameraName)
+{
+    if ((func == CAM_FUNC_INVALID)
+        || (func >= CAM_FUNC_MAX)
+        || (NULL == cameraName)
+        || (strlen(cameraName) == 0)) {
+        return false;
+    }
+
+    int sizeColumn = sizeof(gCameraModuleList[func]) / sizeof(gCameraModuleList[func][0]);
+    for (int i = 0; i < sizeColumn; i++) {
+        if (0 == strcmp(gCameraModuleList[func][i], cameraName)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ *  FUNCTION: parseCommandline
+ *
+ *  parses commandline options and populates the config
+ *  data structure
+ *
+ *  */
+static TestConfig parseCommandline(int argc, char* argv[])
+{
+    TestConfig cfg;
+    int c;
+
+    //memset((void *)&cfg, 0, sizeof(cfg));
+    cfg.func  = CAM_FUNC_INVALID;
+    cfg.camId = -1;
+    while ((c = getopt(argc, argv, "f:F:t:p:P:v:V:s:S:b:r:A:e:E:I:m:z:l:dZih?")) != -1) {
+        switch (c) {
+        case 'f':
+            {
+                string str(optarg);
+                if (str == "hires") {
+                    cfg.func = CAM_FUNC_HIRES;
+                } else if (str == "tracking") {
+                    cfg.func = CAM_FUNC_TRACKING;
+                } else if (str == "depth") {
+                    cfg.func = CAM_FUNC_DEPTH;
+                } else if (str == "tof") {
+                    cfg.func = CAM_FUNC_TOF;
+                }
+                break;
+            }
+        case 'F':
+            {
+                cfg.camId = atoi(optarg);
+                break;
+            }
+        case 'h':
+        case '?':
+            printUsageExit(0);
+            break;
+        default:
+            break;
+        }
+    }
+    if (cfg.func == CAM_FUNC_INVALID && cfg.camId < 0) {
+        CAM_ERR_PRINT("Camera function or id invalid");
+        printUsageExit(0);
+    }
+
+    setDefaultConfig(&cfg);
+
+    optind = 1;
+    while ((c = getopt(argc, argv, "f:F:t:p:P:v:V:s:S:b:r:A:e:E:I:m:z:l:dZih?")) != -1) {
+        switch (c) {
+        /// Parameters with optarg.
+        case 'f':
+            break;
+        case 'F':
+            break;
+        case 't':
+            cfg.runTime = atoi(optarg);
+            break;
+        case 'p':
+            {
+                string str(optarg);
+                if (str == "21M") {
+                    cfg.pConfig.pSize = TwentyOneMegaSize;
+                } else if (str == "4k") {
+                    cfg.pConfig.pSize = UHDSize;
+                } else if (str == "5M") {
+                    cfg.pConfig.pSize = FIVEMegaSize;
+                } else if (str == "2M") {
+                    cfg.pConfig.pSize = TWOMegaSize;
+                }else if (str == "1080p") {
+                    cfg.pConfig.pSize = FHDSize;
+                } else if (str == "720p") {
+                    cfg.pConfig.pSize = HDSize;
+                } else if (str == "VGA") {
+                    cfg.pConfig.pSize = VGASize;
+                } else if (str == "QVGA") {
+                    cfg.pConfig.pSize = QVGASize;
+                }
+                cfg.pConfig.pStride = ALIGN(cfg.pConfig.pSize.width, ALIGN_PREVIEW_WIDTH);
+                cfg.pConfig.pSlice  = ALIGN(cfg.pConfig.pSize.height, ALIGN_PREVIEW_HEIGHT);
+                break;
+            }
+        case 'P':
+            {
+                string str(optarg);
+                if (str == "yuv") {
+                    cfg.pConfig.pFormat = YUV_FORMAT;
+                } else if (str == "raw") {
+                    cfg.pConfig.pFormat = RAW_FORMAT;
+                    cfg.vConfig.testVideo = false;
+                } else if (str == "y16") {
+                    cfg.pConfig.pFormat = DEPTH_Y16_FORMAT;
+                    cfg.vConfig.testVideo = false;
+                } else {
+                    CAM_PRINT("Invalid format. Setting to default YUV_FORMAT");
+                    cfg.pConfig.pFormat = YUV_FORMAT;
+                }
+            }
+            break;
+        case 'v':
+            {
+                string str(optarg);
+                cfg.vConfig.testVideo = true;
+                if (str == "4k") {
+                    cfg.vConfig.vSize = UHDSize;
+                } else if (str == "2M") {
+                    cfg.vConfig.vSize = TWOMegaSize;
+                } else if (str == "1080p") {
+                    cfg.vConfig.vSize = FHDSize;
+                } else if (str == "720p") {
+                    cfg.vConfig.vSize = HDSize;
+                } else if (str == "VGA") {
+                    cfg.vConfig.vSize = VGASize;
+                } else if (str == "QVGA") {
+                    cfg.vConfig.vSize = QVGASize;
+                } else if (str == "disable"){
+                    cfg.vConfig.testVideo = false;
+                }
+                cfg.vConfig.vStride = ALIGN(cfg.vConfig.vSize.width, ALIGN_VIDEO_WIDTH);
+                cfg.vConfig.vSlice  = ALIGN(cfg.vConfig.vSize.height, ALIGN_VIDEO_HEIGHT);
+
+                break;
+            }
+        case 'V':
+            {
+                string str(optarg);
+                if (str == "h264") {
+                    cfg.vConfig.vFormat = H264_FORMAT;
+                } else if (str == "h265") {
+                    cfg.vConfig.vFormat = H265_FORMAT;
+                }else {
+                    CAM_PRINT("invalid video format \"%s\", using default", optarg);
+                }
+                break;
+            }
+        case 's':
+            {
+                string str(optarg);
+                if (str == "MAX") {
+                    cfg.sConfig.sSize.height = 99999;
+                    cfg.sConfig.sSize.width  = 99999;
+                } else if (str == "4k") {
+                    cfg.sConfig.sSize = UHDSize;
+                } else if (str == "5M") {
+                    cfg.sConfig.sSize = FIVEMegaSize;
+                } else if (str == "2M") {
+                    cfg.sConfig.sSize = TWOMegaSize;
+                } else if (str == "1080p") {
+                    cfg.sConfig.sSize = FHDSize;
+                } else if (str == "720p") {
+                    cfg.sConfig.sSize = HDSize;
+                } else if (str == "VGA") {
+                    cfg.sConfig.sSize = VGASize;
+                } else if (str == "QVGA") {
+                    cfg.sConfig.sSize = QVGASize;
+                }
+                cfg.sConfig.testSnapshot = true;
+                break;
+            }
+        case 'S':
+            {
+                string str(optarg);
+                if (str == "jpeg") {
+                    cfg.sConfig.sFormat = JPEG_FORMAT;
+                } else if (str == "raw") {
+                    cfg.sConfig.sFormat = RAW_FORMAT;
+                } else {
+                    CAM_PRINT("invalid snapshot format \"%s\", using default", optarg);
+                }
+                break;
+            }
+        case 'b':
+            cfg.sConfig.numSnapshot = atoi(optarg);
+            CAM_PRINT("Not support setting numbers of snapshot now ");
+            break;
+        case 'r':
+            cfg.fpsInfo.fps = atoi(optarg);
+            cfg.fpsInfo.isFixed = true;
+            if (!(cfg.fpsInfo.fps    == 15
+                  || cfg.fpsInfo.fps == 30
+                  || cfg.fpsInfo.fps == 60
+                  || cfg.fpsInfo.fps == 90
+                  || cfg.fpsInfo.fps == 120)) {
+                cfg.fpsInfo.fps = DEFAULT_CAMERA_FPS;
+                CAM_PRINT("Invalid fps values. Using default = %d ", cfg.fpsInfo.fps);
+            }
+            cfg.vConfig.vFps = cfg.fpsInfo.fps;
+
+            break;
+        case 'A':
+            {
+                cfg.antibanding = optarg;
+            }
+            break;
+        case 'e':
+            {
+                string str(optarg);
+                if (str == "average") {
+                    cfg.expMeteringMode = AECAlgoMeteringModeFrameAverage;
+                } else if (str == "center") {
+                    cfg.expMeteringMode = AECAlgoMeteringModeCenterWeighted;
+                } else if (str == "spot") {
+                    cfg.expMeteringMode = AECAlgoMeteringModeSpot;
+                } else {
+                    CAM_PRINT("invalid exposure metering mode \"%s\", using default", optarg);
+                }
+                break;
+            }
+        case 'E':
+            {
+                uint32_t expTimeMs = atoi(optarg);
+                if (expTimeMs == 0 || expTimeMs > 1000) {
+                    CAM_PRINT("Invalid exposure time value. Using default");
+                    cfg.expTimeNs = DEFAULT_EXPOSURE_TIME_VALUE;
+                } else {
+                    cfg.expTimeNs = expTimeMs * NS_PER_MS;
+                }
+                break;
+            }
+        case 'I':
+            cfg.iso = atoi(optarg);
+            if (cfg.iso < MIN_ISO_VALUE || cfg.iso > MAX_ISO_VALUE) {
+                CAM_PRINT("Invalid iso value. Using default");
+                cfg.iso = DEFAULT_ISO_VALUE;
+            }
+            break;
+        case 'm':
+            cfg.tofMode = atoi(optarg);
+            break;
+        case 'z':
+            cfg.zoom = atoi(optarg);
+            if (cfg.zoom < 0 || cfg.zoom > MAX_ZOOM_VALUE) {
+                CAM_PRINT("Invalid zoom value. Using default");
+                cfg.zoom = DEFAULT_ZOOM_VALUE;
+            }
+            break;
+        case 'l':
+            cfg.logLevel = (AppLoglevel)atoi(optarg);
+            break;
+        /// Parameters without optarg.
+        case 'd':
+            cfg.dumpFrames = true;
+            break;
+        case 'Z':
+            cfg.sConfig.enableZSL = true;
+            break;
+        case 'i':
+            cfg.infoMode = true;
+            break;
+        case 'h':
+        case '?':
+            break;
+        default:
+            CAM_ERR_PRINT("parse command line abort! ");
+            abort();
+            break;
+        }
+    }
+    return cfg;
+}
+
+static void PrintCameraConfig(TestConfig *config)
+{
+    CAM_PRINT("=======================start======================");
+    CAM_PRINT("camera %s: func %d", getStringFromEnum(config->func).c_str(), config->func);
+    CAM_PRINT("camera %s: testvideo %d", getStringFromEnum(config->func).c_str(), config->vConfig.testVideo);
+    CAM_PRINT("camera %s: testSnapshot %d", getStringFromEnum(config->func).c_str(), config->sConfig.testSnapshot);
+    CAM_PRINT("camera %s: previewSize %dx%d", getStringFromEnum(config->func).c_str(), config->pConfig.pSize.width, config->pConfig.pSize.height);
+    CAM_PRINT("camera %s: previewFormat 0x%x", getStringFromEnum(config->func).c_str(), config->pConfig.pFormat);
+    CAM_PRINT("camera %s: videoSize %dx%d", getStringFromEnum(config->func).c_str(), config->vConfig.vSize.width, config->vConfig.vSize.height);
+    CAM_PRINT("camera %s: videoFormat 0x%x", getStringFromEnum(config->func).c_str(), config->vConfig.vFormat);
+    CAM_PRINT("camera %s: snapshotSize %dx%d", getStringFromEnum(config->func).c_str(), config->sConfig.sSize.width, config->sConfig.sSize.height);
+    CAM_PRINT("camera %s: snapshotFormat 0x%x", getStringFromEnum(config->func).c_str(), config->sConfig.sFormat);
+    CAM_PRINT("camera %s: ZSL enable %d", getStringFromEnum(config->func).c_str(), config->sConfig.enableZSL);
+    CAM_PRINT("camera %s: dumpframes %d", getStringFromEnum(config->func).c_str(), config->dumpFrames);
+    CAM_PRINT("camera %s: runTime %ds", getStringFromEnum(config->func).c_str(), config->runTime);
+    CAM_PRINT("=======================-end-=======================");
+}
+
+static int32_t ParseConfig(char *fileName, TestConfig *camconfig) {
+
+    FILE *fp;
+
+    bool isStreamReadCompleted = false;
+    const int MAX_LINE = 128;
+    char line[MAX_LINE];
+    char *ptr = line;
+    char value[MAX_LINE];
+    char key[50];
+    uint32_t id = 0;
+    int32_t camera_index = -1;
+
+    if (!(fp = fopen(fileName, "r"))) {
+         ALOGE("failed to open config file: %s", fileName);
+         return -1;
+    }
+
+    while (fgets(line, MAX_LINE - 1, fp)) {
+        //limitations: the first char in the line must not be \n, / or NULL.
+        if ((line[0] == '\n') || (line[0] == '/') || line[0] == ' ')
+            continue;
+        strtok_r(line, "\n", &ptr);
+        memset(value, 0x0, sizeof(value));
+        memset(key, 0x0, sizeof(key));
+        if (isStreamReadCompleted) {
+            isStreamReadCompleted = false;
+        }
+        int len = strlen(line);
+        int i, j = 0;
+
+        // This assumes new stream params always start with #
+        if (!strcspn(line, "#")) {
+            id++;
+            continue;
+        }
+
+        int pos = strcspn(line, ":");
+        if (pos >= len) {
+            CAM_PRINT("failed to get the chars of colon in config line ");
+            break;
+        }
+        for (i = 0; i < pos; i++) {
+            if (line[i] != ' ') {
+                key[j] = line[i];
+                j++;
+            }
+        }
+
+        key[j] = '\0';
+        j = 0;
+        for (i = pos + 1; i < len; i++) {
+             if (line[i] != ' ') {
+                 value[j] = line[i];
+                 j++;
+             }
+        }
+        value[j] = '\0';
+        CAM_PRINT("%s: key = %s value = %s",__FUNCTION__, key, value);
+        if (!strncmp("CameraName", key, strlen("CameraName"))) {
+            if (!strncmp("hires", value, strlen("hires"))) {
+                camconfig->func = CAM_FUNC_HIRES;
+            } else if (!strncmp("tracking", value, strlen("tracking"))) {
+                camconfig->func = CAM_FUNC_TRACKING;
+            } else if (!strncmp("depth", value, strlen("depth"))) {
+                camconfig->func = CAM_FUNC_DEPTH;
+            } else if (!strncmp("tof", value, strlen("of"))) {
+                camconfig->func = CAM_FUNC_TOF;
+            } else {
+                ALOGE("Unknown CameraName %s found in %s", key, fileName);
+                goto READ_FAILED;
+            }
+            setDefaultConfig(camconfig);
+        } else if (!strncmp("CameraId", key, strlen("CameraId"))) {
+            camconfig->camId= atoi(value);
+        } else if (!strncmp("PreviewWidth", key, strlen("PreviewWidth"))) {
+            camconfig->pConfig.pSize.width  = atoi(value);
+            camconfig->pConfig.pStride = ALIGN(camconfig->pConfig.pSize.width, ALIGN_PREVIEW_WIDTH);
+        } else if (!strncmp("PreviewHeight", key, strlen("PreviewHeight"))) {
+            camconfig->pConfig.pSize.height = atoi(value);
+            camconfig->pConfig.pSlice = ALIGN(camconfig->pConfig.pSize.height, ALIGN_PREVIEW_HEIGHT);
+        } else if (!strncmp("PreviewFormat", key, strlen("PreviewFormat"))) {
+            if (!strncmp("YUV", value, strlen("YUV"))) {
+                camconfig->pConfig.pFormat = YUV_FORMAT;
+            } else if (!strncmp("RAW", value, strlen("RAW"))) {
+                camconfig->pConfig.pFormat = RAW_FORMAT;
+            } else if (!strncmp("Y16", value, strlen("Y16"))) {
+                camconfig->pConfig.pFormat = DEPTH_Y16_FORMAT;
+            } else {
+                camconfig->pConfig.pFormat = YUV_FORMAT;
+                CAM_PRINT("Invalid format for sensor,Setting to default YUV_FORMAT");
+                goto READ_FAILED;
+            }
+       } else if (!strncmp("VideoFormat", key, strlen("VideoFormat"))) {
+            camconfig->vConfig.testVideo = true;
+            if (!strncmp("YUV", value, strlen("YUV"))) {
+                camconfig->vConfig.vFormat = YUV_FORMAT;
+            } else if (!strncmp("H264", value, strlen("H264"))) {
+                camconfig->vConfig.vFormat = H264_FORMAT;
+            } else if (!strncmp("H265", value, strlen("H265"))) {
+                camconfig->vConfig.vFormat = H265_FORMAT;
+            } else {
+                camconfig->vConfig.vFormat = YUV_FORMAT;
+                CAM_PRINT("Invalid format for sensor,Setting to default format");
+                goto READ_FAILED;
+            }
+       } else if (!strncmp("VideoWidth", key, strlen("VideoWidth"))) {
+           camconfig->vConfig.vSize.width= atoi(value);
+           camconfig->vConfig.vStride = ALIGN(camconfig->vConfig.vSize.width, ALIGN_VIDEO_WIDTH);
+       } else if (!strncmp("VideoHeight", key, strlen("VideoHeight"))) {
+           camconfig->vConfig.vSize.height= atoi(value);
+           camconfig->vConfig.vSlice = ALIGN(camconfig->vConfig.vSize.height, ALIGN_VIDEO_HEIGHT);
+       } else if (!strncmp("SnapshotFormat", key, strlen("SnapshotFormat"))) {
+            camconfig->sConfig.testSnapshot = true;
+            if (!strncmp("JPEG", value, strlen("JPEG"))) {
+                camconfig->sConfig.sFormat = JPEG_FORMAT;
+            } else if (!strncmp("RAW", value, strlen("RAW"))) {
+                camconfig->sConfig.sFormat = RAW_FORMAT;
+            } else {
+                CAM_PRINT("Invalid snapshot format for sensor");
+                goto READ_FAILED;
+            }
+       } else if (!strncmp("SnapshotWidth", key, strlen("SnapshotWidth"))) {
+           camconfig->sConfig.sSize.width= atoi(value);
+       } else if (!strncmp("SnapshotHeight", key, strlen("SnapshotHeight"))) {
+           camconfig->sConfig.sSize.height= atoi(value);
+       } else if (!strncmp("FPS", key, strlen("FPS"))) {
+           camconfig->fpsInfo.fps = atoi(value);
+           camconfig->fpsInfo.isFixed = true;
+           if (!(camconfig->fpsInfo.fps	 == 15
+               || camconfig->fpsInfo.fps == 30
+               || camconfig->fpsInfo.fps == 60
+               || camconfig->fpsInfo.fps == 90
+               || camconfig->fpsInfo.fps == 120)) {
+               camconfig->fpsInfo.fps = DEFAULT_CAMERA_FPS;
+               CAM_PRINT("Invalid fps values. Using default = %d ", camconfig->fpsInfo.fps);
+               goto READ_FAILED;
+           }
+           camconfig->vConfig.vFps = camconfig->fpsInfo.fps;
+       } else if (!strncmp("ExposureValue", key, strlen("ExposureValue"))) {
+           camconfig->expTimeNs= atoi(value);
+       } else if (!strncmp("ISOValue", key, strlen("ISOValue"))) {
+           camconfig->iso = atoi(value);
+       } else if (!strncmp("AntibandingMode", key, strlen("AntibandingMode"))) {
+           camconfig->antibanding= atoi(value);
+       } else if (!strncmp("ZSLSnapshot", key, strlen("ZSLSnapshot"))) {
+           if (!strncmp("true", value, strlen("true"))) {
+               camconfig->sConfig.enableZSL = true;
+           } else {
+               camconfig->sConfig.enableZSL = false;
+           }
+       } else if (!strncmp("RangeMode", key, strlen("RangeMode"))) {
+           camconfig->tofMode= atoi(value);
+       } else if (!strncmp("DumpFrames", key, strlen("DumpFrames"))) {
+           if (!strncmp("true", value, strlen("true"))) {
+               camconfig->dumpFrames = true;
+           } else {
+               camconfig->dumpFrames = false;
+           }
+       } else if (!strncmp("RunningTime", key, strlen("RunningTime"))) {
+           //The configure of RunningTime must be exist in the configure file
+           //since it be identified as the last line of the configure file.
+           camconfig->runTime = atoi(value);
+           isStreamReadCompleted = true;
+       } else {
+           ALOGE("Unknown Key %s found in %s", key, fileName);
+           goto READ_FAILED;
+       }
+
+       if (isStreamReadCompleted) {
+            PrintCameraConfig(camconfig);
+       }
+    }
+
+    fclose(fp);
+    return EXIT_SUCCESS;
+
+READ_FAILED:
+    fclose(fp);
+    exit(EXIT_FAILURE);
+}
+
+static int32_t getCamera0Config(int argc, char *argv[],TestConfig *cam0config)
+{
+   ALOGD("%s: Enter ",__func__);
+
+   int32_t ret = 0;
+
+   if(strcmp(argv[3], "-cam0")) {
+     ALOGD("Usage: %s n -cam0 camera0config.txt -cam1 camera1config.txt -cam2 camera2config.txt",argv[0]);
+     return -1;
+   }
+
+   ret = ParseConfig(argv[4], cam0config);
+   if(ret != 0) {
+     ALOGD("%s: failed ",__func__);
+   }
+
+   return ret;
+}
+
+static int32_t getCamera1Config(int argc, char *argv[], TestConfig *cam1config)
+{
+   ALOGD("%s: Enter ",__func__);
+
+   int32_t ret;
+
+   if(strcmp(argv[5], "-cam1")) {
+     ALOGD("Usage: %s n -cam0 camera0config.txt -cam1 camera1config.txt -cam2 camera2config.txt",argv[0]);
+     return -1;
+   }
+
+   ret = ParseConfig(argv[6], cam1config);
+   if(ret != 0) {
+     ALOGD("%s: failed ",__func__);
+   }
+
+   return ret;
+}
+
+static int32_t getCamera2Config(int argc, char *argv[], TestConfig *cam1config)
+{
+   ALOGD("%s: Enter ",__func__);
+
+   int32_t ret;
+
+   if(strcmp(argv[7], "-cam2")) {
+     ALOGD("Usage: %s n -cam0 camera0config.txt -cam1 camera1config.txt -cam2 camera2config.txt",argv[0]);
+     return -1;
+   }
+
+   ret = ParseConfig(argv[8], cam1config);
+   if(ret != 0) {
+     ALOGD("%s: failed ",__func__);
+   }
+
+   return ret;
+}
+
 template <typename TYPE, void(TYPE::*run)()>
 void *thread_rounter(void * param)
 {
@@ -1481,17 +1552,105 @@ void *thread_rounter(void * param)
 
 int main(int argc, char* argv[])
 {
-    TestConfig config = parseCommandline(argc, argv);
+    int32_t ret = 0;
+    CAM_PRINT("Camera1-test is Running...");
 
-    setLogMask(config);
+    if (strcmp(argv[1], "--config") == 0) {
+        static int camNums = 1;
+        camNums = atoi(argv[2]);
+        CAM_PRINT("%d camera devices  under testing...",camNums);
 
-    Camera1Test *test = new Camera1Test(config);
-    pthread_t testthread;
-    int testthread_ret ;
+        if ((camNums <= 0) || (camNums > 3)) {
+            CAM_PRINT("Error: invalid camera numbers(%d) found, abort...",camNums);
+            return -1;
+        }
 
-    testthread_ret = pthread_create( &testthread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(test));
+        TestConfig camrea0config;
+        TestConfig camrea1config;
+        TestConfig camrea2config;
 
-    pthread_join( testthread, (void**)&testthread_ret );
+        Camera1Test *camera0Test;
+        pthread_t camera0Thread;
+        int camera0ThreadRet ;
 
-    return EXIT_SUCCESS;
+        Camera1Test *camera1Test;
+        pthread_t camera1Thread;
+        int camera1ThreadRet ;
+
+        Camera1Test *camera2Test;
+        pthread_t camera2Thread;
+        int camera2ThreadRet ;
+
+        ret = getCamera0Config(argc, argv, &camrea0config);
+        if (ret != 0) {
+            CAM_ERR_PRINT("Error: get Camera0 Config failed, abort...");
+            return EXIT_FAILURE;
+        }
+        setLogMask(camrea0config);
+
+        if (camNums >= 2) {
+            ret = getCamera1Config(argc, argv, &camrea1config);
+            if (ret != 0) {
+                CAM_ERR_PRINT("Error: get Camera1 Config failed, abort...");
+                return EXIT_FAILURE;
+            }
+            setLogMask(camrea1config);
+        }
+
+        if (camNums >= 3) {
+            ret = getCamera2Config(argc, argv, &camrea2config);
+            if (ret != 0) {
+                CAM_ERR_PRINT("Error: get Camera2 Config failed, abort...");
+                return EXIT_FAILURE;
+            }
+            setLogMask(camrea2config);
+        }
+
+        camera0Test = new Camera1Test(camrea0config);
+        camera0ThreadRet = pthread_create( &camera0Thread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(camera0Test));
+
+        if (camNums >= 2) {
+            //make sure camera 0 work first.
+            sleep(1);
+            camera1Test = new Camera1Test(camrea1config);
+            camera1ThreadRet = pthread_create( &camera1Thread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(camera1Test));
+        }
+
+        if (camNums >= 3) {
+            //make sure camera 0&1 work first.
+            sleep(1);
+            camera2Test = new Camera1Test(camrea2config);
+            camera2ThreadRet = pthread_create( &camera2Thread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(camera2Test));
+        }
+
+        CAM_PRINT("waiting the first camera thread exit");
+        pthread_join(camera0Thread, (void**)&camera0ThreadRet);
+
+        if (camNums >= 2) {
+            CAM_PRINT("waiting the second camera thread exit");
+            pthread_join(camera1Thread, (void**)&camera1ThreadRet);
+        }
+
+        if (camNums >= 3) {
+            CAM_PRINT("waiting the third camera thread exit");
+            pthread_join(camera2Thread, (void**)&camera2ThreadRet);
+        }
+        CAM_PRINT("camera1-test exit sucess");
+        return EXIT_SUCCESS;
+    } else {
+
+        TestConfig config = parseCommandline(argc, argv);
+
+        setLogMask(config);
+
+        Camera1Test *test = new Camera1Test(config);
+        pthread_t testthread;
+        int testthread_ret ;
+
+        testthread_ret = pthread_create( &testthread, NULL, thread_rounter<Camera1Test,&Camera1Test::run>, (void*)(test));
+
+        pthread_join( testthread, (void**)&testthread_ret );
+
+        return EXIT_SUCCESS;
+    }
 }

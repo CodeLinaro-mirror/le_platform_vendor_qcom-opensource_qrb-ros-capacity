@@ -132,14 +132,6 @@ struct cameraOutputSizeInfo
     int height;
 };
 
-enum OutputFormatType{
-    YUV_FORMAT       = 0,
-    RAW_FORMAT       = 1,
-    JPEG_FORMAT      = 2,
-    DEPTH_Y16_FORMAT = 3,
-    MAX_FORMAT,
-};
-
 enum OutputStreamType{
     CAM_INSTANCE_PREVIEW_STREAM     = 0,
     CAM_INSTANCE_VIDEO_STREAM       = 1,
@@ -238,10 +230,10 @@ public:
     int setApplicationCallback(AppCallbacks *cb);
     /* callback methods */
     virtual void onError();
-    virtual void onPreviewFrame(Camera1Frame frame);
-    virtual void onVideoFrame(Camera1Frame frame);
-    virtual void onPictureFrame(Camera1Frame frame);
-    virtual void onMetadataFrame(Camera1Frame frame);
+    virtual void onPreviewFrame(CameraFrame frame);
+    virtual void onVideoFrame(CameraFrame frame);
+    virtual void onPictureFrame(CameraFrame frame);
+    virtual void onMetadataFrame(CameraFrame frame);
 
 private:
 
@@ -292,8 +284,8 @@ private:
     }
 
 private:
-    CameraInstanceConfig  mConfig;
     Camera1Interface*     mCameraIF;
+    CameraInstanceConfig  mConfig;
     int                   mCamId;
     CameraCaps            mCaps;
     pthread_cond_t        cvPicDone;

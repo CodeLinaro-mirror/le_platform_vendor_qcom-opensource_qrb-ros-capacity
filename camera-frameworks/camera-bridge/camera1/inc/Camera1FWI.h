@@ -41,7 +41,6 @@ static const int VALUE_SIZE_MAX = 32;
 class Camera1FWI : public Camera1Interface
 {
 public:
-    Camera1FWI();
     Camera1FWI(int cameraId);
     virtual ~Camera1FWI();
     /* Implementation of virtual methods of ICameraDevice interface */
@@ -49,8 +48,8 @@ public:
     static int getCameraInfo(int cameraId, struct CameraInfo& cameraInfo);
     virtual int startPreview();
     virtual int stopPreview();
-    virtual int takePicture();
-    virtual int startRecording();
+    virtual int takePicture(bool zsl);
+    virtual int startRecording(VideoConfig videoConfig);
     virtual int stopRecording();
     virtual const Camera1Params getParameters();
     virtual int setParameters(Camera1Params& params);
@@ -58,14 +57,12 @@ public:
 
 private:
     int init(int cameraId);
+    void deinit();
     int getID() { return mCameraId; }
     sp<Camera> get_native_camera() { return mCamera;}
 
 private:
     sp<Camera> mCamera;
-    int mCameraId;
-
-/////////////////////
 
 };
 

@@ -34,9 +34,10 @@ libcameraservice_la_SOURCES += device3/Camera3ZslStream.cpp
 libcameraservice_la_SOURCES += device3/Camera3DummyStream.cpp
 libcameraservice_la_SOURCES += device3/StatusTracker.cpp
 libcameraservice_la_SOURCES += utils/AutoConditionLock.cpp
+libcameraservice_la_SOURCES += utils/CameraTraces.cpp
 
 libcameraservice_la_CPPFLAGS := -I$(top_srcdir)/include
-libcameraservice_la_CPPFLAGS += -std=c++11 -Wall -Wextra
+libcameraservice_la_CPPFLAGS += -std=c++11 -Wall -Wextra -O0 -g -rdynamic -funwind-tables
 
 libcameraservice_la_LDFLAGS := -L$(abs_top_builddir)/camera/.libs
 libcameraservice_la_LDFLAGS += -lui -llog -lutils -lbinder -lcutils -lcamera1_client -lhardware -lsync -lcamera_metadata -ljpeg -lstdc++ -lglib-2.0

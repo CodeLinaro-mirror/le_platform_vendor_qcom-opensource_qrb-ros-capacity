@@ -18,6 +18,7 @@
 #define ATRACE_TAG ATRACE_TAG_CAMERA
 //#define LOG_NDEBUG 0
 
+#include <math.h>
 #include <inttypes.h>
 #include <utils/Log.h>
 #include <utils/Trace.h>
@@ -33,6 +34,8 @@
 #include "api1/client2/CallbackProcessor.h"
 #include "api1/client2/ZslProcessor.h"
 #include "api1/client2/ZslProcessor3.h"
+
+#define ALIGN(x, mask) (((x) + (mask) - 1) & ~((mask) - 1))
 
 #define ALOG1(...) ALOGD_IF(gLogLevel >= 1, __VA_ARGS__);
 #define ALOG2(...) ALOGD_IF(gLogLevel >= 2, __VA_ARGS__);
@@ -56,98 +59,216 @@ Camera2Client::Camera2Client(const sp<CameraService>& cameraService,
         int clientPid,
         uid_t clientUid,
         int servicePid,
-        bool legacyMode):
+        bool legacyMode,
+        bool isProducerClient):
         Camera2ClientBase(cameraService, cameraClient, clientPackageName,
-                cameraId, cameraFacing, clientPid, clientUid, servicePid),
-        mParameters(cameraId, cameraFacing)
+                cameraId, cameraFacing, clientPid, clientUid, servicePid, isProducerClient),
+        mParameters(cameraId, cameraFacing),mParametersRecovery(cameraId, cameraFacing)
 {
     ATRACE_CALL();
 
     SharedParameters::Lock l(mParameters);
     l.mParameters.state = Parameters::DISCONNECTED;
-
+    mCameraId = cameraId;
+    mIsProducerClient = isProducerClient;
     mLegacyMode = legacyMode;
+
+    {
+        Mutex::Autolock l(mStatusLock);
+        mStatus = State::UNINITIALIZED;
+        mAcceptParams = false;
+    }
+    {
+        Mutex::Autolock l(mOwnParamClientLock);
+        mOwnParamClient = this;
+    }
+
+    {
+        Mutex::Autolock lock(cameraService->mServiceActiveClientLock);
+        cameraService->mActiveClientList.push_back(this);
+        ALOGV("%s: camera %d increase the active client list to size %d",__FUNCTION__,
+            mCameraId,cameraService->mActiveClientList.size());
+        // for producer client, add itselsf as one consumer
+        if (mIsProducerClient) {
+            sp<Camera2Client> sourceClient = this;
+            // add myself as one consumer
+            sourceClient->mConsumerClient.push_back(sourceClient);
+            ALOGV("%s: camera %d producer %p consumer size incrase to %d",__FUNCTION__,
+                mCameraId, sourceClient, sourceClient->mConsumerClient.size());
+        } else {
+            for (auto& i:cameraService->mActiveClientList) {
+                if (i->isProducerClient()) {
+                ALOGV("%s: camera %d found the producer client",__FUNCTION__,mCameraId);
+                    sp<Camera2Client> sourceClient = this;
+                    sp<Camera2Client> destClient = i;
+                    if (destClient->getCameraId() == cameraId) {
+                        if (destClient->isProducerClient() && !sourceClient->isProducerClient()) {
+                            destClient->mConsumerClient.push_back(sourceClient);
+                            sourceClient->mProducerClient.push_back(destClient);
+                            ALOGV("%s: camera %d current producer's consumer size incrase to %d",__FUNCTION__,
+                                mCameraId,destClient->mConsumerClient.size());
+                            ALOGV("%s: camera %d current consumer's producer size incrase to %d",__FUNCTION__,
+                                mCameraId,sourceClient->mProducerClient.size());
+                            if (sourceClient->mProducerClient.size() > 1) {
+                                ALOGE("%s: camera %d current client's producer size invalid %d",__FUNCTION__,
+                                    mCameraId,sourceClient->mProducerClient.size());
+                            }
+                        }
+                    }
+               }
+            }
+        }
+
+    }
+
 }
 
-status_t Camera2Client::initialize(CameraModule *module)
+status_t Camera2Client::initialize(CameraModule *module, bool reinitialize)
 {
     ATRACE_CALL();
-    ALOGV("%s: Initializing client for camera %d", __FUNCTION__, mCameraId);
+
     status_t res;
 
-    res = Camera2ClientBase::initialize(module);
-    if (res != OK) {
-        return res;
+    if (isProducerClient()) {
+        ALOGV("%s: initializing producer client(pid %d, camera id %d)",
+            __FUNCTION__, getCallingPid(),mCameraId);
+        res = Camera2ClientBase::initialize(module, reinitialize);
+        if (res != OK) {
+            return res;
+        }
+    } else {
+        {
+            Mutex::Autolock l(mStatusLock);
+            mStatus = State::INITIALIZED;
+        }
+        ALOGV("%s: skip to initialize device module for consumer client(pid %d, camera id %d)",
+            __FUNCTION__,getCallingPid(),mCameraId);
     }
 
     {
         SharedParameters::Lock l(mParameters);
-
-        res = l.mParameters.initialize(&(mDevice->info()), mDeviceVersion);
-        if (res != OK) {
-            ALOGE("%s: Camera %d: unable to build defaults: %s (%d)",
+        if (isProducerClient()) {
+            res = l.mParameters.initialize(&(mDevice->info()), mDeviceVersion);
+            if (res != OK) {
+                ALOGE("%s: Camera %d: unable to build defaults: %s (%d)",
                     __FUNCTION__, mCameraId, strerror(-res), res);
-            return NO_INIT;
+                return NO_INIT;
+            }
+        } else {
+            ALOGV("%s: get producer client's paramter for consumer client(pid %d, camera id %d)",
+                 __FUNCTION__,getCallingPid(),mCameraId);
+            if (this->mProducerClient.size() == 1) {
+                ALOGV("%s: get producer client's paramter for consumer client(pid %d, camera id %d)",
+                 __FUNCTION__,getCallingPid(),mCameraId);
+                sp<Camera2Client> producerClient = this->mProducerClient.front();
+                res = l.mParameters.initialize(&(producerClient->getCameraDevice()->info()),
+                                                  producerClient->getCameraDeviceVersion());
+                if (res != OK) {
+                    ALOGE("%s: Camera %d: unable to build defaults: %s (%d)",
+                         __FUNCTION__, mCameraId, strerror(-res), res);
+                    return NO_INIT;
+                }
+            } else if (this->mProducerClient.size() > 1) {
+               ALOGE("%s: Camera %d consumer %p have invalid producer size %d",
+                         __FUNCTION__, mCameraId, this, mProducerClient.size());
+            }
         }
     }
 
-    String8 threadName;
-
-    mStreamingProcessor = new StreamingProcessor(this);
-    threadName = String8::format("C2-%d-StreamProc",
-            mCameraId);
-    mStreamingProcessor->run(threadName.string());
-
-    mFrameProcessor = new FrameProcessor(mDevice, this);
-    threadName = String8::format("C2-%d-FrameProc",
-            mCameraId);
-    mFrameProcessor->run(threadName.string());
-
-    mCaptureSequencer = new CaptureSequencer(this);
-    threadName = String8::format("C2-%d-CaptureSeq",
-            mCameraId);
-    mCaptureSequencer->run(threadName.string());
-
-    mJpegProcessor = new JpegProcessor(this, mCaptureSequencer);
-    threadName = String8::format("C2-%d-JpegProc",
-            mCameraId);
-    mJpegProcessor->run(threadName.string());
-
-    switch (mDeviceVersion) {
-        case CAMERA_DEVICE_API_VERSION_2_0: {
-            sp<ZslProcessor> zslProc =
-                    new ZslProcessor(this, mCaptureSequencer);
-            mZslProcessor = zslProc;
-            mZslProcessorThread = zslProc;
-            break;
+    if (!reinitialize) {
+        SharedParameters::Lock l2(mParametersRecovery);
+        if (isProducerClient()) {
+            res = l2.mParameters.initialize(&(mDevice->info()), mDeviceVersion);
+            if (res != OK) {
+                ALOGE("%s: Camera %d: unable to build defaults: %s (%d)",
+                    __FUNCTION__, mCameraId, strerror(-res), res);
+                return NO_INIT;
+            }
+        } else {
+             ALOGV("%s: get producer client's paramter for consumer client(pid %d, camera id %d)",
+                 __FUNCTION__,getCallingPid(),mCameraId);
+            if (this->mProducerClient.size() == 1) {
+                ALOGV("%s: get producer client's paramter for consumer client(pid %d, camera id %d)",
+                    __FUNCTION__,getCallingPid(),mCameraId);
+                sp<Camera2Client> producerClient = this->mProducerClient.front();
+                res = l2.mParameters.initialize(&(producerClient->getCameraDevice()->info()),
+                                                  producerClient->getCameraDeviceVersion());
+                if (res != OK) {
+                    ALOGE("%s: Camera %d: unable to build defaults: %s (%d)",
+                         __FUNCTION__, mCameraId, strerror(-res), res);
+                    return NO_INIT;
+                }
+            }
         }
-        case CAMERA_DEVICE_API_VERSION_3_0:
-        case CAMERA_DEVICE_API_VERSION_3_1:
-        case CAMERA_DEVICE_API_VERSION_3_2:
-        case CAMERA_DEVICE_API_VERSION_3_3: {
-            sp<ZslProcessor3> zslProc =
-                    new ZslProcessor3(this, mCaptureSequencer);
-            mZslProcessor = zslProc;
-            mZslProcessorThread = zslProc;
-            break;
-        }
-        default:
-            break;
     }
-    threadName = String8::format("C2-%d-ZslProc",
-            mCameraId);
-    mZslProcessorThread->run(threadName.string());
 
-    mCallbackProcessor = new CallbackProcessor(this);
-    threadName = String8::format("C2-%d-CallbkProc",
-            mCameraId);
-    mCallbackProcessor->run(threadName.string());
+    if (isProducerClient()) {
+        String8 threadName;
 
-    if (gLogLevel >= 1) {
-        SharedParameters::Lock l(mParameters);
-        ALOGD("%s: Default parameters converted from camera %d:", __FUNCTION__,
-              mCameraId);
-        ALOGD("%s", l.mParameters.paramsFlattened.string());
+        mStreamingProcessor = new StreamingProcessor(this);
+        threadName = String8::format("C2-%d-StreamProc",
+                mCameraId);
+        mStreamingProcessor->run(threadName.string());
+
+        mFrameProcessor = new FrameProcessor(mDevice, this);
+        threadName = String8::format("C2-%d-FrameProc",
+                mCameraId);
+        mFrameProcessor->run(threadName.string());
+
+        mCaptureSequencer = new CaptureSequencer(this);
+        threadName = String8::format("C2-%d-CaptureSeq",
+                mCameraId);
+        mCaptureSequencer->run(threadName.string());
+
+        mJpegProcessor = new JpegProcessor(this, mCaptureSequencer);
+        threadName = String8::format("C2-%d-JpegProc",
+                mCameraId);
+        mJpegProcessor->run(threadName.string());
+
+        switch (mDeviceVersion) {
+            case CAMERA_DEVICE_API_VERSION_2_0: {
+                sp<ZslProcessor> zslProc =
+                        new ZslProcessor(this, mCaptureSequencer);
+                mZslProcessor = zslProc;
+                mZslProcessorThread = zslProc;
+                break;
+            }
+            case CAMERA_DEVICE_API_VERSION_3_0:
+            case CAMERA_DEVICE_API_VERSION_3_1:
+            case CAMERA_DEVICE_API_VERSION_3_2:
+            case CAMERA_DEVICE_API_VERSION_3_3: {
+                sp<ZslProcessor3> zslProc =
+                         new ZslProcessor3(this, mCaptureSequencer);
+                mZslProcessor = zslProc;
+                mZslProcessorThread = zslProc;
+                break;
+            }
+            default:
+                break;
+         }
+         threadName = String8::format("C2-%d-ZslProc",
+                 mCameraId);
+         mZslProcessorThread->run(threadName.string());
+
+         mCallbackProcessor = new CallbackProcessor(this);
+         threadName = String8::format("C2-%d-CallbkProc",
+                 mCameraId);
+         mCallbackProcessor->run(threadName.string());
+
+         if (gLogLevel >= 1) {
+             SharedParameters::Lock l(mParameters);
+             ALOGD("%s: Default parameters converted from camera %d:", __FUNCTION__,
+                  mCameraId);
+             ALOGD("%s", l.mParameters.paramsFlattened.string());
+         }
+    } else {
+        ALOGV("%s: camera %d skip to create threads for consumer client(pid %d)",
+            __FUNCTION__, mCameraId, getCallingPid());
+    }
+
+    {
+        Mutex::Autolock l(mStatusLock);
+        mStatus = State::INITIALIZED;
     }
 
     return OK;
@@ -340,6 +461,8 @@ status_t Camera2Client::dumpClient(int fd, const Vector<String16>& args) {
     result.appendFormat("    Video stabilization is %s\n",
             p.videoStabilization ? "enabled" : "disabled");
 
+    result.appendFormat("     HFR mode: %d\n", p.hfrMode);
+
     result.appendFormat("    Selected still capture FPS range: %d - %d\n",
             p.fastInfo.bestStillCaptureFpsRange[0],
             p.fastInfo.bestStillCaptureFpsRange[1]);
@@ -392,15 +515,93 @@ status_t Camera2Client::dumpClient(int fd, const Vector<String16>& args) {
 
 void Camera2Client::disconnect() {
     ATRACE_CALL();
+
     Mutex::Autolock icl(mBinderSerializationLock);
+    {
+        Mutex::Autolock l(mStatusLock);
+        mStatus = State::DISCONNECTED;
+        ALOGV("%s Camera %d client %p status disconnected", __FUNCTION__, mCameraId, this);
+    }
+
+    // for consumer client, if it's relative producer only have one consumer(include producer self)
+    // call the producer client api of disconnect() to disconnect producer client.
+    // if the relative producer have more than 2 consumer(include producer self), return directly.
+    if (!isProducerClient()) {
+        sp<Camera2Client> producerclient;
+        {
+            Mutex::Autolock lock(mConsumerClientLock);
+            if (mProducerClient.size() == 1) {
+                producerclient = mProducerClient.front();
+            } else {
+               ALOGV("%s: camera %d consumer %p disconnecting and producer size %d inactive",
+                   __FUNCTION__, mCameraId, this, mProducerClient.size());
+            }
+        }
+
+        if (producerclient != 0) {
+            if ((producerclient->getStatus() >= Camera2Client::State::PREVIEW_STOPPED)
+                && (producerclient->mConsumerClient.size() == 1)
+                && (producerclient->mConsumerClient.front() == this)) {
+                // call producer disconnect api to make producer disconnect
+                ALOGV("%s: camera %d consumer %p disconnecting and producer %p inactive",
+                    __FUNCTION__, mCameraId, this, producerclient);
+                producerclient->disconnect();
+                return;
+            } else {
+               // if prodcer client is active, avoid to disconnect it; but decrase the consumer client size
+               // before return directly.
+               // if producer client have more than one consumer (include producer self), but decrase the
+               // consumer client size before return directly.
+               auto iter = std::find(producerclient->mConsumerClient.begin(),producerclient->mConsumerClient.end(),this);
+               if (iter != producerclient->mConsumerClient.end()) {
+                   ALOGV("%s: camera %d, found the relatived Producer client",__FUNCTION__,mCameraId);
+                   producerclient->mConsumerClient.erase(iter);
+                   ALOGV("%s: camera %d, current the consumer client list size decrease to %d",
+                       __FUNCTION__,mCameraId,producerclient->mConsumerClient.size());
+               } else {
+                   ALOGV("%s: camera %d, not found consumer self in Producer client",__FUNCTION__,mCameraId);
+               }
+               ALOGV("%s: camera %d consumer %p disconnecting and producer %p active consumer size %d, return directly",
+                   __FUNCTION__,mCameraId, this, producerclient, producerclient->mConsumerClient.size());
+               return;
+            }
+        } else {
+            ALOGE("%s: camera %d consumer %p have no producer", __FUNCTION__,mCameraId, this);
+            return;
+        }
+    }
+
+    // for producer client, if relative consumer client numbers not equal to 0, return directly.
+    if (this->isProducerClient() && (this->mConsumerClient.size() > 1)) {
+        auto iter = std::find(this->mConsumerClient.begin(),this->mConsumerClient.end(),this);
+        if (iter != this->mConsumerClient.end()) {
+            ALOGV("%s: camera %d, found the relatived Producer client",__FUNCTION__,mCameraId);
+                this->mConsumerClient.erase(iter);
+            ALOGV("%s: camera %d, current the consumer client list size decrease to %d",
+                __FUNCTION__, mCameraId, this->mConsumerClient.size());
+        } else {
+            ALOGV("%s: camera %d, not found consumer self in Producer client",__FUNCTION__,mCameraId);
+        }
+        ALOGV("%s: the producer client(pid %d, camera id %d) have %d consumer return directly",
+            __FUNCTION__, mClientPid, mCameraId, this->mConsumerClient.size());
+        return;
+    }
 
     // Allow both client and the media server to disconnect at all times
     int callingPid = getCallingPid();
-    if (callingPid != mClientPid && callingPid != mServicePid) return;
+    ALOGV("%s Camera %d callingPid %d mClientPid %d mServicePid %d",
+        __FUNCTION__, mCameraId,callingPid,mClientPid,mServicePid);
+    if (callingPid != mClientPid && callingPid != mServicePid) {
+        ALOGE("%s: Camera %d pid mismatched, callingPid %d mClientPid %d mServicePid %d",
+            __FUNCTION__, mCameraId,callingPid,mClientPid,mServicePid);
+        return;
+    }
 
-    if (mDevice == 0) return;
-
-    ALOGV("Camera %d: Shutting down", mCameraId);
+    if (mDevice == 0){
+        ALOGE("%s: camera %d client (pid %d) device is null return directly",
+                __FUNCTION__, mCameraId, mClientPid);
+        return;
+    }
 
     /**
      * disconnect() cannot call any methods that might need to promote a
@@ -408,11 +609,26 @@ void Camera2Client::disconnect() {
      * which point all such promotions will fail.
      */
 
-    stopPreviewL();
+    Parameters::State state;
 
     {
         SharedParameters::Lock l(mParameters);
-        if (l.mParameters.state == Parameters::DISCONNECTED) return;
+        ALOGV("%s Camera %d state %d to shutting down", __FUNCTION__, mCameraId,l.mParameters.state);
+        state = l.mParameters.state;
+    }
+
+    if (state != Parameters::DISCONNECTED
+        && state != Parameters::STOPPED){
+        stopPreviewL();
+    }
+
+    {
+        SharedParameters::Lock l(mParameters);
+        if (l.mParameters.state == Parameters::DISCONNECTED){
+            ALOGE("%s: camera %d client (pid %d) have disconnected alrady, return directly",
+                __FUNCTION__, mCameraId, mClientPid);
+            return;
+        }
         l.mParameters.state = Parameters::DISCONNECTED;
     }
 
@@ -423,7 +639,8 @@ void Camera2Client::disconnect() {
     mZslProcessorThread->requestExit();
     mCallbackProcessor->requestExit();
 
-    ALOGV("Camera %d: Waiting for threads", mCameraId);
+    ALOGV("%s: camera %d client (pid %d) waiting for threads",
+        __FUNCTION__, mCameraId, mClientPid);
 
     {
         // Don't wait with lock held, in case the other threads need to
@@ -440,7 +657,8 @@ void Camera2Client::disconnect() {
         mBinderSerializationLock.lock();
     }
 
-    ALOGV("Camera %d: Deleting streams", mCameraId);
+    ALOGV("%s: camera %d client (pid %d) deleting streams",
+        __FUNCTION__, mCameraId, mClientPid);
 
     mStreamingProcessor->deletePreviewStream();
     mStreamingProcessor->deleteRecordingStream();
@@ -462,9 +680,12 @@ void Camera2Client::disconnect() {
 
 status_t Camera2Client::connect(const sp<ICameraClient>& client) {
     ATRACE_CALL();
-    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
-
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, getCallingPid(),mCameraId);
+        return OK;
+    }
     if (mClientPid != 0 && getCallingPid() != mClientPid) {
         ALOGE("%s: Camera %d: Connection attempt from pid %d; "
                 "current locked to pid %d", __FUNCTION__,
@@ -482,8 +703,12 @@ status_t Camera2Client::connect(const sp<ICameraClient>& client) {
 
 status_t Camera2Client::lock() {
     ATRACE_CALL();
-    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return OK;
+    }
     ALOGV("%s: Camera %d: Lock call from pid %d; current client pid %d",
             __FUNCTION__, mCameraId, getCallingPid(), mClientPid);
 
@@ -503,8 +728,12 @@ status_t Camera2Client::lock() {
 
 status_t Camera2Client::unlock() {
     ATRACE_CALL();
-    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return OK;
+    }
     ALOGV("%s: Camera %d: Unlock call from pid %d; current client pid %d",
             __FUNCTION__, mCameraId, getCallingPid(), mClientPid);
 
@@ -529,8 +758,12 @@ status_t Camera2Client::unlock() {
 status_t Camera2Client::setPreviewTarget(
         const sp<IGraphicBufferProducer>& bufferProducer) {
     ATRACE_CALL();
-    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return OK;
+    }
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
 
@@ -606,9 +839,13 @@ status_t Camera2Client::setPreviewWindowL(const sp<IBinder>& binder,
 
 void Camera2Client::setPreviewCallbackFlag(int flag) {
     ATRACE_CALL();
-    ALOGV("%s: Camera %d: Flag 0x%x", __FUNCTION__, mCameraId, flag);
     Mutex::Autolock icl(mBinderSerializationLock);
-
+    ALOGV("%s: Camera %d: Flag 0x%x", __FUNCTION__, mCameraId, flag);
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return;
+    }
     if ( checkPid(__FUNCTION__) != OK) return;
 
     SharedParameters::Lock l(mParameters);
@@ -617,6 +854,9 @@ void Camera2Client::setPreviewCallbackFlag(int flag) {
 
 void Camera2Client::setPreviewCallbackFlagL(Parameters &params, int flag) {
     status_t res = OK;
+
+    if (!isProducerClient())
+         return res;
 
     switch(params.state) {
         case Parameters::STOPPED:
@@ -667,8 +907,12 @@ void Camera2Client::setPreviewCallbackFlagL(Parameters &params, int flag) {
 status_t Camera2Client::setPreviewCallbackTarget(
         const sp<IGraphicBufferProducer>& callbackProducer) {
     ATRACE_CALL();
-    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return;
+    }
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
 
@@ -719,8 +963,16 @@ status_t Camera2Client::setPreviewCallbackTarget(
 
 status_t Camera2Client::startPreview() {
     ATRACE_CALL();
-    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
+    {
+        Mutex::Autolock l(mStatusLock);
+        mStatus = State::PREVIEW_ACTIVE;
+    }
+    if (!isProducerClient()) {
+        ALOGV("%s: consumer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+        return OK;
+    }
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
     SharedParameters::Lock l(mParameters);
@@ -748,8 +1000,8 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
                 Parameters::getStateName(params.state));
         return INVALID_OPERATION;
     }
-	
-	ALOGE("****LE platform: ingore haveValidPreviewWindow()***");
+
+    ALOGE("****LE platform: ingore haveValidPreviewWindow()***");
 #if 0
     if (!mStreamingProcessor->haveValidPreviewWindow()) {
         params.state = Parameters::WAITING_FOR_PREVIEW_WINDOW;
@@ -759,39 +1011,16 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     params.state = Parameters::STOPPED;
     int lastPreviewStreamId = mStreamingProcessor->getPreviewStreamId();
 
-#if 0
-    res = mStreamingProcessor->updatePreviewStream(params);
-    if (res != OK) {
-        ALOGE("%s: Camera %d: Unable to update preview stream: %s (%d)",
-                __FUNCTION__, mCameraId, strerror(-res), res);
-        return res;
-    }
-#endif
-    bool previewStreamChanged = mStreamingProcessor->getPreviewStreamId() != lastPreviewStreamId;
-
-    // We could wait to create the JPEG output stream until first actual use
-    // (first takePicture call). However, this would substantially increase the
-    // first capture latency on HAL3 devices, and potentially on some HAL2
-    // devices. So create it unconditionally at preview start. As a drawback,
-    // this increases gralloc memory consumption for applications that don't
-    // ever take a picture. Do not enter this mode when jpeg stream will slow
-    // down preview.
-    // TODO: Find a better compromise, though this likely would involve HAL
-    // changes.
-    int lastJpegStreamId = mJpegProcessor->getStreamId();
-    // If jpeg stream will slow down preview, make sure we remove it before starting preview
-    if (params.slowJpegMode) {
-        mJpegProcessor->deleteStream();
-    } else {
-        res = updateProcessorStream(mJpegProcessor, params);
+    if (params.rangeModeAvaiable) {
+        res = mStreamingProcessor->updatePreviewStream(params);
         if (res != OK) {
-            ALOGE("%s: Camera %d: Can't pre-configure still image "
-                    "stream: %s (%d)",
-                    __FUNCTION__, mCameraId, strerror(-res), res);
+            ALOGE("%s: Camera %d: Unable to update preview stream: %s (%d)",
+                   __FUNCTION__, mCameraId, strerror(-res), res);
             return res;
         }
     }
-    bool jpegStreamChanged = mJpegProcessor->getStreamId() != lastJpegStreamId;
+
+    bool previewStreamChanged = mStreamingProcessor->getPreviewStreamId() != lastPreviewStreamId;
 
     Vector<int32_t> outputStreams;
     bool callbacksEnabled = (params.previewCallbackFlags &
@@ -841,6 +1070,33 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
         }
     }
 
+    // We could wait to create the JPEG output stream until first actual use
+    // (first takePicture call). However, this would substantially increase the
+    // first capture latency on HAL3 devices, and potentially on some HAL2
+    // devices. So create it unconditionally at preview start. As a drawback,
+    // this increases gralloc memory consumption for applications that don't
+    // ever take a picture. Do not enter this mode when jpeg stream will slow
+    // down preview.
+    // TODO: Find a better compromise, though this likely would involve HAL
+    // changes.
+    int lastJpegStreamId = mJpegProcessor->getStreamId();
+    // If jpeg stream will slow down preview, make sure we remove it before starting preview
+    ALOGV("%s: slowJpegMode = %d", __FUNCTION__, params.slowJpegMode);
+    if (params.slowJpegMode) {
+        mJpegProcessor->deleteStream();
+    } else {
+        res = updateProcessorStream(mJpegProcessor, params);
+        if (res != OK) {
+            ALOGE("%s: Camera %d: Can't pre-configure still image "
+                    "stream: %s (%d)",
+                    __FUNCTION__, mCameraId, strerror(-res), res);
+            return res;
+        }
+    }
+    bool jpegStreamChanged = mJpegProcessor->getStreamId() != lastJpegStreamId;
+
+    /* The ZSL implement in Camx, so avoid to use this ZSL stream */
+#if 0
     if (params.zslMode && !params.recordingHint &&
             getRecordingStreamId() == NO_STREAM) {
         res = updateProcessorStream(mZslProcessor, params);
@@ -859,14 +1115,15 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     } else {
         mZslProcessor->deleteStream();
     }
-
-#if 0
-    outputStreams.push(getPreviewStreamId());
 #endif
-    ALOGV("%s recordingHint = %d",__func__, params.recordingHint);
+    if (params.rangeModeAvaiable) {
+        outputStreams.push(getPreviewStreamId());
+    }
+    ALOGV("%s recording hint %d",__func__, params.recordingHint);
     if (!params.recordingHint) {
         if (!restart) {
             #if 0
+            ALOGV("%s update Preview Request",__func__);
             res = mStreamingProcessor->updatePreviewRequest(params);
             if (res != OK) {
                 ALOGE("%s: Camera %d: Can't set up preview request: "
@@ -876,10 +1133,10 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
             }
             #endif
         }
-		ALOGE("Camera3Device::%s before mStreamingProcessor::startStream(StreamingProcessor::PREVIEW)",__FUNCTION__);
+        ALOGE("Camera3Device::%s before mStreamingProcessor::startStream(StreamingProcessor::PREVIEW)",__FUNCTION__);
         res = mStreamingProcessor->startStream(StreamingProcessor::PREVIEW,
                 outputStreams);
-		ALOGE("Camera3Device::%s done mStreamingProcessor::startStream(StreamingProcessor::PREVIEW)",__FUNCTION__);
+        ALOGE("Camera3Device::%s done mStreamingProcessor::startStream(StreamingProcessor::PREVIEW)",__FUNCTION__);
     } else {
         if (!restart) {
             res = mStreamingProcessor->updateRecordingRequest(params);
@@ -890,8 +1147,8 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
                 return res;
             }
         }
-        res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
-                outputStreams);
+        //res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
+        //        outputStreams);
     }
     if (res != OK) {
         ALOGE("%s: Camera %d: Unable to start streaming preview: %s (%d)",
@@ -900,36 +1157,64 @@ status_t Camera2Client::startPreviewL(Parameters &params, bool restart) {
     }
 
     params.state = Parameters::PREVIEW;
-	ALOGE("Camera3Device::%s X",__FUNCTION__);
+
+    {
+        Mutex::Autolock l(mStatusLock);
+        mStatus = State::PREVIEW_ACTIVE;
+    }
+
+    ALOGV("%s camera %d start preview sucess",__FUNCTION__, getCameraId());
     return OK;
 }
 
 void Camera2Client::stopPreview() {
     ATRACE_CALL();
-    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
-	ALOGV("%s: mBinderSerializationLock DONE", __FUNCTION__);
+    {
+        Mutex::Autolock l(mStatusLock);
+        mStatus = State::PREVIEW_STOPPED;
+    }
+    if (!isProducerClient()) {
+        if (this->mProducerClient.front()->mConsumerClient.size() > 1) {
+            ALOGV("%s: consumer client(pid %d, camera id %d)", __FUNCTION__, mClientPid, mCameraId);
+            return;
+        } else if(this->mProducerClient.front()->mConsumerClient.size() == 1) {
+            ALOGV("%s: last consumer client(pid %d, camera id %d) to stop", __FUNCTION__, mClientPid, mCameraId);
+            this->mProducerClient.front()->stopPreviewL();
+            return;
+        } else {
+            ALOGV("%s: consumer client(pid %d, camera id %d) invalid", __FUNCTION__, mClientPid, mCameraId);
+            return;
+        }
+    }
+
+    if (this->isProducerClient() && this->mConsumerClient.size() > 1) {
+        ALOGV("%s: the producer client(pid %d, camera id %d) have %d consumer return directly",
+            __FUNCTION__, mClientPid, mCameraId, this->mConsumerClient.size());
+        return;
+    }
+
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) {
-   		ALOGV("%s: checkPid(__FUNCTION__) != ok, RETURN DIRECTLY", __FUNCTION__);
-		return;
-	}
+        ALOGV("%s: checkPid(__FUNCTION__) != ok, RETURN DIRECTLY", __FUNCTION__);
+        return;
+    }
     stopPreviewL();
 }
 
 void Camera2Client::stopPreviewL() {
     ATRACE_CALL();
-	ALOGV("%s: E", __FUNCTION__);
+    ALOGV("%s: E", __FUNCTION__);
     status_t res;
     const nsecs_t kStopCaptureTimeout = 3000000000LL; // 3 seconds
     Parameters::State state;
     {
-		ALOGV("%s: before SharedParameters::Lock l(mParameters)", __FUNCTION__, state);
+        ALOGV("%s: before SharedParameters::Lock l(mParameters)", __FUNCTION__, state);
         SharedParameters::Lock l(mParameters);
-		ALOGV("%s: done SharedParameters::Lock l(mParameters)", __FUNCTION__, state);
+        ALOGV("%s: done SharedParameters::Lock l(mParameters)", __FUNCTION__, state);
         state = l.mParameters.state;
     }
-	ALOGV("%s: current state %d", __FUNCTION__, state);
+    ALOGV("%s: current state %d", __FUNCTION__, state);
 
     switch (state) {
         case Parameters::DISCONNECTED:
@@ -942,9 +1227,9 @@ void Camera2Client::stopPreviewL() {
             // no break
         case Parameters::RECORD:
         case Parameters::PREVIEW:
-			ALOGV("%s: syncWithDevice()", __FUNCTION__);
+            ALOGV("%s: syncWithDevice()", __FUNCTION__);
             syncWithDevice();
-			ALOGV("%s: stopStream()", __FUNCTION__);
+            ALOGV("%s: stopStream()", __FUNCTION__);
             res = stopStream();
             if (res != OK) {
                 ALOGE("%s: Camera %d: Can't stop streaming: %s (%d)",
@@ -959,7 +1244,7 @@ void Camera2Client::stopPreviewL() {
                 ALOGE("%s: Camera %d: Unable to flush pending requests: %s (%d)",
                         __FUNCTION__, mCameraId, strerror(-res), res);
             }
-			ALOGV("%s: mDevice->waitUntilDrained()", __FUNCTION__);
+            ALOGV("%s: mDevice->waitUntilDrained()", __FUNCTION__);
 
             res = mDevice->waitUntilDrained();
             if (res != OK) {
@@ -985,12 +1270,22 @@ void Camera2Client::stopPreviewL() {
             ALOGE("%s: Camera %d: Unknown state %d", __FUNCTION__, mCameraId,
                     state);
     }
-	ALOGV("%s: X", __FUNCTION__);
+
+    {
+        Mutex::Autolock l(mStatusLock);
+        mStatus = State::PREVIEW_STOPPED;
+    }
+    ALOGV("%s: camera %d stop preview sucess", __FUNCTION__, getCameraId());
 }
 
 bool Camera2Client::previewEnabled() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return true;
+    }
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) return false;
 
@@ -1001,6 +1296,11 @@ bool Camera2Client::previewEnabled() {
 status_t Camera2Client::storeMetaDataInBuffers(bool enabled) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return OK;
+    }
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
 
@@ -1024,8 +1324,17 @@ status_t Camera2Client::storeMetaDataInBuffers(bool enabled) {
 
 status_t Camera2Client::startRecording() {
     ATRACE_CALL();
-    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
+    {
+        Mutex::Autolock l(mStatusLock);
+        mStatus = State::VIDEO_ACTIVE;
+    }
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return OK;
+    }
+
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
     SharedParameters::Lock l(mParameters);
@@ -1036,7 +1345,7 @@ status_t Camera2Client::startRecording() {
 status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
     status_t res;
 
-    ALOGV("%s: state == %d, restart = %d", __FUNCTION__, params.state, restart);
+    ALOGV("%s: state = %d, restart = %d", __FUNCTION__, params.state, restart);
 
     switch (params.state) {
         case Parameters::STOPPED:
@@ -1071,7 +1380,7 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
     }
 
     if (!restart) {
-        mCameraService->playSound(CameraService::SOUND_RECORDING_START);
+        //mCameraService->playSound(CameraService::SOUND_RECORDING_START);
         mStreamingProcessor->updateRecordingRequest(params);
         if (res != OK) {
             ALOGE("%s: Camera %d: Unable to update recording request: %s (%d)",
@@ -1196,16 +1505,19 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
     outputStreams.push(getCallbackStreamId());
     outputStreams.push(getRecordingStreamId());
 
-    res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
-            outputStreams);
-
-    // startStream might trigger a configureStream call and device might fail
-    // configureStream due to jpeg size > video size. Try again with jpeg size overridden
-    // to video size.
-    if (res == BAD_VALUE) {
-        overrideVideoSnapshotSize(params);
+    if (params.batchSize <= 1) {
         res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
                 outputStreams);
+        // startStream might trigger a configureStream call and device might fail
+        // configureStream due to jpeg size > video size. Try again with jpeg size overridden
+        // to video size.
+        if (res == BAD_VALUE) {
+            overrideVideoSnapshotSize(params);
+            res = mStreamingProcessor->startStream(StreamingProcessor::RECORD,
+                    outputStreams);
+        }
+    } else {
+        res = mStreamingProcessor->startHfrStream(outputStreams, params.batchSize);
     }
 
     if (res != OK) {
@@ -1217,13 +1529,33 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
     if (params.state < Parameters::RECORD) {
         params.state = Parameters::RECORD;
     }
+
+    {
+        Mutex::Autolock l(mStatusLock);
+        mStatus = State::VIDEO_ACTIVE;
+    }
+    ALOGV("%s: Camera %d start video sucess", __FUNCTION__, getCameraId());
     return OK;
 }
 
 void Camera2Client::stopRecording() {
     ATRACE_CALL();
-    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        {
+            Mutex::Autolock l(mStatusLock);
+            mStatus = State::VIDEO_STOPPED;
+        }
+        ALOGV("%s: consumer client(pid %d, camera id %d)",__FUNCTION__, mClientPid, mCameraId);
+        return OK;
+    }
+
+    if (this->mConsumerClient.size() > 1) {
+        ALOGV("%s: the producer client(pid %d, camera id %d) have %d consumer return directly",
+            __FUNCTION__, mClientPid, mCameraId, this->mConsumerClient.size());
+        return OK;
+    }
+
     SharedParameters::Lock l(mParameters);
 
     status_t res;
@@ -1268,17 +1600,22 @@ void Camera2Client::stopRecording() {
         l.mParameters.recoverOverriddenJpegSize();
     }
 
-    res = startPreviewL(l.mParameters, true);
-    if (res != OK) {
-        ALOGE("%s: Camera %d: Unable to return to preview",
-                __FUNCTION__, mCameraId);
+    l.mParameters.state = Parameters::STOPPED;
+
+    {
+        Mutex::Autolock l(mStatusLock);
+        mStatus = State::VIDEO_STOPPED;
     }
 }
 
 bool Camera2Client::recordingEnabled() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
-
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return true;
+    }
     if ( checkPid(__FUNCTION__) != OK) return false;
 
     return recordingEnabledL();
@@ -1295,14 +1632,24 @@ bool Camera2Client::recordingEnabledL() {
 void Camera2Client::releaseRecordingFrame(const sp<IMemory>& mem) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return true;
+    }
     if ( checkPid(__FUNCTION__) != OK) return;
 
-    mStreamingProcessor->releaseRecordingFrame(mem);
+    //mStreamingProcessor->releaseRecordingFrame(mem);
 }
 
 status_t Camera2Client::autoFocus() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: consumer client(pid %d, camera id %d) not support auto focus",
+            __FUNCTION__, mClientPid,mCameraId);
+         return OK;
+    }
     ALOGV("%s: Camera %d", __FUNCTION__, mCameraId);
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
@@ -1382,6 +1729,11 @@ status_t Camera2Client::autoFocus() {
 status_t Camera2Client::cancelAutoFocus() {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: consumer client(pid %d, camera id %d) not support auto focus",
+            __FUNCTION__, mClientPid,mCameraId);
+         return OK;
+    }
     ALOGV("%s: Camera %d", __FUNCTION__, mCameraId);
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
@@ -1428,6 +1780,11 @@ status_t Camera2Client::cancelAutoFocus() {
 status_t Camera2Client::takePicture(int msgType) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: consumer client(pid %d, camera id %d) not support take picture",
+            __FUNCTION__, mClientPid,mCameraId);
+         return OK;
+    }
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
 
@@ -1490,7 +1847,18 @@ status_t Camera2Client::takePicture(int msgType) {
                 return INVALID_OPERATION;
         }
 
-        ALOGV("%s: Camera %d: Starting picture capture", __FUNCTION__, mCameraId);
+        ALOGV("%s: Camera %d: Starting picture capture, current state %d", __FUNCTION__, mCameraId,l.mParameters.state);
+
+        if (l.mParameters.previewFormat == HAL_PIXEL_FORMAT_RAW10) {
+            ALOGV("%s: Camera %d: raw10 + jpeg snapshot", __FUNCTION__, mCameraId);
+            res = mCallbackProcessor->updateStream(l.mParameters);
+            if (res != OK) {
+                ALOGE("%s: Camera %d: Unable to update callback stream: %s (%d)",
+                        __FUNCTION__, mCameraId, strerror(-res), res);
+                return res;
+            }
+        }
+
         int lastJpegStreamId = mJpegProcessor->getStreamId();
         // slowJpegMode will create jpeg stream in CaptureSequencer before capturing
         if (!l.mParameters.slowJpegMode) {
@@ -1537,9 +1905,8 @@ status_t Camera2Client::setParameters(const String8& params) {
     ATRACE_CALL();
     ALOGV("%s: Camera %d", __FUNCTION__, mCameraId);
     Mutex::Autolock icl(mBinderSerializationLock);
-    status_t res;
-    if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
 
+    status_t res;
     SharedParameters::Lock l(mParameters);
 
     Parameters::focusMode_t focusModeBefore = l.mParameters.focusMode;
@@ -1551,6 +1918,17 @@ status_t Camera2Client::setParameters(const String8& params) {
         mZslProcessor->clearZslQueue();
     }
 
+    if (!isProducerClient()) {
+        /* save currently paramters for recovery */
+        ALOGV("%s: consumer client(pid %d, camera id %d) save device parameters for recovery",
+                __FUNCTION__, mClientPid,mCameraId);
+        SharedParameters::Lock l2(mParametersRecovery);
+        res = l2.mParameters.set(params);
+        ALOGV("%s: consumer client(pid %d, camera id %d) skip to update request",
+                __FUNCTION__, mClientPid,mCameraId);
+        return res;
+    }
+
     res = updateRequests(l.mParameters);
 
     return res;
@@ -1559,18 +1937,53 @@ status_t Camera2Client::setParameters(const String8& params) {
 String8 Camera2Client::getParameters() const {
     ATRACE_CALL();
     ALOGV("%s: Camera %d", __FUNCTION__, mCameraId);
-    Mutex::Autolock icl(mBinderSerializationLock);
-    // The camera service can unconditionally get the parameters at all times
-    if (getCallingPid() != mServicePid && checkPid(__FUNCTION__) != OK) return String8();
 
+    Mutex::Autolock icl(mBinderSerializationLock);
     SharedParameters::ReadLock l(mParameters);
 
     return l.mParameters.get();
 }
 
+status_t Camera2Client::startNewProducerClient(){
+    status_t res = OK;
+    ALOGV("%s: Camera %d start new producer client(pid %d)",__FUNCTION__, getCameraId(),mInitialClientPid);
+
+    SharedParameters::Lock l(mParameters);
+    SharedParameters::Lock l2(mParametersRecovery);
+    /* recovery camera device parameters from application */
+    res = l.mParameters.set(l2.mParameters.get());
+    if (res != OK) {
+        ALOGE("%s: add recovery parameters into client failed",__FUNCTION__);
+        return res;
+    }
+    res = startPreviewL(l.mParameters, false);
+    if (res != OK ) {
+        ALOGE("%s: start preview failed for client(pid %d)",__FUNCTION__,mInitialClientPid);
+        return res;
+    }
+
+    if (l2.mParameters.recordingHint) {
+        res = startRecordingL(l.mParameters, false);
+        if (res != OK) {
+            ALOGE("%s: start recordingL failed for client(pid %d)",__FUNCTION__,mInitialClientPid);
+            return res;
+        }
+    }
+
+    ALOGV("%s: Camera %d start new producer client(pid %d) done",__FUNCTION__, getCameraId(),mInitialClientPid);
+    return OK;
+}
+
+
+
 status_t Camera2Client::sendCommand(int32_t cmd, int32_t arg1, int32_t arg2) {
     ATRACE_CALL();
     Mutex::Autolock icl(mBinderSerializationLock);
+    if (!isProducerClient()) {
+        ALOGV("%s: not producer client(pid %d, camera id %d), return directly",
+            __FUNCTION__, mClientPid,mCameraId);
+         return OK;
+    }
     status_t res;
     if ( (res = checkPid(__FUNCTION__) ) != OK) return res;
 
@@ -1941,15 +2354,15 @@ void Camera2Client::notifyShutter(const CaptureResultExtras& resultExtras,
     (void)resultExtras;
     (void)timestamp;
 
-    ALOGV("%s: E Shutter notification for request id %" PRId32 " at time %" PRId64,
+    ALOGV("%s: Shutter notification for request id %" PRId32 " at time %" PRId64,
             __FUNCTION__, resultExtras.requestId, timestamp);
     mCaptureSequencer->notifyShutter(resultExtras, timestamp);
-    ALOGV("%s: -done- mCaptureSequencer->notifyShutter Shutter notification for request id %" PRId32 " at time %" PRId64,
-            __FUNCTION__, resultExtras.requestId, timestamp);
+    //ALOGV("%s: -done- mCaptureSequencer->notifyShutter Shutter notification for request id %" PRId32 " at time %" PRId64,
+    //        __FUNCTION__, resultExtras.requestId, timestamp);
 
     Camera2ClientBase::notifyShutter(resultExtras, timestamp);
-	ALOGV("%s: X Shutter notification for request id %" PRId32 " at time %" PRId64,
-            __FUNCTION__, resultExtras.requestId, timestamp);
+    //ALOGV("%s: X Shutter notification for request id %" PRId32 " at time %" PRId64,
+    //        __FUNCTION__, resultExtras.requestId, timestamp);
 }
 
 camera2::SharedParameters& Camera2Client::getParameters() {
@@ -2073,8 +2486,8 @@ status_t Camera2Client::updateRequests(Parameters &params) {
             return res;
         }
     }
-	
-	ALOGV("%s: Camera %d: state = %d X", __FUNCTION__, getCameraId(), params.state);
+
+    ALOGV("%s: Camera %d: state = %d X", __FUNCTION__, getCameraId(), params.state);
     return res;
 }
 
@@ -2100,6 +2513,8 @@ size_t Camera2Client::calculateBufferSize(int width, int height,
             return width * height * 4;
         case HAL_PIXEL_FORMAT_RAW16:
             return width * height * 2;
+        case HAL_PIXEL_FORMAT_RAW10:   //Raw10 format real size = align(width*5/4, 16) * height
+            return ALIGN((width * 5 / 4), 16) * height;
         case HAL_PIXEL_FORMAT_Y16:
             return width * height * 2;
         default:

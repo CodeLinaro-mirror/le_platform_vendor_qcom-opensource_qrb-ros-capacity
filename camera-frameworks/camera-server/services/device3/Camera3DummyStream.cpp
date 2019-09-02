@@ -28,7 +28,7 @@ namespace camera3 {
 
 Camera3DummyStream::Camera3DummyStream(int id) :
         Camera3IOStreamBase(id, CAMERA3_STREAM_OUTPUT, DUMMY_WIDTH, DUMMY_HEIGHT,
-                /*maxSize*/0, DUMMY_FORMAT, DUMMY_DATASPACE, DUMMY_ROTATION) {
+                /*maxSize*/0, DUMMY_FORMAT, DUMMY_DATASPACE, DUMMY_ROTATION, STREAM_DEFAULT) {
 
 }
 
@@ -95,6 +95,11 @@ status_t Camera3DummyStream::getEndpointUsage(uint32_t *usage) const {
 bool Camera3DummyStream::isVideoStream() const {
     return false;
 }
+
+bool Camera3DummyStream::isZslSnapshotStream() const {
+    return false;
+}
+
 
 }; // namespace camera3
 

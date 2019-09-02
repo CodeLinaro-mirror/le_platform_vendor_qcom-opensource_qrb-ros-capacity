@@ -27,13 +27,28 @@
  *
  */
 
-#include "Camera1Common.h"
 #include "Camera1Interface.h"
 #include "Camera1FWI.h"
 
 namespace camera1_if
 {
 ///////////////////////////////////////////////CameraCallbacks//////////////////////////////////////////////////////////////
+void Camera1Callbacks::Init(int timetype)
+{
+    if (timetype == SYSTEMTIME_TYPE)
+    {
+        mBootTimestamp   = GetBootTime();
+        mSystemTimestamp = GetSystemTime();
+        mTimestampOffset = mSystemTimestamp - mBootTimestamp;
+        CAM_INFO("TimestampOffset:%llu for system time.", mTimestampOffset);
+    } else {
+        mBootTimestamp   = 0;
+        mSystemTimestamp = 0;
+        mTimestampOffset = 0;
+        CAM_INFO("TimestampOffset:%llu for boot time.", mTimestampOffset);
+    }
+}
+
 void Camera1Callbacks::notify(int32_t msgType, int32_t ext1, int32_t ext2)
 {
     switch (msgType) {
@@ -53,62 +68,73 @@ void Camera1Callbacks::notify(int32_t msgType, int32_t ext1, int32_t ext2)
 void Camera1Callbacks::postData(int32_t msgType, const sp<IMemory>& dataPtr,
                           camera_frame_metadata_t *metadata)
 {
-    if (dataPtr != NULL) {
-        // Camx sets meta tag of org.quic.camera.qtimer.timestamp.
-        // But callback processer return NULL metadata without timestamp.
-        // So just set system time as timestamp.
-        CAM_DBG("msgType %d, just use the systemtime...", msgType);
-        nsecs_t timestamp = systemTime();
-        postDataTimestamp(timestamp, msgType, dataPtr);
-        return;
+    if (dataPtr == NULL) {
+        return onError();
     }
 
-    onError();
+    // Camx sets meta tag of org.quic.camera.qtimer.timestamp.
+    // But callback processer return NULL metadata without timestamp.
+    // So just set system time as timestamp.
+    CAM_DBG("msgType %d, just use the systemtime...", msgType);
+    nsecs_t timestamp = systemTime();
+    postDataTimestamp(timestamp, msgType, dataPtr);
 }
 
 void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
                           int32_t msgType, const sp<IMemory>& dataPtr)
 {
-    CAM_DBG("postDataTimestamp: %llu - msgType %d", timestamp, msgType);
-
-    if (dataPtr != NULL) {
-        ssize_t offset = 0;
-        size_t size = 0;
-        sp<IMemoryHeap> heap = dataPtr->getMemory(&offset, &size);
-        uint8_t *heapBase = (uint8_t*)heap->base();
-        if (NULL != heapBase) {
-            Camera1Frame frame;
-            frame.data = (void *)(heapBase + offset);
-            frame.size = size;
-            frame.timeStamp = (uint64_t)timestamp;
-            switch (msgType) {
-                case CAMERA_MSG_PREVIEW_FRAME:
-                {
-                    onPreviewFrame(frame);
-                    break;
-                }
-                case CAMERA_MSG_VIDEO_FRAME:
-                {
-                    onVideoFrame(frame);
-                    //onPreviewFrame(frame);
-                    break;
-                }
-                case CAMERA_MSG_COMPRESSED_IMAGE:
-                {
-                    onPictureFrame(frame);
-                    break;
-                }
-                case CAMERA_MSG_RAW_IMAGE:
-                default:
-                {
-                    break;
-                }
-            }
-        }
-    } else {
-        onError();
+    CAM_DBG("postDataTimestamp: %llu - msgType %d - dataPtr %p", timestamp, msgType, dataPtr);
+    if (dataPtr == NULL) {
+        return onError();
     }
 
+    ssize_t offset = 0;
+    size_t size = 0;
+    sp<IMemoryHeap> heap = dataPtr->getMemory(&offset, &size);
+    uint8_t *heapBase = (uint8_t*)heap->base();
+    if (NULL == heapBase) {
+        return onError();
+    }
+
+    CameraFrame frame;
+    frame.data = (void *)(heapBase + offset);
+    if (IsSystemtime(timestamp)) {
+        frame.timeStamp = (uint64_t)timestamp;
+    } else {
+        frame.timeStamp = (uint64_t)timestamp + mTimestampOffset;
+    }
+    frame.size = size - sizeof(FrameInfo);
+    memcpy(&(frame.frameinfo), (void *)(frame.data + frame.size), sizeof(FrameInfo));
+    switch (msgType) {
+        case CAMERA_MSG_PREVIEW_FRAME:
+        {
+            onPreviewFrame(frame);
+            break;
+        }
+        case CAMERA_MSG_VIDEO_FRAME:
+        {
+            onVideoFrame(frame);
+            break;
+        }
+        case CAMERA_MSG_COMPRESSED_IMAGE:
+        {
+            onPictureFrame(frame);
+            {
+                Mutex::Autolock l(mLock);
+                mPictureSignal.signal();
+            }
+            break;
+        }
+        case CAMERA_MSG_RAW_IMAGE:
+        {
+            onRawFrame(frame);
+            break;
+        }
+        default:
+        {
+            break;
+        }
+    }
 }
 
 ///////////////////////////////////////////////Camera1Params//////////////////////////////////////////////////////////////
@@ -264,7 +290,6 @@ Vector<Range> Camera1Params::getSupportedPreviewFpsRanges() const
 
     Vector<string> strRanges = parseParanthesis(
         get(CameraParameters::KEY_SUPPORTED_PREVIEW_FPS_RANGE));
-    ranges.resize(strRanges.size());
 
     Range range;
     range.step = 1;
@@ -283,8 +308,11 @@ Vector<Range> Camera1Params::getSupportedPreviewFpsRanges() const
 }
 
 ///////////////////////////////////////////////Camera1Interface///////////////////////////////////////////////////////////
-Camera1Interface::Camera1Interface() :
-    mStatus(CAMERA1STATUS_INVALID)
+Camera1Interface::Camera1Interface(int cameraId) :
+    mCameraId(cameraId),
+    mStatus(CAMERA1STATUS_INVALID),
+    mCb(NULL),
+    mVideoEncoderIF(NULL)
 {
 
 }
@@ -390,6 +418,28 @@ void Camera1Interface::deleteInstance(Camera1Interface** cameraIF)
 
     delete *cameraIF;
     *cameraIF = NULL;
+}
+
+void Camera1Interface::CreateVideoEncoder(VideoConfig config)
+{
+    if (NULL == mVideoEncoderIF) {
+        mVideoEncoderIF = new VideoEncoderInterface(config);
+    }
+}
+
+void Camera1Interface::ReleaseVideoEncoder()
+{
+    if (NULL != mVideoEncoderIF) {
+        delete mVideoEncoderIF;
+        mVideoEncoderIF = NULL;
+    }
+}
+
+void Camera1Interface::GenerateVideoByFrame(CameraFrame frame)
+{
+    if (mVideoEncoderIF) {
+        mVideoEncoderIF->EnqueueFrameBuffer(frame);
+    }
 }
 
 } /* namespace camera */

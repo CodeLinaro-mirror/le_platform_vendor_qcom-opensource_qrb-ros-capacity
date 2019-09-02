@@ -72,8 +72,7 @@ class CallbackProcessor:
         NO_STREAM = -1
     };
 
-    // True if mCallbackWindow is a remote consumer, false if just the local
-    // mCallbackConsumer
+    BufferHandler* mBufferHandler;
     bool mCallbackToApp;
     int mCallbackStreamId;
     static const size_t kCallbackHeapCount = 6;
