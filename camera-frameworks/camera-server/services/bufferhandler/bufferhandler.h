@@ -175,7 +175,7 @@ private:
     mutex                   mBusyBufMutex;
     mutex                   mFrameAvailableMutex;
     condition_variable      mFreeBufListCv;
-    condition_variable      mBusyBufListCv;
+    //condition_variable      mBusyBufListCv;
     wp<CallbackFrameAvailableListener> mFrameAvailableListener;
 
     int                     mIonFd;

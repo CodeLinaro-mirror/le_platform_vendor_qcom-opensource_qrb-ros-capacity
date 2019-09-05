@@ -123,8 +123,6 @@ void BufferHandler::PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp)
         mBusyBuffersList.push_back(buffer);
         updateBufferInfo(buffer, timestamp);
 
-        mBusyBufListCv.notify_all();
-
         ALOGV("%s: streamType:%d fd:%d free/req/busy/res:%d/%d/%d/%d",
             __FUNCTION__,
             mBufferinfo[0].streamType,
@@ -149,18 +147,10 @@ buffer_handle_t* BufferHandler::GetOneBusyBuffer()
 {
    std::unique_lock<std::mutex> lock(mBusyBufMutex);
    if (mBusyBuffersList.empty()) {
-       /// Warning: cannot block callback functions for too long time
-       if (cv_status::timeout == mBusyBufListCv.wait_for(lock, TIMEOUT_WAIT_MS(10))
-            || mBusyBuffersList.empty()) {
-            ALOGV("%s waiting timeout for busy buffers... streamType:%d free/req/busy/res:%d/%d/%d/%d",
-                __FUNCTION__,
-                mBufferinfo[0].streamType,
-                mFreeBuffersList.size(),
-                mRequestBuffersList.size(),
-                mBusyBuffersList.size(),
-                mResultBuffersList.size());
-            return NULL;
-       }
+       /// Cannot wait here.
+       /// Otherwise, all cb functions of CallbackProcessor/StreamingProcessor
+       /// will be blocked at the same time because of accquiring SharedParameters::Lock.
+       return NULL;
    }
 
    buffer_handle_t* buffer = mBusyBuffersList.front();
