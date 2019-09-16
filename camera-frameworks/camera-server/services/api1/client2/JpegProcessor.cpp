@@ -73,7 +73,7 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
     }
 
     // Find out buffer size for JPEG
-    ssize_t maxJpegSize = device->getJpegBufferSize(params.pictureWidth, params.pictureHeight) + sizeof(FrameInfo);
+    ssize_t maxJpegSize = device->getJpegBufferSize(params.pictureWidth, params.pictureHeight);
     if (maxJpegSize <= 0) {
         ALOGE("%s: Camera %d: Jpeg buffer size (%zu) is invalid ",
                 __FUNCTION__, mId, maxJpegSize);
@@ -90,7 +90,7 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
         // Create memory for API consumption
         mCaptureHeap.clear();
         mCaptureHeap =
-                new MemoryHeapBase(maxJpegSize, 0, "Camera2Client::CaptureHeap");
+                new MemoryHeapBase(maxJpegSize + sizeof(FrameInfo), 0, "Camera2Client::CaptureHeap");
         if (mCaptureHeap->getSize() == 0) {
             ALOGE("%s: Camera %d: Unable to allocate memory for capture",
                     __FUNCTION__, mId);
@@ -99,7 +99,7 @@ status_t JpegProcessor::updateStream(const Parameters &params) {
         }
     }
     ALOGV("%s: Camera %d: JPEG capture heap now %d bytes; requested %d bytes",
-            __FUNCTION__, mId, mCaptureHeap->getSize(), maxJpegSize);
+            __FUNCTION__, mId, mCaptureHeap->getSize(), maxJpegSize + sizeof(FrameInfo));
     if (mCaptureStreamId != NO_STREAM) {
         // Check if stream parameters have to change
         uint32_t currentWidth, currentHeight;
@@ -229,46 +229,49 @@ status_t JpegProcessor::processNewCapture() {
 
     BufferHandler* mBufferHandler = device->getbufferhandler(mCaptureStreamId);
 
-    BufferHandlerInfo imgBuffer = *bufferinfo;
-
     {
         Mutex::Autolock l(mInputMutex);
         ALOGV("%s: Camera %d: Still capture available", __FUNCTION__,
                 mId);
 
-        if (imgBuffer.frameInfo.format != HAL_PIXEL_FORMAT_BLOB) {
+        if (bufferinfo->frameInfo.format != HAL_PIXEL_FORMAT_BLOB) {
             ALOGE("%s: Camera %d: Unexpected format for still image: "
                     "%x, expected %x", __FUNCTION__, mId,
-                    imgBuffer.frameInfo.format,
+                    bufferinfo->frameInfo.format,
                     HAL_PIXEL_FORMAT_BLOB);
             //mCaptureConsumer->unlockBuffer(imgBuffer);
             return OK;
         }
 
         // Find size of JPEG image
-        size_t jpegSize = findJpegSize(imgBuffer.vaddr, imgBuffer.frameInfo.size);
+        size_t jpegSize = findJpegSize(bufferinfo->vaddr, bufferinfo->frameInfo.size);
         if (jpegSize == 0) { // failed to find size, default to whole buffer
-            jpegSize = imgBuffer.frameInfo.size;
+            jpegSize = bufferinfo->frameInfo.size;
         }
         size_t heapSize = mCaptureHeap->getSize();
-        if (jpegSize > heapSize) {
+        if (jpegSize + sizeof(FrameInfo) > heapSize) {
             ALOGW("%s: JPEG image is larger than expected, truncating "
                     "(got %zu, expected at most %zu bytes)",
                     __FUNCTION__, jpegSize, heapSize);
-            jpegSize = heapSize;
+            jpegSize = heapSize - sizeof(FrameInfo);
         }
+        //Update the real jpegSize to client
+        bufferinfo->frameInfo.size = jpegSize;
+
         // TODO: Optimize this to avoid memcopy
+        ALOGV("%s: Camera %d: jpegSize %d FrameInfo-size %d heapSize %d",
+            __FUNCTION__,  mId, jpegSize, sizeof(FrameInfo), heapSize);
         captureBuffer = new MemoryBase(mCaptureHeap, 0, jpegSize + sizeof(FrameInfo));
         void* captureMemory = mCaptureHeap->getBase();
         memcpy(captureMemory, &bufferinfo->frameInfo, sizeof(FrameInfo));
-        memcpy(captureMemory + sizeof(FrameInfo), imgBuffer.vaddr, jpegSize);
+        memcpy(captureMemory + sizeof(FrameInfo), bufferinfo->vaddr, jpegSize);
 
         mBufferHandler->PutOneFreeBuffer(bufferinfo->bufHandle);
     }
 
     sp<CaptureSequencer> sequencer = mSequencer.promote();
     if (sequencer != 0) {
-        sequencer->onCaptureAvailable(imgBuffer.timestamp, captureBuffer);
+        sequencer->onCaptureAvailable(bufferinfo->timestamp, captureBuffer);
     }
 
     return OK;
@@ -347,19 +350,19 @@ size_t JpegProcessor::findJpegSize(uint8_t* jpegBuffer, size_t maxSize) {
             size_t offset = size - MARKER_LENGTH;
             uint8_t *end = jpegBuffer + offset;
             if (checkJpegStart(jpegBuffer) && checkJpegEnd(end)) {
-                ALOGV("Found JPEG transport header, img size %zu", size);
+                ALOGV("%s Found JPEG transport header, img size %zu", __func__, size);
                 return size;
             } else {
-                ALOGW("Found JPEG transport header with bad Image Start/End");
+                ALOGW("%s Found JPEG transport header with bad Image Start/End", __func__);
             }
         } else {
-            ALOGW("Found JPEG transport header with bad size %zu", size);
+            ALOGW("%s Found JPEG transport header with bad size %zu", __func__, size);
         }
     }
 
     // Check Start of Image
     if ( !checkJpegStart(jpegBuffer) ) {
-        ALOGE("Could not find start of JPEG marker");
+        ALOGE("%s Could not find start of JPEG marker", __func__);
         return 0;
     }
 
@@ -369,15 +372,15 @@ size_t JpegProcessor::findJpegSize(uint8_t* jpegBuffer, size_t maxSize) {
         segment_t *segment = (segment_t*)(jpegBuffer + size);
         uint8_t type = checkJpegMarker(segment->marker);
         if (type == 0) { // invalid marker, no more segments, begin JPEG data
-            ALOGV("JPEG stream found beginning at offset %zu", size);
+            ALOGV("%s JPEG stream found beginning at offset %zu", __func__, size);
             break;
         }
         if (type == EOI || size > maxSize - sizeof(segment_t)) {
-            ALOGE("Got premature End before JPEG data, offset %zu", size);
+            ALOGE("%s Got premature End before JPEG data, offset %zu", __func__, size);
             return 0;
         }
         size_t length = ntohs(segment->length);
-        ALOGV("JFIF Segment, type %x length %zx", type, length);
+        ALOGV("%s JFIF Segment, type %x length %zx", __func__, type, length);
         size += length + MARKER_LENGTH;
     }
 
@@ -392,15 +395,15 @@ size_t JpegProcessor::findJpegSize(uint8_t* jpegBuffer, size_t maxSize) {
         }
     }
     if (!foundEnd) {
-        ALOGE("Could not find end of JPEG marker");
+        ALOGE("%s Could not find end of JPEG marker", __func__);
         return 0;
     }
 
     if (size > maxSize) {
-        ALOGW("JPEG size %zu too large, reducing to maxSize %zu", size, maxSize);
+        ALOGW("%s JPEG size %zu too large, reducing to maxSize %zu", __func__, size, maxSize);
         size = maxSize;
     }
-    ALOGV("Final JPEG size %zu", size);
+    ALOGV("%s Final JPEG size %zu", __func__, size);
     return size;
 }
 
