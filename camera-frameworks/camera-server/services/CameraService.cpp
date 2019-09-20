@@ -1619,6 +1619,10 @@ bool CameraService::evictClientIdByRemote(const wp<IBinder>& remote) {
             }
         }
 
+        // clear the evicted client list before acquring service lock again.
+        // TODO: Why client destructor is not called ?
+        evicted.clear();
+
         // Reacquire mServiceLock
         mServiceLock.lock();
 

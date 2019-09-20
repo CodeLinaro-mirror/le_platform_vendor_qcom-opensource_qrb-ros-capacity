@@ -435,7 +435,6 @@ int BufferHandler::AllocateOneIONBuffer(
 
 }
 
-
 void BufferHandler::ReleaseAllBuffers()
 {
     int ret;
@@ -468,10 +467,12 @@ void BufferHandler::ReleaseAllBuffers()
                 mBufferinfo[i].frameInfo.slice,
                 mBufferinfo[i].useCache);
 
-            ret = munmap(mBufferinfo[i].vaddr, mBufferinfo[i].frameInfo.size);
+            /// For snapshot buffers, frameInfo.size will be changed in cb function.
+            /// So we need to release the original allocData.len instead of frameInfo.size.
+            ret = munmap(mBufferinfo[i].vaddr, mBufferinfo[i].allocData.len);
             if (ret != 0) {
                 ALOGE("%s unmap buffer %p handle %d failed, size %d ret %d ",
-                    __FUNCTION__, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle, mBufferinfo[i].frameInfo.size, ret);
+                    __FUNCTION__, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle, mBufferinfo[i].allocData.len, ret);
             }
 
             ret = ioctl(mIonFd, ION_IOC_FREE, &mBufferinfo[i].allocData.handle);

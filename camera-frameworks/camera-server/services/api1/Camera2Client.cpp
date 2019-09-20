@@ -669,10 +669,13 @@ void Camera2Client::disconnect() {
     // Remove all ZSL stream state before disconnect; needed to work around b/15408128.
     mZslProcessor->disconnect();
 
+    mStreamingProcessor.clear();
+    mJpegProcessor.clear();
+    mCallbackProcessor.clear();
+    mZslProcessor.clear();
+
     ALOGV("Camera %d: Disconnecting device", mCameraId);
-
     mDevice->disconnect();
-
     mDevice.clear();
 
     CameraService::Client::disconnect();
@@ -1255,15 +1258,23 @@ void Camera2Client::stopPreviewL() {
             ALOGV("%s: mStreamingProcessor->deleteRecordingStream()", __FUNCTION__);
             res = mStreamingProcessor->deleteRecordingStream();
             if (res != OK) {
-                ALOGE("%s: Camera %d: Unable to delete recording stream before "
-                        "stop preview: %s (%d)",
+                ALOGE("%s: Camera %d: Unable to delete recording stream when "
+                        "stopping preview: %s (%d)",
                         __FUNCTION__, mCameraId, strerror(-res), res);
             }
 
             res = mCallbackProcessor->deleteStream();
             if (res != OK) {
-                ALOGE("%s: Camera %d: Unable to delete callback stream before "
-                        "stop preview: %s (%d)", __FUNCTION__, mCameraId,
+                ALOGE("%s: Camera %d: Unable to delete callback stream when "
+                        "stopping preview: %s (%d)", __FUNCTION__, mCameraId,
+                        strerror(-res), res);
+                return res;
+            }
+
+            res = mJpegProcessor->deleteStream();
+            if (res != OK) {
+                ALOGE("%s: Camera %d: Unable to delete jpeg stream before "
+                        "stopping preview: %s (%d)", __FUNCTION__, mCameraId,
                         strerror(-res), res);
                 return res;
             }
