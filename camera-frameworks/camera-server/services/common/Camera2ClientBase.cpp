@@ -16,7 +16,7 @@
 
 #define LOG_TAG "Camera2ClientBase"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
+#define LOG_NDEBUG 1
 
 #include <inttypes.h>
 
@@ -265,7 +265,7 @@ void Camera2ClientBase<TClientBase>::notifyShutter(const CaptureResultExtras& re
     mDeviceActive = true;
 
     ALOGV("%s: Shutter notification for request id %" PRId32 " at time %" PRId64,
-            __FUNCTION__, resultExtras.requestId, timestamp);
+        __FUNCTION__, resultExtras.requestId, timestamp);
 }
 
 template <typename TClientBase>

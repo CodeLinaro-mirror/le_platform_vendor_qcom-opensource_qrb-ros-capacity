@@ -16,7 +16,7 @@
 
 #define LOG_TAG "Camera3-OutputStream"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
+#define LOG_NDEBUG 1
 
 #include <utils/Log.h>
 #include <utils/Trace.h>
@@ -144,7 +144,6 @@ status_t Camera3OutputStream::returnBufferCheckedLocked(
             sp<Fence> *releaseFenceOut) {
 
     (void)output;
-    ALOGV("%s: timestamp %llu", __FUNCTION__, timestamp);
     ALOG_ASSERT(output, "Expected output to be true");
 
     status_t res;

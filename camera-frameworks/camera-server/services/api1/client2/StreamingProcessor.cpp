@@ -16,7 +16,7 @@
 
 #define LOG_TAG "Camera2-StreamingProcessor"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
+#define LOG_NDEBUG 1
 //#define LOG_NNDEBUG 0 // Per-frame verbose logging
 
 #ifdef LOG_NNDEBUG
@@ -244,7 +244,7 @@ status_t StreamingProcessor::updatePreviewStream(const Parameters &params) {
         return INVALID_OPERATION;
     }
 
-    ALOGV("%s: buffer handler %p preview stream %d",
+    ALOGI("%s: buffer handler %p preview stream %d",
         __FUNCTION__,mPreviewBufferHandler, mPreviewStreamId);
     mPreviewBufferHandler->setFrameAvailableListener(this);
 
@@ -536,7 +536,7 @@ status_t StreamingProcessor::updateRecordingStream(const Parameters &params) {
         return INVALID_OPERATION;
     }
 
-    ALOGV("%s: video buffer handler %p video stream %d",
+    ALOGI("%s: video buffer handler %p video stream %d",
         __FUNCTION__,mVideoBufferHandler, mRecordingStreamId);
     mVideoBufferHandler->setFrameAvailableListener(this);
 
@@ -922,13 +922,13 @@ status_t StreamingProcessor::processNewRecordingFrame() {
         if ((mRecordingStreamId != NO_STREAM) && (mVideoBufferHandler != NULL)) {
             buffer_handle_t* buffer = mVideoBufferHandler->GetOneBusyBuffer();
             if (NULL == buffer) {
-                ALOGE("%s: Camera %d video stream %d : No aviable busy buffer",
+                ALOGV("%s: Camera %d video stream %d : No aviable busy buffer",
                     __FUNCTION__, mId,mRecordingStreamId);
                 return NOT_ENOUGH_DATA;
             }
             bufferInfo = mVideoBufferHandler->getBufferHandlerInfo(buffer);
             if (NULL == bufferInfo) {
-                ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
+                ALOGV("%s: Camera %d stream %d : No aviable busy buffer info",
                     __FUNCTION__, mId,mRecordingStreamId);
                 return NOT_ENOUGH_DATA;
             }
@@ -1005,13 +1005,13 @@ status_t StreamingProcessor::processNewRecordingFrame() {
 
             buffer_handle_t* buffer = mPreviewBufferHandler->GetOneBusyBuffer();
             if (NULL == buffer) {
-                ALOGE("%s: Camera %d preview stream %d : No aviable busy buffer",
+                ALOGV("%s: Camera %d preview stream %d : No aviable busy buffer",
                     __FUNCTION__, mId,mRecordingStreamId);
                 return NOT_ENOUGH_DATA;
             }
             bufferInfo = mPreviewBufferHandler->getBufferHandlerInfo(buffer);
             if (NULL == bufferInfo) {
-                ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
+                ALOGV("%s: Camera %d stream %d : No aviable busy buffer info",
                     __FUNCTION__, mId,mRecordingStreamId);
                 return NOT_ENOUGH_DATA;
             }

@@ -16,7 +16,7 @@
 
 #define LOG_TAG "Camera2Client"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
+//#define LOG_NDEBUG 1
 
 #include <math.h>
 #include <inttypes.h>
@@ -2380,15 +2380,11 @@ void Camera2Client::notifyShutter(const CaptureResultExtras& resultExtras,
     (void)resultExtras;
     (void)timestamp;
 
-    ALOGV("%s: Shutter notification for request id %" PRId32 " at time %" PRId64,
-            __FUNCTION__, resultExtras.requestId, timestamp);
-    mCaptureSequencer->notifyShutter(resultExtras, timestamp);
-    //ALOGV("%s: -done- mCaptureSequencer->notifyShutter Shutter notification for request id %" PRId32 " at time %" PRId64,
+    //ALOGV("%s: Shutter notification for request id %" PRId32 " at time %" PRId64,
     //        __FUNCTION__, resultExtras.requestId, timestamp);
+    mCaptureSequencer->notifyShutter(resultExtras, timestamp);
 
     Camera2ClientBase::notifyShutter(resultExtras, timestamp);
-    //ALOGV("%s: X Shutter notification for request id %" PRId32 " at time %" PRId64,
-    //        __FUNCTION__, resultExtras.requestId, timestamp);
 }
 
 camera2::SharedParameters& Camera2Client::getParameters() {

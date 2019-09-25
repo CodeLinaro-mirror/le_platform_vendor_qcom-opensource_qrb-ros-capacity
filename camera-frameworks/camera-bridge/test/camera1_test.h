@@ -63,7 +63,7 @@ using namespace camera1_if;
 #define QCAMERA_DUMP_LOCATION       "/data/misc/camera/"
 // Prop to set frequency of YUV data dumping
 #define PROP_DUMP_FRAME_FREQ        "persist.camera1.test.dumpfreq"
-#define DEFAULT_DUMP_FRAME_FREQ     "30"
+#define DEFAULT_DUMP_FRAME_FREQ     "200"
 
 #define DEFAULT_EXPOSURE_TIME_VALUE 0
 #define DEFAULT_ISO_VALUE           0

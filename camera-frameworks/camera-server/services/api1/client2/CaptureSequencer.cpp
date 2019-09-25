@@ -16,7 +16,7 @@
 
 #define LOG_TAG "Camera2-CaptureSequencer"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
+#define LOG_NDEBUG 1
 
 #include <inttypes.h>
 
@@ -198,7 +198,7 @@ const CaptureSequencer::StateManager
 };
 
 bool CaptureSequencer::threadLoop() {
-
+    ALOGV("%s: enter", __FUNCTION__);
     sp<Camera2Client> client = mClient.promote();
     if (client == 0) return false;
 
@@ -230,7 +230,7 @@ bool CaptureSequencer::threadLoop() {
                 client->getCameraId());
         return false;
     }
-
+    ALOGV("%s: exit", __FUNCTION__);
     return true;
 }
 

@@ -33,6 +33,12 @@
 #endif
 #define LOG_TAG "BufferHandler"
 
+#ifdef ALOGV
+#undef ALOGV
+#endif
+
+#define ALOGV(...) (void(0))
+
 using namespace std;
 using namespace android;
 

@@ -159,8 +159,6 @@ void Camera1Callbacks::postData(int32_t msgType, const sp<IMemory>& dataPtr,
 void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
                           int32_t msgType, const sp<IMemory>& dataPtr)
 {
-    CAM_DBG("E Camera[%d] timestamp %llu - msgType %d - dataPtr %p",
-        mCamId, timestamp, msgType, dataPtr);
     if (dataPtr == NULL) {
         return onError();
     }

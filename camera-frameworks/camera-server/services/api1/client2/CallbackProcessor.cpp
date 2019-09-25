@@ -16,7 +16,7 @@
 
 #define LOG_TAG "Camera2-CallbackProcessor"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
+#define LOG_NDEBUG 1
 
 #include <utils/Log.h>
 #include <utils/Trace.h>
@@ -332,13 +332,13 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
 
         buffer_handle_t* buffer = mBufferHandler->GetOneBusyBuffer();
         if (NULL == buffer) {
-            ALOGE("%s: Camera %d stream %d : No aviable busy buffer",
+            ALOGV("%s: Camera %d stream %d : No aviable busy buffer",
                   __FUNCTION__, mId,mCallbackStreamId);
             return NOT_ENOUGH_DATA;
         }
         bufferInfo = mBufferHandler->getBufferHandlerInfo(buffer);
         if ( NULL == bufferInfo ) {
-            ALOGE("%s: Camera %d stream %d : No aviable busy buffer info",
+            ALOGV("%s: Camera %d stream %d : No aviable busy buffer info",
                   __FUNCTION__, mId,mCallbackStreamId);
 
             mBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
@@ -490,7 +490,8 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
 
     // Only increment free if we're still using the same heap
     mCallbackHeapFree++;
-
+    ALOGV("%s: Camera %d: exit consumer client data callback timestamp %llu",
+                        __FUNCTION__, mId, timestamp);
     return OK;
 }
 

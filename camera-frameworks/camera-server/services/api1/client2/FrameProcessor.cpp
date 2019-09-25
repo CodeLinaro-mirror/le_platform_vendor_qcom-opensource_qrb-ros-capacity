@@ -16,7 +16,7 @@
 
 #define LOG_TAG "Camera2-FrameProcessor"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
+#define LOG_NDEBUG 1
 
 #include <utils/Log.h>
 #include <utils/Trace.h>
@@ -293,7 +293,7 @@ status_t FrameProcessor::process3aState(const CaptureResult &frame,
 
     if (!gotAllStates) {
         ///TODO: When fps >= 60fps, some frames have not the 3a result?
-        ALOGE("%s: Camera %d: get3aResult failed for frame %d!",
+        ALOGV("%s: Camera %d: get3aResult failed for frame %d!",
                 __FUNCTION__, cameraId, frameNumber);
         return BAD_VALUE;
     }

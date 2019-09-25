@@ -54,6 +54,7 @@
 #include <utils/Errors.h>
 #include <hardware/camera_common.h>
 
+#define LOG_NDEBUG 1
 using namespace std;
 using namespace android;
 
