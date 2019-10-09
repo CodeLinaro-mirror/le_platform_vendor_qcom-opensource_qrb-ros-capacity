@@ -356,7 +356,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                     __FUNCTION__, mId);
 
             mBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
-            return OK;
+            return INVALID_OPERATION;
         }
 
         if (imgBuffer.frameInfo.width != static_cast<uint32_t>(l.mParameters.previewWidth) ||
@@ -368,7 +368,7 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
 
             mBufferHandler->PutOneFreeBuffer(bufferInfo->bufHandle);
 
-            return OK;
+            return INVALID_OPERATION;
         }
 
         size_t frameSize = bufferInfo->frameInfo.size;
@@ -445,11 +445,15 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
             msgType = CAMERA_MSG_RAW_IMAGE;
         }
 
-        if (client->getStatus() != Camera2Client::State::DISCONNECTED) {
+        if ((client->getStatus() == Camera2Client::State::PREVIEW_ACTIVE)
+            ||(client->getStatus() == Camera2Client::State::VIDEO_ACTIVE)) {
             l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                 msgType,
                 callbackHeap->mBuffers[heapIdx]);
-            ALOGV("%s: Camera %d: Invoking consumer client(pid %d) data callback timestamp %llu",
+            ALOGV("%s: Camera %d: Invoking producer client(pid %d) data callback timestamp %llu",
+                __FUNCTION__, mId, client->getClientPid(), timestamp);
+        } else {
+            ALOGV("%s: Camera %d: skip producer client(pid %d) data callback timestamp %llu",
                 __FUNCTION__, mId, client->getClientPid(), timestamp);
         }
     }
@@ -477,11 +481,15 @@ status_t CallbackProcessor::processNewCallback(sp<Camera2Client> &client) {
                     msgType = CAMERA_MSG_RAW_IMAGE;
                 }
 
-                if (i->getStatus() < Camera2Client::State::DISCONNECTED) {
+                if ((i->getStatus() == Camera2Client::State::PREVIEW_ACTIVE)
+                    ||(i->getStatus() == Camera2Client::State::VIDEO_ACTIVE)) {
                     l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                         msgType,
                         callbackHeap->mBuffers[heapIdx]);
                     ALOGV("%s: Camera %d: Invoking consumer client(pid %d) data callback timestamp %llu",
+                        __FUNCTION__, mId, i->getClientPid(), timestamp);
+                } else {
+                    ALOGV("%s: Camera %d: skip consumer client(pid %d) data callback timestamp %llu",
                         __FUNCTION__, mId, i->getClientPid(), timestamp);
                 }
             }

@@ -178,6 +178,8 @@ public:
 
     Mutex       mConsumerClientLock;
     Mutex       mStatusLock;
+    Mutex       mStatusWaitLock;
+    Condition   mStatusWait;
     Mutex       mOwnParamClientLock;
     std::vector<sp<Camera2Client>> mConsumerClient;
     std::vector<sp<Camera2Client>> mProducerClient;
@@ -251,7 +253,7 @@ private:
     int mCameraId;
 
     //client status
-    int mStatus;
+    volatile int mStatus;
     // can accept the patams from consumer client
     bool mAcceptParams;
     // the client who can transfer parameters
