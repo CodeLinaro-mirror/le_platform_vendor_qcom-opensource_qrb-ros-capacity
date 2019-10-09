@@ -1177,21 +1177,28 @@ void Camera2Client::stopPreview() {
         Mutex::Autolock l(mStatusLock);
         mStatus = State::PREVIEW_STOPPED;
     }
+
     if (!isProducerClient()) {
         if (this->mProducerClient.front()->mConsumerClient.size() > 1) {
-            ALOGV("%s: consumer client(pid %d, camera id %d)", __FUNCTION__, mClientPid, mCameraId);
+            // wait 100ms to make server callback have got the application's status
+            Mutex::Autolock lock(mStatusWaitLock);
+            mStatusWait.waitRelative(mStatusWaitLock, 100000000 /*100ms*/);
+            ALOGV("%s: consumer client(pid %d, camera id %d) return directly", __FUNCTION__, mClientPid, mCameraId);
             return;
         } else if(this->mProducerClient.front()->mConsumerClient.size() == 1) {
             ALOGV("%s: last consumer client(pid %d, camera id %d) to stop", __FUNCTION__, mClientPid, mCameraId);
             this->mProducerClient.front()->stopPreviewL();
             return;
         } else {
-            ALOGV("%s: consumer client(pid %d, camera id %d) invalid", __FUNCTION__, mClientPid, mCameraId);
+            ALOGE("%s: consumer client(pid %d, camera id %d) invalid", __FUNCTION__, mClientPid, mCameraId);
             return;
         }
     }
 
     if (this->isProducerClient() && this->mConsumerClient.size() > 1) {
+        // wait 100ms to make server callback have got the application's status
+        Mutex::Autolock lock(mStatusWaitLock);
+        mStatusWait.waitRelative(mStatusWaitLock, 100000000 /*100ms*/);
         ALOGV("%s: the producer client(pid %d, camera id %d) have %d consumer return directly",
             __FUNCTION__, mClientPid, mCameraId, this->mConsumerClient.size());
         return;
@@ -1567,12 +1574,19 @@ void Camera2Client::stopRecording() {
             Mutex::Autolock l(mStatusLock);
             mStatus = State::VIDEO_STOPPED;
         }
-        ALOGV("%s: consumer client(pid %d, camera id %d)",__FUNCTION__, mClientPid, mCameraId);
+
+        // wait 100ms to make server callback have got the application's status
+        Mutex::Autolock lock(mStatusWaitLock);
+        mStatusWait.waitRelative(mStatusWaitLock, 100000000 /*100ms*/);
+        ALOGE("%s: consumer client(pid %d, camera id %d) return directly",__FUNCTION__, mClientPid, mCameraId);
         return OK;
     }
 
     if (this->mConsumerClient.size() > 1) {
-        ALOGV("%s: the producer client(pid %d, camera id %d) have %d consumer return directly",
+        // wait 100ms to make server callback have got the application's status
+        Mutex::Autolock lock(mStatusWaitLock);
+        mStatusWait.waitRelative(mStatusWaitLock, 100000000 /*100ms*/);
+        ALOGE("%s: the producer client(pid %d, camera id %d) have %d consumer return directly",
             __FUNCTION__, mClientPid, mCameraId, this->mConsumerClient.size());
         return OK;
     }

@@ -1104,19 +1104,29 @@ status_t StreamingProcessor::processNewRecordingFrame() {
         */
         if ((bufferInfo->streamType == STREAM_PREVIEW)
              ||(bufferInfo->streamType == STREAM_DEPTH_RAWPLAINE16)) {
-            if (client->getStatus() != Camera2Client::State::DISCONNECTED) {
+            if (client->getStatus() == Camera2Client::State::PREVIEW_ACTIVE) {
                 l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                     CAMERA_MSG_PREVIEW_FRAME,
                     mPreviewHeap->mBuffers[heapIdx]);
                 mPreviewHeapFree++;
+                ALOGV("%s: Camera %d msg type %d Invoking producer client(pid %d) data callback timestamp %llu",
+                    __FUNCTION__, mId, CAMERA_MSG_PREVIEW_FRAME, client->getClientPid(), timestamp);
+            } else {
+                ALOGV("%s: Camera %d msg type %d skip producer client(pid %d) data callback timestamp %llu",
+                    __FUNCTION__, mId, CAMERA_MSG_PREVIEW_FRAME, client->getClientPid(), timestamp);
             }
         } else if (bufferInfo->streamType == STREAM_RECORD ||
                    bufferInfo->streamType == STREAM_RECORD_HFR) {
-            if (client->getStatus() != Camera2Client::State::DISCONNECTED) {
+            if (client->getStatus() == Camera2Client::State::VIDEO_ACTIVE) {
                 l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                     CAMERA_MSG_VIDEO_FRAME,
                     mRecordingHeap->mBuffers[heapIdx]);
                 mRecordingHeapFree++;
+                ALOGV("%s: Camera %d msg type %d Invoking producer client(pid %d) data callback timestamp %llu",
+                    __FUNCTION__, mId, CAMERA_MSG_VIDEO_FRAME, client->getClientPid(), timestamp);
+            } else {
+                ALOGV("%s: Camera %d msg type %d skip producer client(pid %d) data callback timestamp %llu",
+                    __FUNCTION__, mId, CAMERA_MSG_VIDEO_FRAME, client->getClientPid(),timestamp);
             }
         }
     }
@@ -1151,23 +1161,30 @@ status_t StreamingProcessor::processNewRecordingFrame() {
 
                }
                if (msgType == CAMERA_MSG_PREVIEW_FRAME) {
-                   if (i->getStatus() < Camera2Client::State::DISCONNECTED) {
+                   if (i->getStatus() == Camera2Client::State::PREVIEW_ACTIVE) {
                        l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                            msgType,
                            mPreviewHeap->mBuffers[heapIdx]);
                        mPreviewHeapFree++;
+                       ALOGV("%s: Camera %d msg type %d Invoking consumer client(pid %d) data callback timestamp %llu",
+                           __FUNCTION__, mId, msgType, i->getClientPid(), timestamp);
+                   } else {
+                       ALOGV("%s: Camera %d msg type %d skip consumer client(pid %d) data callback timestamp %llu",
+                           __FUNCTION__, mId, msgType, i->getClientPid(), timestamp);
                    }
                } else if (msgType == CAMERA_MSG_VIDEO_FRAME) {
-                   if (i->getStatus() < Camera2Client::State::DISCONNECTED) {
+                   if (i->getStatus() == Camera2Client::State::VIDEO_ACTIVE) {
                        l.mRemoteCallback->dataCallbackTimestamp(timestamp,
                            msgType,
                            mRecordingHeap->mBuffers[heapIdx]);
                        mRecordingHeapFree++;
+                       ALOGV("%s: Camera %d msg type %d Invoking consumer client(pid %d) data callback timestamp %llu",
+                           __FUNCTION__, mId, msgType, i->getClientPid(), timestamp);
+                   } else {
+                       ALOGV("%s: Camera %d msg type %d skip consumer client(pid %d) data callback timestamp %llu",
+                           __FUNCTION__, mId, msgType, i->getClientPid(), timestamp);
                    }
                }
-
-               ALOGV("%s: Camera %d msg type %d Invoking consumer client(pid %d) data callback timestamp %llu",
-               __FUNCTION__, mId, msgType, i->getClientPid(), timestamp);
           }
        }
     }
