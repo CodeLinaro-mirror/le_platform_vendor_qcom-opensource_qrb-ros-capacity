@@ -63,7 +63,7 @@ using namespace camera1_if;
 #define QCAMERA_DUMP_LOCATION       "/data/misc/camera/"
 // Prop to set frequency of YUV data dumping
 #define PROP_DUMP_FRAME_FREQ        "persist.camera1.test.dumpfreq"
-#define DEFAULT_DUMP_FRAME_FREQ     "30"
+#define DEFAULT_DUMP_FRAME_FREQ     "200"
 
 #define DEFAULT_EXPOSURE_TIME_VALUE 0
 #define DEFAULT_ISO_VALUE           0
@@ -277,7 +277,6 @@ public:
     TestConfig getTestConfig() { return this->mConfig; }
 
     /* callback methods */
-    virtual void onError();
     virtual void onPreviewFrame(CameraFrame frame);
     virtual void onVideoFrame(CameraFrame frame);
     virtual void onPictureFrame(CameraFrame frame);
@@ -285,10 +284,6 @@ public:
     virtual void onRawFrame(CameraFrame frame);
 
 private:
-
-    int dumpToFile(char* name, void* data, uint32_t size);
-    int dumpPanelsToFile(char* name, void* data, uint32_t numPanels,
-                                 int width,  int height, uint32_t stride, uint32_t slice);
     void queryCapabilities();
     void printCapabilities();
     void setSnapshotParameters();
@@ -321,7 +316,6 @@ private:
 private:
     Camera1Interface*     mCameraIF;
     TestConfig            mConfig;
-    int                   mCamId;
     CameraCaps            mCaps;
     volatile uint64_t     mPreviewFrameCount,mVideoFrameCount,mRawFrameCount;
     volatile uint64_t     mPreviewTimeStampPrev,mVideoTimeStampPrev,mRawTimeStampPrev;
@@ -344,9 +338,8 @@ static string getStringFromEnum(CamFunction e)
         case CAM_FUNC_TRACKING:     return "tracking";
         case CAM_FUNC_DEPTH:        return "depth";
         case CAM_FUNC_TOF:          return "tof";
-             default:
-                 printf("error: unknown camera type \n");
-                 break;
+        default:
+             break;
     }
     return "unknown";
 }

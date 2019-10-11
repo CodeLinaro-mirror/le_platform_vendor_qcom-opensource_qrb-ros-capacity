@@ -16,7 +16,7 @@
 
 #define LOG_TAG "Camera2Client"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
+//#define LOG_NDEBUG 1
 
 #include <math.h>
 #include <inttypes.h>
@@ -669,10 +669,13 @@ void Camera2Client::disconnect() {
     // Remove all ZSL stream state before disconnect; needed to work around b/15408128.
     mZslProcessor->disconnect();
 
+    mStreamingProcessor.clear();
+    mJpegProcessor.clear();
+    mCallbackProcessor.clear();
+    mZslProcessor.clear();
+
     ALOGV("Camera %d: Disconnecting device", mCameraId);
-
     mDevice->disconnect();
-
     mDevice.clear();
 
     CameraService::Client::disconnect();
@@ -1255,10 +1258,27 @@ void Camera2Client::stopPreviewL() {
             ALOGV("%s: mStreamingProcessor->deleteRecordingStream()", __FUNCTION__);
             res = mStreamingProcessor->deleteRecordingStream();
             if (res != OK) {
-                ALOGE("%s: Camera %d: Unable to delete recording stream before "
-                        "stop preview: %s (%d)",
+                ALOGE("%s: Camera %d: Unable to delete recording stream when "
+                        "stopping preview: %s (%d)",
                         __FUNCTION__, mCameraId, strerror(-res), res);
             }
+
+            res = mCallbackProcessor->deleteStream();
+            if (res != OK) {
+                ALOGE("%s: Camera %d: Unable to delete callback stream when "
+                        "stopping preview: %s (%d)", __FUNCTION__, mCameraId,
+                        strerror(-res), res);
+                return res;
+            }
+
+            res = mJpegProcessor->deleteStream();
+            if (res != OK) {
+                ALOGE("%s: Camera %d: Unable to delete jpeg stream before "
+                        "stopping preview: %s (%d)", __FUNCTION__, mCameraId,
+                        strerror(-res), res);
+                return res;
+            }
+
             // no break
         case Parameters::WAITING_FOR_PREVIEW_WINDOW: {
             SharedParameters::Lock l(mParameters);
@@ -1540,6 +1560,7 @@ status_t Camera2Client::startRecordingL(Parameters &params, bool restart) {
 
 void Camera2Client::stopRecording() {
     ATRACE_CALL();
+    ALOGV("%s: E", __FUNCTION__);
     Mutex::Autolock icl(mBinderSerializationLock);
     if (!isProducerClient()) {
         {
@@ -1576,7 +1597,7 @@ void Camera2Client::stopRecording() {
             return;
     };
 
-    mCameraService->playSound(CameraService::SOUND_RECORDING_STOP);
+    //mCameraService->playSound(CameraService::SOUND_RECORDING_STOP);
 
     // Remove recording stream to prevent it from slowing down takePicture later
     if (!l.mParameters.recordingHint && l.mParameters.isJpegSizeOverridden()) {
@@ -1606,6 +1627,7 @@ void Camera2Client::stopRecording() {
         Mutex::Autolock l(mStatusLock);
         mStatus = State::VIDEO_STOPPED;
     }
+    ALOGV("%s: X", __FUNCTION__);
 }
 
 bool Camera2Client::recordingEnabled() {
@@ -2010,6 +2032,10 @@ status_t Camera2Client::sendCommand(int32_t cmd, int32_t arg1, int32_t arg2) {
         case CAMERA_CMD_ENABLE_FOCUS_MOVE_MSG:
             return commandEnableFocusMoveMsgL(arg1 == 1);
         case CAMERA_CMD_PING:
+            if (arg1 == CAMERA_MSG_ERROR) {
+                ALOGE("%s recieved CAMERA_MSG_ERROR from client", __func__);
+                raise(SIGSEGV); // trigger dump
+            }
             return commandPingL();
         case CAMERA_CMD_SET_VIDEO_BUFFER_COUNT:
             return commandSetVideoBufferCountL(arg1);
@@ -2354,15 +2380,11 @@ void Camera2Client::notifyShutter(const CaptureResultExtras& resultExtras,
     (void)resultExtras;
     (void)timestamp;
 
-    ALOGV("%s: Shutter notification for request id %" PRId32 " at time %" PRId64,
-            __FUNCTION__, resultExtras.requestId, timestamp);
-    mCaptureSequencer->notifyShutter(resultExtras, timestamp);
-    //ALOGV("%s: -done- mCaptureSequencer->notifyShutter Shutter notification for request id %" PRId32 " at time %" PRId64,
+    //ALOGV("%s: Shutter notification for request id %" PRId32 " at time %" PRId64,
     //        __FUNCTION__, resultExtras.requestId, timestamp);
+    mCaptureSequencer->notifyShutter(resultExtras, timestamp);
 
     Camera2ClientBase::notifyShutter(resultExtras, timestamp);
-    //ALOGV("%s: X Shutter notification for request id %" PRId32 " at time %" PRId64,
-    //        __FUNCTION__, resultExtras.requestId, timestamp);
 }
 
 camera2::SharedParameters& Camera2Client::getParameters() {

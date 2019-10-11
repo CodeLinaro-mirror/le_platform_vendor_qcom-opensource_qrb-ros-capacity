@@ -35,6 +35,9 @@ namespace camera1_if
 ///////////////////////////////////////////////CameraCallbacks//////////////////////////////////////////////////////////////
 void Camera1Callbacks::Init(int timetype)
 {
+    mCamId = -1;
+
+    mLastFeedTime = 0;
     if (timetype == SYSTEMTIME_TYPE)
     {
         mBootTimestamp   = GetBootTime();
@@ -47,6 +50,74 @@ void Camera1Callbacks::Init(int timetype)
         mTimestampOffset = 0;
         CAM_INFO("TimestampOffset:%llu for boot time.", mTimestampOffset);
     }
+}
+
+void Camera1Callbacks::dumpFrameToFile(char* fname, CameraFrame frame)
+{
+    char tempName[256];
+
+    uint8_t* data   = (uint8_t*)frame.data;
+    int size        = frame.frameinfo.size;
+    int width       = frame.frameinfo.width;
+    int height      = frame.frameinfo.height;
+    int stride      = frame.frameinfo.stride;
+    int slice       = frame.frameinfo.slice;
+    uint32_t format = frame.frameinfo.format;
+    int plane_cnt   = 1;
+    int pixel_byte  = 1;
+
+    snprintf(tempName, sizeof(tempName), "%s.temp", fname);
+
+    FILE* fd = fopen(tempName, "wb");
+    if (!fd) {
+        CAM_ERR_PRINT("Camera[%d] fopen failed for %s", mCamId, tempName);
+        return;
+    }
+
+    switch (format) {
+        case HAL_PIXEL_FORMAT_RAW10:
+        case HAL_PIXEL_FORMAT_BLOB:
+        {
+            fwrite(data, size, 1, fd);
+            break;
+        }
+        case HAL_PIXEL_FORMAT_YCBCR_420_888:
+        case HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED:
+        case HAL_PIXEL_FORMAT_Y16:
+        case HAL_PIXEL_FORMAT_RAW16:
+        {
+            if (format == HAL_PIXEL_FORMAT_Y16 || format == HAL_PIXEL_FORMAT_RAW16) {
+                plane_cnt  = 1;
+                pixel_byte = 2;
+            } else {
+                plane_cnt  = 2;
+                pixel_byte = 1;
+            }
+
+            for (int idx = 1; idx <= plane_cnt; idx++) {
+                for (int h = 0; h < height / idx; h++) {
+                    fwrite(data, (width * pixel_byte), 1, fd);
+                    data += stride;
+                }
+                data += stride * (slice - height);
+            }
+            break;
+        }
+        default:
+        {
+            CAM_ERR_PRINT("Cannot matched format %d", format);
+            break;
+        }
+    }
+
+    fclose(fd);
+
+    if (rename(tempName, fname)) {
+        CAM_ERR_PRINT("rename failed for %s", fname);
+        return;
+    }
+
+    CAM_PRINT("Camera[%d] saved filename %s", mCamId, fname);
 }
 
 void Camera1Callbacks::notify(int32_t msgType, int32_t ext1, int32_t ext2)
@@ -63,6 +134,11 @@ void Camera1Callbacks::notify(int32_t msgType, int32_t ext1, int32_t ext2)
             break;
         }
     }
+}
+
+void Camera1Callbacks::onError()
+{
+    CAM_PRINT("camera error! but Do Nothing now");
 }
 
 void Camera1Callbacks::postData(int32_t msgType, const sp<IMemory>& dataPtr,
@@ -83,7 +159,6 @@ void Camera1Callbacks::postData(int32_t msgType, const sp<IMemory>& dataPtr,
 void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
                           int32_t msgType, const sp<IMemory>& dataPtr)
 {
-    CAM_DBG("postDataTimestamp: %llu - msgType %d - dataPtr %p", timestamp, msgType, dataPtr);
     if (dataPtr == NULL) {
         return onError();
     }
@@ -103,8 +178,12 @@ void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
     } else {
         frame.timeStamp = (uint64_t)timestamp + mTimestampOffset;
     }
-    frame.size = size - sizeof(FrameInfo);
-    memcpy(&(frame.frameinfo), (void *)(frame.data + frame.size), sizeof(FrameInfo));
+
+    memcpy(&frame.frameinfo, frame.data, sizeof(FrameInfo));
+
+    frame.data += sizeof(FrameInfo);
+    frame.size = frame.frameinfo.size;
+
     switch (msgType) {
         case CAMERA_MSG_PREVIEW_FRAME:
         {
@@ -135,6 +214,15 @@ void Camera1Callbacks::postDataTimestamp(nsecs_t timestamp,
             break;
         }
     }
+
+    uint64_t diffSeconds = (frame.timeStamp - mLastFeedTime) / 1e9;
+
+    if (frame.timeStamp > mLastFeedTime && diffSeconds >= 1) {
+        Mutex::Autolock l(mLock);
+        //CAM_DBG("feed per 1s");
+        mLastFeedTime = frame.timeStamp;
+        mCbMonitorSignal.signal();
+    }
 }
 
 ///////////////////////////////////////////////Camera1Params//////////////////////////////////////////////////////////////
@@ -150,11 +238,11 @@ Vector<string> Camera1Params::parseCSV(const char *valueStr)
 {
     Vector<string> values;
     if (NULL == valueStr) {
-        CAM_ERR("parseCSV valueStr NULL!");
+        CAM_ERR("valueStr NULL!");
         return values;
     }
 
-    CAM_DBG("parseCSV valueStr = %s", valueStr);
+    CAM_DBG("valueStr = %s", valueStr);
 
     string input(valueStr);
     istringstream ss(input);
@@ -177,11 +265,11 @@ Vector<int> Camera1Params::parseCIV(const char *valueStr)
 {
     Vector<int> values;
     if (NULL == valueStr) {
-        CAM_ERR("parseCIV valueStr NULL!");
+        CAM_ERR("valueStr NULL!");
         return values;
     }
 
-    CAM_DBG("parseCIV valueStr = %s", valueStr);
+    CAM_DBG("valueStr = %s", valueStr);
 
     char *curStr = (char*) valueStr;
     while (true) {
@@ -220,7 +308,7 @@ Vector<string> Camera1Params::parseParanthesis(const char *valueStr)
     int idx = 0;
 
     if (NULL == valueStr) {
-        CAM_ERR("parseParanthesis valueStr NULL!");
+        CAM_ERR("valueStr NULL!");
         return values;
     }
 
@@ -314,7 +402,7 @@ Camera1Interface::Camera1Interface(int cameraId) :
     mCb(NULL),
     mVideoEncoderIF(NULL)
 {
-
+    mCbMonitorThread.isRunning = false;
 }
 
 int Camera1Interface::getNumberOfCameras(Camera1BridgeMode mode)
@@ -361,7 +449,7 @@ int Camera1Interface::createInstance(Camera1BridgeMode mode,
     Camera1Interface *me = NULL; 
     int rc = NO_ERROR;
 
-    CAM_DBG("createInstance E");
+    CAM_DBG("Camera[%d] E", camId);
 
     if (NULL == cameraIF) {
         rc = -EINVAL;
@@ -406,7 +494,7 @@ int Camera1Interface::createInstance(Camera1BridgeMode mode,
     }
 
 bail:
-    CAM_DBG("createInstance X, rc = %d", rc);
+    CAM_DBG("X, rc = %d", rc);
     return rc;
 }
 
@@ -440,6 +528,94 @@ void Camera1Interface::GenerateVideoByFrame(CameraFrame frame)
     if (mVideoEncoderIF) {
         mVideoEncoderIF->EnqueueFrameBuffer(frame);
     }
+}
+
+int Camera1Interface::setCallbacks(Camera1Callbacks* cb)
+{
+    if (NULL == cb) {
+        CAM_ERR("%s: failed", __FUNCTION__);
+        return -EPERM;
+    }
+
+    mCb = cb;
+
+    return NO_ERROR;
+}
+
+int Camera1Interface::StartCbMonitor()
+{
+    int ret = NO_ERROR;
+
+    if (mCbMonitorThread.isRunning == true) {
+        CAM_INFO("Already Monitoring");
+        return ret;
+    }
+
+    CAM_INFO("Camera[%d] create cb monitor thread", mCameraId);
+
+    mCbMonitorThread.isRunning = true;
+    ret = pthread_create(&mCbMonitorThread.pid,
+                         NULL,
+                         CbMonitorThread,
+                         (void *)this);
+    if (ret) {
+        CAM_ERR("%s, failed to create thread", __func__, ret);
+    }
+
+    return ret;
+}
+
+void Camera1Interface::StopCbMonitor()
+{
+    CAM_INFO("Camera[%d] E", mCameraId);
+
+    if (NULL == mCb) {
+        CAM_ERR("callback was not set!");
+        return;
+    }
+
+    if (false == mCbMonitorThread.isRunning) {
+        CAM_ERR("CbMonitorThread is not running X");
+        return;
+    }
+
+    {
+        Mutex::Autolock _l(mCb->mLock);
+        mCbMonitorThread.isRunning = false;
+        mCb->mCbMonitorSignal.signal();
+    }
+
+    pthread_join(mCbMonitorThread.pid, NULL);
+
+    CAM_INFO("X");
+}
+
+void* Camera1Interface::CbMonitorThread(void *data)
+{
+    int ret = NO_ERROR;
+
+    CAM_INFO("start");
+
+    Camera1Interface *pme = reinterpret_cast<Camera1Interface *>(data);
+    if (NULL == pme->mCb) {
+        CAM_ERR("callback was not set!");
+        return NULL;
+    }
+
+    while(true == pme->mCbMonitorThread.isRunning) {
+        Mutex::Autolock l(pme->mCb->mLock);
+        ret = pme->mCb->mCbMonitorSignal.waitRelative(pme->mCb->mLock, kTimeout);
+        if (ret == TIMED_OUT) {
+            CAM_ERR_PRINT("Error: Camera[%d] wait timeout for cbs!", pme->mCameraId);
+            pme->ErrorNotify();
+            pme->mCbMonitorThread.isRunning = false;
+            break;
+        }
+    }
+
+    CAM_INFO("exit");
+
+    return NULL;
 }
 
 } /* namespace camera */

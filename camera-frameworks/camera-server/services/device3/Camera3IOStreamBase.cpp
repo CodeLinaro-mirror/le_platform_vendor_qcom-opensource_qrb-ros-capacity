@@ -16,7 +16,7 @@
 
 #define LOG_TAG "Camera3-IOStreamBase"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-//#define LOG_NDEBUG 0
+#define LOG_NDEBUG 1
 
 #include <inttypes.h>
 
@@ -187,7 +187,7 @@ status_t Camera3IOStreamBase::getBufferPreconditionCheckLocked() const {
     if (mState != STATE_CONFIGURED &&
             mState != STATE_IN_CONFIG && mState != STATE_IN_RECONFIG &&
             mState != STATE_PREPARING) {
-        ALOGE("%s: Stream %d: Can't get buffers in unconfigured state %d",
+        ALOGV("%s: Stream %d: Can't get buffers in unconfigured state %d",
                 __FUNCTION__, mId, mState);
         return INVALID_OPERATION;
     }

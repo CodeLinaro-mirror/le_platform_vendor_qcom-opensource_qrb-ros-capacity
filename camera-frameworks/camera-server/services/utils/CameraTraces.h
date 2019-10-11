@@ -35,7 +35,7 @@ namespace android {
     printf(fmt "\n", ##args); \
 } while (0)
 
-#define TRACE_DUNP_DIR "/data/misc/camera"
+#define TRACE_DUMP_DIR "/data/misc/camera"
 
 // Collect a list of the process's stack traces
 class CameraTraces {

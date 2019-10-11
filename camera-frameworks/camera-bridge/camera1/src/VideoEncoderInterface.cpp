@@ -97,7 +97,10 @@ VideoEncoderInterface::VideoEncoderInterface(VideoConfig config)
     } else {
         snprintf(path, sizeof(path), "%s/camera_0_%llu.h264", CAMERA_STORAGE_DIR,timestampCurr);
     }
-    mCoder->setConfig(&mConfig, this);
+
+    if (OMX_ErrorNone != mCoder->setConfig(&mConfig, this)) {
+        raise(SIGSEGV); //trigger dump
+    }
 
     mOutFd = fopen(path,"w+");
 

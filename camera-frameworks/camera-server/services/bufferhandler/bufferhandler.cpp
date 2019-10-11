@@ -33,11 +33,17 @@
 #endif
 #define LOG_TAG "BufferHandler"
 
-namespace android {
+#ifdef ALOGV
+#undef ALOGV
+#endif
+
+#define ALOGV(...) (void(0))
+
+using namespace std;
+using namespace android;
 
 BufferHandler::BufferHandler():\
-mNumTotalBuffers(0),
-mBufferStrideValue(0)
+mNumTotalBuffers(0)
 {
 
     HandlerInitialize();
@@ -66,45 +72,79 @@ int BufferHandler::HandlerInitialize()
     return result;
 }
 
-/// Buffer Sequence:
-/// GetOneFreeBuffer -> PutOneBusyBuffer -> GetOneBusyBuffer -> PutOneFreeBuffer
+/* Buffer Sequence:
+   GetOneFreeBuffer: free    --> request
+   PutOneBusyBuffer: request --> busy
+   GetOneBusyBuffer: busy    --> result
+   PutOneFreeBuffer: result  --> free
+   Total buffers = mFreeBuffersList + mRequestBuffersList + mBusyBuffersList + mResultBuffersList
+*/
 buffer_handle_t* BufferHandler::GetOneFreeBuffer()
 {
     std::unique_lock<std::mutex> lock(mFreeBufMutex);
-    if (mFreeBuffersList.size() == 0) {
-        //wait for usable buf
-        mBufListCv.wait(lock);
+    if (mFreeBuffersList.empty()) {
+        if (cv_status::timeout == mFreeBufListCv.wait_for(lock, TIMEOUT_WAIT_MS(200))
+            || mFreeBuffersList.empty()) {
+            ALOGW("%s waiting timeout for free buffers... streamType:%d free/req/busy/res:%d/%d/%d/%d",
+                __FUNCTION__,
+                mBufferinfo[0].streamType,
+                mFreeBuffersList.size(),
+                mRequestBuffersList.size(),
+                mBusyBuffersList.size(),
+                mResultBuffersList.size());
+            return NULL;
+        }
     }
     buffer_handle_t* buffer = mFreeBuffersList.front();
     mFreeBuffersList.pop_front();
+    mRequestBuffersList.push_back(buffer);
 
     SyncCache(getBufferHandlerInfo(buffer), ION_IOC_CLEAN_INV_CACHES);
+
+    ALOGV("%s: streamType:%d free/req/busy/res:%d/%d/%d/%d",
+        __FUNCTION__,
+        mBufferinfo[0].streamType,
+        mFreeBuffersList.size(),
+        mRequestBuffersList.size(),
+        mBusyBuffersList.size(),
+        mResultBuffersList.size());
 
     return buffer;
 }
 
 void BufferHandler::PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp)
 {
-    sp<CallbackFrameAvailableListener> listener;
-
+    std::unique_lock<std::mutex> lockf(mFrameAvailableMutex);
+    sp<CallbackFrameAvailableListener> listener = mFrameAvailableListener.promote();
     {
         // scope for the lock
-        std::unique_lock<std::mutex> lockf(mFrameAvailableMutex);
         std::unique_lock<std::mutex> lock1(mBusyBufMutex);
-        listener = mFrameAvailableListener.promote();
+
+        if (mRequestBuffersList.empty()) {
+            ALOGE("%s error: empty for mRequestBuffersList", __func__);
+        } else {
+            mRequestBuffersList.pop_front();
+        }
+
         mBusyBuffersList.push_back(buffer);
         updateBufferInfo(buffer, timestamp);
+
+        ALOGV("%s: streamType:%d fd:%d free/req/busy/res:%d/%d/%d/%d",
+            __FUNCTION__,
+            mBufferinfo[0].streamType,
+            (*buffer)->data[0],
+            mFreeBuffersList.size(),
+            mRequestBuffersList.size(),
+            mBusyBuffersList.size(),
+            mResultBuffersList.size());
     }
 
     if (listener != NULL) {
         listener->onFrameAvailable();
     } else {
+        ALOGW("%s no listener, directly to free list", __func__);
         PutOneFreeBuffer(buffer);
     }
-
-    ALOGV("%s: X listener:%p streamType:%d fd:%d busy/free:%d/%d ",
-        __FUNCTION__, listener, mBufferinfo[0].streamType, (*buffer)->data[0],
-        mBusyBuffersList.size(), mFreeBuffersList.size());
 
     SyncCache(getBufferHandlerInfo(buffer), ION_IOC_CLEAN_INV_CACHES);
 }
@@ -112,14 +152,24 @@ void BufferHandler::PutOneBusyBuffer(buffer_handle_t* buffer, nsecs_t timestamp)
 buffer_handle_t* BufferHandler::GetOneBusyBuffer()
 {
    std::unique_lock<std::mutex> lock(mBusyBufMutex);
-   if (mBusyBuffersList.size() == 0) {
-       //wait for usable buf
-       ALOGE("%s: No busy buffer for callback.... busy/free:%d/%d",
-           __FUNCTION__, mBusyBuffersList.size(), mFreeBuffersList.size());
+   if (mBusyBuffersList.empty()) {
+       /// Cannot wait here.
+       /// Otherwise, all cb functions of CallbackProcessor/StreamingProcessor
+       /// will be blocked at the same time because of accquiring SharedParameters::Lock.
        return NULL;
    }
+
    buffer_handle_t* buffer = mBusyBuffersList.front();
    mBusyBuffersList.pop_front();
+   mResultBuffersList.push_back(buffer);
+
+   ALOGV("%s: streamType:%d free/req/busy/res:%d/%d/%d/%d",
+       __FUNCTION__,
+       mBufferinfo[0].streamType,
+       mFreeBuffersList.size(),
+       mRequestBuffersList.size(),
+       mBusyBuffersList.size(),
+       mResultBuffersList.size());
 
    return buffer;
 }
@@ -128,14 +178,27 @@ void BufferHandler::PutOneFreeBuffer(buffer_handle_t* buffer)
 {
     std::unique_lock<std::mutex> lock(mFreeBufMutex);
     mFreeBuffersList.push_back(buffer);
-    mBufListCv.notify_all();
+
+    if (mResultBuffersList.empty()) {
+        ALOGE("%s error: empty for mResultBuffersList", __func__);
+    } else {
+        mResultBuffersList.pop_front();
+    }
+
+    mFreeBufListCv.notify_all();
+
+    ALOGV("%s: streamType:%d free/req/busy/res:%d/%d/%d/%d",
+       __FUNCTION__,
+       mBufferinfo[0].streamType,
+       mFreeBuffersList.size(),
+       mRequestBuffersList.size(),
+       mBusyBuffersList.size(),
+       mResultBuffersList.size());
 }
 
 void BufferHandler::QueueAllFreeBuffer()
 {
-    ALOGE("%s ===1===",__FUNCTION__);
     std::unique_lock<std::mutex> lock(mBusyBufMutex);
-    ALOGE("%s ===2===",__FUNCTION__);
     if (!mBusyBuffersList.empty()) {
         for (uint32_t i = 0; i < mBusyBuffersList.size(); i++ ) {
             buffer_handle_t* buffer = mBusyBuffersList.front();
@@ -143,14 +206,17 @@ void BufferHandler::QueueAllFreeBuffer()
             {
                 std::unique_lock<std::mutex> lock(mFreeBufMutex);
                 mFreeBuffersList.push_back(buffer);
-                mBufListCv.notify_all();
+                mFreeBufListCv.notify_all();
             }
         }
-    } else {
-        ALOGV("%s: No busy buffer busy/free:%d/%d",
-            __FUNCTION__, mBusyBuffersList.size(), mFreeBuffersList.size());
     }
-    ALOGE("%s ===exit===",__FUNCTION__);
+    ALOGV("%s: streamType:%d free/req/busy/res:%d/%d/%d/%d",
+            __FUNCTION__,
+            mBufferinfo[0].streamType,
+            mFreeBuffersList.size(),
+            mRequestBuffersList.size(),
+            mBusyBuffersList.size(),
+            mResultBuffersList.size());
 }
 
 size_t BufferHandler::FreeBufferListSize()
@@ -172,7 +238,7 @@ BufferHandlerInfo* BufferHandler::getBufferHandlerInfo(buffer_handle_t* buffer)
 
 int BufferHandler::updateBufferInfo(buffer_handle_t* buffer, nsecs_t timestamp)
 {
-   int ret = 0;
+   int ret = NO_ERROR;
    
    std::unique_lock<std::mutex> lock(mBufInfoMutex);
    for (uint32_t i = 0;i < mNumTotalBuffers;i++){
@@ -191,58 +257,73 @@ void BufferHandler::setFrameAvailableListener(
     ALOGE("%s:    mFrameAvailableListener %p", __FUNCTION__,mFrameAvailableListener);
 }
 
-int BufferHandler::AllocateIONBufferList(
-    uint32_t    numBuffersList,
-    uint32_t    width,
-    uint32_t    height,
-    uint32_t    format,
-    StreamType  streamType,
-    uint32_t    isVideoMeta,
-    uint32_t    isUBWC)
+/// TODO: dynamic allocation.
+int BufferHandler::AllocateIONBufferList(BufferHandlerInfo allocInfo)
 {
-    int result = 0;
+    int ret = NO_ERROR;
 
-    ALOGV("BufferManager::AllocateBuffers, Enter, numBuffersList %d",numBuffersList);
-    mIsMetadataBuf = isVideoMeta;
-    mIsUBWCBuf = isUBWC;
+    mAllocateInfo = allocInfo;
 
-    for (uint32_t i = 0; i < numBuffersList; i++)
-    {
-        AllocateOneIONBuffer(width, height, format, streamType, &mBuffersList[i], i);
-        mNumTotalBuffers++;
-        mFreeBuffersList.push_back(&mBuffersList[i]);
+    pthread_attr_init(&mPthreadInfo.attr);
+    pthread_attr_setdetachstate(&mPthreadInfo.attr, PTHREAD_CREATE_DETACHED);
+
+    ret = pthread_create(&mPthreadInfo.pid, &mPthreadInfo.attr, AllocateThread, (void *)this);
+    if (ret) {
+        ALOGE("%s, failed to create thread", __func__, ret);
     }
 
-    ALOGV("BufferManager::AllocateBuffers, EXIT");
-    return result;
+    pthread_attr_destroy(&mPthreadInfo.attr);
+
+    return ret;
+}
+
+void* BufferHandler::AllocateThread(void *data)
+{
+    int result = NO_ERROR;
+    BufferHandler *pme = reinterpret_cast<BufferHandler *>(data);
+    ALOGV("%s, Enter, maxCount %d", __func__, pme->mAllocateInfo.maxCount);
+
+    for (uint32_t i = 0; i < pme->mAllocateInfo.maxCount; i++)
+    {
+        result = pme->AllocateOneIONBuffer(pme->mAllocateInfo, &pme->mBuffersList[i], i);
+        if (NO_ERROR != result) {
+            ALOGE("%s, alloc failed %d and raise SIGSEGV for dumping", __func__, result);
+            raise(SIGSEGV);
+            return NULL;
+        }
+        pme->mNumTotalBuffers++;
+        pme->mFreeBuffersList.push_back(&pme->mBuffersList[i]);
+    }
+
+    ALOGV("%s, EXIT", __func__);
+
+    return NULL;
 }
 
 int BufferHandler::AllocateOneIONBuffer(
-    uint32_t           width,
-    uint32_t           height,
-    uint32_t           format,
-    StreamType         streamType,
+    BufferHandlerInfo  allocInfo,
     buffer_handle_t*   pAllocatedBuffer,
     uint32_t           index)
 {
-    int rc = 0;
+    int rc = NO_ERROR;
     struct ion_allocation_data alloc;
     struct ion_fd_data ion_info_fd;
     native_handle_t* nh = nullptr;
+    StreamType streamType = allocInfo.streamType;
+    uint32_t format       = allocInfo.frameInfo.format;
+    uint32_t width        = allocInfo.frameInfo.width;
+    uint32_t height       = allocInfo.frameInfo.height;
+    bool useCache         = allocInfo.useCache;
     size_t buf_size;
     uint32_t stride = 0;
     uint32_t slice = 0;
-
-    /// Enable cache by default.
-    /// FPS will drop if disabling ION cache.
-    bool useCache = true;
 
     if (mIonFd <= 0) {
         mIonFd = open("/dev/ion", O_RDONLY);
     }
     if (mIonFd <= 0) {
-        ALOGE("Ion dev open failed %s\n", strerror(errno));
-        return NULL;
+        ALOGE("%s, Ion dev open failed %s\n", __func__, strerror(errno));
+        return NO_MEMORY;
     }
 
     memset(&alloc, 0, sizeof(alloc));
@@ -274,7 +355,7 @@ int BufferHandler::AllocateOneIONBuffer(
         buf_size = (size_t)(stride * slice * 3 / 2);
     } else {
         // Blob
-        buf_size = (size_t)(width);
+        buf_size = (size_t)(allocInfo.frameInfo.size);
     }
 
     alloc.len = (size_t)(buf_size);
@@ -288,18 +369,18 @@ int BufferHandler::AllocateOneIONBuffer(
 
     rc = ioctl(mIonFd, ION_IOC_ALLOC, &alloc);
     if (rc < 0) {
-        ALOGE("ION allocation failed %s with rc = %d fd:%d\n", strerror(errno), rc, mIonFd);
-        return NULL;
+        ALOGE("%s ION allocation failed %s with rc = %d fd:%d\n", __func__, strerror(errno), rc, mIonFd);
+        return rc;
     }
     memset(&ion_info_fd, 0, sizeof(ion_info_fd));
     ion_info_fd.handle = alloc.handle;
     rc = ioctl(mIonFd, ION_IOC_SHARE, &ion_info_fd);
     if (rc < 0) {
-        ALOGE("ION map failed %s\n", strerror(errno));
-        return NULL;
+        ALOGE("%s ION map failed %s\n", __func__, strerror(errno));
+        return rc;
     }
 
-    if (!mIsMetadataBuf) {
+    if (!allocInfo.isMetadataBuf) {
         nh = native_handle_create(1, 4);
         (nh)->data[0] = ion_info_fd.fd;
         (nh)->data[1] = 0;
@@ -308,7 +389,7 @@ int BufferHandler::AllocateOneIONBuffer(
         (nh)->data[4] = alloc.len;
         (nh)->data[5] = 0;
     } else {
-        if (!mIsUBWCBuf) {
+        if (!allocInfo.isUBWCBuf) {
             nh = native_handle_create(1, 4);
             (nh)->data[0] = ion_info_fd.fd;
             (nh)->data[1] = 0;
@@ -316,7 +397,7 @@ int BufferHandler::AllocateOneIONBuffer(
         } else {
             /*UBWC Mode*/
             ALOGE("%s Not support UBWC yet", __func__);
-            return NULL;
+            return -EINVAL;
         }
     }
     *pAllocatedBuffer = nh;
@@ -328,19 +409,20 @@ int BufferHandler::AllocateOneIONBuffer(
                                      ion_info_fd.fd,
                                      0 );
 
-    mBufferinfo[index].size       = alloc.len;
-    mBufferinfo[index].allocData  = alloc;
-    mBufferinfo[index].fd         = ion_info_fd.fd;
-    mBufferinfo[index].width      = width;
-    mBufferinfo[index].height     = height;
-    mBufferinfo[index].stride     = stride;
-    mBufferinfo[index].slice      = slice;
-    mBufferinfo[index].format     = format;
-    mBufferinfo[index].streamType = streamType;
-    mBufferinfo[index].bufHandle  = pAllocatedBuffer;
-    mBufferinfo[index].useCache   = useCache;
+    mBufferinfo[index].frameInfo.size       = alloc.len;
+    mBufferinfo[index].frameInfo.width      = width;
+    mBufferinfo[index].frameInfo.height     = height;
+    mBufferinfo[index].frameInfo.stride     = stride;
+    mBufferinfo[index].frameInfo.slice      = slice;
+    mBufferinfo[index].frameInfo.format     = format;
+    mBufferinfo[index].idx                  = index;
+    mBufferinfo[index].allocData            = alloc;
+    mBufferinfo[index].fd                   = ion_info_fd.fd;
+    mBufferinfo[index].streamType           = streamType;
+    mBufferinfo[index].bufHandle            = pAllocatedBuffer;
+    mBufferinfo[index].useCache             = useCache;
 
-    ALOGV("%s: streamType:%d ion-fd:%d vaddr:%p buf-handle:%d ion-handle:%d "
+    ALOGV("%s: streamType:%d ion-fd:%d vaddr:%p buf-handle:%p ion-handle:%d "
           "size:%d width:%d height:%d stride:%d slice:%d useCache:%d ",
         __FUNCTION__,
         mBufferinfo[index].streamType,
@@ -349,26 +431,34 @@ int BufferHandler::AllocateOneIONBuffer(
         *mBufferinfo[index].bufHandle,
         mBufferinfo[index].allocData.handle,
         mBufferinfo[index].allocData.len,
-        mBufferinfo[index].width,
-        mBufferinfo[index].height,
-        mBufferinfo[index].stride,
-        mBufferinfo[index].slice,
+        mBufferinfo[index].frameInfo.width,
+        mBufferinfo[index].frameInfo.height,
+        mBufferinfo[index].frameInfo.stride,
+        mBufferinfo[index].frameInfo.slice,
         mBufferinfo[index].useCache);
 
     return rc;
 
 }
 
-
 void BufferHandler::ReleaseAllBuffers()
 {
     int ret;
+
+    /// TODO: double check whether have gotten all free buffers before release.
+    ALOGV("%s: streamType:%d free/req/busy/res:%d/%d/%d/%d",
+            __FUNCTION__,
+            mBufferinfo[0].streamType,
+            mFreeBuffersList.size(),
+            mRequestBuffersList.size(),
+            mBusyBuffersList.size(),
+            mResultBuffersList.size());
 
     for (uint32_t i = 0; i < mNumTotalBuffers; i++)
     {
         if (NULL != mBuffersList[i])
         {
-            ALOGV("%s: streamType:%d ion-fd:%d vaddr:%p buf-handle:%d ion-handle:%d"
+            ALOGV("%s: streamType:%d ion-fd:%d vaddr:%p buf-handle:%p ion-handle:%d"
                   "    size:%d width:%d height:%d stride:%d slice:%d useCache:%d",
                 __FUNCTION__,
                 mBufferinfo[i].streamType,
@@ -377,16 +467,18 @@ void BufferHandler::ReleaseAllBuffers()
                 *mBufferinfo[i].bufHandle,
                 mBufferinfo[i].allocData.handle,
                 mBufferinfo[i].allocData.len,
-                mBufferinfo[i].width,
-                mBufferinfo[i].height,
-                mBufferinfo[i].stride,
-                mBufferinfo[i].slice,
+                mBufferinfo[i].frameInfo.width,
+                mBufferinfo[i].frameInfo.height,
+                mBufferinfo[i].frameInfo.stride,
+                mBufferinfo[i].frameInfo.slice,
                 mBufferinfo[i].useCache);
 
-            ret = munmap(mBufferinfo[i].vaddr, mBufferinfo[i].size);
+            /// For snapshot buffers, frameInfo.size will be changed in cb function.
+            /// So we need to release the original allocData.len instead of frameInfo.size.
+            ret = munmap(mBufferinfo[i].vaddr, mBufferinfo[i].allocData.len);
             if (ret != 0) {
                 ALOGE("%s unmap buffer %p handle %d failed, size %d ret %d ",
-                    __FUNCTION__, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle, mBufferinfo[i].size, ret);
+                    __FUNCTION__, mBufferinfo[i].vaddr, mBufferinfo[i].allocData.handle, mBufferinfo[i].allocData.len, ret);
             }
 
             ret = ioctl(mIonFd, ION_IOC_FREE, &mBufferinfo[i].allocData.handle);
@@ -411,7 +503,7 @@ int BufferHandler::SyncCache(BufferHandlerInfo* info, unsigned int cmd)
 {
     struct ion_flush_data  cache_flush_data;
     struct ion_custom_data custom_data;
-    int rc= 0;
+    int rc = NO_ERROR;
 
     if (false == info->useCache) {
         return rc;
@@ -436,6 +528,4 @@ int BufferHandler::SyncCache(BufferHandlerInfo* info, unsigned int cmd)
     }
 
     return rc;
-}
-
 }

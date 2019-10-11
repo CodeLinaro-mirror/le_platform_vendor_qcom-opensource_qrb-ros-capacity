@@ -15,7 +15,7 @@
 ** limitations under the License.
 */
 
-#define LOG_NDEBUG 0
+#define LOG_NDEBUG 1
 #define LOG_TAG "ICameraClient"
 #include <utils/Log.h>
 #include <stdint.h>
@@ -23,8 +23,8 @@
 #include <camera/ICameraClient.h>
 
 
-#define __ALOGV(...) ((void)ALOG(LOG_ERROR, LOG_TAG, __VA_ARGS__))
-#define ALOGV(...) do { if (1) { __ALOGV(__VA_ARGS__); } } while (0)
+//#define __ALOGV(...) ((void)ALOG(LOG_ERROR, LOG_TAG, __VA_ARGS__))
+//#define ALOGV(...) do { if (1) { __ALOGV(__VA_ARGS__); } } while (0)
 
 namespace android {
 

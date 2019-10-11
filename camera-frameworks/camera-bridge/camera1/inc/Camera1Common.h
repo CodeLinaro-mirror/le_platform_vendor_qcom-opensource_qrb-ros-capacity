@@ -119,11 +119,12 @@ typedef struct Range64
 } Range64;
 
 typedef struct FrameInfo {
-    int       width;
-    int       height;
-    int       stride;
-    int       slice;
-    uint32_t  format;
+    uint32_t                   size;
+    uint32_t                   width;
+    uint32_t                   height;
+    uint32_t                   stride;
+    uint32_t                   slice;
+    uint32_t                   format;
 } FrameInfo;
 
 /**
@@ -174,6 +175,14 @@ typedef struct VideoConfig {
     bool               isBitRateConstant;
     OutputFormatType   vFormat;
 } VideoConfig;
+
+typedef struct _pthreadInfo{
+    pthread_t                pid;
+    pthread_attr_t           attr;
+    Mutex                    mutex; //pthread_mutex_t
+    Condition                cond;  //pthread_cond_t
+    volatile bool            isRunning;
+} PthreadInfo;
 
 // Align size of preview/video must keep the same with bufferhandler.cpp
 #define ALIGN_PREVIEW_WIDTH  128

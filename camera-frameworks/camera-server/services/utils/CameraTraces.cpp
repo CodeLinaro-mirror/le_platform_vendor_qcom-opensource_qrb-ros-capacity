@@ -78,28 +78,56 @@ void CameraTraces::signal_handler(int signo)
     }
 
     char fileName[128] = {0x00};
-    snprintf(fileName, sizeof(fileName), "%s/trace_%d.txt", TRACE_DUNP_DIR, getpid());
+    char buff[256] = {0x00};
+
+    /// Dump trace and r-xp maps
+    snprintf(fileName, sizeof(fileName), "%s/trace_%d[%d].txt", TRACE_DUMP_DIR, getpid(), signo);
     FILE* fd = fopen(fileName, "wb");
     if (!fd) {
         TRACE_PRINT("fopen failed for %s", fileName);
         return;
     }
 
-    /// Dump maps
-    char buff[256] = {0x00};
     snprintf(buff, sizeof(buff), "cat /proc/%d/maps | grep '/usr' | grep 'r-xp' | tee %s", getpid(), fileName);
-
     TRACE_PRINT("Run cmd: %s", buff);
     system((const char*) buff);
 
     fseek(fd, 0, SEEK_END);
-
-    /// Dump Trace
     TRACE_PRINT("Dump stack start...");
     CameraTraces::dump(fd);
     TRACE_PRINT("Dump stack end...");
-
     fclose(fd);
+
+    /// Dump fd
+    snprintf(fileName, sizeof(fileName), "%s/fd_%d[%d].txt", TRACE_DUMP_DIR, getpid(), signo);
+    snprintf(buff, sizeof(buff), "ls -l /proc/%d/fd > %s", getpid(), fileName);
+    TRACE_PRINT("Run cmd: %s", buff);
+    system((const char*) buff);
+
+    /// Dump whole maps
+    snprintf(fileName, sizeof(fileName), "%s/maps_%d[%d].txt", TRACE_DUMP_DIR, getpid(), signo);
+    snprintf(buff, sizeof(buff), "cat /proc/%d/maps > %s", getpid(), fileName);
+    TRACE_PRINT("Run cmd: %s", buff);
+    system((const char*) buff);
+
+    /// Dump meminfo
+    snprintf(fileName, sizeof(fileName), "%s/meminfo_%d[%d].txt", TRACE_DUMP_DIR, getpid(), signo);
+    snprintf(buff, sizeof(buff), "cat /proc/meminfo > %s", fileName);
+    TRACE_PRINT("Run cmd: %s", buff);
+    system((const char*) buff);
+
+    /// Dump ps
+    snprintf(fileName, sizeof(fileName), "%s/ps_%d[%d].txt", TRACE_DUMP_DIR, getpid(), signo);
+    snprintf(buff, sizeof(buff), "ps -T > %s", fileName);
+    TRACE_PRINT("Run cmd: %s", buff);
+    system((const char*) buff);
+
+    /// Dump top
+    snprintf(fileName, sizeof(fileName), "%s/top_%d[%d].txt", TRACE_DUMP_DIR, getpid(), signo);
+    snprintf(buff, sizeof(buff), "top -b -n 1 > %s", fileName);
+    TRACE_PRINT("Run cmd: %s", buff);
+    system((const char*) buff);
+
     _exit(0);
 }
 

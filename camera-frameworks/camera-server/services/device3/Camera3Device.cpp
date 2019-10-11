@@ -16,7 +16,7 @@
 
 #define LOG_TAG "Camera3-Device"
 #define ATRACE_TAG ATRACE_TAG_CAMERA
-#define LOG_NDEBUG 0
+#define LOG_NDEBUG 1
 #define LOG_NNDEBUG 0  // Per-frame verbose logging
 
 #ifdef LOG_NNDEBUG
@@ -78,7 +78,7 @@ Camera3Device::Camera3Device(int id):
     ATRACE_CALL();
     camera3_callback_ops::notify = &sNotify;
     camera3_callback_ops::process_capture_result = &sProcessCaptureResult;
-    ALOGV("%s: Created device for camera %d", __FUNCTION__, id);
+    ALOGI("%s: Created device for camera %d", __FUNCTION__, id);
 }
 
 Camera3Device::~Camera3Device()
@@ -2287,10 +2287,8 @@ void Camera3Device::returnOutputBuffers(
         const camera3_stream_buffer_t *outputBuffers, size_t numBuffers,
         nsecs_t timestamp) {
 
-    ALOGE("%s,numBuffers %d",__FUNCTION__,numBuffers);
     for (size_t i = 0; i < numBuffers; i++) {
-
-        ALOGE("%s: [%d] camera3_stream::usage %d width %d width %d format 0x%x",__FUNCTION__,
+        ALOGV("%s: [%d] camera3_stream::usage %d width %d width %d format 0x%x",__FUNCTION__,
               i,outputBuffers[i].stream->usage,outputBuffers[i].stream->width,
               outputBuffers[i].stream->height,outputBuffers[i].stream->format);
     }
@@ -2298,7 +2296,7 @@ void Camera3Device::returnOutputBuffers(
     for (size_t i = 0; i < numBuffers; i++)
     {
         Camera3Stream *stream = Camera3Stream::cast(outputBuffers[i].stream);
-        /*[ADD] ==3.0.0==. return buffer from HAL*/
+        /* return buffer from HAL */
         status_t res = stream->returnBuffer(outputBuffers[i], timestamp);
         // Note: stream may be deallocated at this point, if this buffer was
         // the last reference to it.
@@ -2349,16 +2347,16 @@ void Camera3Device::removeInFlightRequestIfReadyLocked(int idx) {
         // return.
         assert(request.requestStatus != OK ||
                request.pendingOutputBuffers.size() == 0);
-        //ALOGV("%s: before $$$returnOutputBuffers()$$$,framenumber %d",__FUNCTION__,frameNumber);
+
         returnOutputBuffers(request.pendingOutputBuffers.array(),
             request.pendingOutputBuffers.size(), 0);
-        //ALOGV("%s: -done- $$$returnOutputBuffers()$$$,framenumber %d",__FUNCTION__,frameNumber);
 
         mInFlightMap.removeItemsAt(idx, 1);
 
         mInFlightSignal.signal();
 
-        ALOGV("%s: removed frame %d from InFlightMap!!", __FUNCTION__, frameNumber);
+        ALOGV("%s: removed frame %d from InFlightMap, in-fligt = %d",
+            __FUNCTION__, frameNumber, mInFlightMap.size());
      }
 
     // Sanity check - if we have too many in-flight frames, something has
@@ -2458,7 +2456,7 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
     
     uint32_t frameNumber = result->frame_number;
 
-    ALOGI("%s, framenumber %d metadata %p num_output_buffers %d input_buffer %d partial_result %d",
+    ALOGV("%s, framenumber %d metadata %p num_output_buffers %d input_buffer %d partial_result %d",
         __FUNCTION__, frameNumber, result->result, result->num_output_buffers, result->input_buffer, result->partial_result);
 
     if (result->result == NULL && result->num_output_buffers == 0 &&
@@ -2504,7 +2502,7 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
             return;
         }
         InFlightRequest &request = mInFlightMap.editValueAt(idx);
-        ALOGI("%s: got InFlightRequest requestId = %" PRId32
+        ALOGV("%s: got InFlightRequest requestId = %" PRId32
                 ", frameNumber = %" PRId64 ", burstId = %" PRId32
                 ", partialResultCount = %d",
                 __FUNCTION__, request.resultExtras.requestId,
@@ -2604,15 +2602,16 @@ void Camera3Device::processCaptureResult(const camera3_capture_result *result) {
         // the in-flight request. Otherwise, return the output buffers to
         // streams.
 
-        if ((shutterTimestamp == 0) && (NULL != result->output_buffers) &&
-            (0 < result->num_output_buffers)) {
-            ALOGE("%s, sensorTimestamp = %lld, shutterTimestamp = 0, frameNumber %d pendingOutputBuffers.appendArray",
+        if ((shutterTimestamp == 0)
+            && (NULL != result->output_buffers)
+            && (0 < result->num_output_buffers)) {
+            ALOGV("%s, sensorTimestamp = %lld, shutterTimestamp = 0, frameNumber %d pendingOutputBuffers.appendArray",
                 __FUNCTION__, request.sensorTimestamp, frameNumber);
             request.pendingOutputBuffers.appendArray(result->output_buffers,
                 result->num_output_buffers);
         } else if(result->num_output_buffers > 0) {
-            /*[ADD] ==3.0==. return buffer from HAL*/
-            ALOGE("%s, sensorTimestamp = %lld, shutterTimestamp = %lld, frameNumber %d num_output_buffers = %d",
+            /* return buffer from HAL */
+            ALOGV("%s, sensorTimestamp = %lld, shutterTimestamp = %lld, frameNumber %d num_output_buffers = %d",
                 __FUNCTION__,request.sensorTimestamp,shutterTimestamp,frameNumber,result->num_output_buffers);
             returnOutputBuffers(result->output_buffers,
                 result->num_output_buffers, shutterTimestamp);
@@ -3138,8 +3137,6 @@ bool Camera3Device::RequestThread::threadLoop() {
     ATRACE_CALL();
     status_t res;
 
-    ALOGV("%s: --- mDoPause=%d ---",  __FUNCTION__, mDoPause);
-
     // Handle paused state.
     if (waitIfPaused()) {
         return true;
@@ -3148,7 +3145,6 @@ bool Camera3Device::RequestThread::threadLoop() {
     // Wait for the next batch of requests.
     waitForNextRequestBatch();
     if (mNextRequests.size() == 0) {
-        ALOGE("%s X: mNextRequests.size() == 0", __FUNCTION__);
         return true;
     }
 
@@ -3165,7 +3161,7 @@ bool Camera3Device::RequestThread::threadLoop() {
 
     // Prepare a batch of HAL requests and output buffers.
 
-    /*[ADD] ==2.x==. prepare hal request by prepareHalRequests()*/
+    /* prepare hal request by prepareHalRequests()*/
 
     res = prepareHalRequests();
     ALOGV("%s: prepareHalRequests done", __FUNCTION__);
@@ -3205,7 +3201,7 @@ bool Camera3Device::RequestThread::threadLoop() {
         // Submit request and block until ready for next one
         //ATRACE_ASYNC_BEGIN("frame capture", nextRequest.halRequest.frame_number);
         ATRACE_BEGIN("camera3->process_capture_request");
-        /*[ADD] ==2.x==. send hal request into hal by mHal3Device->ops->process_capture_request()*/
+        /*send hal request into hal by mHal3Device->ops->process_capture_request()*/
         res = mHal3Device->ops->process_capture_request(mHal3Device, &nextRequest.halRequest);
         ATRACE_END();
         ALOGV("%s: process_capture_request done", __FUNCTION__);
@@ -3378,7 +3374,7 @@ status_t Camera3Device::RequestThread::prepareHalRequests() {
                 /*hasInput*/halRequest->input_buffer != NULL,
                 captureRequest->mAeTriggerCancelOverride);
         ALOGV("%s: registered in flight requestId = %" PRId32 ", frameNumber = %" PRId64
-               ", burstId = %" PRId32 "mOutputStreams %d .",
+               ", burstId = %" PRId32 ", mOutputStreams %d .",
                 __FUNCTION__,
                 captureRequest->mResultExtras.requestId, captureRequest->mResultExtras.frameNumber,
                 captureRequest->mResultExtras.burstId, captureRequest->mOutputStreams.size());
@@ -3559,7 +3555,7 @@ sp<Camera3Device::CaptureRequest>
 
     sp<Camera3Device> parent = mParent.promote();
 
-    ALOGV("%s mInFlightMap size = %d Max = %d",
+    ALOGV("%s: in-fligt = %d,  Max = %d",
         __func__, parent->mInFlightMap.size(), mReqNumLimit);
     while (mReqNumLimit > 0 &&
            parent->mInFlightMap.size() > mReqNumLimit) {
