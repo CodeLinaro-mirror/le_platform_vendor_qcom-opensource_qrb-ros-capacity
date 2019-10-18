@@ -41,10 +41,15 @@
 
 namespace android {
 
+static volatile int Camera::gClientCnt = 0;
+
 Camera::Camera(int cameraId)
     : CameraBase(cameraId)
 {
-    CameraTraces::registerSigMonitor();
+    if (0 == gClientCnt) {
+        CameraTraces::registerSigMonitor();
+    }
+    gClientCnt++;
 }
 
 CameraTraits<Camera>::TCamConnectService CameraTraits<Camera>::fnConnectService =
@@ -77,6 +82,9 @@ Camera::~Camera()
     // call disconnect() here if we are in the same process as mediaserver,
     // because we may be invoked by CameraService::Client::connect() and will
     // deadlock if we call any method of ICamera here.
+    if (gClientCnt > 0) {
+        gClientCnt--;
+    }
 }
 
 sp<Camera> Camera::connect(int cameraId, const String16& clientPackageName,

@@ -171,6 +171,9 @@ protected:
     sp<ICameraRecordingProxyListener>  mRecordingProxyListener;
 
     friend class        CameraBase;
+
+private:
+    static volatile int gClientCnt;
 };
 
 }; // namespace android

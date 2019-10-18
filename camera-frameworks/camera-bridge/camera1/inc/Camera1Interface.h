@@ -208,8 +208,7 @@ protected:
     Camera1Status             mStatus;
     Camera1Callbacks         *mCb;
     VideoEncoderInterface    *mVideoEncoderIF;
-    static const nsecs_t      kTimeout = 5e9; // 5 s
-
+    static const nsecs_t      kTimeout = 10e9;
 private:
     PthreadInfo               mCbMonitorThread;
     bool                      mIsMonitoring;

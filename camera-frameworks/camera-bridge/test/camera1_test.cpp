@@ -1531,15 +1531,15 @@ int main(int argc, char* argv[])
         TestConfig camrea1config;
         TestConfig camrea2config;
 
-        Camera1Test *camera0Test;
+        Camera1Test *camera0Test = NULL;
         pthread_t camera0Thread;
         int camera0ThreadRet ;
 
-        Camera1Test *camera1Test;
+        Camera1Test *camera1Test = NULL;
         pthread_t camera1Thread;
         int camera1ThreadRet ;
 
-        Camera1Test *camera2Test;
+        Camera1Test *camera2Test = NULL;
         pthread_t camera2Thread;
         int camera2ThreadRet ;
 
@@ -1598,6 +1598,20 @@ int main(int argc, char* argv[])
             pthread_join(camera2Thread, (void**)&camera2ThreadRet);
         }
         CAM_PRINT("camera1-test exit sucess");
+
+        if (camera0Test) {
+            delete camera0Test;
+            camera0Test = NULL;
+        }
+        if (camera1Test) {
+            delete camera1Test;
+            camera1Test = NULL;
+        }
+        if (camera2Test) {
+            delete camera2Test;
+            camera2Test = NULL;
+        }
+
         return EXIT_SUCCESS;
     } else {
 
