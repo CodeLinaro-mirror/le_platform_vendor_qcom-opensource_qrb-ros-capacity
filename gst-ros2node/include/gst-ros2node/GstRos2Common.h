@@ -1,0 +1,214 @@
+/*
+* Copyright (c) 2020, The Linux Foundation. All rights reserved.
+*
+* Redistribution and use in source and binary forms, with or without
+* modification, are permitted provided that the following conditions are
+* met:
+*     * Redistributions of source code must retain the above copyright
+*       notice, this list of conditions and the following disclaimer.
+*     * Redistributions in binary form must reproduce the above
+*       copyright notice, this list of conditions and the following
+*       disclaimer in the documentation and/or other materials provided
+*       with the distribution.
+*     * Neither the name of The Linux Foundation nor the names of its
+*       contributors may be used to endorse or promote products derived
+*       from this software without specific prior written permission.
+*
+* THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+* WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+* ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+* BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+* CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+* SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+* BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+* WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+* OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+* IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+#ifndef __GST_ROS2_COMMON_H__
+#define __GST_ROS2_COMMON_H__
+
+#include <functional>
+
+#include <unistd.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+//#include <log/log.h>
+#include <pthread.h>
+#include <tinyxml2.h>
+
+#include <rclcpp/rclcpp.hpp>
+#include <std_msgs/msg/string.hpp>
+#include <image_transport/image_transport.h>
+#include <sensor_msgs/image_encodings.hpp>
+#include <sensor_msgs/msg/image.hpp>
+
+#ifdef  LOG_TAG
+#undef  LOG_TAG
+#endif
+#define LOG_TAG "GstRos2"
+
+#define GSTROS2_ERR(fmt, args...) do { \
+    printf("[ERROR] %s %d: " fmt "\n", __func__, __LINE__, ##args); \
+} while (0)
+
+#define GSTROS2_INFO(fmt, args...) do { \
+    printf("[INFO] %s %d: " fmt "\n", __func__, __LINE__, ##args); \
+} while (0)
+
+#define GSTROS2_DBG(fmt, args...) do { \
+    printf("[DEBUG] %s %d:" fmt "\n", __func__, __LINE__, ##args); \
+} while (0)
+
+#define GSTROS2_PRINT(fmt, args...) do { \
+    printf("%s: " fmt "\n", __func__, ##args); \
+} while (0)
+
+#define MAX_CAMERA_NUM         (5)
+#define MAX_GST_ROS2_PIPELINES MAX_CAMERA_NUM
+#define QMMFSRC                "qtiqmmfsrc"
+#define V4L2SRC                "v4l2src"
+
+#define GstRos2Max(a,b)       ((a) >= (b)? (a):(b))
+
+typedef enum _GstRos2State
+{
+    GstRos2StateUninitialize = 0,
+    GstRos2StateConfigured   = 1,
+    GstRos2StateStart        = 2,
+    GstRos2StateStop         = 3,
+    GstRos2StateMax          = 4,
+} GstRos2State;
+
+typedef enum _GstRos2Cmd
+{
+    GstRos2CmdQuery          = 0,
+    GstRos2CmdSet            = 1,
+    GstRos2CmdStop           = 2,
+    GstRos2CmdNop,
+} GstRos2Cmd;
+
+typedef enum _GstRos2Fmt
+{
+    GstRos2Fmt_INVALID  = 0,
+    GstRos2Fmt_YUV      = 1,
+    GstRos2Fmt_JPEG     = 2,
+    GstRos2Fmt_RGB      = 3,
+    GstRos2Fmt_RAW      = 4,
+} GstRos2Fmt;
+
+typedef struct _GstRos2CamConfig
+{
+    uint32_t    pipelineId;
+    bool        preStart;
+    const char *cameraSource;
+    int32_t     cameraId;
+    uint32_t    width;
+    uint32_t    height;
+    uint32_t    stride;
+    uint32_t    slice;
+    const char *format;
+    uint8_t     fps;
+    int32_t     publishFreq;
+    int32_t     dumpFreq;
+    uint8_t     logLevel;
+} GstRos2CamConfig;
+
+typedef struct _GstRos2FrameInfo
+{
+    uint32_t     pipelineId;
+    int32_t      cameraId;
+    uint32_t     frameId;
+    uint32_t     size;
+    uint32_t     width;
+    uint32_t     height;
+    uint32_t     stride;
+    uint32_t     slice;
+    uint32_t     format;
+} GstRos2FrameInfo;
+
+typedef struct _GstRos2Frame
+{
+    GstRos2FrameInfo   info;
+    uint8_t           *data;
+} GstRos2Frame;
+
+typedef struct _pthreadInfo{
+    pthread_t                pid;
+    pthread_attr_t           attr;
+    //pthread_mutex_t          mutex;
+    //pthread_cond_t           cond;
+    volatile bool            isRunning;
+    void                    *prvData;
+} PthreadInfo;
+
+static inline int32_t GetPipelineId(std::string cmd)
+{
+    int32_t pipelineId = -1;
+    const char pIdStr[] = "pipelineId=";
+    std::string::size_type pos = cmd.find(pIdStr);
+    if (pos != cmd.npos)
+    {
+        std::string id = cmd.substr(pos + strlen(pIdStr), 1);
+        pipelineId = atoi(id.c_str());
+        GSTROS2_PRINT("pipelineId=%d", pipelineId);
+    }
+    return pipelineId;
+}
+
+static inline GstRos2Fmt GetFormatType(std::string format)
+{
+    if (format == "NV12" || format == "YUY2")
+    {
+        return GstRos2Fmt_YUV;
+    }
+    else if (format == "raw10" || format == "raw12" )
+    {
+        return GstRos2Fmt_RAW;
+    }
+    else if(format == "jpeg")
+    {
+        return GstRos2Fmt_JPEG;
+    }
+    else if (format == "RGB") {
+        return GstRos2Fmt_RGB;
+    }
+
+    return GstRos2Fmt_INVALID;
+}
+
+static inline const char* GetFileType(GstRos2Fmt format)
+{
+    if (format == GstRos2Fmt_YUV)
+    {
+        return "yuv";
+    }
+    else if (format == GstRos2Fmt_RAW)
+    {
+        return "raw";
+    }
+    else if (format == GstRos2Fmt_JPEG)
+    {
+        return "jpeg";
+    }
+    else if (format == GstRos2Fmt_RGB)
+    {
+        return "rgb";
+    }
+
+    return "";
+}
+
+/// Alignment hardcode for kona
+#define ALIGN_WIDTH  512
+#define ALIGN_HEIGHT 512
+static inline uint32_t ALIGN(uint32_t operand, uint32_t alignment)
+{
+    uint32_t remainder = (operand % alignment);
+
+    return (0 == remainder) ? operand : operand - remainder + alignment;
+}
+
+#endif
