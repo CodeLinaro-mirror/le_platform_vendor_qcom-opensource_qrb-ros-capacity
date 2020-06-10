@@ -17,6 +17,7 @@
 
 <root main_tree_to_execute="MainTree">
   <BehaviorTree ID="MainTree">
+   <RecoveryNode number_of_retries="4">
     <Sequence name="root">
       <RateController hz="1.0">
         <Fallback>
@@ -26,5 +27,6 @@
       </RateController>
       <FollowPath path="${path}"/>
     </Sequence>
+   </RecoveryNode>
   </BehaviorTree>
 </root>

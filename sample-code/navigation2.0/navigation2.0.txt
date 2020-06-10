@@ -1,9 +1,165 @@
-Navigation 2 project is the spiritual successor of the ROS Navigation Stack. This project seeks to
-find a safe way to have a mobile robot move from point A to point B.
+##########################################################################################
+This page is showing the steps to setup environment for navigation2.0 
+based on ROS Dashing version. the related demo is based on turtlebot3 robot.
 
-For better performance, we need
-	replace navigation2.launch.py in ~/turtlebot3_ws/src/turtlebot3/turtlebot3/turtlebot3_navigation2/launch
-	replace waffle_pi.yaml in ~/turtlebot3_ws/src/turtlebot3/turtlebot3/turtlebot3_navigation2/param
+Navigation 2 project is the spiritual successor of the ROS Navigation Stack.
+This project seeks to find a safe way to have a mobile robot move from point A to point B.
 
 
-details please refer http://emanual.robotis.com/docs/en/platform/turtlebot3/ros2_navigation2/#tuning-guide
+###########################################################################################
+
+
+1. OpenCR setup
+
+
+the Turtlebot3 is controller by the OpenCR board.  It runs different firmware for ROS1 and ROS2.
+
+Here is the link of the detailed steps to download and upgrade firmware for ROS2.
+
+http://emanual.robotis.com/docs/en/platform/turtlebot3/ros2_setup/#opencr-setup
+
+
+
+2. RB5 setup
+
+2.1. WIFI on RB5
+
+change  your local wifi's name and password in file:  /data/misc/wifi/wpa_supplicant.conf
+
+
+2.2. install ROS2.0 core packages on RB5
+
+2.2.1. set location
+apt update
+apt-get -y install locales iperf
+export LANGUAGE=en_US.UTF-8
+export LANG=en_US.UTF-8
+locale-gen en_US en_US.UTF-8
+update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
+
+2.2.2.  install ros2 Dashing, 
+
+sudo apt update && sudo apt install curl gnupg2 lsb-release
+curl -s https://raw.githubusercontent.com/ros/rosdistro/master/ros.asc | sudo apt-key add -
+sudo sh -c 'echo "deb http://packages.ros.org/ros2/ubuntu `lsb_release -cs` main" > /etc/apt/sources.list.d/ros2-latest.list'
+sudo apt update
+sudo apt install ros-dashing-desktop
+sudo apt install python3-argcomplete
+
+sudo apt install python3-colcon-common-extensions
+
+
+
+2.3.  install ROS2.0 turtlebot3 and navigation packages
+
+2.3.1. install turtlebot3 dependent packages
+apt install python3-colcon-common-extensions
+
+apt install -y \
+
+ google-mock \
+
+ libceres-dev \
+
+ liblua5.3-dev \
+
+ libboost-dev \
+
+ libboost-iostreams-dev \
+
+ libprotobuf-dev \
+
+ protobuf-compiler \
+
+ libcairo2-dev \
+
+ libpcl-dev \
+
+ python3-sphinx
+
+2.3.2.  install cartographer package
+apt install ros-dashing-cartographer
+
+apt install ros-dashing-cartographer-ros
+
+
+
+2.3.3.  install navigation package and related package
+apt install ros-dashing-navigation2
+
+apt install ros-dashing-nav2-bringup
+
+apt install ros-dashing-gazebo-*
+apt install python3-vcstool
+
+apt install python3-argcomplete python3-colcon-common-extensions libboost-system-dev
+
+
+2.3.4.  install turtlebot3 packages
+$ mkdir -p ~/turtlebot3_ws/src
+$ cd ~/turtlebot3_ws
+$ wget https://raw.githubusercontent.com/ROBOTIS-GIT/turtlebot3/ros2/turtlebot3.repos
+$ vcs import src < turtlebot3.repos
+$ source /opt/ros/dashing/setup.bash
+$ colcon build --symlink-install
+2.3.5.  export env
+$ echo "source /opt/ros/dashing/setup.bash" >> ~/.bashrc
+
+$ echo 'source ~/turtlebot3_ws/install/setup.bash' >> ~/.bashrc
+
+$ echo 'export ROS_DOMAIN_ID=30 #TURTLEBOT3' >> ~/.bashrc
+
+$ echo 'export TURTLEBOT3_MODEL=waffle_pi' >> ~/.bashrc
+
+$ source ~/.bashrc
+
+
+3.  Run ROS packages for navigation
+
+a) restart sshd 
+
+ /etc/init.d/sshd restart
+
+b) open a new terminal to ssh login
+
+ssh root@ip (example: ssh root@192.168.1.101)
+
+c)  in ssh terminal
+
+source turtlebot3_ws/install/setup.bash
+export TURTLEBOT3_MODEL=waffle_pi
+export ROS_DOMAIN=30
+ros2 launch turtlebot3_bringup robot.launch.py &
+ros2 launch turtlebot3_navigation2  navigation2.launch.py map:=map.yaml  
+(need modify path of map.yaml)
+
+*********for better performance********************************************************
+*********replace navigation2.launch.py*************************************************
+*********in ~/turtlebot3_ws/src/turtlebot3/turtlebot3/turtlebot3_navigation2/launch****
+*********replace waffle_pi.yaml *******************************************************
+*********in ~/turtlebot3_ws/src/turtlebot3/turtlebot3/turtlebot3_navigation2/param*****
+
+*********for enhancence recovery behavior**********************************************
+*********not just replanning once when navigation failed*******************************
+*********replace bt_navigator.xml in /opt/ros/dashing/share/nav2_bringup/launch/*******
+
+e) PC new terminal launch Rviz
+
+source /opt/ros/dashing/setup.bash
+export ROS_DOMAIN=30
+rviz2 -d turtlebot3_ws/src/turtlebot3/turtlebot3/turtlebot3_navigation2/rviz/tb3_navigation2.rviz
+
+then you should give a initial pose of robot in the existing map. after that, set a goal for your robot, you can robot go to the goal with obstacle avoidance.
+
+
+
+3. PC setup
+
+install ROS dashing on Ubuntu 18.04 PC for visualization. 
+
+Also make sure your RB5 device and ubuntu PC connect to same wlan router.
+
+and export the same ROS_DOMAIN in pc as in RB5.
+
+
+
