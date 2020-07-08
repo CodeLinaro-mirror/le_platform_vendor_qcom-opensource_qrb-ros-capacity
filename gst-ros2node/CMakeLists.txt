@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 3.8.2)
+
 project(gst-ros2node
         LANGUAGES C CXX)
 
@@ -21,29 +22,12 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-variable")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-function")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-missing-field-initializers")
 
-if (NOT CMAKE_CROSSCOMPILING)
-  # find dependencies
-  find_package(ament_cmake REQUIRED)
-  find_package(rclcpp REQUIRED)
-  find_package(std_msgs REQUIRED)
-  find_package(image_transport REQUIRED)
-  if(BUILD_TESTING)
-    find_package(ament_lint_auto REQUIRED)
-    # the following line skips the linter which checks for copyrights
-    # uncomment the line when a copyright and license is not present in all source files
-    #set(ament_cmake_copyright_FOUND TRUE)
-    # the following line skips cpplint (only works in a git repo)
-    # uncomment the line when this package is not in a git repo
-    #set(ament_cmake_cpplint_FOUND TRUE)
-    ament_lint_auto_find_test_dependencies()
-  endif ()
-endif ()
-
-
 include_directories (./ PRIVATE)
 include_directories (./include/ PRIVATE)
 
 if (CMAKE_CROSSCOMPILING)
+set(ament_cmake_core_DIR "${DASHING_DIR}/share/ament_cmake_core/cmake")
+include (${DASHING_DIR}/share/ament_cmake_core/cmake/ament_cmake_coreConfig.cmake)
 include_directories (${SYSROOT_INCDIR} PRIVATE)
 include_directories (${SYSROOT_INCDIR}/gstreamer-1.0 PRIVATE)
 include_directories (${SYSROOT_INCDIR}/glib-2.0 PRIVATE)
@@ -52,6 +36,21 @@ include_directories (${SYSROOT_INCDIR}/Poco PRIVATE)
 link_directories(${SYSROOT_LIBDIR})
 link_directories(${DASHING_DIR}/lib)
 else ()
+# find dependencies
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(image_transport REQUIRED)
+if(BUILD_TESTING)
+    find_package(ament_lint_auto REQUIRED)
+    # the following line skips the linter which checks for copyrights
+    # uncomment the line when a copyright and license is not present in all source files
+    #set(ament_cmake_copyright_FOUND TRUE)
+    # the following line skips cpplint (only works in a git repo)
+    # uncomment the line when this package is not in a git repo
+    #set(ament_cmake_cpplint_FOUND TRUE)
+    ament_lint_auto_find_test_dependencies()
+endif ()
 include_directories (/usr/include PRIVATE)
 include_directories (/usr/include/gstreamer-1.0 PRIVATE)
 include_directories (/usr/include/glib-2.0 PRIVATE)
@@ -150,6 +149,5 @@ install(TARGETS gst-ros2test RUNTIME DESTINATION lib/${PROJECT_NAME} )
 endif ()
 
 ############################################################################################
-if (NOT CMAKE_CROSSCOMPILING)
+
 ament_package()
-endif ()

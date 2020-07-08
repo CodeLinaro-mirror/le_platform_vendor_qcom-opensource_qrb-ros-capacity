@@ -330,7 +330,7 @@ int GstRos2Msg::AdvertiseTopic(GstRos2MsgTopic topic)
     }
 
     uint32_t idx = topic.directionIdx;
-    if (idx < 0 || idx >= MAX_GST_ROS2_MSG_NUM)
+    if (idx >= MAX_GST_ROS2_MSG_NUM)
     {
         GSTROS2_ERR("invalid idx");
         return -EINVAL;

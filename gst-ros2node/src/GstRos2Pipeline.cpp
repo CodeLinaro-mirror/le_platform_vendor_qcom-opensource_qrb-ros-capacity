@@ -198,30 +198,6 @@ void GstRos2Pipeline::RegisterPublish(GstRos2MsgPublishFrameFunc publish)
     m_pPublish = publish;
 }
 
-void GstRos2Pipeline::DumpFrameToFile(GstRos2Frame *frame)
-{
-    guint8* bufData = frame->data;
-    gsize   bufSize = frame->info.size;
-
-    gchar fname[256];
-    snprintf(fname, sizeof(fname), "/data/misc/ros2/node_[%dx%d]_[%dx%d]_cam[%d]_id[%d-%d].%s",
-        frame->info.width,
-        frame->info.height,
-        frame->info.stride,
-        frame->info.slice,
-        frame->info.pipelineId,
-        frame->info.cameraId,
-        frame->info.frameId,
-        GetFileType((GstRos2Fmt)frame->info.format));
-
-    GSTROS2_PRINT("DumpFrameToFile: %s", fname);
-
-    FILE *fd = fopen (fname, "wb");
-    fwrite(bufData, bufSize, 1, fd);
-    fclose(fd);
-    fd = NULL;
-}
-
 GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInfo, gpointer userData)
 {
     GstRos2Pipeline *pipeline = (GstRos2Pipeline *) userData;
@@ -259,7 +235,7 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
     if (cfg.dumpFreq > 0 &&
         pipeline->m_curFrameId % cfg.dumpFreq == 0)
     {
-        pipeline->DumpFrameToFile(&frame);
+        DumpFrameToFile(&frame, "Node");
     }
 
     if (pipeline->m_pPublish &&
@@ -269,18 +245,7 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
         pipeline->m_pPublish(frame, frameInfo.pipelineId);
     }
 
-    if (pipeline->m_curFrameId % (3 * cfg.fps) == 0)
-    {
-        GSTROS2_DBG("pipeline %d, camera %u, data %p, width %u, height %u, stride %u, slice %u, current frameId %u",
-            frame.info.pipelineId,
-            frame.info.cameraId,
-            frame.data,
-            frame.info.width,
-            frame.info.height,
-            frame.info.stride,
-            frame.info.slice,
-            frame.info.frameId);
-    }
+    showFPS(&frame);
 
     gst_memory_unmap(memory, &mapInfo);
     gst_memory_unref(memory);

@@ -70,6 +70,7 @@
 #define MAX_GST_ROS2_PIPELINES MAX_CAMERA_NUM
 #define QMMFSRC                "qtiqmmfsrc"
 #define V4L2SRC                "v4l2src"
+#define GSTROS2_WORKDIR        "/data/misc/ros2"
 
 #define GstRos2Max(a,b)       ((a) >= (b)? (a):(b))
 
@@ -209,6 +210,76 @@ static inline uint32_t ALIGN(uint32_t operand, uint32_t alignment)
     uint32_t remainder = (operand % alignment);
 
     return (0 == remainder) ? operand : operand - remainder + alignment;
+}
+
+#define S2NS(s) (s * 1000000000LL)
+static void showFPS(GstRos2Frame *frame)
+{
+    static volatile int64_t   g_lastFpstime[MAX_GST_ROS2_PIPELINES];
+    static volatile uint32_t  g_lastFrameCount[MAX_GST_ROS2_PIPELINES];
+
+    uint32_t pipelineId = frame->info.pipelineId;
+    if (pipelineId >= MAX_GST_ROS2_PIPELINES)
+    {
+        return;
+    }
+
+    if (frame->info.frameId == 0)
+    {
+        /// reset
+        g_lastFpstime[pipelineId]    = 0;
+        g_lastFrameCount[pipelineId] = 0;
+    }
+
+    struct timespec time;
+    time.tv_sec = time.tv_nsec = 0;
+    clock_gettime(CLOCK_MONOTONIC, &time);
+    int64_t now = S2NS(time.tv_sec) + time.tv_nsec;
+
+    volatile int64_t diff = now - g_lastFpstime[pipelineId];
+    if (diff > S2NS(5))
+    {
+        double fps = (((double)(frame->info.frameId - g_lastFrameCount[pipelineId])) *
+                     (double)(S2NS(1))) / (double)diff;
+        GSTROS2_PRINT("Pipeline %u, Camera %u, width[%u] x height[%u], stride[%u] x slice[%u], "
+            "PROFILE_PREVIEW_FRAMES_PER_SECOND: %.4f, frameNumber %u",
+            frame->info.pipelineId,
+            frame->info.cameraId,
+            frame->info.width,
+            frame->info.height,
+            frame->info.stride,
+            frame->info.slice,
+            fps,
+            frame->info.frameId);
+        g_lastFpstime[pipelineId] = now;
+        g_lastFrameCount[pipelineId] = frame->info.frameId;
+    }
+}
+
+static void DumpFrameToFile(GstRos2Frame *frame, const char* name)
+{
+    uint8_t * bufData = frame->data;
+    int32_t   bufSize = frame->info.size;
+
+    char fname[256];
+    snprintf(fname, sizeof(fname), "%s/%s_[%dx%d]_[%dx%d]_cam[%d]_id[%d-%d].%s",
+        GSTROS2_WORKDIR,
+        name,
+        frame->info.width,
+        frame->info.height,
+        frame->info.stride,
+        frame->info.slice,
+        frame->info.pipelineId,
+        frame->info.cameraId,
+        frame->info.frameId,
+        GetFileType((GstRos2Fmt)frame->info.format));
+
+    GSTROS2_PRINT("DumpFrameToFile: %s", fname);
+
+    FILE *fd = fopen (fname, "wb");
+    fwrite(bufData, bufSize, 1, fd);
+    fclose(fd);
+    fd = NULL;
 }
 
 #endif

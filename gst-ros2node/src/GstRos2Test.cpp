@@ -27,12 +27,11 @@
 * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
-#include <unistd.h>
-#include <time.h>
 #include "gst-ros2node/GstRos2Common.h"
 #include "gst-ros2node/GstRos2Msg.h"
 
 static const char g_usageStr[] =
+"                                                                                  \n"
 "Usage: gst-ros2test                                                               \n"
 "                                                                                  \n"
 "set:(start or update camera)                                                      \n"
@@ -41,6 +40,10 @@ format=YUY2,fps=5,publishFreq=1,dumpFreq=0,logLevel=3                           
 "[ex.]set:pipelineId=1,cameraSource=qtiqmmfsrc,cameraId=0,width=1920,height=1080,\
 format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                             \n"
 "[ex.]set:pipelineId=2,cameraSource=qtiqmmfsrc,cameraId=1,width=1280,height=720,\
+format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                             \n"
+"[ex.]set:pipelineId=3,cameraSource=qtiqmmfsrc,cameraId=2,width=1928,height=1208,\
+format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                             \n"
+"[ex.]set:pipelineId=4,cameraSource=qtiqmmfsrc,cameraId=3,width=1928,height=1208,\
 format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                             \n"
 "      @pipelineId:   Pipeline Index                                               \n"
 "                     - N (0 ~ MAX)                                                \n"
@@ -68,16 +71,6 @@ format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                          
 "      @logLevel:     GST log level (optional)                                     \n"
 "                     - N (1 ~ 5)                                                  \n"
 "                                                                                  \n"
-"get:(get capability) - TBD                                                        \n"
-"[ex.]get:pipelineId=0,cameraSource=qtiqmmfsrc,cameraId=0                          \n"
-"      @pipelineId:   Pipeline Index                                               \n"
-"                     - N (0 ~ MAX)                                                \n"
-"      @cameraSource: Type of image source plugin                                  \n"
-"                     - v4l2src                                                    \n"
-"                     - qtiqmmfsrc                                                 \n"
-"      @cameraId:     Camera Identity                                              \n"
-"                     - N (0 ~ MAX)                                                \n"
-"                                                                                  \n"
 "stop:(stop streaming)                                                             \n"
 "[ex.]stop:pipelineId=0                                                            \n"
 "      @pipelineId:   Pipeline Index                                               \n"
@@ -88,62 +81,18 @@ format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                          
 "                                                                                  \n"
 "exit:(exit application)                                                           \n"
 "[ex.]exit                                                                         \n"
+"                                                                                  \n"
+"get:(get capability)                                                              \n"
+"[ex.]get:cameraSource=qtiqmmfsrc,cameraId=0                                       \n"
+"      @cameraSource: Type of image source plugin                                  \n"
+"                     - v4l2src                                                    \n"
+"                     - qtiqmmfsrc                                                 \n"
+"      @cameraId:     Camera Identity                                              \n"
+"                     - N (0 ~ MAX)                                                \n"
+"                                                                                  \n"
 ;
 
-#define S2NS(s) (s * 1000000000LL)
 static int g_dumpNum     = 0;
-static volatile int64_t 	  g_lastFpstime[MAX_GST_ROS2_PIPELINES];
-static volatile unsigned int  g_lastFrameCount[MAX_GST_ROS2_PIPELINES];
-
-static void DumpFrameToFile(GstRos2Frame *frame)
-{
-    unsigned char* bufData = frame->data;
-    int bufSize            = frame->info.size;
-
-    char fname[256];
-
-    snprintf(fname, sizeof(fname), "/data/misc/ros2/test_[%dx%d]_[%dx%d]_cam[%d]_id[%d-%d].%s",
-        frame->info.width,
-        frame->info.height,
-        frame->info.stride,
-        frame->info.slice,
-        frame->info.cameraId,
-        frame->info.pipelineId,
-        frame->info.frameId,
-        GetFileType((GstRos2Fmt)frame->info.format));
-
-    GSTROS2_PRINT("DumpFrameToFile: %s", fname);
-
-    FILE *fd = fopen (fname, "wb");
-    fwrite(bufData, bufSize, 1, fd);
-    fclose(fd);
-    fd = NULL;
-}
-
-static void showFPS(GstRos2Frame *frame)
-{
-    int pipelineId = frame->info.pipelineId;
-
-    struct timespec time;
-    time.tv_sec = time.tv_nsec = 0;
-    clock_gettime(CLOCK_MONOTONIC, &time);
-    int64_t now = S2NS(time.tv_sec) + time.tv_nsec;
-
-    volatile int64_t diff = now - g_lastFpstime[pipelineId];
-    if (diff > S2NS(5)) {
-        double fps = (((double)(frame->info.frameId - g_lastFrameCount[pipelineId])) *
-                     (double)(S2NS(1))) / (double)diff;
-        GSTROS2_PRINT("Pipeline %d, Camera %d, [%u] x [%u], PROFILE_PREVIEW_FRAMES_PER_SECOND: %.4f, frameNumber %u",
-            frame->info.pipelineId,
-            frame->info.cameraId,
-            frame->info.width,
-            frame->info.height,
-            fps,
-            frame->info.frameId);
-        g_lastFpstime[pipelineId] = now;
-        g_lastFrameCount[pipelineId] = frame->info.frameId;
-    }
-}
 
 static void MsgNotify(GstRos2MsgPkg msg)
 {
@@ -176,11 +125,12 @@ static void MsgNotify(GstRos2MsgPkg msg)
         case GstRos2MsgImg:
         {
             GstRos2Frame *frame = (GstRos2Frame *)msg.data;
+
             showFPS(frame);
-            if (g_dumpNum > 0)
+
+            if (g_dumpNum-- > 0)
             {
-                g_dumpNum--;
-                DumpFrameToFile(frame);
+                DumpFrameToFile(frame, "Test");
             }
 
             break;
@@ -249,8 +199,6 @@ void* PublishThread(void *data)
                     GST_ROS2_TOPIC_IMG, topicImg.directionIdx);
                 // ros2Msg will skip the same topic
                 ros2Msg->RegisterMsgNotify(topicImg, MsgNotify);
-                g_lastFpstime[id]    = 0;
-                g_lastFrameCount[id] = 0;
             }
             snprintf(message, sizeof(message),
                                 "[%d]%s", key, cmd.c_str());

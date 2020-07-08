@@ -46,7 +46,6 @@ public:
 private:
     int Init(GstRos2CamConfig* cfg);
     void Deinit();
-    void DumpFrameToFile(GstRos2Frame *frame);
     static GstPadProbeReturn DataCb(GstPad *pad, GstPadProbeInfo *probeInfo, gpointer userData);
     static gboolean BusCb(GstBus * bus, GstMessage * msg, gpointer userData);
 

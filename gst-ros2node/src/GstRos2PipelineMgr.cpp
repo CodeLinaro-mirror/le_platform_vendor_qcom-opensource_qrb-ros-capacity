@@ -114,7 +114,7 @@ int GstRos2PipelineMgr::UpdateParams(GstRos2CamConfig* cfg)
 
 int GstRos2PipelineMgr::DestroyPipeline(uint32_t id)
 {
-    if (id >= 0 && id < MAX_GST_ROS2_PIPELINES && m_pGstPipeline[id])
+    if (id < MAX_GST_ROS2_PIPELINES && m_pGstPipeline[id])
     {
         m_pGstPipeline[id]->Destroy();
         m_pGstPipeline[id] = NULL;

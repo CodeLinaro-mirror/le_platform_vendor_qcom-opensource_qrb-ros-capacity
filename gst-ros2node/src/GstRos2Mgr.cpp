@@ -287,6 +287,8 @@ GstRos2Cmd GstRos2Mgr::ParseCmd(char *cmdStr)
 int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
 {
     int rc = 0;
+    bool isQmmfSrc = false;
+
     if (cfgStr == NULL || cfg == NULL)
     {
         GSTROS2_ERR("invalid params");
@@ -348,6 +350,10 @@ int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
             case CAMEREA_SOURCE:
             {
                 cfg->cameraSource = (const char *)(value);
+                if (!strcmp(cfg->cameraSource, QMMFSRC))
+                {
+                      isQmmfSrc = true;
+                }
 
                 GSTROS2_DBG("cameraSource: %s", cfg->cameraSource);
                 break;
@@ -366,12 +372,18 @@ int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
             case WIDHT:
             {
                 cfg->width = atoi(value);
+                cfg->stride =
+                    (isQmmfSrc? ALIGN(cfg->width, ALIGN_WIDTH) : cfg->width);
+
                 GSTROS2_DBG("width: %d", cfg->width);
                 break;
             }
             case HEIGHT:
             {
                 cfg->height = atoi(value);
+                cfg->slice =
+                    (isQmmfSrc? ALIGN(cfg->height, ALIGN_HEIGHT) : cfg->height);
+
                 GSTROS2_DBG("height: %d", cfg->height);
                 break;
             }
@@ -447,7 +459,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
     std::string order(string);
     std::string key, cmd, param;
 
-    // ParseKey
+    /// Parse Key
     std::string::size_type pos_s = order.find('[');
     std::string::size_type pos_e = order.find(']');
     if (pos_s != order.npos && pos_e != order.npos)
@@ -456,6 +468,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
         order = order.substr(pos_e + 1, order.size());
     }
 
+    /// Parse Cmds
     std::string::size_type pos = order.find(':');
     cmd = order.substr(0, pos);
     param = order.substr(pos+1, order.size());
@@ -465,7 +478,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
         case GstRos2CmdQuery:
         {
             snprintf(result, sizeof(result),
-                "Camera Info: TBD");
+                "[%s]Camera Info: Not supportted yet.", key.c_str());
 
             break;
         }
@@ -477,7 +490,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
             if(mgr->ParseCfg((char *)param.c_str(), &camConfig))
             {
                 snprintf(result, sizeof(result),
-                    "[%s] invalid cfg params!", key.c_str());
+                    "[%s]Invalid cfg params!", key.c_str());
                 break;
             }
 
