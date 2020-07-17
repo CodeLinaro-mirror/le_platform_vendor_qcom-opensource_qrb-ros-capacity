@@ -88,6 +88,8 @@ typedef enum _GstRos2Cmd
     GstRos2CmdQuery          = 0,
     GstRos2CmdSet            = 1,
     GstRos2CmdStop           = 2,
+    GstRos2CmdDump           = 3,
+    GstRos2CmdExit           = 4,
     GstRos2CmdNop,
 } GstRos2Cmd;
 
@@ -144,6 +146,47 @@ typedef struct _pthreadInfo{
     volatile bool            isRunning;
     void                    *prvData;
 } PthreadInfo;
+
+static GstRos2Cmd ParseCmd(char *cmdStr)
+{
+    if (cmdStr == NULL)
+    {
+        GSTROS2_ERR("invalid params");
+        return GstRos2CmdNop;
+    }
+
+    char* value = NULL;
+    char *const token[] = {
+        [GstRos2CmdQuery]                  = (char *const)"query",
+        [GstRos2CmdSet]                    = (char *const)"set",
+        [GstRos2CmdStop]                   = (char *const)"stop",
+        [GstRos2CmdDump]                   = (char *const)"dump",
+        [GstRos2CmdExit]                   = (char *const)"exit",
+        [GstRos2CmdNop]                    = (char *const)"",
+        NULL
+    };
+
+    GSTROS2_PRINT("ParseCmd: %s", cmdStr);
+    char cmdId = getsubopt(&cmdStr, token, &value);
+    switch(cmdId)
+    {
+        case GstRos2CmdQuery:
+        case GstRos2CmdSet:
+        case GstRos2CmdStop:
+        case GstRos2CmdDump:
+        case GstRos2CmdExit:
+        {
+            GSTROS2_PRINT("cmdId: %d", cmdId);
+            break;
+        }
+        default:
+        {
+            cmdId = GstRos2CmdNop;
+            break;
+        }
+    }
+    return (GstRos2Cmd)cmdId;
+}
 
 static inline int32_t GetPipelineId(std::string cmd)
 {
@@ -216,7 +259,7 @@ static inline uint32_t ALIGN(uint32_t operand, uint32_t alignment)
 static void showFPS(GstRos2Frame *frame)
 {
     static volatile int64_t   g_lastFpstime[MAX_GST_ROS2_PIPELINES];
-    static volatile uint32_t  g_lastFrameCount[MAX_GST_ROS2_PIPELINES];
+    static volatile uint32_t  g_frameCount[MAX_GST_ROS2_PIPELINES];
 
     uint32_t pipelineId = frame->info.pipelineId;
     if (pipelineId >= MAX_GST_ROS2_PIPELINES)
@@ -228,8 +271,10 @@ static void showFPS(GstRos2Frame *frame)
     {
         /// reset
         g_lastFpstime[pipelineId]    = 0;
-        g_lastFrameCount[pipelineId] = 0;
+        g_frameCount[pipelineId] = 0;
     }
+
+    g_frameCount[pipelineId]++;
 
     struct timespec time;
     time.tv_sec = time.tv_nsec = 0;
@@ -239,10 +284,10 @@ static void showFPS(GstRos2Frame *frame)
     volatile int64_t diff = now - g_lastFpstime[pipelineId];
     if (diff > S2NS(5))
     {
-        double fps = (((double)(frame->info.frameId - g_lastFrameCount[pipelineId])) *
+        double fps = (((double)(g_frameCount[pipelineId])) *
                      (double)(S2NS(1))) / (double)diff;
         GSTROS2_PRINT("Pipeline %u, Camera %u, width[%u] x height[%u], stride[%u] x slice[%u], "
-            "PROFILE_PREVIEW_FRAMES_PER_SECOND: %.4f, frameNumber %u",
+            "PROFILE_PREVIEW_FRAMES_PER_SECOND: %.4f, frameCount %u, cur frameId %u",
             frame->info.pipelineId,
             frame->info.cameraId,
             frame->info.width,
@@ -250,9 +295,10 @@ static void showFPS(GstRos2Frame *frame)
             frame->info.stride,
             frame->info.slice,
             fps,
+            g_frameCount[pipelineId],
             frame->info.frameId);
         g_lastFpstime[pipelineId] = now;
-        g_lastFrameCount[pipelineId] = frame->info.frameId;
+        g_frameCount[pipelineId] = 0;
     }
 }
 
@@ -262,7 +308,7 @@ static void DumpFrameToFile(GstRos2Frame *frame, const char* name)
     int32_t   bufSize = frame->info.size;
 
     char fname[256];
-    snprintf(fname, sizeof(fname), "%s/%s_[%dx%d]_[%dx%d]_cam[%d]_id[%d-%d].%s",
+    snprintf(fname, sizeof(fname), "%s/%s_[%dx%d]_[%dx%d]_pip[%d]_id[%d-%d].%s",
         GSTROS2_WORKDIR,
         name,
         frame->info.width,

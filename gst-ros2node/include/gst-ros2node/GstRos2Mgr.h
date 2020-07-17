@@ -54,7 +54,6 @@ public:
 private:
     int Init(GstRos2MgrCreateInfo *info);
     void Deinit();
-    GstRos2Cmd ParseCmd(char *cmdStr);
     int ParseCfg(char *cfgStr, GstRos2CamConfig *cfg);
     static void MsgNotify(GstRos2MsgPkg msg, void *cb);
     void ReportResult(char *result);

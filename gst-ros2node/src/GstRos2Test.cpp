@@ -27,6 +27,7 @@
 * IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 
+#include <signal.h>
 #include "gst-ros2node/GstRos2Common.h"
 #include "gst-ros2node/GstRos2Msg.h"
 
@@ -46,12 +47,12 @@ format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                          
 "[ex.]set:pipelineId=4,cameraSource=qtiqmmfsrc,cameraId=3,width=1928,height=1208,\
 format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                             \n"
 "      @pipelineId:   Pipeline Index                                               \n"
-"                     - N (0 ~ MAX)                                                \n"
+"                     - N (0 ~ MAX:4)                                              \n"
 "      @cameraSource: Type of image source plugin                                  \n"
 "                     - v4l2src                                                    \n"
 "                     - qtiqmmfsrc                                                 \n"
 "      @cameraId:     Camera Index                                                 \n"
-"                     - N (0 ~ MAX)                                                \n"
+"                     - N (0 ~ MAX:4)                                              \n"
 "      @width:        Image width                                                  \n"
 "                     - N (pixels)                                                 \n"
 "      @height:       Image height                                                 \n"
@@ -59,13 +60,14 @@ format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                          
 "      @format:       Image format                                                 \n"
 "                     - YUY2                                                       \n"
 "                     - NV12                                                       \n"
-"                     - RGB (TBD)                                                  \n"
+"                     - RAW10 (TBD)                                                \n"
+"                     - RGB   (TBD)                                                \n"
 "      @fps:          Frames Per Second                                            \n"
 "                     - N (fps)                                                    \n"
 "      @publishFreq:  Image publish interval                                       \n"
 "                     - 0 (disable publish)                                        \n"
 "                     - N (>=1)                                                    \n"
-"      @dumpFreq:     Image dump interval in ros2node (optional)                   \n"
+"      @dumpFreq:     Image internally dump interval in ros2node (optional)        \n"
 "                     - 0 (disable dump)                                           \n"
 "                     - N (>=1)                                                    \n"
 "      @logLevel:     GST log level (optional)                                     \n"
@@ -92,7 +94,7 @@ format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                          
 "                                                                                  \n"
 ;
 
-static int g_dumpNum     = 0;
+static int g_dumpNum[MAX_GST_ROS2_PIPELINES] = {0};
 
 static void MsgNotify(GstRos2MsgPkg msg)
 {
@@ -125,11 +127,17 @@ static void MsgNotify(GstRos2MsgPkg msg)
         case GstRos2MsgImg:
         {
             GstRos2Frame *frame = (GstRos2Frame *)msg.data;
+            if (frame->info.pipelineId >= MAX_GST_ROS2_PIPELINES)
+            {
+                GSTROS2_ERR("invalid pipeline");
+                return;
+            }
 
             showFPS(frame);
 
-            if (g_dumpNum-- > 0)
+            if (g_dumpNum[frame->info.pipelineId] > 0)
             {
+                g_dumpNum[frame->info.pipelineId]--;
                 DumpFrameToFile(frame, "Test");
             }
 
@@ -165,44 +173,74 @@ void* PublishThread(void *data)
 
     char message[256];
     int key = (int)getpid();
+    std::string order;
     std::string cmd;
+
     while (true == pme->isRunning)
     {
         printf("Please enter cmd:\n\n");
-        if (!std::getline(std::cin, cmd)) {
+        if (!std::getline(std::cin, order)) {
             GSTROS2_PRINT("Failed to getline!\n");
             continue;
-        };
+        }
 
-        if (cmd == "dump")
+        if (order == "")
         {
-            g_dumpNum = 3;
             continue;
         }
-        else if (cmd == "exit")
+
+        std::string::size_type pos = order.find(':');
+        cmd = order.substr(0, pos);
+        switch (ParseCmd((char *) cmd.c_str()))
         {
-            exit(0);
-        }
-        else if (cmd != "")
-        {
-            int32_t id = GetPipelineId(cmd);
-            if (id >= 0 && id < MAX_GST_ROS2_MSG_NUM)
+            case GstRos2CmdDump:
             {
-                // TODO: The block is just for set cmd
-                GstRos2MsgTopic topicImg =
+                for (int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
                 {
-                    GstRos2MsgDirectionListen,
-                    (uint32_t)id,
-                    GstRos2MsgImg,
-                };
-                snprintf((char*)topicImg.topicName, sizeof(topicImg.topicName),
-                    GST_ROS2_TOPIC_IMG, topicImg.directionIdx);
-                // ros2Msg will skip the same topic
-                ros2Msg->RegisterMsgNotify(topicImg, MsgNotify);
+                    g_dumpNum[i] = 3;
+                }
+                break;
             }
-            snprintf(message, sizeof(message),
-                                "[%d]%s", key, cmd.c_str());
-            GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+            case GstRos2CmdExit:
+            {
+                pme->isRunning = false;
+
+                /// unlock rclcpp::spin
+                raise(SIGINT);
+                break;
+            }
+            case GstRos2CmdSet:
+            {
+                int32_t id = GetPipelineId(order);
+                if (id >= 0 && id < MAX_GST_ROS2_MSG_NUM)
+                {
+                    GstRos2MsgTopic topicImg =
+                    {
+                        GstRos2MsgDirectionListen,
+                        (uint32_t)id,
+                        GstRos2MsgImg,
+                    };
+                    snprintf((char*)topicImg.topicName, sizeof(topicImg.topicName),
+                        GST_ROS2_TOPIC_IMG, topicImg.directionIdx);
+                    // ros2Msg will skip the same topic
+                    ros2Msg->RegisterMsgNotify(topicImg, MsgNotify);
+                }
+                snprintf(message, sizeof(message),
+                                    "[%d]%s", key, order.c_str());
+                GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+            }
+            case GstRos2CmdQuery:
+            case GstRos2CmdStop:
+            case GstRos2CmdNop:
+            default:
+            {
+                snprintf(message, sizeof(message),
+                                    "[%d]%s", key, order.c_str());
+                GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+
+                break;
+            }
+
         }
     }
 
@@ -245,28 +283,31 @@ int main (int argc, char **argv)
     PthreadInfo publishThread;
     publishThread.isRunning = true;
     publishThread.prvData = (void*) ros2Msg;
+
     int ret = pthread_create(&publishThread.pid,
                              NULL,
                              PublishThread,
                              (void *)&publishThread);
     if (ret)
     {
-        GSTROS2_ERR("Error: create thread failed!");
+        GSTROS2_ERR("create thread failed!");
         return ret;
     }
 
     // spin will block until work comes in, execute work as it becomes available, and keep blocking.
     // It will only be interrupted by Ctrl-C
     rclcpp::spin(ros2Node);
+    GSTROS2_PRINT("exiting");
+
+    publishThread.isRunning = false;
+    // need extra '\n' to unblock std::getline if enable pthread_join
+    //pthread_join(publishThread.pid, NULL);
 
     if (ros2Msg)
     {
         ros2Msg->Destroy();
         ros2Msg = NULL;
     }
-
-    publishThread.isRunning = false;
-    //pthread_join(publishThread.pid, NULL);
 
     rclcpp::shutdown();
 

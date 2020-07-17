@@ -248,42 +248,6 @@ int GstRos2Mgr::PreLoadConfigure(GstRos2CamConfig* camConfig, uint32_t index)
     return 0;
 }
 
-GstRos2Cmd GstRos2Mgr::ParseCmd(char *cmdStr)
-{
-    if (cmdStr == NULL)
-    {
-        GSTROS2_ERR("invalid params");
-        return GstRos2CmdNop;
-    }
-
-    char* value = NULL;
-    char *const token[] = {
-        [GstRos2CmdQuery]                  = (char *const)"query",
-        [GstRos2CmdSet]                    = (char *const)"set",
-        [GstRos2CmdStop]                   = (char *const)"stop",
-        NULL
-    };
-
-    GSTROS2_PRINT("ParseCmd: %s", cmdStr);
-    char cmdId = getsubopt(&cmdStr, token, &value);
-    switch(cmdId)
-    {
-        case GstRos2CmdQuery:
-        case GstRos2CmdSet:
-        case GstRos2CmdStop:
-        {
-            GSTROS2_PRINT("cmdId: %d", cmdId);
-            break;
-        }
-        default:
-        {
-            cmdId = GstRos2CmdNop;
-            break;
-        }
-    }
-    return (GstRos2Cmd)cmdId;
-}
-
 int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
 {
     int rc = 0;
@@ -343,6 +307,11 @@ int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
             case PIPELINE_ID:
             {
                 cfg->pipelineId = atoi(value);
+                if (cfg->pipelineId >= MAX_GST_ROS2_PIPELINES)
+                {
+                    GSTROS2_ERR("invalid PIPELINE_ID");
+                    return -EINVAL;
+                }
 
                 GSTROS2_DBG("pipelineId: %d", cfg->pipelineId);
                 break;
@@ -360,10 +329,12 @@ int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
             }
             case CAMERA_ID:
             {
-                int cameraId = atoi(value);
-                if (cameraId >= 0 && cameraId < MAX_CAMERA_NUM)
+                cfg->cameraId = atoi(value);
+                if (cfg->cameraId < 0 ||
+                    cfg->cameraId >= MAX_CAMERA_NUM)
                 {
-                    cfg->cameraId = cameraId;
+                    GSTROS2_ERR("invalid CAMERA_ID");
+                    return -EINVAL;
                 }
 
                 GSTROS2_DBG("cameraId: %d", cfg->cameraId);
@@ -473,7 +444,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
     cmd = order.substr(0, pos);
     param = order.substr(pos+1, order.size());
 
-    switch (mgr->ParseCmd((char *)cmd.c_str()))
+    switch (ParseCmd((char *)cmd.c_str()))
     {
         case GstRos2CmdQuery:
         {
