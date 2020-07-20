@@ -60,8 +60,8 @@ format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                          
 "      @format:       Image format                                                 \n"
 "                     - YUY2                                                       \n"
 "                     - NV12                                                       \n"
-"                     - RAW10 (TBD)                                                \n"
-"                     - RGB   (TBD)                                                \n"
+"                     - RAW10                                                      \n"
+"                     - RGB                                                        \n"
 "      @fps:          Frames Per Second                                            \n"
 "                     - N (fps)                                                    \n"
 "      @publishFreq:  Image publish interval                                       \n"
@@ -76,7 +76,7 @@ format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                          
 "stop:(stop streaming)                                                             \n"
 "[ex.]stop:pipelineId=0                                                            \n"
 "      @pipelineId:   Pipeline Index                                               \n"
-"                     - N (0 ~ MAX)                                                \n"
+"                     - N (0 ~ MAX:4)                                              \n"
 "                                                                                  \n"
 "dump:(dump images in test application)                                            \n"
 "[ex.]dump                                                                         \n"
@@ -90,7 +90,7 @@ format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                          
 "                     - v4l2src                                                    \n"
 "                     - qtiqmmfsrc                                                 \n"
 "      @cameraId:     Camera Identity                                              \n"
-"                     - N (0 ~ MAX)                                                \n"
+"                     - N (0 ~ MAX:4)                                              \n"
 "                                                                                  \n"
 ;
 

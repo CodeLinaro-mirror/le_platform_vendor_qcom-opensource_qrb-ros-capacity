@@ -365,10 +365,13 @@ int GstRos2Msg::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb noti
         return -EINVAL;
     }
 
-    if (m_pGstRos2MsgListener[idx] == NULL)
+    if (m_pGstRos2MsgListener[idx])
     {
-        m_pGstRos2MsgListener[idx] = GstRos2MsgListener::CreateInstance(&m_createInfo);
+        GSTROS2_DBG("Notift already exist");
+        return -EALREADY;
     }
+
+    m_pGstRos2MsgListener[idx] = GstRos2MsgListener::CreateInstance(&m_createInfo);
 
     if (m_pGstRos2MsgListener[idx])
     {

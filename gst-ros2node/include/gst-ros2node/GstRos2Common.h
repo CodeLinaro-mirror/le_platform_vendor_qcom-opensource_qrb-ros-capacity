@@ -208,11 +208,11 @@ static inline GstRos2Fmt GetFormatType(std::string format)
     {
         return GstRos2Fmt_YUV;
     }
-    else if (format == "raw10" || format == "raw12" )
+    else if (format == "RAW10" || format == "RAW12" )
     {
         return GstRos2Fmt_RAW;
     }
-    else if(format == "jpeg")
+    else if(format == "JPEG")
     {
         return GstRos2Fmt_JPEG;
     }
