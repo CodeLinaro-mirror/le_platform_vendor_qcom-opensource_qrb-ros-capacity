@@ -72,6 +72,14 @@ void GstRos2PipelineMgr::Deinit()
     gst_deinit();
 }
 
+int64_t GstRos2PipelineMgr::GetGstTime()
+{
+    GstClock        *clock = gst_system_clock_obtain();
+    GstClockTime  gstTime  = gst_clock_get_time(clock);
+    gst_object_unref(clock);
+    return (int64_t)gstTime;
+}
+
 int GstRos2PipelineMgr::Setup(GstRos2CamConfig* cfg)
 {
     int rc = 0;

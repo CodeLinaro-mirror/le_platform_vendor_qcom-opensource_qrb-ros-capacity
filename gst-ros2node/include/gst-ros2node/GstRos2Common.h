@@ -39,11 +39,12 @@
 #include <pthread.h>
 #include <tinyxml2.h>
 
+//ROS2 headers
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/string.hpp>
-#include <image_transport/image_transport.h>
 #include <sensor_msgs/image_encodings.hpp>
 #include <sensor_msgs/msg/image.hpp>
+#include <image_transport/image_transport.h>
 
 #ifdef  LOG_TAG
 #undef  LOG_TAG
@@ -130,6 +131,7 @@ typedef struct _GstRos2FrameInfo
     uint32_t     stride;
     uint32_t     slice;
     uint32_t     format;
+    int64_t      timestamp; //ns
 } GstRos2FrameInfo;
 
 typedef struct _GstRos2Frame
@@ -208,16 +210,16 @@ static inline GstRos2Fmt GetFormatType(std::string format)
     {
         return GstRos2Fmt_YUV;
     }
-    else if (format == "RAW10" || format == "RAW12" )
-    {
-        return GstRos2Fmt_RAW;
-    }
     else if(format == "JPEG")
     {
         return GstRos2Fmt_JPEG;
     }
     else if (format == "RGB") {
         return GstRos2Fmt_RGB;
+    }
+    else if (format.npos != format.find("RAW"))
+    {
+        return GstRos2Fmt_RAW;
     }
 
     return GstRos2Fmt_INVALID;
@@ -287,7 +289,7 @@ static void showFPS(GstRos2Frame *frame)
         double fps = (((double)(g_frameCount[pipelineId])) *
                      (double)(S2NS(1))) / (double)diff;
         GSTROS2_PRINT("Pipeline %u, Camera %u, width[%u] x height[%u], stride[%u] x slice[%u], "
-            "PROFILE_PREVIEW_FRAMES_PER_SECOND: %.4f, frameCount %u, cur frameId %u",
+            "PROFILE_PREVIEW_FRAMES_PER_SECOND: %.4f, frameCount %u, cur frameId %u, ts %ld",
             frame->info.pipelineId,
             frame->info.cameraId,
             frame->info.width,
@@ -296,7 +298,9 @@ static void showFPS(GstRos2Frame *frame)
             frame->info.slice,
             fps,
             g_frameCount[pipelineId],
-            frame->info.frameId);
+            frame->info.frameId,
+            frame->info.timestamp);
+
         g_lastFpstime[pipelineId] = now;
         g_frameCount[pipelineId] = 0;
     }
@@ -320,7 +324,7 @@ static void DumpFrameToFile(GstRos2Frame *frame, const char* name)
         frame->info.frameId,
         GetFileType((GstRos2Fmt)frame->info.format));
 
-    GSTROS2_PRINT("DumpFrameToFile: %s", fname);
+    GSTROS2_PRINT("%s", fname);
 
     FILE *fd = fopen (fname, "wb");
     fwrite(bufData, bufSize, 1, fd);

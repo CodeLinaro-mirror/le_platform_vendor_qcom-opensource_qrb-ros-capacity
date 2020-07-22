@@ -74,13 +74,18 @@ int GstRos2Mgr::Init(GstRos2MgrCreateInfo *info)
     if (m_pGstRos2Msg)
     {
         void* userData = (void*)m_pGstRos2Msg;
-        std::function<void(GstRos2Frame frame, uint32_t topicIdx)> PublishImage =
-            [&, userData] (GstRos2Frame frame, uint32_t topicIdx) { GstRos2Msg::PublishImage(frame, topicIdx, userData); };
+        std::function<void(GstRos2Frame *frame, uint32_t topicIdx)> PublishImage =
+            [&, userData] (GstRos2Frame *frame, uint32_t topicIdx) { GstRos2Msg::PublishImage(frame, topicIdx, userData); };
 
         GstRos2PipelineMgrCreateInfo info;
         info.mPubilshFrameFunction = PublishImage;
 
         m_pGstRos2PipelineMgr = GstRos2PipelineMgr::CreateInstance(&info);
+    }
+
+    if (m_pGstRos2PipelineMgr && m_pGstRos2Msg)
+    {
+        m_pGstRos2Msg->SyncTimestamp(m_pGstRos2PipelineMgr->GetGstTime());
     }
 
     return 0;

@@ -39,6 +39,7 @@ GstRos2Pipeline::GstRos2Pipeline(GstRos2CamConfig *cfg)
 
     m_config       = *cfg;
     m_curFrameId   = 0;
+    m_baseTime     = 0;
 }
 
 GstRos2Pipeline::~GstRos2Pipeline()
@@ -103,7 +104,7 @@ int GstRos2Pipeline::Init(GstRos2CamConfig *cfg)
     {
         GSTROS2_ERR("Invalid params: m_pPipeline %p, m_pSrc %p, m_pFilter %p, m_pSink %p",
             m_pPipeline, m_pSrc, m_pFilter, m_pSink);
-        return -EINVAL;;
+        return -EINVAL;
     }
 
     /// Set Args for source
@@ -128,9 +129,58 @@ int GstRos2Pipeline::Init(GstRos2CamConfig *cfg)
 
     /// Set Args for capsfilter
     char capString[256];
-    snprintf(capString, sizeof(capString),
-        "video/x-raw, width=%d, height=%d, framerate=%d/1, format=%s",
-        cfg->width, cfg->height, cfg->fps, cfg->format);
+    if (strstr(cfg->format, "RAW"))
+    {
+        /// RAW format
+        int bpp = 0;
+        char format[16];
+
+        sscanf(cfg->format, "RAW%d/%s", &bpp, format);
+
+        if (bpp <= 0)
+        {
+            GSTROS2_ERR("Invalid format");
+            return -EINVAL;
+        }
+
+        if (strcmp(format, "bggr") &&
+            strcmp(format, "rggb") &&
+            strcmp(format, "gbrg") &&
+            strcmp(format, "grbg") &&
+            strcmp(format, "mono"))
+        {
+            GSTROS2_ERR("Invalid format");
+            return -EINVAL;
+        }
+
+        snprintf(capString, sizeof(capString),
+            "video/x-bayer,"
+            "width=%d,"
+            "height=%d,"
+            "framerate=%d/1,"
+            "format=%s,"
+            "bpp=(string)%d",
+            cfg->width,
+            cfg->height,
+            cfg->fps,
+            format,
+            bpp);
+    }
+    else
+    {
+        /// Non RAW format
+        snprintf(capString, sizeof(capString),
+            "video/x-raw,"
+            "width=%d,"
+            "height=%d,"
+            "framerate=%d/1,"
+            "format=%s",
+            cfg->width,
+            cfg->height,
+            cfg->fps,
+            cfg->format);
+    }
+
     GSTROS2_PRINT("capString: %s", capString);
     gst_util_set_object_arg (G_OBJECT (m_pFilter), "caps", capString);
 
@@ -167,6 +217,9 @@ int GstRos2Pipeline::Init(GstRos2CamConfig *cfg)
         GSTROS2_ERR ("Failed to Go into PLAYING state");
         return -EPERM;
     }
+
+    m_baseTime = gst_element_get_base_time(m_pSink);
+    GSTROS2_DBG("Gst base time: %lu", m_baseTime);
 
     return 0;
 }
@@ -228,9 +281,14 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
     std::string formatStr(cfg.format);
     frameInfo.format      = (uint32_t) GetFormatType(formatStr);
 
+    frameInfo.timestamp   = (int64_t)(GST_BUFFER_PTS(buffer) + pipeline->m_baseTime);
+
     GstRos2Frame     frame;
     frame.info        = frameInfo;
     frame.data        = bufData;
+
+    //GSTROS2_DBG("frameId %d, size %u, ts %ld(ns)",
+    //    frameInfo.frameId, frameInfo.size, frameInfo.timestamp);
 
     if (cfg.dumpFreq > 0 &&
         pipeline->m_curFrameId % cfg.dumpFreq == 0)
@@ -242,7 +300,7 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
         cfg.publishFreq > 0 &&
         pipeline->m_curFrameId % cfg.publishFreq == 0)
     {
-        pipeline->m_pPublish(frame, frameInfo.pipelineId);
+        pipeline->m_pPublish(&frame, frameInfo.pipelineId);
     }
 
     showFPS(&frame);

@@ -58,7 +58,8 @@ private:
     GstPad     *m_pSinkPad;
     //GMainLoop  *loop;
     GstRos2CamConfig m_config;
-    int         m_curFrameId;
+    int              m_curFrameId;
+    GstClockTime     m_baseTime;
 };
 
 #endif

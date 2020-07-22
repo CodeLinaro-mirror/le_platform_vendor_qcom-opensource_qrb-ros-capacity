@@ -60,8 +60,13 @@ format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                          
 "      @format:       Image format                                                 \n"
 "                     - YUY2                                                       \n"
 "                     - NV12                                                       \n"
-"                     - RAW10                                                      \n"
 "                     - RGB                                                        \n"
+"                     - RAW[bpp]/[color_filter]                                    \n"
+"                       RAW10/bggr                                                 \n"
+"                       RAW10/rggb                                                 \n"
+"                       RAW10/gbrg                                                 \n"
+"                       RAW10/grbg                                                 \n"
+"                       RAW10/mono                                                 \n"
 "      @fps:          Frames Per Second                                            \n"
 "                     - N (fps)                                                    \n"
 "      @publishFreq:  Image publish interval                                       \n"
@@ -228,6 +233,7 @@ void* PublishThread(void *data)
                 snprintf(message, sizeof(message),
                                     "[%d]%s", key, order.c_str());
                 GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+                break;
             }
             case GstRos2CmdQuery:
             case GstRos2CmdStop:

@@ -33,8 +33,11 @@
 GstRos2MsgPublisher::GstRos2MsgPublisher(GstRos2MsgCreateInfo *info)
 {
     m_pImageTransport = NULL;
+    m_pImgPublisher   = NULL;
     m_pStrPublisher   = NULL;
-    m_pRos2Node         = NULL;
+    m_pRos2Node       = NULL;
+    m_timeNsOffset    = 0;
+
     Init(info);
 }
 
@@ -57,7 +60,8 @@ void GstRos2MsgPublisher::Destroy()
 
 int GstRos2MsgPublisher::Init(GstRos2MsgCreateInfo *info)
 {
-    m_pRos2Node = info->ros2Node;
+    m_pRos2Node    = info->ros2Node;
+    m_timeNsOffset = info->timeNsOffset;
 
     return 0;
 }
@@ -84,49 +88,75 @@ int GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
     GSTROS2_PRINT("AdvertiseTopic: directionIdx %d, type %d, topicName %s",
         topic.directionIdx, topic.type, topic.topicName);
 
-    if (topic.type == GstRos2MsgImg &&
-        m_pImageTransport == NULL &&
-        m_imgPublisher == NULL)
+    if (topic.type == GstRos2MsgImg)
     {
         // publish camera image
-        m_pImageTransport = new image_transport::ImageTransport(m_pRos2Node);
-        if (m_pImageTransport)
-        {
-            m_imgPublisher = m_pImageTransport->advertise(topic.topicName, 10);
-        }
+        #if ENABLE_IMAGE_TRANSPORT
+            if (m_pImageTransport == NULL && m_imgPublisher == NULL)
+            {
+                // Known LifecycleNode issue:https://github.com/ros-perception/image_common/issues/108
+                m_pImageTransport = new image_transport::ImageTransport(m_pRos2Node);
+                if (m_pImageTransport)
+                {
+                    m_imgPublisher = m_pImageTransport->advertise(topic.topicName, 10);
+                }
+            }
+        #else
+            if (m_pImgPublisher == NULL)
+            {
+                auto qos = rclcpp::QoS(rclcpp::KeepLast(10), rmw_qos_profile_default);
+                //qos.history(RMW_QOS_POLICY_HISTORY_KEEP_ALL);
+                //auto qos = rclcpp::SensorDataQoS();
+                m_pImgPublisher =
+                    m_pRos2Node->create_publisher<sensor_msgs::msg::Image>(topic.topicName, qos);
+            }
+        #endif
     }
     else if (topic.type == GstRos2MsgStr &&
              m_pStrPublisher == NULL)
     {
-        // publish camera info
+        // publish msg info
+        auto qos = rclcpp::QoS(rclcpp::KeepLast(10), rmw_qos_profile_default);
         m_pStrPublisher =
-            m_pRos2Node->create_publisher<std_msgs::msg::String>(topic.topicName, 10);
+            m_pRos2Node->create_publisher<std_msgs::msg::String>(topic.topicName, qos);
     }
 
     return 0;
 }
 
-int GstRos2MsgPublisher::PublishImage(GstRos2Frame frame)
+int GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
 {
     // Create a new unique_ptr to an Image message for storage.
-    sensor_msgs::msg::Image::UniquePtr msg(new sensor_msgs::msg::Image());
+    sensor_msgs::msg::Image::UniquePtr img(new sensor_msgs::msg::Image());
 
-    //set_now(msg->header.stamp);
-    msg->header.frame_id = "camera_frame";
-    msg->width           = frame.info.width;
-    msg->height          = frame.info.height;
-    msg->encoding        = GetFileType((GstRos2Fmt)frame.info.format); //sensor_msgs::image_encodings::TYPE_16UC1;
-    msg->is_bigendian    = false;
-    msg->step            = frame.info.stride;
+    // Update timestamp with offset
+    frame->info.timestamp      = frame->info.timestamp + m_timeNsOffset;
+    img->header.stamp.sec      = (int32_t)(frame->info.timestamp / 1000000000);
+    img->header.stamp.nanosec  = (uint32_t)(frame->info.timestamp % 1000000000);
 
-    uint8_t *pInfo = (uint8_t *)(&frame.info);
-    msg->data.insert(msg->data.begin(), pInfo, pInfo + sizeof(frame.info));
-    msg->data.insert(msg->data.end(), frame.data, frame.data + frame.info.size);
+    img->header.frame_id       = "camera_frame";
+    img->width                 = frame->info.width;
+    img->height                = frame->info.height;
+    img->encoding              = GetFileType((GstRos2Fmt)frame->info.format);
+    //img->encoding            = sensor_msgs::image_encodings::TYPE_16UC1;
+    img->is_bigendian          = false;
+    img->step                  = frame->info.stride;
 
-    if (m_imgPublisher)
+    uint8_t *pInfo = (uint8_t *)(&frame->info);
+    img->data.insert(img->data.begin(), pInfo, pInfo + sizeof(frame->info));
+    img->data.insert(img->data.end(), frame->data, frame->data + frame->info.size);
+
+    //GSTROS2_DBG("frameId %d, size %u, ts %d(s)-%u(ns)",
+    //    frame->info.frameId, frame->info.size, img->header.stamp.sec, img->header.stamp.nanosec);
+
+    #if ENABLE_IMAGE_TRANSPORT
+    m_imgPublisher.publish(std::move(img));
+    #else
+    if (m_pImgPublisher)
     {
-        m_imgPublisher.publish(std::move(msg));
+        m_pImgPublisher->publish(std::move(img));
     }
+    #endif
 
     return 0;
 }
@@ -147,8 +177,9 @@ int GstRos2MsgPublisher::PublishSentence(const char* sentence)
 GstRos2MsgListener::GstRos2MsgListener(GstRos2MsgCreateInfo *info)
 {
     m_pImageTransport   = NULL;
-    m_pNotify           = NULL;
+    m_pImgSubscriber    = NULL;
     m_pStrSubscriper    = NULL;
+    m_pNotify           = NULL;
     m_pRos2Node         = NULL;
     Init(info);
 }
@@ -187,18 +218,41 @@ void GstRos2MsgListener::Deinit()
     }
 }
 
-void GstRos2MsgListener::ImageNotify(const sensor_msgs::msg::Image::ConstSharedPtr& msg)
+void GstRos2MsgListener::ImageNotify(const sensor_msgs::msg::Image::ConstSharedPtr& img)
 {
     if (m_pNotify)
     {
         GstRos2Frame frame;
-        frame.info          = *((GstRos2FrameInfo*) msg->data.data());
-        frame.data          = (uint8_t*)(msg->data.data() + sizeof(GstRos2FrameInfo));
+        frame.info          = *((GstRos2FrameInfo*) img->data.data());
+        frame.data          = (uint8_t*)(img->data.data() + sizeof(GstRos2FrameInfo));
 
         GstRos2MsgPkg msgPkg;
         msgPkg.type    = GstRos2MsgImg;
         msgPkg.data    = (void*)&frame;
         (m_pNotify)(msgPkg);
+    }
+}
+
+void GstRos2MsgListener::ImageNotify(const sensor_msgs::msg::Image::SharedPtr img, void* userData)
+{
+    if (userData == NULL)
+    {
+        GSTROS2_ERR("invalid params");
+        return;
+    }
+
+    GstRos2MsgListener *listener = (GstRos2MsgListener *)userData;
+
+    if (listener->m_pNotify)
+    {
+        GstRos2Frame frame;
+        frame.info          = *((GstRos2FrameInfo*) img->data.data());
+        frame.data          = (uint8_t*)(img->data.data() + sizeof(GstRos2FrameInfo));
+
+        GstRos2MsgPkg msgPkg;
+        msgPkg.type    = GstRos2MsgImg;
+        msgPkg.data    = (void*)&frame;
+        (listener->m_pNotify)(msgPkg);
     }
 }
 
@@ -228,18 +282,41 @@ int GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotif
         return -EINVAL;
     }
 
+    GSTROS2_PRINT("RegisterMsgNotify: directionIdx %d, type %d, topicName %s",
+        topic.directionIdx, topic.type, topic.topicName);
+
     if (topic.type == GstRos2MsgImg)
     {
         // Subscripe camera image
-        m_pImageTransport = new image_transport::ImageTransport(m_pRos2Node);
-        if (m_pImageTransport)
-        {
-            GSTROS2_PRINT("Listening img msg [%s]", topic.topicName);
-            m_imgSubscriber = m_pImageTransport->subscribe(
-                topic.topicName, 10, &GstRos2MsgListener::ImageNotify, this, NULL);
-        }
+        #ifdef ENABLE_IMAGE_TRANSPORT
+            if (m_pImageTransport == NULL && m_imgSubscriber == NULL)
+            {
+                m_pImageTransport = new image_transport::ImageTransport(m_pRos2Node);
+                if (m_pImageTransport)
+                {
+                    m_imgSubscriber = m_pImageTransport->subscribe(
+                        topic.topicName, 10, &GstRos2MsgListener::ImageNotify, this, NULL);
+                }
+            }
+        #else
+            if (m_pImgSubscriber == NULL)
+            {
+                void *cb = (void*) this;
+                std::function<void(const sensor_msgs::msg::Image::SharedPtr img)> imgCb =
+                    [&, cb] (const sensor_msgs::msg::Image::SharedPtr img)
+                    {
+                        GstRos2MsgListener::ImageNotify(img, cb);
+                    };
+
+                auto qos = rclcpp::QoS(rclcpp::KeepLast(10), rmw_qos_profile_default);
+                //qos.history(RMW_QOS_POLICY_HISTORY_KEEP_ALL);
+                //auto qos = rclcpp::SensorDataQoS();
+                m_pImgSubscriber =
+                    m_pRos2Node->create_subscription<sensor_msgs::msg::Image>(topic.topicName, qos, imgCb);
+            }
+        #endif
     }
-    else if (topic.type == GstRos2MsgStr)
+    else if (topic.type == GstRos2MsgStr && m_pStrSubscriper == NULL)
     {
         // Subscripe camera cfg
         void *cb = (void*) this;
@@ -249,9 +326,9 @@ int GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotif
                 GstRos2MsgListener::SentenceNotify(msg, cb);
             };
 
-        GSTROS2_PRINT("Listening str msg [%s]", topic.topicName);
+        auto qos = rclcpp::QoS(rclcpp::KeepLast(10), rmw_qos_profile_default);
         m_pStrSubscriper =
-            m_pRos2Node->create_subscription<std_msgs::msg::String>(topic.topicName, 1, msgCb);
+            m_pRos2Node->create_subscription<std_msgs::msg::String>(topic.topicName, qos, msgCb);
     }
 
     m_pNotify = notify;
@@ -321,6 +398,19 @@ void GstRos2Msg::Deinit()
     }
 }
 
+void GstRos2Msg::SyncTimestamp(int64_t gstTime)
+{
+    //rclcpp::Clock ros_clock(RCL_ROS_TIME);
+    //rclcpp::Time  ros_time = ros_clock.now();
+    rclcpp::Time  ros_time = m_createInfo.ros2Node->now();
+
+    m_createInfo.timeNsOffset = ros_time.nanoseconds() - gstTime;
+
+    GSTROS2_DBG("ros_time %ld, gstTime %ld, offset %ld",
+        ros_time.nanoseconds(), gstTime, m_createInfo.timeNsOffset);
+
+}
+
 int GstRos2Msg::AdvertiseTopic(GstRos2MsgTopic topic)
 {
     if (topic.direction != GstRos2MsgDirectionPublish)
@@ -380,7 +470,7 @@ int GstRos2Msg::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb noti
     return rc;
 }
 
-void GstRos2Msg::PublishImage(GstRos2Frame frame, int topicIdx, void* userData)
+void GstRos2Msg::PublishImage(GstRos2Frame *frame, int topicIdx, void* userData)
 {
     if (userData == NULL)
     {

@@ -32,6 +32,9 @@
 #include "gst-ros2node/GstRos2Common.h"
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+//#define ENABLE_IMAGE_TRANSPORT
+
 // Topic for settings from remote to gstRos2Node
 #define GST_ROS2_TOPIC_CFG "GstRos2/config"
 // Topic for message from gstRos2Node to  remote
@@ -71,10 +74,11 @@ typedef struct _GstRos2MsgTopic
 typedef struct _GstRos2MsgCreateInfo
 {
     rclcpp::Node::SharedPtr    ros2Node;
+    int64_t                    timeNsOffset;
 } GstRos2MsgCreateInfo;
 
 typedef std::function<void(GstRos2MsgPkg msg)> GstRos2MsgNotifyCb;
-typedef std::function<void(GstRos2Frame frame, uint32_t topicIdx)> GstRos2MsgPublishFrameFunc;
+typedef std::function<void(GstRos2Frame *frame, uint32_t topicIdx)> GstRos2MsgPublishFrameFunc;
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 class GstRos2MsgPublisher
 {
@@ -84,16 +88,18 @@ public:
     static GstRos2MsgPublisher* CreateInstance(GstRos2MsgCreateInfo *info);
     void Destroy();
     int AdvertiseTopic(GstRos2MsgTopic topic);
-    int PublishImage(GstRos2Frame frame);
+    int PublishImage(GstRos2Frame *frame);
     int PublishSentence(const char* sentence);
 private:
     int Init(GstRos2MsgCreateInfo *info);
     void Deinit();
 
-    rclcpp::Node::SharedPtr                             m_pRos2Node;
-    image_transport::ImageTransport                    *m_pImageTransport;
-    image_transport::Publisher                          m_imgPublisher;
-    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr m_pStrPublisher;
+    rclcpp::Node::SharedPtr                                m_pRos2Node;
+    image_transport::ImageTransport                       *m_pImageTransport;
+    image_transport::Publisher                             m_imgPublisher;
+    rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr  m_pImgPublisher;
+    rclcpp::Publisher<std_msgs::msg::String>::SharedPtr    m_pStrPublisher;
+    int64_t                                                m_timeNsOffset;
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -108,14 +114,16 @@ public:
 private:
     int Init(GstRos2MsgCreateInfo *info);
     void Deinit();
-    void ImageNotify(const sensor_msgs::msg::Image::ConstSharedPtr& msg);
+    void ImageNotify(const sensor_msgs::msg::Image::ConstSharedPtr& img);
+    static void ImageNotify(const sensor_msgs::msg::Image::SharedPtr img, void* userData);
     static void SentenceNotify(const std_msgs::msg::String::SharedPtr msg, void* userData);
 
-    rclcpp::Node::SharedPtr                                 m_pRos2Node;
-    image_transport::ImageTransport                        *m_pImageTransport;
-    image_transport::Subscriber                             m_imgSubscriber;
-    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr  m_pStrSubscriper;
-    GstRos2MsgNotifyCb                                      m_pNotify;
+    rclcpp::Node::SharedPtr                                   m_pRos2Node;
+    image_transport::ImageTransport                          *m_pImageTransport;
+    image_transport::Subscriber                               m_imgSubscriber;
+    rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr  m_pImgSubscriber;
+    rclcpp::Subscription<std_msgs::msg::String>::SharedPtr    m_pStrSubscriper;
+    GstRos2MsgNotifyCb                                        m_pNotify;
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -126,9 +134,10 @@ public:
     ~GstRos2Msg();
     static GstRos2Msg* CreateInstance(GstRos2MsgCreateInfo *info);
     void Destroy();
+    void SyncTimestamp(int64_t gstTime);
     int AdvertiseTopic(GstRos2MsgTopic topic);
     int RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify);
-    static void PublishImage(GstRos2Frame frame, int topicIdx, void* userData);
+    static void PublishImage(GstRos2Frame *frame, int topicIdx, void* userData);
     static void PublishSentence(const        char* sentence, int topicIdx, void* userData);
 
 private:

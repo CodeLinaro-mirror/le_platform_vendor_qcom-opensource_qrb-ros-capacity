@@ -47,6 +47,7 @@ public:
     void Destroy();
     int Setup(GstRos2CamConfig* cfg);
     int UpdateParams(GstRos2CamConfig* cfg);
+    int64_t GetGstTime();
     int DestroyPipeline(uint32_t id);
     int DestroyAllPipelines();
 private:
