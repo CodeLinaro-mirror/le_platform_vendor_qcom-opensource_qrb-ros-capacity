@@ -60,6 +60,7 @@ format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                          
 "      @format:       Image format                                                 \n"
 "                     - YUY2                                                       \n"
 "                     - NV12                                                       \n"
+"                     - MONO                                                       \n"
 "                     - RGB                                                        \n"
 "                     - RAW[bpp]/[color_filter]                                    \n"
 "                       RAW10/bggr                                                 \n"
@@ -202,7 +203,7 @@ void* PublishThread(void *data)
             {
                 for (int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
                 {
-                    g_dumpNum[i] = 3;
+                    g_dumpNum[i] += 3;
                 }
                 break;
             }

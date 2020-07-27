@@ -109,7 +109,7 @@ void GstRos2Mgr::Deinit()
 
 int GstRos2Mgr::PreLoadConfigure(GstRos2CamConfig* camConfig, uint32_t index)
 {
-    int         rc = 0;
+    int  rc        = 0;
     bool isQmmfSrc = false;
     if (camConfig == NULL)
     {
@@ -132,8 +132,6 @@ int GstRos2Mgr::PreLoadConfigure(GstRos2CamConfig* camConfig, uint32_t index)
         camConfig->cameraId           = index;
         camConfig->width              = 1920;
         camConfig->height             = 1080;
-        camConfig->stride             = 1920;
-        camConfig->slice              = 1080;
         camConfig->format             = "YUY2";
         camConfig->fps                = 5;
         camConfig->publishFreq        = 20;
@@ -187,16 +185,12 @@ int GstRos2Mgr::PreLoadConfigure(GstRos2CamConfig* camConfig, uint32_t index)
     if (width)
     {
         camConfig->width = atoi(width);
-        camConfig->stride =
-            (isQmmfSrc? ALIGN(camConfig->width, ALIGN_WIDTH) : camConfig->width);
     }
 
     const char* height = info->FirstChildElement("height")->GetText();
     if (height)
     {
         camConfig->height = atoi(height);
-        camConfig->slice =
-            (isQmmfSrc? ALIGN(camConfig->height, ALIGN_HEIGHT) : camConfig->height);
     }
 
     const char* format = info->FirstChildElement("format")->GetText();
@@ -224,7 +218,7 @@ int GstRos2Mgr::PreLoadConfigure(GstRos2CamConfig* camConfig, uint32_t index)
     }
 
     GSTROS2_PRINT("pipelineId %d, preStart %d, cameraSource %s, cameraId %d,"
-                  "width %d, height %d, stride %d, slice %d, format %s, fps %d, publishFreq %d,"
+                  "width %d, height %d, format %s, fps %d, publishFreq %d,"
                   "dumpFreq %d, logLevel %d",
         camConfig->pipelineId,
         camConfig->preStart,
@@ -232,8 +226,6 @@ int GstRos2Mgr::PreLoadConfigure(GstRos2CamConfig* camConfig, uint32_t index)
         camConfig->cameraId,
         camConfig->width,
         camConfig->height,
-        camConfig->stride,
-        camConfig->slice,
         camConfig->format,
         camConfig->fps,
         camConfig->publishFreq,
@@ -348,8 +340,6 @@ int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
             case WIDHT:
             {
                 cfg->width = atoi(value);
-                cfg->stride =
-                    (isQmmfSrc? ALIGN(cfg->width, ALIGN_WIDTH) : cfg->width);
 
                 GSTROS2_DBG("width: %d", cfg->width);
                 break;
@@ -357,8 +347,6 @@ int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
             case HEIGHT:
             {
                 cfg->height = atoi(value);
-                cfg->slice =
-                    (isQmmfSrc? ALIGN(cfg->height, ALIGN_HEIGHT) : cfg->height);
 
                 GSTROS2_DBG("height: %d", cfg->height);
                 break;
@@ -401,7 +389,7 @@ int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
     }
 
     GSTROS2_INFO("pipelineId %d, preStart %d, cameraSource %s, cameraId %d,"
-                  "width %d, height %d, stride %d, slice %d, format %s, fps %d, publishFreq %d,"
+                  "width %d, height %d, format %s, fps %d, publishFreq %d,"
                   "dumpFreq %d, logLevel %d",
         cfg->pipelineId,
         cfg->preStart,
@@ -409,8 +397,6 @@ int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
         cfg->cameraId,
         cfg->width,
         cfg->height,
-        cfg->stride,
-        cfg->slice,
         cfg->format,
         cfg->fps,
         cfg->publishFreq,
@@ -572,6 +558,11 @@ int GstRos2Mgr::Setup(GstRos2CamConfig* cfg)
         GSTROS2_ERR("AdvertiseTopic failed, rc = %d", rc);
         return rc;
     }
+
+    GetAlignment(cfg->cameraSource,
+                 GetFormatType(cfg->format),
+                 cfg->width,    cfg->height,
+                 &cfg->stride, &cfg->slice);
 
     rc = m_pGstRos2PipelineMgr->Setup(cfg);
     if (rc)

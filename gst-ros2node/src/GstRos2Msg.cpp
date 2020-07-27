@@ -91,7 +91,7 @@ int GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
     if (topic.type == GstRos2MsgImg)
     {
         // publish camera image
-        #if ENABLE_IMAGE_TRANSPORT
+        #ifdef ENABLE_IMAGE_TRANSPORT
             if (m_pImageTransport == NULL && m_imgPublisher == NULL)
             {
                 // Known LifecycleNode issue:https://github.com/ros-perception/image_common/issues/108
@@ -127,34 +127,19 @@ int GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
 int GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
 {
     // Create a new unique_ptr to an Image message for storage.
-    sensor_msgs::msg::Image::UniquePtr img(new sensor_msgs::msg::Image());
+    sensor_msgs::msg::Image::UniquePtr imgMsg(new sensor_msgs::msg::Image());
 
     // Update timestamp with offset
-    frame->info.timestamp      = frame->info.timestamp + m_timeNsOffset;
-    img->header.stamp.sec      = (int32_t)(frame->info.timestamp / 1000000000);
-    img->header.stamp.nanosec  = (uint32_t)(frame->info.timestamp % 1000000000);
+    frame->info.timestamp         = frame->info.timestamp + m_timeNsOffset;
 
-    img->header.frame_id       = "camera_frame";
-    img->width                 = frame->info.width;
-    img->height                = frame->info.height;
-    img->encoding              = GetFileType((GstRos2Fmt)frame->info.format);
-    //img->encoding            = sensor_msgs::image_encodings::TYPE_16UC1;
-    img->is_bigendian          = false;
-    img->step                  = frame->info.stride;
+    GstRos2Msg::ConvertFrame2ImgMsg(frame, imgMsg);
 
-    uint8_t *pInfo = (uint8_t *)(&frame->info);
-    img->data.insert(img->data.begin(), pInfo, pInfo + sizeof(frame->info));
-    img->data.insert(img->data.end(), frame->data, frame->data + frame->info.size);
-
-    //GSTROS2_DBG("frameId %d, size %u, ts %d(s)-%u(ns)",
-    //    frame->info.frameId, frame->info.size, img->header.stamp.sec, img->header.stamp.nanosec);
-
-    #if ENABLE_IMAGE_TRANSPORT
-    m_imgPublisher.publish(std::move(img));
+    #ifdef ENABLE_IMAGE_TRANSPORT
+    m_imgPublisher.publish(std::move(imgMsg));
     #else
     if (m_pImgPublisher)
     {
-        m_pImgPublisher->publish(std::move(img));
+        m_pImgPublisher->publish(std::move(imgMsg));
     }
     #endif
 
@@ -218,22 +203,12 @@ void GstRos2MsgListener::Deinit()
     }
 }
 
-void GstRos2MsgListener::ImageNotify(const sensor_msgs::msg::Image::ConstSharedPtr& img)
+void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg)
 {
-    if (m_pNotify)
-    {
-        GstRos2Frame frame;
-        frame.info          = *((GstRos2FrameInfo*) img->data.data());
-        frame.data          = (uint8_t*)(img->data.data() + sizeof(GstRos2FrameInfo));
-
-        GstRos2MsgPkg msgPkg;
-        msgPkg.type    = GstRos2MsgImg;
-        msgPkg.data    = (void*)&frame;
-        (m_pNotify)(msgPkg);
-    }
+    GstRos2MsgListener::ImageNotify(imgMsg, this);
 }
 
-void GstRos2MsgListener::ImageNotify(const sensor_msgs::msg::Image::SharedPtr img, void* userData)
+void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg, void* userData)
 {
     if (userData == NULL)
     {
@@ -246,8 +221,11 @@ void GstRos2MsgListener::ImageNotify(const sensor_msgs::msg::Image::SharedPtr im
     if (listener->m_pNotify)
     {
         GstRos2Frame frame;
-        frame.info          = *((GstRos2FrameInfo*) img->data.data());
-        frame.data          = (uint8_t*)(img->data.data() + sizeof(GstRos2FrameInfo));
+
+        const char src[16] = { 0 };
+        frame.info.cameraSource = src;
+
+        GstRos2Msg::ConvertImgMsg2Frame(imgMsg, &frame);
 
         GstRos2MsgPkg msgPkg;
         msgPkg.type    = GstRos2MsgImg;
@@ -287,6 +265,13 @@ int GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotif
 
     if (topic.type == GstRos2MsgImg)
     {
+        void *cb = (void*) this;
+        std::function<void(Ros2ImageMsgType imgMsg)> imgCb =
+            [&, cb] (Ros2ImageMsgType imgMsg)
+            {
+                GstRos2MsgListener::ImageNotify(imgMsg, cb);
+            };
+
         // Subscripe camera image
         #ifdef ENABLE_IMAGE_TRANSPORT
             if (m_pImageTransport == NULL && m_imgSubscriber == NULL)
@@ -294,20 +279,16 @@ int GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotif
                 m_pImageTransport = new image_transport::ImageTransport(m_pRos2Node);
                 if (m_pImageTransport)
                 {
+                    //m_imgSubscriber = m_pImageTransport->subscribe(
+                    //   topic.topicName, 10, &GstRos2MsgListener::ImageNotify, this, NULL);
+
                     m_imgSubscriber = m_pImageTransport->subscribe(
-                        topic.topicName, 10, &GstRos2MsgListener::ImageNotify, this, NULL);
+                        topic.topicName, 10, imgCb, NULL);
                 }
             }
         #else
             if (m_pImgSubscriber == NULL)
             {
-                void *cb = (void*) this;
-                std::function<void(const sensor_msgs::msg::Image::SharedPtr img)> imgCb =
-                    [&, cb] (const sensor_msgs::msg::Image::SharedPtr img)
-                    {
-                        GstRos2MsgListener::ImageNotify(img, cb);
-                    };
-
                 auto qos = rclcpp::QoS(rclcpp::KeepLast(10), rmw_qos_profile_default);
                 //qos.history(RMW_QOS_POLICY_HISTORY_KEEP_ALL);
                 //auto qos = rclcpp::SensorDataQoS();
@@ -496,4 +477,84 @@ void GstRos2Msg::PublishSentence(const char* sentence, int topicIdx, void* userD
     {
         msg->m_pGstRos2Publisher[topicIdx]->PublishSentence(sentence);
     }
+}
+
+void GstRos2Msg::ConvertFrame2ImgMsg(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg)
+{
+    if (frame == NULL  ||
+        imgMsg == NULL ||
+        frame->info.cameraSource == NULL ||
+        frame->info.format == NULL)
+    {
+        return;
+    }
+
+    imgMsg->header.stamp.sec      = (int32_t)(frame->info.timestamp / 1000000000);
+    imgMsg->header.stamp.nanosec  = (uint32_t)(frame->info.timestamp % 1000000000);
+
+    char frameIdString[48];
+    snprintf((char *)frameIdString, sizeof(frameIdString),
+        GST_ROS2_FRAME_ID,
+        frame->info.cameraSource,
+        frame->info.pipelineId,
+        frame->info.cameraId,
+        frame->info.frameId);
+
+    imgMsg->header.frame_id       = (const char*)frameIdString;
+    imgMsg->width                 = frame->info.width;
+    imgMsg->height                = frame->info.height;
+    imgMsg->encoding              = frame->info.format;
+    imgMsg->is_bigendian          = false;
+    imgMsg->step                  = frame->info.stride;
+
+    // TODO: copy non-blanking data according to format
+    imgMsg->data.insert(imgMsg->data.end(), frame->data, frame->data + frame->info.size);
+
+    //GSTROS2_DBG("frame_id %s, encoding %s, size %lu, ts %d(s)-%u(ns)",
+    //    imgMsg->header.frame_id.c_str(),
+    //    imgMsg->encoding.c_str(),
+    //    imgMsg->data.size(),
+    //    imgMsg->header.stamp.sec,
+    //    imgMsg->header.stamp.nanosec);
+
+}
+
+void GstRos2Msg::ConvertImgMsg2Frame(Ros2ImageMsgType imgMsg, GstRos2Frame *frame)
+{
+    if (frame == NULL || imgMsg == NULL || frame->info.cameraSource == NULL)
+    {
+        return;
+    }
+
+    sscanf(imgMsg->header.frame_id.c_str(),
+        GST_ROS2_FRAME_ID,
+        (char*) frame->info.cameraSource,
+        &frame->info.pipelineId,
+        &frame->info.cameraId,
+        &frame->info.frameId);
+
+    frame->info.size         = (uint32_t) imgMsg->data.size();
+    frame->info.width        = imgMsg->width;
+    frame->info.height       = imgMsg->height;
+    frame->info.format       = imgMsg->encoding.c_str();
+
+    //frame->info.stride       = imgMsg->step;
+    GetAlignment(frame->info.cameraSource,
+                 GetFormatType(frame->info.format),
+                 frame->info.width,   frame->info.height,
+                 &frame->info.stride, &frame->info.slice);
+
+    frame->data              = (uint8_t*) imgMsg->data.data();
+    frame->info.timestamp    = (int64_t)(imgMsg->header.stamp.sec) * 1000000000 +
+                               (int64_t)(imgMsg->header.stamp.nanosec);
+
+    //GSTROS2_DBG(GST_ROS2_FRAME_ID" format %s, size %lu, ts %d(s)-%u(ns)",
+    //    frame->info.cameraSource,
+    //    frame->info.pipelineId,
+    //    frame->info.cameraId,
+    //    frame->info.frameId,
+    //    frame->info.format,
+    //    frame->info.size,
+    //    imgMsg->header.stamp.sec,
+    //    imgMsg->header.stamp.nanosec);
 }

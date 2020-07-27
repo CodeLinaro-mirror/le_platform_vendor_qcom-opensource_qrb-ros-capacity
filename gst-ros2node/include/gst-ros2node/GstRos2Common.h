@@ -101,6 +101,7 @@ typedef enum _GstRos2Fmt
     GstRos2Fmt_JPEG     = 2,
     GstRos2Fmt_RGB      = 3,
     GstRos2Fmt_RAW      = 4,
+    GstRos2Fmt_MONO     = 5,
 } GstRos2Fmt;
 
 typedef struct _GstRos2CamConfig
@@ -122,15 +123,16 @@ typedef struct _GstRos2CamConfig
 
 typedef struct _GstRos2FrameInfo
 {
+    const char  *cameraSource;
     uint32_t     pipelineId;
     int32_t      cameraId;
     uint32_t     frameId;
-    uint32_t     size;
+    uint64_t     size;
     uint32_t     width;
     uint32_t     height;
     uint32_t     stride;
     uint32_t     slice;
-    uint32_t     format;
+    const char  *format;
     int64_t      timestamp; //ns
 } GstRos2FrameInfo;
 
@@ -214,8 +216,13 @@ static inline GstRos2Fmt GetFormatType(std::string format)
     {
         return GstRos2Fmt_JPEG;
     }
-    else if (format == "RGB") {
+    else if (format == "RGB")
+    {
         return GstRos2Fmt_RGB;
+    }
+    else if (format == "MONO")
+    {
+        return GstRos2Fmt_MONO;
     }
     else if (format.npos != format.find("RAW"))
     {
@@ -243,18 +250,54 @@ static inline const char* GetFileType(GstRos2Fmt format)
     {
         return "rgb";
     }
+    else if (format == GstRos2Fmt_MONO)
+    {
+        return "mono";
+    }
 
-    return "";
+    return "unknown";
 }
 
-/// Alignment hardcode for kona
-#define ALIGN_WIDTH  512
-#define ALIGN_HEIGHT 512
 static inline uint32_t ALIGN(uint32_t operand, uint32_t alignment)
 {
     uint32_t remainder = (operand % alignment);
 
     return (0 == remainder) ? operand : operand - remainder + alignment;
+}
+
+static void GetAlignment(
+    const char  *src, GstRos2Fmt fmt,
+    uint32_t  width,  uint32_t height,
+    uint32_t *stride, uint32_t *slice)
+{
+    if (src == NULL || stride == NULL || slice == NULL)
+    {
+        return;
+    }
+
+    bool isQmmfsrc = !strcmp(src, QMMFSRC);
+
+    if (fmt == GstRos2Fmt_YUV)
+    {
+        /// 512 Alignment hardcode for kona venius buffer
+        *stride = isQmmfsrc? ALIGN(width,  512) : width;
+        *slice  = isQmmfsrc? ALIGN(height, 512) : height;
+    }
+    else if (fmt == GstRos2Fmt_MONO)
+    {
+        *stride = isQmmfsrc? ALIGN(width,  512) : width;
+        *slice  = height;
+    }
+    else if (fmt == GstRos2Fmt_RGB)
+    {
+        *stride = width;
+        *slice  = height;
+    }
+    else
+    {
+        *stride = width;
+        *slice  = height;
+    }
 }
 
 #define S2NS(s) (s * 1000000000LL)
@@ -288,10 +331,11 @@ static void showFPS(GstRos2Frame *frame)
     {
         double fps = (((double)(g_frameCount[pipelineId])) *
                      (double)(S2NS(1))) / (double)diff;
-        GSTROS2_PRINT("Pipeline %u, Camera %u, width[%u] x height[%u], stride[%u] x slice[%u], "
-            "PROFILE_PREVIEW_FRAMES_PER_SECOND: %.4f, frameCount %u, cur frameId %u, ts %ld",
+        GSTROS2_PRINT("Pipeline %u, Camera %u, fmt %s, width x height[%u x %u], stride x slice[%u x %u], "
+            "FPS: %.4f, frameCnt %u, frameId %u, ts %ld",
             frame->info.pipelineId,
             frame->info.cameraId,
+            frame->info.format,
             frame->info.width,
             frame->info.height,
             frame->info.stride,
@@ -312,7 +356,7 @@ static void DumpFrameToFile(GstRos2Frame *frame, const char* name)
     int32_t   bufSize = frame->info.size;
 
     char fname[256];
-    snprintf(fname, sizeof(fname), "%s/%s_[%dx%d]_[%dx%d]_pip[%d]_id[%d-%d].%s",
+    snprintf(fname, sizeof(fname), "%s/%s_[%dx%d]_[%dx%d]_cam[%d-%d]_id[%d].%s",
         GSTROS2_WORKDIR,
         name,
         frame->info.width,
@@ -322,7 +366,7 @@ static void DumpFrameToFile(GstRos2Frame *frame, const char* name)
         frame->info.pipelineId,
         frame->info.cameraId,
         frame->info.frameId,
-        GetFileType((GstRos2Fmt)frame->info.format));
+        GetFileType(GetFormatType(frame->info.format)));
 
     GSTROS2_PRINT("%s", fname);
 

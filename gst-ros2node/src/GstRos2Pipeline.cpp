@@ -79,6 +79,8 @@ int GstRos2Pipeline::Init(GstRos2CamConfig *cfg)
         return -EINVAL;;
     }
 
+    bool isQmmfsrc = false;
+
     /// create pipeline
     char gstName[32];
     snprintf(gstName, sizeof(gstName),
@@ -110,6 +112,7 @@ int GstRos2Pipeline::Init(GstRos2CamConfig *cfg)
     /// Set Args for source
     if (!strcmp(cfg->cameraSource, QMMFSRC))
     {
+        isQmmfsrc = true;
         GSTROS2_PRINT(QMMFSRC);
         g_object_set (G_OBJECT (m_pSrc),
                       "name", "qmmf",
@@ -129,7 +132,7 @@ int GstRos2Pipeline::Init(GstRos2CamConfig *cfg)
 
     /// Set Args for capsfilter
     char capString[256];
-    if (strstr(cfg->format, "RAW"))
+    if (isQmmfsrc && strstr(cfg->format, "RAW"))
     {
         /// RAW format
         int bpp = 0;
@@ -149,7 +152,7 @@ int GstRos2Pipeline::Init(GstRos2CamConfig *cfg)
             strcmp(format, "grbg") &&
             strcmp(format, "mono"))
         {
-            GSTROS2_ERR("Invalid format");
+            GSTROS2_ERR("Invalid format for filter");
             return -EINVAL;
         }
 
@@ -169,6 +172,16 @@ int GstRos2Pipeline::Init(GstRos2CamConfig *cfg)
     else
     {
         /// Non RAW format
+        const char *format;
+        if (isQmmfsrc && !strcmp(cfg->format, "MONO"))
+        {
+            format = "NV12";
+        }
+        else
+        {
+            format = cfg->format;
+        }
+
         snprintf(capString, sizeof(capString),
             "video/x-raw,"
             "width=%d,"
@@ -178,7 +191,7 @@ int GstRos2Pipeline::Init(GstRos2CamConfig *cfg)
             cfg->width,
             cfg->height,
             cfg->fps,
-            cfg->format);
+            format);
     }
 
     GSTROS2_PRINT("capString: %s", capString);
@@ -269,19 +282,24 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
     gsize    bufSize  = mapInfo.size;
 
     GstRos2FrameInfo frameInfo;
-    frameInfo.pipelineId  = cfg.pipelineId;
-    frameInfo.cameraId    = cfg.cameraId;
-    frameInfo.frameId     = pipeline->m_curFrameId;
-    frameInfo.size        = bufSize;
-    frameInfo.width       = cfg.width;
-    frameInfo.height      = cfg.height;
-    frameInfo.stride      = cfg.stride;
-    frameInfo.slice       = cfg.slice;
+    frameInfo.cameraSource  = cfg.cameraSource;
+    frameInfo.pipelineId    = cfg.pipelineId;
+    frameInfo.cameraId      = cfg.cameraId;
+    frameInfo.frameId       = pipeline->m_curFrameId;
+    frameInfo.size          = bufSize;
+    frameInfo.width         = cfg.width;
+    frameInfo.height        = cfg.height;
+    frameInfo.stride        = cfg.stride;
+    frameInfo.slice         = cfg.slice;
+    frameInfo.format        = cfg.format;
 
-    std::string formatStr(cfg.format);
-    frameInfo.format      = (uint32_t) GetFormatType(formatStr);
+    frameInfo.timestamp     = (int64_t)(GST_BUFFER_PTS(buffer) + pipeline->m_baseTime);
 
-    frameInfo.timestamp   = (int64_t)(GST_BUFFER_PTS(buffer) + pipeline->m_baseTime);
+    if (GetFormatType(frameInfo.format) == GstRos2Fmt_MONO)
+    {
+        // Just save the Y plane for mono images.
+        frameInfo.size    = frameInfo.stride * frameInfo.slice;
+    }
 
     GstRos2Frame     frame;
     frame.info        = frameInfo;

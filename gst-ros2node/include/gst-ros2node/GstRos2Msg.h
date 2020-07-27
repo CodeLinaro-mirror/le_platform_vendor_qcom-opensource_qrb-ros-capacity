@@ -33,7 +33,12 @@
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-//#define ENABLE_IMAGE_TRANSPORT
+//#define ENABLE_IMAGE_TRANSPORT 1
+#ifdef ENABLE_IMAGE_TRANSPORT
+    typedef const sensor_msgs::msg::Image::ConstSharedPtr&  Ros2ImageMsgType;
+#else
+    typedef const sensor_msgs::msg::Image::SharedPtr       Ros2ImageMsgType;
+#endif
 
 // Topic for settings from remote to gstRos2Node
 #define GST_ROS2_TOPIC_CFG "GstRos2/config"
@@ -43,6 +48,8 @@
 #define GST_ROS2_TOPIC_IMG "GstRos2/img_%u"
 
 #define MAX_GST_ROS2_MSG_NUM MAX_CAMERA_NUM
+
+#define GST_ROS2_FRAME_ID  "%s cam[%u_%u] id[%u]"
 
 typedef enum _GstRos2MsgDirection
 {
@@ -114,8 +121,8 @@ public:
 private:
     int Init(GstRos2MsgCreateInfo *info);
     void Deinit();
-    void ImageNotify(const sensor_msgs::msg::Image::ConstSharedPtr& img);
-    static void ImageNotify(const sensor_msgs::msg::Image::SharedPtr img, void* userData);
+    void ImageNotify(Ros2ImageMsgType imgMsg);
+    static void ImageNotify(Ros2ImageMsgType imgMsg, void* userData);
     static void SentenceNotify(const std_msgs::msg::String::SharedPtr msg, void* userData);
 
     rclcpp::Node::SharedPtr                                   m_pRos2Node;
@@ -139,6 +146,8 @@ public:
     int RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify);
     static void PublishImage(GstRos2Frame *frame, int topicIdx, void* userData);
     static void PublishSentence(const        char* sentence, int topicIdx, void* userData);
+    static void ConvertFrame2ImgMsg(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg);
+    static void ConvertImgMsg2Frame(Ros2ImageMsgType imgMsg, GstRos2Frame *frame);
 
 private:
     int Init(GstRos2MsgCreateInfo *info);
