@@ -30,12 +30,10 @@
 #define __GST_ROS2_MGR_H__
 
 #include "gst-ros2node/GstRos2Common.h"
+#include "gst-ros2node/GstRos2Config.h"
 #include "gst-ros2node/GstRos2Msg.h"
 #include "gst-ros2node/GstRos2PipelineMgr.h"
 
-#define GSTROS2_CONFIG_DIRECTORY "/data/misc/ros2/"
-
-using namespace tinyxml2;
 typedef struct _GstRos2MgrCreateInfo
 {
     rclcpp::Node::SharedPtr ros2Node;
@@ -54,14 +52,13 @@ public:
 private:
     int Init(GstRos2MgrCreateInfo *info);
     void Deinit();
-    int ParseCfg(char *cfgStr, GstRos2CamConfig *cfg);
     static void MsgNotify(GstRos2MsgPkg msg, void *cb);
     void ReportResult(char *result);
-    int PreLoadConfigure(GstRos2CamConfig* camConfig, uint32_t index);
-    int Setup(GstRos2CamConfig* cfg);
+    int Setup(GstRos2Config* cfg);
+
     GstRos2PipelineMgr       *m_pGstRos2PipelineMgr;
     GstRos2Msg               *m_pGstRos2Msg;
-    GstRos2CamConfig          m_camConfig[MAX_GST_ROS2_PIPELINES];
+    GstRos2Config            *m_pConfig[MAX_GST_ROS2_PIPELINES];
     GstRos2State              m_state[MAX_GST_ROS2_PIPELINES];
     rclcpp::Node::SharedPtr   m_ros2Node;
 };

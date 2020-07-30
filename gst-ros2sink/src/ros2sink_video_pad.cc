@@ -85,9 +85,11 @@ ros2sink_video_pad_event(GstPad *pad, GstObject *parent, GstEvent *event)
       break;
     case GST_EVENT_FLUSH_STOP:
       gst_event_unref(event);
+      gst_segment_init(&GST_ROS2SINK_VIDEO_PAD(pad)->segment, GST_FORMAT_UNDEFINED);
       break;
     case GST_EVENT_EOS:
       gst_event_unref(event);
+      gst_segment_init(&GST_ROS2SINK_VIDEO_PAD(pad)->segment, GST_FORMAT_UNDEFINED);
       break;
     default:
       success = gst_pad_event_default(pad, parent, event);
@@ -101,16 +103,10 @@ ros2sink_video_pad_activate_mode(GstPad *pad, GstObject *parent,
                         GstPadMode mode, gboolean active)
 {
   gboolean success = TRUE;
-  GstSegment segment;
   GstEvent *event;
 
   GST_INFO_OBJECT(parent, "Video Pad (%u) mode: %s",
       GST_ROS2SINK_VIDEO_PAD(pad)->index, active ? "ACTIVE" : "STOPED");
-
-  // Ensure segment (format) is properly setup.
-  gst_segment_init(&segment, GST_FORMAT_TIME);
-  event = gst_event_new_segment(&segment);
-  gst_pad_push_event(pad, event);
 
   // Call the default pad handler for activate mode.
   return gst_pad_activate_mode(pad, mode, active);
@@ -241,6 +237,8 @@ ros2sink_video_pad_class_init(GstRos2SinkVideoPadClass* klass)
 static void
 ros2sink_video_pad_init(GstRos2SinkVideoPad* pad)
 {
+  gst_segment_init(&pad->segment, GST_FORMAT_UNDEFINED);
+
   pad->index     = 0;
   pad->camera    = -1;
   pad->width     = -1;

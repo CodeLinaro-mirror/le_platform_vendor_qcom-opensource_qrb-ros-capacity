@@ -95,6 +95,7 @@ set(ROS-DASHING
 )
 ############################################################################################
 add_executable( gst-ros2node
+  src/GstRos2Config.cpp
   src/GstRos2Node.cpp
   src/GstRos2Mgr.cpp
   src/GstRos2PipelineMgr.cpp
@@ -124,8 +125,8 @@ endif ()
 
 ############################################################################################
 add_executable( gst-ros2test
-  src/GstRos2Test.cpp
   src/GstRos2Msg.cpp
+  src/GstRos2Test.cpp
 )
 
 if (CMAKE_CROSSCOMPILING)

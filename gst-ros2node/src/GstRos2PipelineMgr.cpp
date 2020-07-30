@@ -80,45 +80,54 @@ int64_t GstRos2PipelineMgr::GetGstTime()
     return (int64_t)gstTime;
 }
 
-int GstRos2PipelineMgr::Setup(GstRos2CamConfig* cfg)
+int GstRos2PipelineMgr::Setup(GstRos2Config* cfg)
 {
     int rc = 0;
+
     if (cfg == NULL ||
-        cfg->pipelineId >= MAX_GST_ROS2_PIPELINES)
+        cfg->GetPipelineId() >= MAX_GST_ROS2_PIPELINES)
+    {
+        return -EINVAL;
+    }
+    uint32_t pipelineId = cfg->GetPipelineId();
+
+    if (m_pGstPipeline[pipelineId])
+    {
+        m_pGstPipeline[pipelineId]->Destroy();
+        m_pGstPipeline[pipelineId] = NULL;
+    }
+
+    m_pGstPipeline[pipelineId] = GstRos2Pipeline::CreateInstance(cfg);
+    if (!m_pGstPipeline[pipelineId])
     {
         return -EINVAL;
     }
 
-    if (m_pGstPipeline[cfg->pipelineId])
-    {
-        m_pGstPipeline[cfg->pipelineId]->Destroy();
-        m_pGstPipeline[cfg->pipelineId] = NULL;
-    }
-
-    m_pGstPipeline[cfg->pipelineId] = GstRos2Pipeline::CreateInstance(cfg);
-    if (!m_pGstPipeline[cfg->pipelineId])
-    {
-        return -EINVAL;
-    }
-
-    m_pGstPipeline[cfg->pipelineId]->RegisterPublish(m_pPublish);
+    m_pGstPipeline[pipelineId]->RegisterPublish(m_pPublish);
     return rc;
 }
 
-int GstRos2PipelineMgr::UpdateParams(GstRos2CamConfig* cfg)
+int GstRos2PipelineMgr::UpdateParams(GstRos2Config* cfg)
 {
     int rc = 0;
 
     if (cfg == NULL ||
-        cfg->pipelineId >= MAX_GST_ROS2_PIPELINES)
+        cfg->GetPipelineId() >= MAX_GST_ROS2_PIPELINES)
     {
         return -EINVAL;
     }
+    uint32_t pipelineId = cfg->GetPipelineId();
 
-    if (m_pGstPipeline[cfg->pipelineId])
+    if (m_pGstPipeline[pipelineId])
     {
-        rc = m_pGstPipeline[cfg->pipelineId]->UpdateParams(cfg);
+        rc = m_pGstPipeline[pipelineId]->UpdateParams(cfg);
     }
+
+    if (rc == -EPERM)
+    {
+        rc = Setup(cfg);
+    }
+
     return rc ;
 }
 

@@ -104,26 +104,9 @@ typedef enum _GstRos2Fmt
     GstRos2Fmt_MONO     = 5,
 } GstRos2Fmt;
 
-typedef struct _GstRos2CamConfig
-{
-    uint32_t    pipelineId;
-    bool        preStart;
-    const char *cameraSource;
-    int32_t     cameraId;
-    uint32_t    width;
-    uint32_t    height;
-    uint32_t    stride;
-    uint32_t    slice;
-    const char *format;
-    uint8_t     fps;
-    int32_t     publishFreq;
-    int32_t     dumpFreq;
-    uint8_t     logLevel;
-} GstRos2CamConfig;
-
 typedef struct _GstRos2FrameInfo
 {
-    const char  *cameraSource;
+    std::string  cameraSource;
     uint32_t     pipelineId;
     int32_t      cameraId;
     uint32_t     frameId;
@@ -132,7 +115,7 @@ typedef struct _GstRos2FrameInfo
     uint32_t     height;
     uint32_t     stride;
     uint32_t     slice;
-    const char  *format;
+    std::string  format;
     int64_t      timestamp; //ns
 } GstRos2FrameInfo;
 
@@ -170,7 +153,7 @@ static GstRos2Cmd ParseCmd(char *cmdStr)
         NULL
     };
 
-    GSTROS2_PRINT("ParseCmd: %s", cmdStr);
+    GSTROS2_DBG("ParseCmd: %s", cmdStr);
     char cmdId = getsubopt(&cmdStr, token, &value);
     switch(cmdId)
     {
@@ -180,7 +163,7 @@ static GstRos2Cmd ParseCmd(char *cmdStr)
         case GstRos2CmdDump:
         case GstRos2CmdExit:
         {
-            GSTROS2_PRINT("cmdId: %d", cmdId);
+            GSTROS2_DBG("cmdId: %d", cmdId);
             break;
         }
         default:
@@ -201,7 +184,7 @@ static inline int32_t GetPipelineId(std::string cmd)
     {
         std::string id = cmd.substr(pos + strlen(pIdStr), 1);
         pipelineId = atoi(id.c_str());
-        GSTROS2_PRINT("pipelineId=%d", pipelineId);
+        GSTROS2_DBG("pipelineId=%d", pipelineId);
     }
     return pipelineId;
 }
@@ -266,16 +249,14 @@ static inline uint32_t ALIGN(uint32_t operand, uint32_t alignment)
 }
 
 static void GetAlignment(
-    const char  *src, GstRos2Fmt fmt,
+    bool isQmmfsrc,   GstRos2Fmt fmt,
     uint32_t  width,  uint32_t height,
     uint32_t *stride, uint32_t *slice)
 {
-    if (src == NULL || stride == NULL || slice == NULL)
+    if (stride == NULL || slice == NULL)
     {
         return;
     }
-
-    bool isQmmfsrc = !strcmp(src, QMMFSRC);
 
     if (fmt == GstRos2Fmt_YUV)
     {
@@ -335,7 +316,7 @@ static void showFPS(GstRos2Frame *frame)
             "FPS: %.4f, frameCnt %u, frameId %u, ts %ld",
             frame->info.pipelineId,
             frame->info.cameraId,
-            frame->info.format,
+            frame->info.format.c_str(),
             frame->info.width,
             frame->info.height,
             frame->info.stride,

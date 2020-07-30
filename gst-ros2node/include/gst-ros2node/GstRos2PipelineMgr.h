@@ -30,6 +30,7 @@
 #define __GST_ROS2_PIPELINE_MGR_H__
 
 #include "gst-ros2node/GstRos2Common.h"
+#include "gst-ros2node/GstRos2Config.h"
 #include "gst-ros2node/GstRos2Pipeline.h"
 #include "gst-ros2node/GstRos2Msg.h"
 
@@ -45,8 +46,8 @@ public:
     ~GstRos2PipelineMgr();
     static GstRos2PipelineMgr* CreateInstance(GstRos2PipelineMgrCreateInfo *info);
     void Destroy();
-    int Setup(GstRos2CamConfig* cfg);
-    int UpdateParams(GstRos2CamConfig* cfg);
+    int Setup(GstRos2Config* cfg);
+    int UpdateParams(GstRos2Config* cfg);
     int64_t GetGstTime();
     int DestroyPipeline(uint32_t id);
     int DestroyAllPipelines();

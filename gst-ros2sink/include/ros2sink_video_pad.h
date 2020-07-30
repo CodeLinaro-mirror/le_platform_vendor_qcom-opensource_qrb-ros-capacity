@@ -77,6 +77,8 @@ typedef struct _GstRos2SinkVideoPadClass GstRos2SinkVideoPadClass;
 struct _GstRos2SinkVideoPad {
   /// Inherited parent structure.
   GstPad         parent;
+  /// Synchronization segment
+  GstSegment     segment;
   /// Global mutex lock.
   GMutex         lock;
   /// Index of the video pad.

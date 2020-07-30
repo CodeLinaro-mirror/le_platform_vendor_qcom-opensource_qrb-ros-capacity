@@ -209,14 +209,14 @@ ros2sink_send_event(GstElement *element, GstEvent *event)
     // Bidirectional events.
     case GST_EVENT_FLUSH_START:
       GST_INFO_OBJECT(ros2sink, "Pushing FLUSH_START event");
-      success = gst_element_foreach_sink_pad(
+      success = gst_element_foreach_src_pad(
           element, (GstElementForeachPadFunc)ros2sink_pad_send_event, event
       );
       gst_event_unref(event);
       break;
     case GST_EVENT_FLUSH_STOP:
       GST_INFO_OBJECT(ros2sink, "Pushing FLUSH_STOP event");
-      success = gst_element_foreach_sink_pad(
+      success = gst_element_foreach_src_pad(
           element, (GstElementForeachPadFunc)ros2sink_pad_send_event, event
       );
       gst_event_unref(event);
@@ -225,7 +225,7 @@ ros2sink_send_event(GstElement *element, GstEvent *event)
     // Downstream serialized events.
     case GST_EVENT_EOS:
       GST_INFO_OBJECT(ros2sink, "Pushing EOS event downstream");
-      success = gst_element_foreach_sink_pad(
+      success = gst_element_foreach_src_pad(
           element, (GstElementForeachPadFunc)ros2sink_pad_push_event, event
       );
       gst_event_unref(event);

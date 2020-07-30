@@ -85,7 +85,7 @@ int GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
         return -EINVAL;
     }
 
-    GSTROS2_PRINT("AdvertiseTopic: directionIdx %d, type %d, topicName %s",
+    GSTROS2_INFO("directionIdx %d, type %d, topicName %s",
         topic.directionIdx, topic.type, topic.topicName);
 
     if (topic.type == GstRos2MsgImg)
@@ -153,7 +153,7 @@ int GstRos2MsgPublisher::PublishSentence(const char* sentence)
 
     if(m_pStrPublisher)
     {
-        GSTROS2_PRINT("%s", msg.data.c_str());
+        GSTROS2_INFO("%s", msg.data.c_str());
         m_pStrPublisher->publish(msg);
     }
     return 0;
@@ -222,9 +222,6 @@ void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg, void* userData)
     {
         GstRos2Frame frame;
 
-        const char src[16] = { 0 };
-        frame.info.cameraSource = src;
-
         GstRos2Msg::ConvertImgMsg2Frame(imgMsg, &frame);
 
         GstRos2MsgPkg msgPkg;
@@ -260,7 +257,7 @@ int GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotif
         return -EINVAL;
     }
 
-    GSTROS2_PRINT("RegisterMsgNotify: directionIdx %d, type %d, topicName %s",
+    GSTROS2_INFO("directionIdx %d, type %d, topicName %s",
         topic.directionIdx, topic.type, topic.topicName);
 
     if (topic.type == GstRos2MsgImg)
@@ -481,10 +478,7 @@ void GstRos2Msg::PublishSentence(const char* sentence, int topicIdx, void* userD
 
 void GstRos2Msg::ConvertFrame2ImgMsg(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg)
 {
-    if (frame == NULL  ||
-        imgMsg == NULL ||
-        frame->info.cameraSource == NULL ||
-        frame->info.format == NULL)
+    if (frame == NULL || imgMsg == NULL)
     {
         return;
     }
@@ -495,7 +489,7 @@ void GstRos2Msg::ConvertFrame2ImgMsg(GstRos2Frame *frame, sensor_msgs::msg::Imag
     char frameIdString[48];
     snprintf((char *)frameIdString, sizeof(frameIdString),
         GST_ROS2_FRAME_ID,
-        frame->info.cameraSource,
+        frame->info.cameraSource.c_str(),
         frame->info.pipelineId,
         frame->info.cameraId,
         frame->info.frameId);
@@ -521,14 +515,14 @@ void GstRos2Msg::ConvertFrame2ImgMsg(GstRos2Frame *frame, sensor_msgs::msg::Imag
 
 void GstRos2Msg::ConvertImgMsg2Frame(Ros2ImageMsgType imgMsg, GstRos2Frame *frame)
 {
-    if (frame == NULL || imgMsg == NULL || frame->info.cameraSource == NULL)
+    if (frame == NULL || imgMsg == NULL)
     {
         return;
     }
 
     sscanf(imgMsg->header.frame_id.c_str(),
         GST_ROS2_FRAME_ID,
-        (char*) frame->info.cameraSource,
+        (char*) frame->info.cameraSource.c_str(),
         &frame->info.pipelineId,
         &frame->info.cameraId,
         &frame->info.frameId);
@@ -539,7 +533,7 @@ void GstRos2Msg::ConvertImgMsg2Frame(Ros2ImageMsgType imgMsg, GstRos2Frame *fram
     frame->info.format       = imgMsg->encoding.c_str();
 
     //frame->info.stride       = imgMsg->step;
-    GetAlignment(frame->info.cameraSource,
+    GetAlignment((frame->info.cameraSource.c_str() == QMMFSRC),
                  GetFormatType(frame->info.format),
                  frame->info.width,   frame->info.height,
                  &frame->info.stride, &frame->info.slice);

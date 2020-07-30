@@ -34,7 +34,10 @@ GstRos2Mgr::GstRos2Mgr(GstRos2MgrCreateInfo *info)
     m_ros2Node            = NULL;
     m_pGstRos2PipelineMgr = NULL;
     m_pGstRos2Msg         = NULL;
-    memset(m_camConfig, 0, sizeof(m_camConfig));
+    for (int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+    {
+        m_pConfig[i] = NULL;
+    }
     memset(m_state, 0 , sizeof(m_state));
     Init(info);
 }
@@ -105,305 +108,16 @@ void GstRos2Mgr::Deinit()
         m_pGstRos2PipelineMgr->Destroy();
         m_pGstRos2PipelineMgr = NULL;
     }
-}
 
-int GstRos2Mgr::PreLoadConfigure(GstRos2CamConfig* camConfig, uint32_t index)
-{
-    int  rc        = 0;
-    bool isQmmfSrc = false;
-    if (camConfig == NULL)
+    for (int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
     {
-        GSTROS2_ERR("invalid params");
-        return -EINVAL;
-    }
-
-    char fileName[256];
-    snprintf(fileName, sizeof(fileName),
-        "%s/config_%d.xml", GSTROS2_CONFIG_DIRECTORY, index);
-
-    XMLDocument doc;
-
-    rc = doc.LoadFile(fileName);
-    if(rc)
-    {
-        camConfig->pipelineId         = index;
-        camConfig->preStart           = false;
-        camConfig->cameraSource       = "v4l2src";
-        camConfig->cameraId           = index;
-        camConfig->width              = 1920;
-        camConfig->height             = 1080;
-        camConfig->format             = "YUY2";
-        camConfig->fps                = 5;
-        camConfig->publishFreq        = 20;
-        camConfig->dumpFreq           = 0;
-        camConfig->logLevel           = 3;
-        GSTROS2_INFO("Warn: No config file for camera %d, rc = %d", index, rc);
-        return -ENOENT;
-    }
-
-    XMLElement *info = doc.RootElement();
-    if (info == NULL)
-    {
-        GSTROS2_ERR("invaild paramters");
-    }
-
-    const char* pipelineId = info->FirstChildElement("pipelineId")->GetText();
-    if (pipelineId)
-    {
-        camConfig->pipelineId = atoi(pipelineId);
-    }
-
-    const char* preStart = info->FirstChildElement("preStart")->GetText();
-    if (preStart)
-    {
-        camConfig->preStart = atoi(preStart);
-    }
-
-    const char* cameraSource = info->FirstChildElement("cameraSource")->GetText();
-    if (cameraSource)
-    {
-        camConfig->cameraSource = cameraSource;
-        if (!strcmp(cameraSource, QMMFSRC))
+        if (m_pConfig[i])
         {
-              isQmmfSrc = true;
+            m_pConfig[i]->Destroy();
+            m_pConfig[i] = NULL;
         }
     }
 
-    const char* cameraId = info->FirstChildElement("cameraId")->GetText();
-    if (cameraId)
-    {
-        camConfig->cameraId = atoi(cameraId);
-        if (camConfig->cameraId < 0 ||
-            camConfig->cameraId >= MAX_CAMERA_NUM)
-        {
-            GSTROS2_ERR("invaild cameraId %d", camConfig->cameraId);
-            return -EINVAL;
-        }
-    }
-
-    const char* width = info->FirstChildElement("width")->GetText();
-    if (width)
-    {
-        camConfig->width = atoi(width);
-    }
-
-    const char* height = info->FirstChildElement("height")->GetText();
-    if (height)
-    {
-        camConfig->height = atoi(height);
-    }
-
-    const char* format = info->FirstChildElement("format")->GetText();
-    if (format)
-    {
-        camConfig->format = format;
-    }
-
-    const char* fps = info->FirstChildElement("fps")->GetText();
-    if (fps)
-    {
-        camConfig->fps = atoi(fps);
-    }
-
-    const char* publishFreq = info->FirstChildElement("publishFreq")->GetText();
-    if (publishFreq)
-    {
-        camConfig->publishFreq = atoi(publishFreq);
-    }
-
-    const char* dumpFreq = info->FirstChildElement("dumpFreq")->GetText();
-    if (dumpFreq)
-    {
-        camConfig->dumpFreq = atoi(dumpFreq);
-    }
-
-    GSTROS2_PRINT("pipelineId %d, preStart %d, cameraSource %s, cameraId %d,"
-                  "width %d, height %d, format %s, fps %d, publishFreq %d,"
-                  "dumpFreq %d, logLevel %d",
-        camConfig->pipelineId,
-        camConfig->preStart,
-        camConfig->cameraSource,
-        camConfig->cameraId,
-        camConfig->width,
-        camConfig->height,
-        camConfig->format,
-        camConfig->fps,
-        camConfig->publishFreq,
-        camConfig->dumpFreq,
-        camConfig->logLevel);
-
-    const char* logLevel = info->FirstChildElement("logLevel")->GetText();
-    if (logLevel)
-    {
-        camConfig->logLevel = atoi(logLevel);
-    }
-    else
-    {
-        camConfig->logLevel = 3;
-    }
-
-    return 0;
-}
-
-int GstRos2Mgr::ParseCfg(char *cfgStr, GstRos2CamConfig *cfg)
-{
-    int rc = 0;
-    bool isQmmfSrc = false;
-
-    if (cfgStr == NULL || cfg == NULL)
-    {
-        GSTROS2_ERR("invalid params");
-        return -EINVAL;
-    }
-
-    enum {
-        PIPELINE_ID,
-        CAMEREA_SOURCE,
-        CAMERA_ID,
-        WIDHT,
-        HEIGHT,
-        FORMAT,
-        FPS,
-        PUBLISH_FREQ,
-        DUMP_FREQ,
-        LOG_LEVEL,
-    };
-
-    char *const token[] = {
-        [PIPELINE_ID]              = (char *const)"pipelineId",
-        [CAMEREA_SOURCE]           = (char *const)"cameraSource",
-        [CAMERA_ID]                = (char *const)"cameraId",
-        [WIDHT]                    = (char *const)"width",
-        [HEIGHT]                   = (char *const)"height",
-        [FORMAT]                   = (char *const)"format",
-        [FPS]                      = (char *const)"fps",
-        [PUBLISH_FREQ]             = (char *const)"publishFreq",
-        [DUMP_FREQ]                = (char *const)"dumpFreq",
-        [LOG_LEVEL]                = (char *const)"logLevel",
-        NULL
-    };
-
-    // init config
-    {
-        cfg->pipelineId   =  0;
-        cfg->cameraSource  =  "v4l2src";
-        cfg->cameraId      =  0;
-        cfg->width         =  1920;
-        cfg->height        =  1080;
-        cfg->fps           =  5;
-        cfg->dumpFreq      =  0;
-        cfg->publishFreq   =  0;
-        cfg->logLevel      =  3;
-    }
-
-    GSTROS2_INFO("ParseCfg: %s", cfgStr);
-    char* value = NULL;
-    while (*cfgStr != '\0') {
-        switch (getsubopt(&cfgStr, token, &value))
-        {
-            case PIPELINE_ID:
-            {
-                cfg->pipelineId = atoi(value);
-                if (cfg->pipelineId >= MAX_GST_ROS2_PIPELINES)
-                {
-                    GSTROS2_ERR("invalid PIPELINE_ID");
-                    return -EINVAL;
-                }
-
-                GSTROS2_DBG("pipelineId: %d", cfg->pipelineId);
-                break;
-            }
-            case CAMEREA_SOURCE:
-            {
-                cfg->cameraSource = (const char *)(value);
-                if (!strcmp(cfg->cameraSource, QMMFSRC))
-                {
-                      isQmmfSrc = true;
-                }
-
-                GSTROS2_DBG("cameraSource: %s", cfg->cameraSource);
-                break;
-            }
-            case CAMERA_ID:
-            {
-                cfg->cameraId = atoi(value);
-                if (cfg->cameraId < 0 ||
-                    cfg->cameraId >= MAX_CAMERA_NUM)
-                {
-                    GSTROS2_ERR("invalid CAMERA_ID");
-                    return -EINVAL;
-                }
-
-                GSTROS2_DBG("cameraId: %d", cfg->cameraId);
-                break;
-            }
-            case WIDHT:
-            {
-                cfg->width = atoi(value);
-
-                GSTROS2_DBG("width: %d", cfg->width);
-                break;
-            }
-            case HEIGHT:
-            {
-                cfg->height = atoi(value);
-
-                GSTROS2_DBG("height: %d", cfg->height);
-                break;
-            }
-            case FORMAT:
-            {
-                cfg->format = (const char *)(value);
-                GSTROS2_DBG("format: %s", cfg->format);
-                break;
-            }
-            case FPS:
-            {
-                cfg->fps = atoi(value);
-                GSTROS2_DBG("fps: %d", cfg->fps);
-                break;
-            }
-            case PUBLISH_FREQ:
-            {
-                cfg->publishFreq = atoi(value);
-                GSTROS2_DBG("publishFreq: %d", cfg->publishFreq);
-                break;
-            }
-            case DUMP_FREQ:
-            {
-                cfg->dumpFreq = atoi(value);
-                GSTROS2_DBG("dumpFreq: %d", cfg->dumpFreq);
-                break;
-            }
-            case LOG_LEVEL:
-            {
-                cfg->logLevel = atoi(value);
-                GSTROS2_DBG("logLevel: %d", cfg->logLevel);
-                break;
-            }
-            default:
-            {
-                return -EINVAL;
-            }
-        }
-    }
-
-    GSTROS2_INFO("pipelineId %d, preStart %d, cameraSource %s, cameraId %d,"
-                  "width %d, height %d, format %s, fps %d, publishFreq %d,"
-                  "dumpFreq %d, logLevel %d",
-        cfg->pipelineId,
-        cfg->preStart,
-        cfg->cameraSource,
-        cfg->cameraId,
-        cfg->width,
-        cfg->height,
-        cfg->format,
-        cfg->fps,
-        cfg->publishFreq,
-        cfg->dumpFreq,
-        cfg->logLevel);
-
-    return rc;
 }
 
 void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
@@ -421,19 +135,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
     std::string order(string);
     std::string key, cmd, param;
 
-    /// Parse Key
-    std::string::size_type pos_s = order.find('[');
-    std::string::size_type pos_e = order.find(']');
-    if (pos_s != order.npos && pos_e != order.npos)
-    {
-        key   = order.substr(pos_s + 1, pos_e - 1);
-        order = order.substr(pos_e + 1, order.size());
-    }
-
-    /// Parse Cmds
-    std::string::size_type pos = order.find(':');
-    cmd = order.substr(0, pos);
-    param = order.substr(pos+1, order.size());
+    GstRos2Config::ParseInput(order, key, cmd, param);
 
     switch (ParseCmd((char *)cmd.c_str()))
     {
@@ -447,22 +149,21 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
         case GstRos2CmdSet:
         {
             int rc = 0;
-            GstRos2CamConfig camConfig;
-            memset(&camConfig, 0, sizeof(camConfig));
-            if(mgr->ParseCfg((char *)param.c_str(), &camConfig))
+            GstRos2Config *cfg = NULL;
+            if(GstRos2Config::ParseCfg(&cfg, (char *)param.c_str()) || cfg == NULL)
             {
                 snprintf(result, sizeof(result),
                     "[%s]Invalid cfg params!", key.c_str());
                 break;
             }
 
-            int pipelineId = camConfig.pipelineId;
+            int pipelineId = cfg->GetPipelineId();
 
             if (mgr->m_state[pipelineId] == GstRos2StateUninitialize ||
                 mgr->m_state[pipelineId] == GstRos2StateConfigured   ||
                 mgr->m_state[pipelineId] == GstRos2StateStop)
             {
-                rc = mgr->Setup(&camConfig);
+                rc = mgr->Setup(cfg);
                 if (!rc)
                 {
                     mgr->m_state[pipelineId] = GstRos2StateStart;
@@ -470,11 +171,8 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
             }
             else if (mgr->m_state[pipelineId] == GstRos2StateStart)
             {
-                rc = mgr->m_pGstRos2PipelineMgr->UpdateParams(&camConfig);
+                rc = mgr->m_pGstRos2PipelineMgr->UpdateParams(cfg);
             }
-
-            // save config
-            mgr->m_camConfig[pipelineId] = camConfig;
 
             if (rc)
             {
@@ -483,6 +181,10 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
             }
             else
             {
+                // save config
+                mgr->m_pConfig[pipelineId]->Destroy();
+                mgr->m_pConfig[pipelineId] = cfg;
+
                 snprintf(result, sizeof(result),
                     "[%s]Set pipelineId %d Successfully!", key.c_str(), pipelineId);;
             }
@@ -526,7 +228,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
 
 void GstRos2Mgr::ReportResult(char *result)
 {
-    GSTROS2_PRINT("%s", result);
+    GSTROS2_INFO("%s", result);
     if (m_pGstRos2Msg == NULL)
     {
         GSTROS2_ERR("invalid params");
@@ -535,7 +237,7 @@ void GstRos2Mgr::ReportResult(char *result)
     GstRos2Msg::PublishSentence(result, 0, m_pGstRos2Msg);
 }
 
-int GstRos2Mgr::Setup(GstRos2CamConfig* cfg)
+int GstRos2Mgr::Setup(GstRos2Config* cfg)
 {
     int rc = 0;
     if (cfg == NULL)
@@ -547,7 +249,7 @@ int GstRos2Mgr::Setup(GstRos2CamConfig* cfg)
     GstRos2MsgTopic topicImg =
     {
         GstRos2MsgDirectionPublish,
-        cfg->pipelineId,
+        cfg->GetPipelineId(),
         GstRos2MsgImg
     };
     snprintf((char*)topicImg.topicName, sizeof(topicImg.topicName),
@@ -558,11 +260,6 @@ int GstRos2Mgr::Setup(GstRos2CamConfig* cfg)
         GSTROS2_ERR("AdvertiseTopic failed, rc = %d", rc);
         return rc;
     }
-
-    GetAlignment(cfg->cameraSource,
-                 GetFormatType(cfg->format),
-                 cfg->width,    cfg->height,
-                 &cfg->stride, &cfg->slice);
 
     rc = m_pGstRos2PipelineMgr->Setup(cfg);
     if (rc)
@@ -585,16 +282,21 @@ void GstRos2Mgr::Run()
 
     for (int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
     {
-        rc = PreLoadConfigure(&m_camConfig[i], i);
+        rc = GstRos2Config::PreLoadConfigure(&m_pConfig[i], i);
+        if (rc || m_pConfig[i] == NULL)
+        {
+            continue;
+        }
 
-        if (m_camConfig[i].preStart)
+        GstRos2CamConfig *camCfg = m_pConfig[i]->GetCameraConfig();
+        if (camCfg->preStart)
         {
             m_state[i] = GstRos2StateConfigured;
         }
 
-        if (m_state[m_camConfig[i].pipelineId] == GstRos2StateConfigured)
+        if (m_state[camCfg->pipelineId] == GstRos2StateConfigured)
         {
-            rc = Setup(&m_camConfig[i]);
+            rc = Setup(m_pConfig[i]);
             if (!rc)
             {
                 m_state[i] = GstRos2StateStart;

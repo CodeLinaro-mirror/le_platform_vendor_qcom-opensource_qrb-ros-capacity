@@ -125,7 +125,7 @@ static void MsgNotify(GstRos2MsgPkg msg)
             }
             if (atoi(key.c_str()) == (int)getpid())
             {
-                GSTROS2_PRINT("GstRos2MsgStr: %s", msgStr.c_str());
+                GSTROS2_INFO("GstRos2MsgStr: %s", msgStr.c_str());
             }
 
             break;
@@ -151,7 +151,7 @@ static void MsgNotify(GstRos2MsgPkg msg)
         }
         default:
         {
-            GSTROS2_PRINT("MsgNotify: invalid type %d", msg.type);
+            GSTROS2_ERR("MsgNotify: invalid type %d", msg.type);
             break;
         }
     }
@@ -159,7 +159,7 @@ static void MsgNotify(GstRos2MsgPkg msg)
 
 void* PublishThread(void *data)
 {
-    GSTROS2_PRINT("start");
+    GSTROS2_DBG("start");
 
     PthreadInfo *pme = (PthreadInfo*) (data);
     GstRos2Msg* ros2Msg = (GstRos2Msg*) pme->prvData;
@@ -186,7 +186,7 @@ void* PublishThread(void *data)
     {
         printf("Please enter cmd:\n\n");
         if (!std::getline(std::cin, order)) {
-            GSTROS2_PRINT("Failed to getline!\n");
+            GSTROS2_ERR("Failed to getline!\n");
             continue;
         }
 
@@ -251,7 +251,7 @@ void* PublishThread(void *data)
         }
     }
 
-    GSTROS2_PRINT("exit");
+    GSTROS2_DBG("exit");
 
     return NULL;
 }
@@ -264,7 +264,7 @@ int main (int argc, char **argv)
         exit(0);
     }
 
-    GSTROS2_PRINT("GST Ros2 Test APP is Running...");
+    GSTROS2_INFO("GST Ros2 Test APP is Running...");
 
     rclcpp::init(argc, argv);
     rclcpp::Node::SharedPtr ros2Node = rclcpp::Node::make_shared("GstRos2Test");
@@ -304,7 +304,7 @@ int main (int argc, char **argv)
     // spin will block until work comes in, execute work as it becomes available, and keep blocking.
     // It will only be interrupted by Ctrl-C
     rclcpp::spin(ros2Node);
-    GSTROS2_PRINT("exiting");
+    GSTROS2_INFO("exiting");
 
     publishThread.isRunning = false;
     // need extra '\n' to unblock std::getline if enable pthread_join

@@ -1,0 +1,411 @@
+/*
+* Copyright (c) 2020, The Linux Foundation. All rights reserved.
+*
+* Redistribution and use in source and binary forms, with or without
+* modification, are permitted provided that the following conditions are
+* met:
+*     * Redistributions of source code must retain the above copyright
+*       notice, this list of conditions and the following disclaimer.
+*     * Redistributions in binary form must reproduce the above
+*       copyright notice, this list of conditions and the following
+*       disclaimer in the documentation and/or other materials provided
+*       with the distribution.
+*     * Neither the name of The Linux Foundation nor the names of its
+*       contributors may be used to endorse or promote products derived
+*       from this software without specific prior written permission.
+*
+* THIS SOFTWARE IS PROVIDED "AS IS" AND ANY EXPRESS OR IMPLIED
+* WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+* MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT
+* ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS
+* BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+* CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+* SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+* BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+* WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+* OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN
+* IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+*/
+
+#include "gst-ros2node/GstRos2Config.h"
+
+GstRos2Config::GstRos2Config(GstRos2CamConfig *camCfg)
+{
+    Init(camCfg);
+}
+
+GstRos2Config::~GstRos2Config()
+{
+    Deinit();
+}
+
+GstRos2Config* GstRos2Config::Create(GstRos2CamConfig *camCfg)
+{
+    GstRos2Config* cfg = NULL;
+    if (cfg == NULL)
+    {
+        cfg = new GstRos2Config(camCfg);
+    }
+    return cfg;
+}
+
+void GstRos2Config::Destroy()
+{
+    delete this;
+}
+
+int GstRos2Config::Init(GstRos2CamConfig *camCfg)
+{
+    m_camCfg.pipelineId    = camCfg->pipelineId;
+    m_camCfg.preStart      = camCfg->preStart;
+    m_camCfg.cameraSource  = camCfg->cameraSource;
+    m_camCfg.cameraId      = camCfg->cameraId;
+    m_camCfg.width         = camCfg->width;
+    m_camCfg.height        = camCfg->height;
+    m_camCfg.stride        = camCfg->stride;
+    m_camCfg.slice         = camCfg->slice;
+    m_camCfg.format        = camCfg->format;
+    m_camCfg.fps           = camCfg->fps;
+    m_camCfg.publishFreq   = camCfg->publishFreq;
+    m_camCfg.dumpFreq      = camCfg->dumpFreq;
+    m_camCfg.logLevel      = camCfg->logLevel;
+
+    return 0;
+}
+
+void GstRos2Config::Deinit()
+{
+
+}
+
+void GstRos2Config::PrintConfig()
+{
+    GSTROS2_INFO("pipelineId %u, preStart %d, cameraSource %s, cameraId %d, "
+                  "width %u, height %u, stride %u, slice %u, format %s, fps %d, "
+                  "publishFreq %d, dumpFreq %d, logLevel %d",
+        m_camCfg.pipelineId,
+        m_camCfg.preStart,
+        m_camCfg.cameraSource.c_str(),
+        m_camCfg.cameraId,
+        m_camCfg.width,
+        m_camCfg.height,
+        m_camCfg.stride,
+        m_camCfg.slice,
+        m_camCfg.format.c_str(),
+        m_camCfg.fps,
+        m_camCfg.publishFreq,
+        m_camCfg.dumpFreq,
+        m_camCfg.logLevel);
+}
+
+int GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
+{
+    int  rc              = 0;
+    const char*  temp    = NULL;
+    bool isQmmfSrc       = false;
+    GstRos2CamConfig camCfg;
+
+    if (cfg == NULL)
+    {
+        GSTROS2_ERR("invalid params");
+        return -EINVAL;
+    }
+
+    char fileName[256];
+    snprintf(fileName, sizeof(fileName),
+        "%s/config_%d.xml", GSTROS2_CONFIG_DIRECTORY, index);
+
+    tinyxml2::XMLDocument doc;
+
+    rc = doc.LoadFile(fileName);
+    if(rc)
+    {
+        return -ENOENT;
+    }
+
+    GSTROS2_INFO("Found config file for camera %d: %s", index, fileName);
+
+    tinyxml2::XMLElement *info = doc.RootElement();
+    if (info == NULL)
+    {
+        GSTROS2_ERR("invaild paramters");
+        return -EINVAL;
+    }
+
+    temp = info->FirstChildElement("pipelineId")->GetText();
+    if (temp)
+    {
+        camCfg.pipelineId = atoi(temp);
+    }
+
+    temp = info->FirstChildElement("preStart")->GetText();
+    if (temp)
+    {
+        camCfg.preStart = atoi(temp);
+    }
+
+    temp = info->FirstChildElement("cameraSource")->GetText();
+    if (temp)
+    {
+        camCfg.cameraSource = temp;
+        if (camCfg.cameraSource == QMMFSRC)
+        {
+              isQmmfSrc = true;
+        }
+    }
+
+    temp = info->FirstChildElement("cameraId")->GetText();
+    if (temp)
+    {
+        camCfg.cameraId = atoi(temp);
+        if (camCfg.cameraId < 0 ||
+            camCfg.cameraId >= MAX_CAMERA_NUM)
+        {
+            GSTROS2_ERR("invaild cameraId %d", camCfg.cameraId);
+            return -EINVAL;
+        }
+    }
+
+    temp = info->FirstChildElement("width")->GetText();
+    if (temp)
+    {
+        camCfg.width = atoi(temp);
+    }
+
+    temp = info->FirstChildElement("height")->GetText();
+    if (temp)
+    {
+        camCfg.height = atoi(temp);
+    }
+
+    temp = info->FirstChildElement("format")->GetText();
+    if (temp)
+    {
+        camCfg.format = temp;
+    }
+
+    temp = info->FirstChildElement("fps")->GetText();
+    if (temp)
+    {
+        camCfg.fps = atoi(temp);
+    }
+
+    temp = info->FirstChildElement("publishFreq")->GetText();
+    if (temp)
+    {
+        camCfg.publishFreq = atoi(temp);
+    }
+
+    temp = info->FirstChildElement("dumpFreq")->GetText();
+    if (temp)
+    {
+        camCfg.dumpFreq = atoi(temp);
+    }
+
+    temp = info->FirstChildElement("logLevel")->GetText();
+    if (temp)
+    {
+        camCfg.logLevel = atoi(temp);
+    }
+    else
+    {
+        camCfg.logLevel = 3;
+    }
+
+    GetAlignment(isQmmfSrc,
+                 GetFormatType(camCfg.format),
+                 camCfg.width,    camCfg.height,
+                 &camCfg.stride, &camCfg.slice);
+
+    if (*cfg == NULL)
+    {
+        *cfg = GstRos2Config::Create(&camCfg);
+    }
+
+    if (*cfg)
+    {
+        (*cfg)->PrintConfig();
+    }
+
+    return 0;
+}
+
+void GstRos2Config::ParseInput(std::string &order, std::string &key, std::string &cmd, std::string &param)
+{
+    /// Parse Key
+    std::string::size_type pos_s = order.find('[');
+    std::string::size_type pos_e = order.find(']');
+    if (pos_s != order.npos && pos_e != order.npos)
+    {
+        key   = order.substr(pos_s + 1, pos_e - 1);
+        order = order.substr(pos_e + 1, order.size());
+    }
+
+    /// Parse Cmds
+    std::string::size_type pos = order.find(':');
+    cmd = order.substr(0, pos);
+    param = order.substr(pos+1, order.size());
+}
+
+int GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
+{
+    int rc         = 0;
+    bool isQmmfSrc = false;
+    GstRos2CamConfig camCfg;
+
+    if (cfgStr == NULL || cfg == NULL)
+    {
+        GSTROS2_ERR("invalid params");
+        return -EINVAL;
+    }
+
+    enum {
+        PIPELINE_ID,
+        CAMEREA_SOURCE,
+        CAMERA_ID,
+        WIDHT,
+        HEIGHT,
+        FORMAT,
+        FPS,
+        PUBLISH_FREQ,
+        DUMP_FREQ,
+        LOG_LEVEL,
+    };
+
+    char *const token[] = {
+        [PIPELINE_ID]              = (char *const)"pipelineId",
+        [CAMEREA_SOURCE]           = (char *const)"cameraSource",
+        [CAMERA_ID]                = (char *const)"cameraId",
+        [WIDHT]                    = (char *const)"width",
+        [HEIGHT]                   = (char *const)"height",
+        [FORMAT]                   = (char *const)"format",
+        [FPS]                      = (char *const)"fps",
+        [PUBLISH_FREQ]             = (char *const)"publishFreq",
+        [DUMP_FREQ]                = (char *const)"dumpFreq",
+        [LOG_LEVEL]                = (char *const)"logLevel",
+        NULL
+    };
+
+    // init config
+    {
+        camCfg.pipelineId   =  0;
+        camCfg.cameraSource  =  "v4l2src";
+        camCfg.cameraId      =  0;
+        camCfg.width         =  1920;
+        camCfg.height        =  1080;
+        camCfg.fps           =  5;
+        camCfg.dumpFreq      =  0;
+        camCfg.publishFreq   =  0;
+        camCfg.logLevel      =  3;
+    }
+
+    GSTROS2_INFO("ParseCfg: %s", cfgStr);
+    char* value = NULL;
+    while (*cfgStr != '\0') {
+        switch (getsubopt(&cfgStr, token, &value))
+        {
+            case PIPELINE_ID:
+            {
+                camCfg.pipelineId = atoi(value);
+                if (camCfg.pipelineId >= MAX_GST_ROS2_PIPELINES)
+                {
+                    GSTROS2_ERR("invalid PIPELINE_ID");
+                    return -EINVAL;
+                }
+
+                GSTROS2_DBG("pipelineId: %d", camCfg.pipelineId);
+                break;
+            }
+            case CAMEREA_SOURCE:
+            {
+                camCfg.cameraSource = (const char *)(value);
+                if (camCfg.cameraSource == QMMFSRC)
+                {
+                      isQmmfSrc = true;
+                }
+
+                GSTROS2_DBG("cameraSource: %s", camCfg.cameraSource.c_str());
+                break;
+            }
+            case CAMERA_ID:
+            {
+                camCfg.cameraId = atoi(value);
+                if (camCfg.cameraId < 0 ||
+                    camCfg.cameraId >= MAX_CAMERA_NUM)
+                {
+                    GSTROS2_ERR("invalid CAMERA_ID");
+                    return -EINVAL;
+                }
+
+                GSTROS2_DBG("cameraId: %d", camCfg.cameraId);
+                break;
+            }
+            case WIDHT:
+            {
+                camCfg.width = atoi(value);
+
+                GSTROS2_DBG("width: %d", camCfg.width);
+                break;
+            }
+            case HEIGHT:
+            {
+                camCfg.height = atoi(value);
+
+                GSTROS2_DBG("height: %d", camCfg.height);
+                break;
+            }
+            case FORMAT:
+            {
+                camCfg.format = (const char *)(value);
+                GSTROS2_DBG("format: %s", camCfg.format.c_str());
+                break;
+            }
+            case FPS:
+            {
+                camCfg.fps = atoi(value);
+                GSTROS2_DBG("fps: %d", camCfg.fps);
+                break;
+            }
+            case PUBLISH_FREQ:
+            {
+                camCfg.publishFreq = atoi(value);
+                GSTROS2_DBG("publishFreq: %d", camCfg.publishFreq);
+                break;
+            }
+            case DUMP_FREQ:
+            {
+                camCfg.dumpFreq = atoi(value);
+                GSTROS2_DBG("dumpFreq: %d", camCfg.dumpFreq);
+                break;
+            }
+            case LOG_LEVEL:
+            {
+                camCfg.logLevel = atoi(value);
+                GSTROS2_DBG("logLevel: %d", camCfg.logLevel);
+                break;
+            }
+            default:
+            {
+                return -EINVAL;
+            }
+        }
+    }
+
+    GetAlignment(isQmmfSrc,
+                 GetFormatType(camCfg.format),
+                 camCfg.width,    camCfg.height,
+                 &camCfg.stride, &camCfg.slice);
+
+    if (*cfg == NULL)
+    {
+        *cfg = GstRos2Config::Create(&camCfg);
+    }
+
+    if (*cfg)
+    {
+        (*cfg)->PrintConfig();
+    }
+
+    return rc;
+}
+

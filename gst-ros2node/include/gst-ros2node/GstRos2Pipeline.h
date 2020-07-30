@@ -31,33 +31,36 @@
 
 #include <gst/gst.h>
 #include "gst-ros2node/GstRos2Common.h"
+#include "gst-ros2node/GstRos2Config.h"
 #include "gst-ros2node/GstRos2Msg.h"
 
 class GstRos2Pipeline
 {
 public:
-    GstRos2Pipeline(GstRos2CamConfig* cfg);
+    GstRos2Pipeline(GstRos2Config* cfg);
     ~GstRos2Pipeline();
-    static GstRos2Pipeline* CreateInstance(GstRos2CamConfig* cfg);
+    static GstRos2Pipeline* CreateInstance(GstRos2Config* cfg);
     void Destroy();
     void RegisterPublish(GstRos2MsgPublishFrameFunc publish);
-    int UpdateParams(GstRos2CamConfig* cfg);
+    int UpdateParams(GstRos2Config* cfg);
 
 private:
-    int Init(GstRos2CamConfig* cfg);
+    int Init(GstRos2Config* cfg);
     void Deinit();
     static GstPadProbeReturn DataCb(GstPad *pad, GstPadProbeInfo *probeInfo, gpointer userData);
     static gboolean BusCb(GstBus * bus, GstMessage * msg, gpointer userData);
 
     GstRos2MsgPublishFrameFunc m_pPublish;
 
+    GMutex      m_mutex;
+    GCond       m_cond;
     GstElement *m_pPipeline;
     GstElement *m_pSrc;
     GstElement *m_pFilter;
     GstElement *m_pSink;
     GstPad     *m_pSinkPad;
     //GMainLoop  *loop;
-    GstRos2CamConfig m_config;
+    GstRos2Config   *m_pConfig;
     int              m_curFrameId;
     GstClockTime     m_baseTime;
 };

@@ -40,7 +40,7 @@ int main (int argc, char **argv)
     GstRos2Mgr* pGstRos2Mgr = GstRos2Mgr::CreateInstance(&info);
     if (pGstRos2Mgr)
     {
-        GSTROS2_PRINT("GST Ros2 Node is Running...");
+        GSTROS2_INFO("GST Ros2 Node is Running...");
         pGstRos2Mgr->Run();
     }
 
@@ -55,6 +55,7 @@ int main (int argc, char **argv)
     }
 
     rclcpp::shutdown();
+    GSTROS2_INFO("GST Ros2 Node exiting...");
 
     return 0;
 }
