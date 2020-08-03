@@ -30,6 +30,7 @@
 #define __GST_ROS2_PIPELINE_H__
 
 #include <gst/gst.h>
+#include <gst/allocators/allocators.h>
 #include "gst-ros2node/GstRos2Common.h"
 #include "gst-ros2node/GstRos2Config.h"
 #include "gst-ros2node/GstRos2Msg.h"
@@ -42,10 +43,10 @@ public:
     static GstRos2Pipeline* CreateInstance(GstRos2Config* cfg);
     void Destroy();
     void RegisterPublish(GstRos2MsgPublishFrameFunc publish);
-    int UpdateParams(GstRos2Config* cfg);
+    int32_t UpdateParams(GstRos2Config* cfg);
 
 private:
-    int Init(GstRos2Config* cfg);
+    int32_t Init(GstRos2Config* cfg);
     void Deinit();
     static GstPadProbeReturn DataCb(GstPad *pad, GstPadProbeInfo *probeInfo, gpointer userData);
     static gboolean BusCb(GstBus * bus, GstMessage * msg, gpointer userData);
@@ -61,7 +62,7 @@ private:
     GstPad     *m_pSinkPad;
     //GMainLoop  *loop;
     GstRos2Config   *m_pConfig;
-    int              m_curFrameId;
+    int32_t          m_curFrameId;
     GstClockTime     m_baseTime;
 };
 

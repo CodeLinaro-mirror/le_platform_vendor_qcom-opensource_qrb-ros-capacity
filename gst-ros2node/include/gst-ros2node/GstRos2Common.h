@@ -35,9 +35,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
-//#include <log/log.h>
 #include <pthread.h>
 #include <tinyxml2.h>
+#include <sys/mman.h>
+#include <fcntl.h>
+#include <sys/socket.h>
+#include <linux/un.h>
 
 //ROS2 headers
 #include <rclcpp/rclcpp.hpp>
@@ -104,6 +107,12 @@ typedef enum _GstRos2Fmt
     GstRos2Fmt_MONO     = 5,
 } GstRos2Fmt;
 
+typedef enum _GstRos2MemSaveMode
+{
+    GstRos2MemSaveDisable      = 0,
+    GstRos2MemSaveBySharedMem  = 1,
+} GstRos2MemSaveMode;
+
 typedef struct _GstRos2FrameInfo
 {
     std::string  cameraSource;
@@ -117,6 +126,8 @@ typedef struct _GstRos2FrameInfo
     uint32_t     slice;
     std::string  format;
     int64_t      timestamp; //ns
+    uint8_t      memSave;
+    int32_t      fd;
 } GstRos2FrameInfo;
 
 typedef struct _GstRos2Frame
@@ -187,6 +198,20 @@ static inline int32_t GetPipelineId(std::string cmd)
         GSTROS2_DBG("pipelineId=%d", pipelineId);
     }
     return pipelineId;
+}
+
+static inline int32_t GetMemSaveMode(std::string cmd)
+{
+    int32_t memSave = 0;
+    const char pStr[] = "memSave=";
+    std::string::size_type pos = cmd.find(pStr);
+    if (pos != cmd.npos)
+    {
+        std::string mode = cmd.substr(pos + strlen(pStr), 1);
+        memSave = atoi(mode.c_str());
+        GSTROS2_DBG("memSave=%d", memSave);
+    }
+    return memSave;
 }
 
 static inline GstRos2Fmt GetFormatType(std::string format)

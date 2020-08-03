@@ -31,12 +31,10 @@
 
 GstRos2PipelineMgr::GstRos2PipelineMgr(GstRos2PipelineMgrCreateInfo *info)
 {
-    for (int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+    for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
     {
         m_pGstPipeline[i] = NULL;
     }
-
-    Init(info);
 }
 
 GstRos2PipelineMgr::~GstRos2PipelineMgr()
@@ -47,12 +45,25 @@ GstRos2PipelineMgr::~GstRos2PipelineMgr()
 GstRos2PipelineMgr* GstRos2PipelineMgr::CreateInstance(GstRos2PipelineMgrCreateInfo *info)
 {
     static GstRos2PipelineMgr* g_gstRos2PipelineMgr = NULL;
-    if (g_gstRos2PipelineMgr == NULL && info != NULL)
+
+    if (g_gstRos2PipelineMgr || info == NULL)
     {
-        g_gstRos2PipelineMgr = new GstRos2PipelineMgr(info);
+        return g_gstRos2PipelineMgr;
     }
 
-    return g_gstRos2PipelineMgr;
+    g_gstRos2PipelineMgr = new GstRos2PipelineMgr(info);
+    if (g_gstRos2PipelineMgr == NULL)
+    {
+        return g_gstRos2PipelineMgr;
+    }
+
+    if (g_gstRos2PipelineMgr->Init(info))
+    {
+        g_gstRos2PipelineMgr->Destroy();
+        g_gstRos2PipelineMgr = NULL;
+    }
+
+    return  g_gstRos2PipelineMgr;
 }
 
 void GstRos2PipelineMgr::Destroy()
@@ -60,7 +71,7 @@ void GstRos2PipelineMgr::Destroy()
     delete this;
 }
 
-int GstRos2PipelineMgr::Init(GstRos2PipelineMgrCreateInfo *info)
+int32_t GstRos2PipelineMgr::Init(GstRos2PipelineMgrCreateInfo *info)
 {
     gst_init(0, NULL);
     m_pPublish = info->mPubilshFrameFunction;
@@ -80,9 +91,9 @@ int64_t GstRos2PipelineMgr::GetGstTime()
     return (int64_t)gstTime;
 }
 
-int GstRos2PipelineMgr::Setup(GstRos2Config* cfg)
+int32_t GstRos2PipelineMgr::Setup(GstRos2Config* cfg)
 {
-    int rc = 0;
+    int32_t rc = 0;
 
     if (cfg == NULL ||
         cfg->GetPipelineId() >= MAX_GST_ROS2_PIPELINES)
@@ -107,9 +118,9 @@ int GstRos2PipelineMgr::Setup(GstRos2Config* cfg)
     return rc;
 }
 
-int GstRos2PipelineMgr::UpdateParams(GstRos2Config* cfg)
+int32_t GstRos2PipelineMgr::UpdateParams(GstRos2Config* cfg)
 {
-    int rc = 0;
+    int32_t rc = 0;
 
     if (cfg == NULL ||
         cfg->GetPipelineId() >= MAX_GST_ROS2_PIPELINES)
@@ -131,7 +142,7 @@ int GstRos2PipelineMgr::UpdateParams(GstRos2Config* cfg)
     return rc ;
 }
 
-int GstRos2PipelineMgr::DestroyPipeline(uint32_t id)
+int32_t GstRos2PipelineMgr::DestroyPipeline(uint32_t id)
 {
     if (id >= MAX_GST_ROS2_PIPELINES)
     {
@@ -147,9 +158,9 @@ int GstRos2PipelineMgr::DestroyPipeline(uint32_t id)
     return 0;
 }
 
-int GstRos2PipelineMgr::DestroyAllPipelines()
+int32_t GstRos2PipelineMgr::DestroyAllPipelines()
 {
-    for(int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+    for(int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
     {
         if (m_pGstPipeline[i])
         {

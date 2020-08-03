@@ -47,14 +47,14 @@ public:
     static GstRos2Mgr* CreateInstance(GstRos2MgrCreateInfo *info);
     void Destroy();
     void Run();
-    //GstRos2State GetState(int id);
+    //GstRos2State GetState(int32_t id);
 
 private:
-    int Init(GstRos2MgrCreateInfo *info);
+    int32_t Init(GstRos2MgrCreateInfo *info);
     void Deinit();
     static void MsgNotify(GstRos2MsgPkg msg, void *cb);
-    void ReportResult(char *result);
-    int Setup(GstRos2Config* cfg);
+    void ReportResult(const char *result);
+    int32_t Setup(GstRos2Config* cfg);
 
     GstRos2PipelineMgr       *m_pGstRos2PipelineMgr;
     GstRos2Msg               *m_pGstRos2Msg;

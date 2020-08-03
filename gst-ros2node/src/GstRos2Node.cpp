@@ -30,7 +30,7 @@
 #include "gst-ros2node/GstRos2Common.h"
 #include "gst-ros2node/GstRos2Mgr.h"
 
-int main (int argc, char **argv)
+int32_t main (int32_t argc, char **argv)
 {
     rclcpp::init(argc, argv);
     rclcpp::Node::SharedPtr ros2Node = rclcpp::Node::make_shared("GstRos2Node");

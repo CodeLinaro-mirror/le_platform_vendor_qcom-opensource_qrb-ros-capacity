@@ -31,7 +31,7 @@
 
 GstRos2Config::GstRos2Config(GstRos2CamConfig *camCfg)
 {
-    Init(camCfg);
+
 }
 
 GstRos2Config::~GstRos2Config()
@@ -39,13 +39,25 @@ GstRos2Config::~GstRos2Config()
     Deinit();
 }
 
-GstRos2Config* GstRos2Config::Create(GstRos2CamConfig *camCfg)
+GstRos2Config* GstRos2Config::CreateInstance(GstRos2CamConfig *camCfg)
 {
     GstRos2Config* cfg = NULL;
     if (cfg == NULL)
     {
         cfg = new GstRos2Config(camCfg);
     }
+
+    if (cfg == NULL)
+    {
+        return cfg;
+    }
+
+    if (cfg->Init(camCfg))
+    {
+        cfg->Destroy();
+        cfg = NULL;
+    }
+
     return cfg;
 }
 
@@ -54,7 +66,7 @@ void GstRos2Config::Destroy()
     delete this;
 }
 
-int GstRos2Config::Init(GstRos2CamConfig *camCfg)
+int32_t GstRos2Config::Init(GstRos2CamConfig *camCfg)
 {
     m_camCfg.pipelineId    = camCfg->pipelineId;
     m_camCfg.preStart      = camCfg->preStart;
@@ -65,6 +77,7 @@ int GstRos2Config::Init(GstRos2CamConfig *camCfg)
     m_camCfg.stride        = camCfg->stride;
     m_camCfg.slice         = camCfg->slice;
     m_camCfg.format        = camCfg->format;
+    m_camCfg.memSave       = camCfg->memSave;
     m_camCfg.fps           = camCfg->fps;
     m_camCfg.publishFreq   = camCfg->publishFreq;
     m_camCfg.dumpFreq      = camCfg->dumpFreq;
@@ -82,7 +95,7 @@ void GstRos2Config::PrintConfig()
 {
     GSTROS2_INFO("pipelineId %u, preStart %d, cameraSource %s, cameraId %d, "
                   "width %u, height %u, stride %u, slice %u, format %s, fps %d, "
-                  "publishFreq %d, dumpFreq %d, logLevel %d",
+                  "memSave %d, publishFreq %d, dumpFreq %d, logLevel %d",
         m_camCfg.pipelineId,
         m_camCfg.preStart,
         m_camCfg.cameraSource.c_str(),
@@ -93,14 +106,15 @@ void GstRos2Config::PrintConfig()
         m_camCfg.slice,
         m_camCfg.format.c_str(),
         m_camCfg.fps,
+        m_camCfg.memSave,
         m_camCfg.publishFreq,
         m_camCfg.dumpFreq,
         m_camCfg.logLevel);
 }
 
-int GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
+int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
 {
-    int  rc              = 0;
+    int32_t  rc              = 0;
     const char*  temp    = NULL;
     bool isQmmfSrc       = false;
     GstRos2CamConfig camCfg;
@@ -190,6 +204,12 @@ int GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
         camCfg.fps = atoi(temp);
     }
 
+    temp = info->FirstChildElement("memSave")->GetText();
+    if (temp)
+    {
+        camCfg.memSave = atoi(temp);
+    }
+
     temp = info->FirstChildElement("publishFreq")->GetText();
     if (temp)
     {
@@ -219,7 +239,7 @@ int GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
 
     if (*cfg == NULL)
     {
-        *cfg = GstRos2Config::Create(&camCfg);
+        *cfg = GstRos2Config::CreateInstance(&camCfg);
     }
 
     if (*cfg)
@@ -247,9 +267,9 @@ void GstRos2Config::ParseInput(std::string &order, std::string &key, std::string
     param = order.substr(pos+1, order.size());
 }
 
-int GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
+int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
 {
-    int rc         = 0;
+    int32_t rc         = 0;
     bool isQmmfSrc = false;
     GstRos2CamConfig camCfg;
 
@@ -266,6 +286,7 @@ int GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
         WIDHT,
         HEIGHT,
         FORMAT,
+        MEM_SAVE,
         FPS,
         PUBLISH_FREQ,
         DUMP_FREQ,
@@ -280,6 +301,7 @@ int GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
         [HEIGHT]                   = (char *const)"height",
         [FORMAT]                   = (char *const)"format",
         [FPS]                      = (char *const)"fps",
+        [MEM_SAVE]                 = (char *const)"memSave",
         [PUBLISH_FREQ]             = (char *const)"publishFreq",
         [DUMP_FREQ]                = (char *const)"dumpFreq",
         [LOG_LEVEL]                = (char *const)"logLevel",
@@ -288,14 +310,15 @@ int GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
 
     // init config
     {
-        camCfg.pipelineId   =  0;
+        camCfg.pipelineId    =  0;
         camCfg.cameraSource  =  "v4l2src";
         camCfg.cameraId      =  0;
         camCfg.width         =  1920;
         camCfg.height        =  1080;
         camCfg.fps           =  5;
+        camCfg.memSave       =  0;
         camCfg.dumpFreq      =  0;
-        camCfg.publishFreq   =  0;
+        camCfg.publishFreq   =  1;
         camCfg.logLevel      =  3;
     }
 
@@ -366,6 +389,12 @@ int GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
                 GSTROS2_DBG("fps: %d", camCfg.fps);
                 break;
             }
+            case MEM_SAVE:
+            {
+                camCfg.memSave = atoi(value);
+                GSTROS2_DBG("memSave: %d", camCfg.memSave);
+                break;
+            }
             case PUBLISH_FREQ:
             {
                 camCfg.publishFreq = atoi(value);
@@ -398,7 +427,7 @@ int GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
 
     if (*cfg == NULL)
     {
-        *cfg = GstRos2Config::Create(&camCfg);
+        *cfg = GstRos2Config::CreateInstance(&camCfg);
     }
 
     if (*cfg)

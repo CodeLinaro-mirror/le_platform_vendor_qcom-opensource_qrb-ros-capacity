@@ -63,6 +63,7 @@ set(GSTREAMER
   gstreamer-1.0
   gobject-2.0
   glib-2.0
+  gstallocators-1.0
 )
 set(LIBTINYXML2-6 tinyxml2)
 set(LIBPOCO-DEV PocoFoundation)

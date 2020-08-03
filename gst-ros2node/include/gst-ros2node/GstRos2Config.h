@@ -44,6 +44,7 @@ typedef struct _GstRos2CamConfig
     uint32_t    stride;
     uint32_t    slice;
     std::string format;
+    uint8_t     memSave;
     uint8_t     fps;
     int32_t     publishFreq;
     int32_t     dumpFreq;
@@ -55,16 +56,16 @@ class GstRos2Config
 public:
     GstRos2Config(GstRos2CamConfig *camCfg);
     ~GstRos2Config();
-    static GstRos2Config* Create(GstRos2CamConfig *camCfg);
+    static GstRos2Config* CreateInstance(GstRos2CamConfig *camCfg);
     void Destroy();
-    static int PreLoadConfigure(GstRos2Config** cfg, uint32_t index);
+    static int32_t PreLoadConfigure(GstRos2Config** cfg, uint32_t index);
     static void ParseInput(std::string &order, std::string &key, std::string &cmd, std::string &param);
-    static int ParseCfg(GstRos2Config** cfg, char *cfgStr);
+    static int32_t ParseCfg(GstRos2Config** cfg, char *cfgStr);
     GstRos2CamConfig* GetCameraConfig() { return &m_camCfg; }
     uint32_t GetPipelineId() { return m_camCfg.pipelineId; }
 
 private:
-    int Init(GstRos2CamConfig *camCfg);
+    int32_t Init(GstRos2CamConfig *camCfg);
     void Deinit();
     void PrintConfig();
 

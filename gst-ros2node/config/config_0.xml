@@ -48,6 +48,8 @@ Camera Source Plugin:
 <format>YUY2</format>
 <!-- Frames per second -->
 <fps>5</fps>
+<!-- Memory save mode -->
+<memSave>0</memSave>
 <!-- Image publish interval-->
 <!-- Publish per [publishFreq] images-->
 <publishFreq>20</publishFreq>

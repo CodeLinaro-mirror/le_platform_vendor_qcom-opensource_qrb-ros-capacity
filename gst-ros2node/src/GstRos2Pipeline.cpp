@@ -71,7 +71,7 @@ void GstRos2Pipeline::Destroy()
     delete this;
 }
 
-int GstRos2Pipeline::Init(GstRos2Config *cfg)
+int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
 {
     if (cfg == NULL)
     {
@@ -141,7 +141,7 @@ int GstRos2Pipeline::Init(GstRos2Config *cfg)
     if (isQmmfsrc && camCfg->format.find("RAW") != camCfg->format.npos)
     {
         /// RAW format
-        int bpp = 0;
+        int32_t bpp = 0;
         char format[16];
 
         sscanf(camCfg->format.c_str(), "RAW%d/%s", &bpp, format);
@@ -331,9 +331,9 @@ void GstRos2Pipeline::Deinit()
     GSTROS2_INFO("Pipiline: %d stopped", m_pConfig->GetPipelineId());
 }
 
-int GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)
+int32_t GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)
 {
-    int rc = 0;
+    int32_t rc = 0;
     bool needRestart = false;
 
     if (cfg == NULL || m_pConfig == NULL)
@@ -415,42 +415,44 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
     }
 
     g_mutex_lock (&pipeline->m_mutex);
+    //TODO: check pipeline status here
 
+    GstRos2Frame      frame;
+    GstRos2FrameInfo* frameInfo = &frame.info;
     GstRos2CamConfig *camCfg = pipeline->m_pConfig->GetCameraConfig();
 
     GstBuffer *buffer = (GstBuffer*) probeInfo->data;
     GstMemory *memory = gst_buffer_get_memory(buffer, 0);
-    GstMapInfo mapInfo;
-    gst_memory_map(memory, &mapInfo, GST_MAP_READ);
-    guint8*  bufData  = mapInfo.data;
-    gsize    bufSize  = mapInfo.size;
-
-    GstRos2FrameInfo frameInfo;
-    frameInfo.cameraSource  = camCfg->cameraSource;
-    frameInfo.pipelineId    = camCfg->pipelineId;
-    frameInfo.cameraId      = camCfg->cameraId;
-    frameInfo.frameId       = pipeline->m_curFrameId;
-    frameInfo.size          = bufSize;
-    frameInfo.width         = camCfg->width;
-    frameInfo.height        = camCfg->height;
-    frameInfo.stride        = camCfg->stride;
-    frameInfo.slice         = camCfg->slice;
-    frameInfo.format        = camCfg->format;
-
-    frameInfo.timestamp     = (int64_t)(GST_BUFFER_PTS(buffer) + pipeline->m_baseTime);
-
-    if (GetFormatType(frameInfo.format) == GstRos2Fmt_MONO)
+	GstMapInfo mapInfo;
+	gst_memory_map(memory, &mapInfo, GST_MAP_READ);
+	frame.data               = mapInfo.data;
+	frameInfo->size	         = mapInfo.size;
+    if (GetFormatType(frameInfo->format) == GstRos2Fmt_MONO)
     {
         // Just save the Y plane for mono images.
-        frameInfo.size    = frameInfo.stride * frameInfo.slice;
+        frameInfo->size    = frameInfo->stride * frameInfo->slice;
     }
 
-    GstRos2Frame     frame;
-    frame.info        = frameInfo;
-    frame.data        = bufData;
+    frameInfo->cameraSource  = camCfg->cameraSource;
+    frameInfo->pipelineId    = camCfg->pipelineId;
+    frameInfo->cameraId      = camCfg->cameraId;
+    frameInfo->frameId       = pipeline->m_curFrameId;
+    frameInfo->width         = camCfg->width;
+    frameInfo->height        = camCfg->height;
+    frameInfo->stride        = camCfg->stride;
+    frameInfo->slice         = camCfg->slice;
+    frameInfo->format        = camCfg->format;
+    frameInfo->timestamp     = (int64_t)(GST_BUFFER_PTS(buffer) + pipeline->m_baseTime);
 
-    //GSTROS2_DBG("frameId %d, size %u, ts %ld(ns)",
-    //    frameInfo.frameId, frameInfo.size, frameInfo.timestamp);
+    frameInfo->memSave       = camCfg->memSave;
+    frameInfo->fd = -1;
+    if (gst_is_fd_memory(memory))
+    {
+        frameInfo->fd = gst_fd_memory_get_fd(memory);
+    }
+
+    //GSTROS2_DBG("frameId %d, isFd %d, fd %d, size %lu, ts %ld(ns)",
+    //    frameInfo.frameId, gst_is_fd_memory(memory), frameInfo.fd , frameInfo.size, frameInfo.timestamp);
 
     if (camCfg->dumpFreq > 0 &&
         pipeline->m_curFrameId % camCfg->dumpFreq == 0)
@@ -462,13 +464,16 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
         camCfg->publishFreq > 0 &&
         pipeline->m_curFrameId % camCfg->publishFreq == 0)
     {
-        pipeline->m_pPublish(&frame, frameInfo.pipelineId);
+        pipeline->m_pPublish(&frame, frameInfo->pipelineId);
     }
 
     showFPS(&frame);
 
-    gst_memory_unmap(memory, &mapInfo);
-    gst_memory_unref(memory);
+    if (memory && ((GObject *)memory)->ref_count > 0)
+    {
+        gst_memory_unmap(memory, &mapInfo);
+        gst_memory_unref(memory);
+    }
 
     pipeline->m_curFrameId++;
 

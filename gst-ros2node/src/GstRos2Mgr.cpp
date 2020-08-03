@@ -34,12 +34,11 @@ GstRos2Mgr::GstRos2Mgr(GstRos2MgrCreateInfo *info)
     m_ros2Node            = NULL;
     m_pGstRos2PipelineMgr = NULL;
     m_pGstRos2Msg         = NULL;
-    for (int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+    for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
     {
         m_pConfig[i] = NULL;
     }
     memset(m_state, 0 , sizeof(m_state));
-    Init(info);
 }
 
 GstRos2Mgr::~GstRos2Mgr()
@@ -50,11 +49,25 @@ GstRos2Mgr::~GstRos2Mgr()
 GstRos2Mgr* GstRos2Mgr::CreateInstance(GstRos2MgrCreateInfo *info)
 {
     static GstRos2Mgr* gstRos2Mgr = NULL;
+
+    if (gstRos2Mgr || info == NULL)
+    {
+        return gstRos2Mgr;
+    }
+
+    gstRos2Mgr = new GstRos2Mgr(info);
     if (gstRos2Mgr == NULL)
     {
-        gstRos2Mgr = new GstRos2Mgr(info);
+        return gstRos2Mgr;
     }
-    return gstRos2Mgr;
+
+    if (gstRos2Mgr->Init(info))
+    {
+        gstRos2Mgr->Destroy();
+        gstRos2Mgr = NULL;
+    }
+
+    return  gstRos2Mgr;
 }
 
 void GstRos2Mgr::Destroy()
@@ -62,7 +75,7 @@ void GstRos2Mgr::Destroy()
     delete this;
 }
 
-int GstRos2Mgr::Init(GstRos2MgrCreateInfo *info)
+int32_t GstRos2Mgr::Init(GstRos2MgrCreateInfo *info)
 {
     m_ros2Node = info->ros2Node;
 
@@ -96,6 +109,8 @@ int GstRos2Mgr::Init(GstRos2MgrCreateInfo *info)
 
 void GstRos2Mgr::Deinit()
 {
+    //ReportResult("gst-ros2node is disconnecting...");
+
     if (m_pGstRos2Msg)
     {
         m_pGstRos2Msg->Destroy();
@@ -109,7 +124,7 @@ void GstRos2Mgr::Deinit()
         m_pGstRos2PipelineMgr = NULL;
     }
 
-    for (int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+    for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
     {
         if (m_pConfig[i])
         {
@@ -148,7 +163,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
         }
         case GstRos2CmdSet:
         {
-            int rc = 0;
+            int32_t rc = 0;
             GstRos2Config *cfg = NULL;
             if(GstRos2Config::ParseCfg(&cfg, (char *)param.c_str()) || cfg == NULL)
             {
@@ -157,7 +172,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
                 break;
             }
 
-            int pipelineId = cfg->GetPipelineId();
+            int32_t pipelineId = cfg->GetPipelineId();
 
             if (mgr->m_state[pipelineId] == GstRos2StateUninitialize ||
                 mgr->m_state[pipelineId] == GstRos2StateConfigured   ||
@@ -200,7 +215,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
                 break;
             }
 
-            int rc = mgr->m_pGstRos2PipelineMgr->DestroyPipeline(pipelineId);
+            int32_t rc = mgr->m_pGstRos2PipelineMgr->DestroyPipeline(pipelineId);
 
             if (rc)
             {
@@ -223,10 +238,10 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
         }
     }
 
-    mgr->ReportResult(result);
+    mgr->ReportResult((const char *)result);
 }
 
-void GstRos2Mgr::ReportResult(char *result)
+void GstRos2Mgr::ReportResult(const char *result)
 {
     GSTROS2_INFO("%s", result);
     if (m_pGstRos2Msg == NULL)
@@ -237,9 +252,9 @@ void GstRos2Mgr::ReportResult(char *result)
     GstRos2Msg::PublishSentence(result, 0, m_pGstRos2Msg);
 }
 
-int GstRos2Mgr::Setup(GstRos2Config* cfg)
+int32_t GstRos2Mgr::Setup(GstRos2Config* cfg)
 {
-    int rc = 0;
+    int32_t rc = 0;
     if (cfg == NULL)
     {
         GSTROS2_ERR("invalid params");
@@ -252,8 +267,15 @@ int GstRos2Mgr::Setup(GstRos2Config* cfg)
         cfg->GetPipelineId(),
         GstRos2MsgImg
     };
+
+    int32_t memSave = cfg->GetCameraConfig()->memSave;
+    if (memSave == GstRos2MemSaveBySharedMem)
+    {
+        topicImg.type = GstRos2MsgSharedImg;
+    }
+
     snprintf((char*)topicImg.topicName, sizeof(topicImg.topicName),
-        GST_ROS2_TOPIC_IMG, topicImg.directionIdx);
+        GST_ROS2_TOPIC_IMG, topicImg.idx);
     rc = m_pGstRos2Msg->AdvertiseTopic(topicImg);
     if (rc)
     {
@@ -278,9 +300,9 @@ void GstRos2Mgr::Run()
         return;
     }
 
-    int rc = 0;
+    int32_t rc = 0;
 
-    for (int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+    for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
     {
         rc = GstRos2Config::PreLoadConfigure(&m_pConfig[i], i);
         if (rc || m_pConfig[i] == NULL)

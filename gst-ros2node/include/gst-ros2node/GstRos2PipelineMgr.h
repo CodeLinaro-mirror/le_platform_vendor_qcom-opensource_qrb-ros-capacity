@@ -46,13 +46,13 @@ public:
     ~GstRos2PipelineMgr();
     static GstRos2PipelineMgr* CreateInstance(GstRos2PipelineMgrCreateInfo *info);
     void Destroy();
-    int Setup(GstRos2Config* cfg);
-    int UpdateParams(GstRos2Config* cfg);
+    int32_t Setup(GstRos2Config* cfg);
+    int32_t UpdateParams(GstRos2Config* cfg);
     int64_t GetGstTime();
-    int DestroyPipeline(uint32_t id);
-    int DestroyAllPipelines();
+    int32_t DestroyPipeline(uint32_t id);
+    int32_t DestroyAllPipelines();
 private:
-    int Init(GstRos2PipelineMgrCreateInfo *info);
+    int32_t Init(GstRos2PipelineMgrCreateInfo *info);
     void Deinit();
     GstRos2Pipeline *m_pGstPipeline[MAX_GST_ROS2_PIPELINES];
     GstRos2MsgPublishFrameFunc m_pPublish;

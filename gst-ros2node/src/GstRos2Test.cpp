@@ -32,75 +32,72 @@
 #include "gst-ros2node/GstRos2Msg.h"
 
 static const char g_usageStr[] =
-"                                                                                  \n"
-"Usage: gst-ros2test                                                               \n"
-"                                                                                  \n"
-"set:(start or update camera)                                                      \n"
-"[ex.]set:pipelineId=0,cameraSource=v4l2src,cameraId=0,width=1920,height=1080,\
-format=YUY2,fps=5,publishFreq=1,dumpFreq=0,logLevel=3                              \n"
-"[ex.]set:pipelineId=1,cameraSource=qtiqmmfsrc,cameraId=0,width=1920,height=1080,\
-format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                             \n"
-"[ex.]set:pipelineId=2,cameraSource=qtiqmmfsrc,cameraId=1,width=1280,height=720,\
-format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                             \n"
-"[ex.]set:pipelineId=3,cameraSource=qtiqmmfsrc,cameraId=2,width=1928,height=1208,\
-format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                             \n"
-"[ex.]set:pipelineId=4,cameraSource=qtiqmmfsrc,cameraId=3,width=1928,height=1208,\
-format=NV12,fps=30,publishFreq=1,dumpFreq=0,logLevel=3                             \n"
-"      @pipelineId:   Pipeline Index                                               \n"
-"                     - N (0 ~ MAX:4)                                              \n"
-"      @cameraSource: Type of image source plugin                                  \n"
-"                     - v4l2src                                                    \n"
-"                     - qtiqmmfsrc                                                 \n"
-"      @cameraId:     Camera Index                                                 \n"
-"                     - N (0 ~ MAX:4)                                              \n"
-"      @width:        Image width                                                  \n"
-"                     - N (pixels)                                                 \n"
-"      @height:       Image height                                                 \n"
-"                     - N (pixels)                                                 \n"
-"      @format:       Image format                                                 \n"
-"                     - YUY2                                                       \n"
-"                     - NV12                                                       \n"
-"                     - MONO                                                       \n"
-"                     - RGB                                                        \n"
-"                     - RAW[bpp]/[color_filter]                                    \n"
-"                       RAW10/bggr                                                 \n"
-"                       RAW10/rggb                                                 \n"
-"                       RAW10/gbrg                                                 \n"
-"                       RAW10/grbg                                                 \n"
-"                       RAW10/mono                                                 \n"
-"      @fps:          Frames Per Second                                            \n"
-"                     - N (fps)                                                    \n"
-"      @publishFreq:  Image publish interval                                       \n"
-"                     - 0 (disable publish)                                        \n"
-"                     - N (>=1)                                                    \n"
-"      @dumpFreq:     Image internally dump interval in ros2node (optional)        \n"
-"                     - 0 (disable dump)                                           \n"
-"                     - N (>=1)                                                    \n"
-"      @logLevel:     GST log level (optional)                                     \n"
-"                     - N (1 ~ 5)                                                  \n"
-"                                                                                  \n"
-"stop:(stop streaming)                                                             \n"
-"[ex.]stop:pipelineId=0                                                            \n"
-"      @pipelineId:   Pipeline Index                                               \n"
-"                     - N (0 ~ MAX:4)                                              \n"
-"                                                                                  \n"
-"dump:(dump images in test application)                                            \n"
-"[ex.]dump                                                                         \n"
-"                                                                                  \n"
-"exit:(exit application)                                                           \n"
-"[ex.]exit                                                                         \n"
-"                                                                                  \n"
-"get:(get capability)                                                              \n"
-"[ex.]get:cameraSource=qtiqmmfsrc,cameraId=0                                       \n"
-"      @cameraSource: Type of image source plugin                                  \n"
-"                     - v4l2src                                                    \n"
-"                     - qtiqmmfsrc                                                 \n"
-"      @cameraId:     Camera Identity                                              \n"
-"                     - N (0 ~ MAX:4)                                              \n"
-"                                                                                  \n"
+"------------------------------------------------------------------------------------------------\n"
+"Usage: gst-ros2test                                                                             \n"
+"                                                                                                \n"
+"------------------------------------------------------------------------------------------------\n"
+"set:(start or update camera)                                                                    \n"
+"[Ex]                                                                                            \n"
+"set:pipelineId=0,cameraSource=v4l2src,cameraId=0,width=1920,height=1080,format=YUY2,fps=5       \n"
+"set:pipelineId=1,cameraSource=qtiqmmfsrc,cameraId=0,width=1920,height=1080,format=NV12,fps=30   \n"
+"set:pipelineId=2,cameraSource=qtiqmmfsrc,cameraId=1,width=1280,height=720,format=NV12,fps=30    \n"
+"set:pipelineId=3,cameraSource=qtiqmmfsrc,cameraId=2,width=1928,height=1208,format=NV12,fps=30   \n"
+"set:pipelineId=4,cameraSource=qtiqmmfsrc,cameraId=3,width=1928,height=1208,format=NV12,fps=30   \n"
+"[params]                                                                                        \n"
+"      @pipelineId:   Pipeline Index                                                             \n"
+"                     - N (0 ~ MAX:4)                                                            \n"
+"      @cameraSource: Type of image source plugin                                                \n"
+"                     - v4l2src                                                                  \n"
+"                     - qtiqmmfsrc                                                               \n"
+"      @cameraId:     Camera Index                                                               \n"
+"                     - N (0 ~ MAX:4)                                                            \n"
+"      @width:        Image width                                                                \n"
+"                     - N (pixels)                                                               \n"
+"      @height:       Image height                                                               \n"
+"                     - N (pixels)                                                               \n"
+"      @format:       Image format                                                               \n"
+"                     - YUY2                                                                     \n"
+"                     - NV12                                                                     \n"
+"                     - MONO                                                                     \n"
+"                     - RGB                                                                      \n"
+"                     - RAW[bpp]/[color_filter]                                                  \n"
+"                       RAW10/bggr                                                               \n"
+"                       RAW10/rggb                                                               \n"
+"                       RAW10/gbrg                                                               \n"
+"                       RAW10/grbg                                                               \n"
+"                       RAW10/mono                                                               \n"
+"      @fps:          Frames Per Second                                                          \n"
+"                     - N (fps)                                                                  \n"
+"      @memSave:      Memory save mode for image publish (optional)                              \n"
+"                     - 0 (disable, default)                                                     \n"
+"                     - 1 (enable inter-process shared memory)                                   \n"
+"      @publishFreq:  Image publish interval (optional)                                          \n"
+"                     - 0 (disable publish)                                                      \n"
+"                     - N (>=1)                                                                  \n"
+"      @dumpFreq:     Image internally dump interval in ros2node (optional)                      \n"
+"                     - 0 (disable dump)                                                         \n"
+"                     - N (>=1)                                                                  \n"
+"      @logLevel:     GST log level (optional)                                                   \n"
+"                     - N (1 ~ 5)                                                                \n"
+"------------------------------------------------------------------------------------------------\n"
+"stop:(stop streaming)                                                                           \n"
+"[Ex]                                                                                            \n"
+"stop:pipelineId=0                                                                               \n"
+"[params]                                                                                        \n"
+"      @pipelineId:   Pipeline Index                                                             \n"
+"                     - N (0 ~ MAX:4)                                                            \n"
+"------------------------------------------------------------------------------------------------\n"
+"dump:(dump images in test application)                                                          \n"
+"[Ex]                                                                                            \n"
+"dump                                                                                            \n"
+"------------------------------------------------------------------------------------------------\n"
+"exit:(exit application)                                                                         \n"
+"[Ex]                                                                                            \n"
+"exit                                                                                            \n"
+"------------------------------------------------------------------------------------------------\n"
 ;
 
-static int g_dumpNum[MAX_GST_ROS2_PIPELINES] = {0};
+static int32_t g_dumpNum[MAX_GST_ROS2_PIPELINES] = {0};
 
 static void MsgNotify(GstRos2MsgPkg msg)
 {
@@ -123,7 +120,8 @@ static void MsgNotify(GstRos2MsgPkg msg)
                 key    = msgStr.substr(pos_s + 1, pos_e - 1);
                 msgStr = msgStr.substr(pos_e + 1, msgStr.size());
             }
-            if (atoi(key.c_str()) == (int)getpid())
+
+            if (atoi(key.c_str()) == (int32_t)getpid())
             {
                 GSTROS2_INFO("GstRos2MsgStr: %s", msgStr.c_str());
             }
@@ -178,15 +176,15 @@ void* PublishThread(void *data)
     ros2Msg->AdvertiseTopic(topicConfig);
 
     char message[256];
-    int key = (int)getpid();
+    int32_t key = (int32_t)getpid();
     std::string order;
     std::string cmd;
 
     while (true == pme->isRunning)
     {
-        printf("Please enter cmd:\n\n");
+        printf("Please enter cmd:  \n");
         if (!std::getline(std::cin, order)) {
-            GSTROS2_ERR("Failed to getline!\n");
+            GSTROS2_ERR("Failed to getline!");
             continue;
         }
 
@@ -201,7 +199,7 @@ void* PublishThread(void *data)
         {
             case GstRos2CmdDump:
             {
-                for (int i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+                for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
                 {
                     g_dumpNum[i] += 3;
                 }
@@ -218,7 +216,7 @@ void* PublishThread(void *data)
             case GstRos2CmdSet:
             {
                 int32_t id = GetPipelineId(order);
-                if (id >= 0 && id < MAX_GST_ROS2_MSG_NUM)
+                if (id >= 0 && id < MAX_GST_ROS2_PIPELINES)
                 {
                     GstRos2MsgTopic topicImg =
                     {
@@ -226,8 +224,14 @@ void* PublishThread(void *data)
                         (uint32_t)id,
                         GstRos2MsgImg,
                     };
+
+                    if (GetMemSaveMode(order) == GstRos2MemSaveBySharedMem)
+                    {
+                        topicImg.type = GstRos2MsgSharedImg;
+                    }
+
                     snprintf((char*)topicImg.topicName, sizeof(topicImg.topicName),
-                        GST_ROS2_TOPIC_IMG, topicImg.directionIdx);
+                        GST_ROS2_TOPIC_IMG, topicImg.idx);
                     // ros2Msg will skip the same topic
                     ros2Msg->RegisterMsgNotify(topicImg, MsgNotify);
                 }
@@ -256,7 +260,7 @@ void* PublishThread(void *data)
     return NULL;
 }
 
-int main (int argc, char **argv)
+int32_t main (int32_t argc, char **argv)
 {
     if (getopt(argc, argv, "h") == 'h')
     {
@@ -291,7 +295,7 @@ int main (int argc, char **argv)
     publishThread.isRunning = true;
     publishThread.prvData = (void*) ros2Msg;
 
-    int ret = pthread_create(&publishThread.pid,
+    int32_t ret = pthread_create(&publishThread.pid,
                              NULL,
                              PublishThread,
                              (void *)&publishThread);
