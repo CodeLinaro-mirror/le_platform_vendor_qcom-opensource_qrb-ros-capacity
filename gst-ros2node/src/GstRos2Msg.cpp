@@ -30,369 +30,6 @@
 #include "gst-ros2node/GstRos2Msg.h"
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-GstRos2SharedMem::GstRos2SharedMem()
-{
-    m_ionFd      = -1;
-
-    for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
-    {
-        m_socketFd[i]   = -1;
-    }
-}
-
-GstRos2SharedMem::~GstRos2SharedMem()
-{
-    Deinit();
-}
-
-GstRos2SharedMem* GstRos2SharedMem::GetInstance()
-{
-    static GstRos2SharedMem* g_GstRos2SharedMem = NULL;
-
-    if (g_GstRos2SharedMem)
-    {
-        return g_GstRos2SharedMem;
-    }
-
-    g_GstRos2SharedMem = new GstRos2SharedMem();
-    if (g_GstRos2SharedMem == NULL)
-    {
-        return g_GstRos2SharedMem;
-    }
-
-    if (g_GstRos2SharedMem->Init() < 0)
-    {
-        g_GstRos2SharedMem->Destroy();
-        g_GstRos2SharedMem = NULL;
-    }
-
-    return  g_GstRos2SharedMem;
-}
-
-void GstRos2SharedMem::Destroy()
-{
-    delete this;
-}
-
-int32_t GstRos2SharedMem::Init()
-{
-    int32_t rc = IonOpen();
-    return rc;
-}
-
-void GstRos2SharedMem::Deinit()
-{
-    IonClose();
-    SocketClose();
-}
-
-int32_t GstRos2SharedMem::SocketCreate(int pipelineId)
-{
-    if (m_socketFd[pipelineId] > 0)
-    {
-        return m_socketFd[pipelineId];
-    }
-
-    int socket_fd;
-    struct sockaddr_un addr_un;
-
-    memset(&addr_un, 0, sizeof(struct sockaddr_un));
-
-    socket_fd = socket(AF_UNIX, SOCK_DGRAM, 0);
-    if (socket_fd <= 0) {
-        GSTROS2_ERR("error create socket fd =%d", socket_fd);
-        return socket_fd;
-    }
-
-    addr_un.sun_family = AF_UNIX;
-    snprintf(addr_un.sun_path,
-             UNIX_PATH_MAX, GSTROS2_WORKDIR"/socket%d", pipelineId);
-
-    if (connect(socket_fd, (struct sockaddr *)&addr_un, sizeof(addr_un))) {
-        GSTROS2_ERR("connect failed socket_fd=%d %s ", socket_fd, strerror(errno));
-        close(socket_fd);
-        socket_fd = -1;
-        return socket_fd;
-    }
-
-    GSTROS2_DBG("socket_fd=%d %s", socket_fd, addr_un.sun_path);
-    m_socketFd[pipelineId] = socket_fd;
-
-    return socket_fd;
-}
-
-int32_t GstRos2SharedMem::SocketBind(int pipelineId)
-{
-    if (m_socketFd[pipelineId] > 0)
-    {
-        return m_socketFd[pipelineId];
-    }
-
-    int socket_fd;
-    struct sockaddr_un addr_un;
-
-    memset(&addr_un, 0, sizeof(struct sockaddr_un));
-
-    socket_fd = socket(AF_UNIX, SOCK_DGRAM, 0);
-    if (socket_fd <= 0) {
-        GSTROS2_ERR("error create socket fd =%d", socket_fd);
-        return socket_fd;
-    }
-
-    addr_un.sun_family = AF_UNIX;
-    snprintf(addr_un.sun_path,
-             UNIX_PATH_MAX, GSTROS2_WORKDIR"/socket%d", pipelineId);
-
-    /* remove the socket path if it already exists, otherwise bind might fail */
-    unlink(addr_un.sun_path);
-
-    if (bind(socket_fd, (struct sockaddr *)&addr_un, sizeof(addr_un))) {
-      close(socket_fd);
-      socket_fd = -1;
-      GSTROS2_ERR("bind failed socket_fd=%d %s ", socket_fd, strerror(errno));
-    }
-
-    GSTROS2_DBG("socket_fd=%d %s", socket_fd, addr_un.sun_path);
-
-    m_socketFd[pipelineId] = socket_fd;
-
-    return socket_fd;
-}
-
-void GstRos2SharedMem::SocketClose()
-{
-    int32_t rc = 0;
-
-    for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
-    {
-        if (m_socketFd[i] > 0)
-        {
-            close(m_socketFd[i]);
-        }
-        m_socketFd[i] = -1;
-    }
-}
-
-int32_t GstRos2SharedMem::SendFd(int32_t pipelineId, int32_t sendFd)
-{
-    if (m_socketFd[pipelineId] < 0)
-    {
-        int32_t rc = SocketCreate(pipelineId);
-        if (rc < 0)
-        {
-            return rc;
-        }
-    }
-
-    char control[CMSG_SPACE(sizeof(int))];
-
-    struct cmsghdr *cmsghp = NULL;
-    struct iovec    iov[1];
-    iov[0].iov_base = (int8_t *)&sendFd;
-    iov[0].iov_len  = sizeof(int32_t);
-
-    struct msghdr   msgh;
-    memset(&msgh, 0, sizeof(msgh));
-    msgh.msg_name    = NULL;
-    msgh.msg_namelen = 0;
-    msgh.msg_iov     = iov;
-    msgh.msg_iovlen  = 1;
-    msgh.msg_control = NULL;
-    msgh.msg_controllen = 0;
-
-    if(sendFd >= 0)
-    {
-        msgh.msg_control    = control;
-        msgh.msg_controllen = sizeof(control);
-        cmsghp              = CMSG_FIRSTHDR(&msgh);
-        if (cmsghp != NULL)
-        {
-            cmsghp->cmsg_level              = SOL_SOCKET;
-            cmsghp->cmsg_type               = SCM_RIGHTS;
-            cmsghp->cmsg_len                = CMSG_LEN(sizeof(int32_t));
-            *((int32_t *)CMSG_DATA(cmsghp)) = sendFd;
-        }
-        else
-        {
-            GSTROS2_ERR("invalid cmsghp");
-            return -EINVAL;
-        }
-    }
-
-    return sendmsg(m_socketFd[pipelineId], &msgh, 0);
-}
-
-int32_t GstRos2SharedMem::RecvFd(int32_t pipelineId, int32_t *rcvdFd)
-{
-    if (m_socketFd[pipelineId] < 0)
-    {
-        int32_t rc = SocketBind(pipelineId);
-        if (rc < 0)
-        {
-            return rc;
-        }
-    }
-
-    char control[CMSG_SPACE(sizeof(int))];
-
-    struct cmsghdr *cmsghp = NULL;
-    int32_t         origianlFd;
-    struct iovec iov[1];
-    iov[0].iov_base = (int8_t *)&origianlFd;
-    iov[0].iov_len  = sizeof(int32_t);
-
-    int32_t rcvd_fd = -1;
-    int32_t rcvd_len = 0;
-
-    struct msghdr msgh;
-    memset(&msgh, 0, sizeof(msgh));
-    msgh.msg_name = NULL;
-    msgh.msg_namelen = 0;
-    msgh.msg_control = control;
-    msgh.msg_controllen = sizeof(control);
-    msgh.msg_iov = iov;
-    msgh.msg_iovlen = 1;
-
-    if ( (rcvd_len = recvmsg(m_socketFd[pipelineId], &(msgh), 0)) <= 0)
-    {
-        GSTROS2_ERR("recvmsg failed");
-        return rcvd_len;
-    }
-
-    //GSTROS2_DBG("msg_ctrl %p len %zd", msgh.msg_control,
-    //    msgh.msg_controllen);
-
-    if(((cmsghp = CMSG_FIRSTHDR(&msgh)) != NULL) &&
-        (cmsghp->cmsg_len == CMSG_LEN(sizeof(int32_t))))
-    {
-        if (cmsghp->cmsg_level == SOL_SOCKET &&
-            cmsghp->cmsg_type == SCM_RIGHTS)
-        {
-            rcvd_fd = *((int *) CMSG_DATA(cmsghp));
-            //GSTROS2_DBG("Receieved fd = %d --> %d", origianlFd, rcvd_fd);
-        }
-        else
-        {
-            GSTROS2_ERR("Unexpected Control Msg");
-        }
-    }
-
-    if (rcvdFd) {
-      *rcvdFd = rcvd_fd;
-    }
-
-    return rcvd_len;
-}
-
-int32_t GstRos2SharedMem::IonOpen()
-{
-    if (m_ionFd > 0)
-    {
-        return m_ionFd;
-    }
-
-    m_ionFd = open("/dev/ion", O_RDONLY | O_CLOEXEC);
-    if (m_ionFd < 0)
-    {
-        GSTROS2_ERR("open /dev/ion failed!");
-    }
-    else
-    {
-        GSTROS2_DBG("open /dev/ion success!");
-    }
-
-    return m_ionFd;
-}
-
-void GstRos2SharedMem::IonClose()
-{
-    int32_t rc = 0;
-    if (m_ionFd > 0)
-    {
-        close(m_ionFd);
-    }
-
-    m_ionFd = -1;
-}
-
-int32_t GstRos2SharedMem::MapBuffer(GstRos2Frame *frame)
-{
-    if (m_ionFd <= 0)
-    {
-        GSTROS2_ERR("m_ionFd invalid");
-        return -EINVAL;
-    }
-
-    if (frame->info.size == sizeof(GstRos2MmapInfo))
-    {
-        int32_t fd    = frame->info.fd;
-        if (fd <= 0)
-        {
-            GSTROS2_ERR("invalid fd %d", fd);
-            return -EINVAL;
-        }
-
-        GstRos2MmapInfo *info = (GstRos2MmapInfo *) frame->data;
-        uint64_t size = info->size;
-        if (size <= 0)
-        {
-            GSTROS2_ERR("invalid size %lu", size);
-        }
-
-        /// TODO: fd wil be changed among processes.
-        ///       need to use socket to pass fd.
-        void* vaddr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-        if (MAP_FAILED == vaddr) {
-            GSTROS2_ERR("Failed to map fd %d, size %lu : %d[%s]!", fd, size, -errno, strerror(errno));
-            return -ENOMEM;
-        }
-
-        frame->data      = (uint8_t *)vaddr;
-        frame->info.fd   = fd;
-        frame->info.size = size;
-
-        //GSTROS2_DBG("fd %d, data %p, size %lu", frame->info.fd, frame->data, frame->info.size);
-    }
-    else
-    {
-        GSTROS2_ERR("invalid size %lu", frame->info.size);
-        return -EINVAL;
-    }
-
-    return 0;
-}
-
-int32_t GstRos2SharedMem::UnmapBuffer(GstRos2Frame *frame)
-{
-    if (m_ionFd <= 0)
-    {
-        GSTROS2_ERR("m_ionFd invalid");
-        return -EINVAL;
-    }
-
-    if (frame->data && frame->info.fd > 0)
-    {
-        if (munmap((void *)frame->data, frame->info.size) < 0) {
-          GSTROS2_ERR("unable to unmap buffer[%d]: %d[%s]",
-                 frame->info.fd, errno, strerror(errno));
-          return errno;
-        }
-
-        //GSTROS2_DBG("fd %d, data %p, size %lu", frame->info.fd, frame->data, frame->info.size);
-        if (frame->info.fd > 0)
-        {
-            close(frame->info.fd);
-            frame->info.fd   = -1;
-        }
-
-        frame->data      = NULL;
-        frame->info.size = 0;
-    }
-
-    return 0;
-}
-
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 GstRos2MsgPublisher::GstRos2MsgPublisher(GstRos2MsgCreateInfo *info)
 {
     m_pImageTransport      = NULL;
@@ -400,7 +37,7 @@ GstRos2MsgPublisher::GstRos2MsgPublisher(GstRos2MsgCreateInfo *info)
     m_pStrPublisher        = NULL;
     m_pRos2Node            = NULL;
     m_timeNsOffset         = 0;
-    m_socketFd             = -1;
+    m_pShm = NULL;
 
     //memset(&m_topic, 0, sizeof(m_topic));
 }
@@ -435,6 +72,13 @@ void GstRos2MsgPublisher::Destroy()
 
 int32_t GstRos2MsgPublisher::Init(GstRos2MsgCreateInfo *info)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
+    if (info == NULL)
+    {
+        return -EINVAL;
+    }
+
     m_pRos2Node    = info->ros2Node;
     m_timeNsOffset = info->timeNsOffset;
 
@@ -443,23 +87,26 @@ int32_t GstRos2MsgPublisher::Init(GstRos2MsgCreateInfo *info)
 
 void GstRos2MsgPublisher::Deinit()
 {
-    m_itImgPublisher.shutdown();
-
+    GSTROS2_ERR("GstRos2MsgPublisher::Deinit E");
+    std::lock_guard<std::mutex> lock(m_lock);
+    if (m_pShm)
+    {
+        m_pShm->Destroy();
+        m_pShm = NULL;
+    }
     if (m_pImageTransport)
     {
         delete m_pImageTransport;
         m_pImageTransport = NULL;
     }
-
-    if (m_socketFd > 0)
-    {
-        close(m_socketFd);
-        m_socketFd = -1;
-    }
+    m_itImgPublisher.shutdown();
+    GSTROS2_ERR("GstRos2MsgPublisher::Deinit X");
 }
 
 int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     if (topic.direction != GstRos2MsgDirectionPublish)
     {
         GSTROS2_ERR("invalid direction");
@@ -480,13 +127,13 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
                 m_pImageTransport = new image_transport::ImageTransport(m_pRos2Node);
                 if (m_pImageTransport)
                 {
-                    m_itImgPublisher = m_pImageTransport->advertise(topic.topicName, 10);
+                    m_itImgPublisher = m_pImageTransport->advertise(topic.topicName, GST_ROS2_IMG_QUEUE_DEPTH);
                 }
             }
             #else
             if (m_pImgPublisher == NULL)
             {
-                auto qos = rclcpp::QoS(rclcpp::KeepLast(10), rmw_qos_profile_default);
+                auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_IMG_QUEUE_DEPTH), rmw_qos_profile_default);
                 //qos.history(RMW_QOS_POLICY_HISTORY_KEEP_ALL);
 
                 // TODO: drop frames if using with SensorDataQoS
@@ -496,6 +143,22 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
             }
             #endif
 
+            if (topic.type == GstRos2MsgSharedImg)
+            {
+                if (m_pShm == NULL)
+                {
+                    GstRos2SharedMemCreateInfo info;
+                    info.pipelineId = topic.idx;
+                    info.isMaster   = true;
+                    m_pShm = GstRos2SharedMem::CreateInstance(&info);
+                    if (m_pShm == NULL)
+                    {
+                        GSTROS2_ERR("Create GstRos2SharedMem failed");
+                        return -EINVAL;
+                    }
+                }
+            }
+
             break;
         }
         case GstRos2MsgStr:
@@ -503,7 +166,7 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
             if (m_pStrPublisher == NULL)
             {
                 // publish msg info
-                auto qos = rclcpp::QoS(rclcpp::KeepLast(10), rmw_qos_profile_default);
+                auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_MSG_QUEUE_DEPTH), rmw_qos_profile_default);
                 m_pStrPublisher =
                     m_pRos2Node->create_publisher<std_msgs::msg::String>(topic.topicName, qos);
             }
@@ -520,7 +183,7 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
     return 0;
 }
 
-void GstRos2MsgPublisher::ConvertFrame2ImgMsg(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg)
+void GstRos2MsgPublisher::ConvertFrame2Msg(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg, GstRos2Shm &shm)
 {
     if (frame == NULL || imgMsg == NULL)
     {
@@ -536,11 +199,11 @@ void GstRos2MsgPublisher::ConvertFrame2ImgMsg(GstRos2Frame *frame, sensor_msgs::
     }
     else if (frame->info.memSave == GstRos2MemSaveBySharedMem)
     {
-        GstRos2MmapInfo info;
-        info.flag = GST_ROS2_MMAP_FLAG;
-        info.fd   = frame->info.fd;
-        info.size = frame->info.size;
-        imgMsg->data.insert(imgMsg->data.begin(), (uint8_t *)(&info), (uint8_t *)(&info) + sizeof(GstRos2MmapInfo));
+        shm.info.type = GstRos2ShmTypeBuffer;
+        shm.info.fd   = frame->info.fd;
+        shm.info.size = frame->info.size;
+        shm.data      = (void *)0XFD;
+        imgMsg->data.insert(imgMsg->data.begin(), (uint8_t *)(&shm), (uint8_t *)(&shm) + sizeof(GstRos2Shm));
     }
 
     #if 0
@@ -553,18 +216,35 @@ void GstRos2MsgPublisher::ConvertFrame2ImgMsg(GstRos2Frame *frame, sensor_msgs::
     #endif
 }
 
-int32_t GstRos2MsgPublisher::SendFd(int32_t pipelineId, int32_t sendFd)
+int32_t GstRos2MsgPublisher::PublishShmBuffer(GstRos2Shm *shm)
 {
-    return GstRos2SharedMem::GetInstance()->SendFd(pipelineId, sendFd);
+    if (m_pShm == NULL || shm == NULL)
+    {
+        return -EINVAL;
+    }
+
+    return m_pShm->PublishShm(shm);
 }
 
 int32_t GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
+    if (frame == NULL)
+    {
+        return -EINVAL;
+    }
+
     // Update timestamp with offset
-    frame->info.timestamp          = frame->info.timestamp + m_timeNsOffset;
+    frame->info.timestamp  = frame->info.timestamp + m_timeNsOffset;
+    frame->info.latency    = GstRos2Msg::CalLatency(m_pRos2Node, frame->info.timestamp);
 
     sensor_msgs::msg::Image::UniquePtr imgMsg(new sensor_msgs::msg::Image());
-    ConvertFrame2ImgMsg(frame, imgMsg);
+    GstRos2Shm shm;
+
+    ConvertFrame2Msg(frame, imgMsg, shm);
+
+    showFPS(frame);
 
     #ifdef ENABLE_IMAGE_TRANSPORT
     m_itImgPublisher.publish(std::move(imgMsg));
@@ -574,13 +254,10 @@ int32_t GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
         m_pImgPublisher->publish(std::move(imgMsg));
     }
     #endif
-    if (frame->info.memSave == GstRos2MemSaveBySharedMem)
+
+    if (m_pShm && PublishShmBuffer(&shm))
     {
-        int32_t len = SendFd(frame->info.pipelineId, frame->info.fd);
-        if (len < 0)
-        {
-            GSTROS2_ERR("send fd failed");
-        }
+        GSTROS2_ERR("PublishSharedMem failed");
     }
 
     return 0;
@@ -588,6 +265,8 @@ int32_t GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
 
 int32_t GstRos2MsgPublisher::PublishSentence(const char* sentence)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     std_msgs::msg::String msg;
     msg.data = sentence;
 
@@ -606,6 +285,7 @@ GstRos2MsgListener::GstRos2MsgListener(GstRos2MsgCreateInfo *info)
     m_pStrSubscriper        = NULL;
     m_pNotify               = NULL;
     m_pRos2Node             = NULL;
+    m_pShm = NULL;
 
     //memset(&m_topic, 0, sizeof(m_topic));
 }
@@ -640,19 +320,34 @@ void GstRos2MsgListener::Destroy()
 
 int32_t GstRos2MsgListener::Init(GstRos2MsgCreateInfo *info)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
+    if (info == NULL)
+    {
+        return -EINVAL;
+    }
+
     m_pRos2Node = info->ros2Node;
     return 0;
 }
 
 void GstRos2MsgListener::Deinit()
 {
-    m_itImgSubscriber.shutdown();
+    std::lock_guard<std::mutex> lock(m_lock);
+
+    if (m_pShm)
+    {
+        m_pShm->Destroy();
+        m_pShm = NULL;
+    }
 
     if (m_pImageTransport)
     {
         delete m_pImageTransport;
         m_pImageTransport = NULL;
     }
+
+    m_itImgSubscriber.shutdown();
 }
 
 void GstRos2MsgListener::ConvertImgMsg2Frame(Ros2ImageMsgType imgMsg, GstRos2Frame *frame)
@@ -678,7 +373,7 @@ void GstRos2MsgListener::ConvertImgMsg2Frame(Ros2ImageMsgType imgMsg, GstRos2Fra
 
     //frame->info.stride       = imgMsg->step;
     GetAlignment((frame->info.cameraSource == QMMFSRC),
-                 GetFormatType(frame->info.format),
+                 frame->info.format,
                  frame->info.width,   frame->info.height,
                  &frame->info.stride, &frame->info.slice);
 
@@ -705,9 +400,23 @@ void GstRos2MsgListener::ConvertImgMsg2Frame(Ros2ImageMsgType imgMsg, GstRos2Fra
     #endif
 }
 
-int32_t GstRos2MsgListener::RecvFd(int32_t pipelineId, int32_t *rcvdFd)
+int32_t GstRos2MsgListener::GetShmBuffer(GstRos2Frame *frame)
 {
-    return GstRos2SharedMem::GetInstance()->RecvFd(pipelineId, rcvdFd);
+    if (m_pShm == NULL || frame == NULL)
+    {
+        return -EINVAL;
+    }
+
+    GstRos2Shm shm = *(GstRos2Shm *)(frame->data);
+    if(m_pShm->GetShm(&shm) || shm.data == NULL)
+    {
+        return -EINVAL;
+    }
+
+    frame->data      = (uint8_t *)shm.data;
+    frame->info.size = shm.info.size;
+
+    return 0;
 }
 
 void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg)
@@ -725,33 +434,31 @@ void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg, void* userData)
 
     GstRos2MsgListener *listener = (GstRos2MsgListener *)userData;
 
-    if (listener->m_pNotify)
+    std::lock_guard<std::mutex> lock(listener->m_lock);
+
+    if (listener->m_pNotify == NULL)
     {
-        GstRos2Frame frame;
+        return;
+    }
 
-        listener->ConvertImgMsg2Frame(imgMsg, &frame);
+    GstRos2Frame frame;
+    memset(&frame, 0 , sizeof(GstRos2Frame));
 
-        uint32_t flag = *(uint32_t *)(frame.data);
-        if (flag == GST_ROS2_MMAP_FLAG)
-        {
-            int32_t len = listener->RecvFd(frame.info.pipelineId, &frame.info.fd);
-            if (len <= 0)
-            {
-                GSTROS2_ERR("Get fd failed");
-                return;
-            }
-            GstRos2SharedMem::GetInstance()->MapBuffer(&frame);
-        }
+    listener->ConvertImgMsg2Frame(imgMsg, &frame);
 
+    if (listener->m_pShm && listener->GetShmBuffer(&frame))
+    {
+        GSTROS2_ERR("GetShmBuffer failed");
+        return;
+    }
+
+    frame.info.latency = GstRos2Msg::CalLatency(listener->m_pRos2Node, frame.info.timestamp);
+
+    {
         GstRos2MsgPkg msgPkg;
         msgPkg.type    = GstRos2MsgImg;
         msgPkg.data    = (void*)&frame;
         (listener->m_pNotify)(msgPkg);
-
-        if (flag == GST_ROS2_MMAP_FLAG && frame.info.fd > 0 )
-        {
-            GstRos2SharedMem::GetInstance()->UnmapBuffer(&frame);
-        }
     }
 }
 
@@ -764,6 +471,9 @@ void GstRos2MsgListener::SentenceNotify(const std_msgs::msg::String::SharedPtr m
     }
 
     GstRos2MsgListener *listener = (GstRos2MsgListener *)userData;
+
+    std::lock_guard<std::mutex> lock(listener->m_lock);
+
     if (listener->m_pNotify)
     {
         GstRos2MsgPkg msgPkg;
@@ -775,6 +485,8 @@ void GstRos2MsgListener::SentenceNotify(const std_msgs::msg::String::SharedPtr m
 
 int32_t GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     if (topic.direction != GstRos2MsgDirectionListen)
     {
         GSTROS2_ERR("invalid direction");
@@ -807,13 +519,13 @@ int32_t GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgN
                     //     topic.topicName, 10, &GstRos2MsgListener::ImageNotify, this, NULL);
 
                     m_itImgSubscriber = m_pImageTransport->subscribe(
-                        topic.topicName, 10, imgCb, NULL);
+                        topic.topicName, GST_ROS2_IMG_QUEUE_DEPTH, imgCb, NULL);
                 }
             }
             #else
             if (m_pImgSubscriber == NULL)
             {
-                auto qos = rclcpp::QoS(rclcpp::KeepLast(10), rmw_qos_profile_default);
+                auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_IMG_QUEUE_DEPTH), rmw_qos_profile_default);
                 //qos.history(RMW_QOS_POLICY_HISTORY_KEEP_ALL);
 
                 // TO Check: drop frames if using with SensorDataQoS
@@ -822,6 +534,22 @@ int32_t GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgN
                     m_pRos2Node->create_subscription<sensor_msgs::msg::Image>(topic.topicName, qos, imgCb);
             }
             #endif
+
+            if (topic.type == GstRos2MsgSharedImg)
+            {
+                if (m_pShm == NULL)
+                {
+                    GstRos2SharedMemCreateInfo info;
+                    info.pipelineId = topic.idx;
+                    info.isMaster   = false;
+                    m_pShm = GstRos2SharedMem::CreateInstance(&info);
+                    if (m_pShm == NULL)
+                    {
+                        GSTROS2_ERR("Create GstRos2SharedMem failed");
+                        return -EINVAL;
+                    }
+                }
+            }
 
             break;
         }
@@ -835,7 +563,7 @@ int32_t GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgN
                     GstRos2MsgListener::SentenceNotify(msg, cb);
                 };
 
-            auto qos = rclcpp::QoS(rclcpp::KeepLast(10), rmw_qos_profile_default);
+            auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_MSG_QUEUE_DEPTH), rmw_qos_profile_default);
             m_pStrSubscriper =
                 m_pRos2Node->create_subscription<std_msgs::msg::String>(topic.topicName, qos, msgCb);
 
@@ -902,6 +630,8 @@ void GstRos2Msg::Destroy()
 
 int32_t GstRos2Msg::Init(GstRos2MsgCreateInfo *info)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     if (info == NULL)
     {
         GSTROS2_ERR("invalid params");
@@ -915,6 +645,8 @@ int32_t GstRos2Msg::Init(GstRos2MsgCreateInfo *info)
 
 void GstRos2Msg::Deinit()
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
     {
         if (m_pGstRos2ImgPublisher[i])
@@ -942,20 +674,36 @@ void GstRos2Msg::Deinit()
     }
 }
 
+int64_t GstRos2Msg::CalLatency(rclcpp::Node::SharedPtr      &ros2Node, int64_t ts)
+{
+    int64_t diff = GstRos2Msg::GetCurRosTime(ros2Node) - ts;
+
+    return diff;
+}
+
+int64_t GstRos2Msg::GetCurRosTime(rclcpp::Node::SharedPtr       &ros2Node)
+{
+    //rclcpp::Clock rosClock(RCL_ROS_TIME);
+    //rclcpp::Time  rosTime = rosClock.now();
+
+    rclcpp::Time  rosTime = ros2Node->now();
+
+    return rosTime.nanoseconds();
+}
+
 void GstRos2Msg::SyncTimestamp(int64_t gstTime)
 {
-    //rclcpp::Clock ros_clock(RCL_ROS_TIME);
-    //rclcpp::Time  ros_time = ros_clock.now();
-    rclcpp::Time  ros_time = m_createInfo.ros2Node->now();
-
-    m_createInfo.timeNsOffset = ros_time.nanoseconds() - gstTime;
+    int64_t curTime = GstRos2Msg::GetCurRosTime(m_createInfo.ros2Node);
+    m_createInfo.timeNsOffset = curTime - gstTime;
 
     GSTROS2_DBG("ros_time %ld, gstTime %ld, offset %ld",
-        ros_time.nanoseconds(), gstTime, m_createInfo.timeNsOffset);
+        curTime, gstTime, m_createInfo.timeNsOffset);
 }
 
 int32_t GstRos2Msg::AdvertiseTopic(GstRos2MsgTopic topic)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     int32_t rc = 0;
     if (topic.direction != GstRos2MsgDirectionPublish)
     {
@@ -989,11 +737,13 @@ int32_t GstRos2Msg::AdvertiseTopic(GstRos2MsgTopic topic)
         rc = (*pub)->AdvertiseTopic(topic);
     }
 
-    return 0;
+    return rc;
 }
 
 int32_t GstRos2Msg::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     int32_t rc = 0;
     if (topic.direction != GstRos2MsgDirectionListen)
     {
@@ -1015,6 +765,17 @@ int32_t GstRos2Msg::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb 
             return -EINVAL;
         }
         listener = &m_pGstRos2ImgListener[idx];
+    }
+
+    if (notify == NULL)
+    {
+        /// un-registerMsgNotify
+        if (*listener)
+        {
+            (*listener)->Destroy();
+            *listener = NULL;
+        }
+        return rc;
     }
 
     if (*listener)

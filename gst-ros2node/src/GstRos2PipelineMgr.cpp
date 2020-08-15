@@ -73,6 +73,11 @@ void GstRos2PipelineMgr::Destroy()
 
 int32_t GstRos2PipelineMgr::Init(GstRos2PipelineMgrCreateInfo *info)
 {
+    if (info == NULL)
+    {
+        return -EINVAL;
+    }
+
     gst_init(0, NULL);
     m_pPublish = info->mPubilshFrameFunction;
     return 0;
@@ -160,6 +165,15 @@ int32_t GstRos2PipelineMgr::DestroyPipeline(uint32_t id)
 
 int32_t GstRos2PipelineMgr::DestroyAllPipelines()
 {
+    for(int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+    {
+        if (m_pGstPipeline[i])
+        {
+            /// disable all notify first
+            m_pGstPipeline[i]->RegisterPublish(NULL);
+        }
+    }
+
     for(int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
     {
         if (m_pGstPipeline[i])

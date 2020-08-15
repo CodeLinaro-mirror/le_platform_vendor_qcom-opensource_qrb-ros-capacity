@@ -30,7 +30,7 @@
 #define __GST_ROS2_MSG_H__
 
 #include "gst-ros2node/GstRos2Common.h"
-
+#include "gst-ros2node/GstRos2SharedMem.h"
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -41,22 +41,17 @@
     typedef const sensor_msgs::msg::Image::SharedPtr       Ros2ImageMsgType;
 #endif
 
-// Topic for settings from remote to gstRos2Node
+// Topic for settings from clients to master
 #define GST_ROS2_TOPIC_CFG "GstRos2/config"
-// Topic for message from gstRos2Node to  remote
+// Topic for message from master to  clients
 #define GST_ROS2_TOPIC_RES "GstRos2/result"
-// Topic for camera images from gstRos2Node to remote
+// Topic for camera images from master to clients
 #define GST_ROS2_TOPIC_IMG "GstRos2/img_%u"
 
 #define GST_ROS2_FRAME_ID  "%s cam[%u_%u] id[%u]"
 
-#define GST_ROS2_MMAP_FLAG (0xFDFDFDFD)
-typedef struct _GstRos2MmapInfo
-{
-    int32_t            flag;
-    int32_t            fd;
-    uint64_t           size;
-} GstRos2MmapInfo;
+#define GST_ROS2_IMG_QUEUE_DEPTH (10)
+#define GST_ROS2_MSG_QUEUE_DEPTH (5)
 
 typedef enum _GstRos2MsgDirection
 {
@@ -96,58 +91,6 @@ typedef std::function<void(GstRos2MsgPkg msg)> GstRos2MsgNotifyCb;
 typedef std::function<void(GstRos2Frame *frame, uint32_t topicIdx)> GstRos2MsgPublishFrameFunc;
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-#define GstRos2GetBasicImgInfo(frame, imgMsg)                                          \
-{                                                                                      \
-    imgMsg->header.stamp.sec      = (int32_t)(frame->info.timestamp / 1000000000);     \
-    imgMsg->header.stamp.nanosec  = (uint32_t)(frame->info.timestamp % 1000000000);    \
-                                                                                       \
-    char frameIdString[48];                                                            \
-    snprintf((char *)frameIdString, sizeof(frameIdString),                             \
-        GST_ROS2_FRAME_ID,                                                             \
-        frame->info.cameraSource.c_str(),                                              \
-        frame->info.pipelineId,                                                        \
-        frame->info.cameraId,                                                          \
-        frame->info.frameId);                                                          \
-                                                                                       \
-    imgMsg->header.frame_id       = (const char*)frameIdString;                        \
-    imgMsg->width                 = frame->info.width;                                 \
-    imgMsg->height                = frame->info.height;                                \
-    imgMsg->encoding              = frame->info.format;                                \
-    imgMsg->is_bigendian          = false;                                             \
-    imgMsg->step                  = frame->info.stride;                                \
-}
-
-class GstRos2SharedMem
-{
-public:
-    GstRos2SharedMem();
-    ~GstRos2SharedMem();
-
-    static GstRos2SharedMem* GetInstance();
-    void Destroy();
-
-    int32_t SendFd(int32_t pipelineId, int32_t sendFd);
-    int32_t RecvFd(int32_t pipelineId, int32_t *rcvdFd);
-
-    int32_t MapBuffer(GstRos2Frame *frame);
-    int32_t UnmapBuffer(GstRos2Frame *frame);
-
-private:
-    int32_t Init();
-    void Deinit();
-    int32_t IonOpen();
-    void IonClose();
-    int32_t SocketCreate(int pipelineId);
-    int32_t SocketBind(int pipelineId);
-    void SocketClose();
-
-private:
-    int32_t m_ionFd;
-    int32_t m_socketFd[MAX_GST_ROS2_PIPELINES];
-};
-
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 class GstRos2MsgPublisher
 {
 public:
@@ -161,8 +104,29 @@ public:
 private:
     int32_t Init(GstRos2MsgCreateInfo *info);
     void Deinit();
-    void ConvertFrame2ImgMsg(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg);
-    int32_t SendFd(int32_t pipelineId, int32_t sendFd);
+    void ConvertFrame2Msg(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg, GstRos2Shm &shm);
+    int32_t PublishShmBuffer(GstRos2Shm *shm);
+
+    void GstRos2GetBasicImgInfo(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg)
+    {
+        imgMsg->header.stamp.sec      = (int32_t)(frame->info.timestamp / 1000000000);
+        imgMsg->header.stamp.nanosec  = (uint32_t)(frame->info.timestamp % 1000000000);
+
+        char frameIdStr[48];
+        snprintf((char *)frameIdStr, sizeof(frameIdStr),
+            GST_ROS2_FRAME_ID,
+            frame->info.cameraSource.c_str(),
+            frame->info.pipelineId,
+            frame->info.cameraId,
+            frame->info.frameId);
+
+        imgMsg->header.frame_id       = (const char*)frameIdStr;
+        imgMsg->width                 = frame->info.width;
+        imgMsg->height                = frame->info.height;
+        imgMsg->encoding              = frame->info.format;
+        imgMsg->is_bigendian          = false;
+        imgMsg->step                  = frame->info.stride;
+    }
 
     rclcpp::Node::SharedPtr                                       m_pRos2Node;
     image_transport::ImageTransport                              *m_pImageTransport;
@@ -171,7 +135,8 @@ private:
     rclcpp::Publisher<std_msgs::msg::String>::SharedPtr           m_pStrPublisher;
     int64_t                                                       m_timeNsOffset;
     //GstRos2MsgTopic                                               m_topic;
-    int32_t                                                       m_socketFd;
+    GstRos2SharedMem                                             *m_pShm;
+    std::mutex                                                    m_lock;
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -190,7 +155,7 @@ private:
     static void ImageNotify(Ros2ImageMsgType imgMsg, void* userData);
     static void SentenceNotify(const std_msgs::msg::String::SharedPtr msg, void* userData);
     void ConvertImgMsg2Frame(Ros2ImageMsgType imgMsg, GstRos2Frame *frame);
-    int32_t RecvFd(int32_t pipelineId, int32_t *rcvdFd);
+    int32_t GetShmBuffer(GstRos2Frame *frame);
 
     rclcpp::Node::SharedPtr                                   m_pRos2Node;
     image_transport::ImageTransport                          *m_pImageTransport;
@@ -198,6 +163,8 @@ private:
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr  m_pImgSubscriber;
     rclcpp::Subscription<std_msgs::msg::String>::SharedPtr    m_pStrSubscriper;
     GstRos2MsgNotifyCb                                        m_pNotify;
+    GstRos2SharedMem                                         *m_pShm;
+    std::mutex                                                m_lock;
     //GstRos2MsgTopic                                           m_topic;
 };
 
@@ -209,6 +176,8 @@ public:
     ~GstRos2Msg();
     static GstRos2Msg* CreateInstance(GstRos2MsgCreateInfo *info);
     void Destroy();
+    static int64_t CalLatency(rclcpp::Node::SharedPtr &ros2Node, int64_t ts);
+    static int64_t GetCurRosTime(rclcpp::Node::SharedPtr &ros2Node);
     void SyncTimestamp(int64_t gstTime);
     int32_t AdvertiseTopic(GstRos2MsgTopic topic);
     int32_t RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify);
@@ -218,6 +187,8 @@ public:
 private:
     int32_t Init(GstRos2MsgCreateInfo *info);
     void Deinit();
+    int64_t GetCurRosTime();
+
     GstRos2MsgCreateInfo                m_createInfo;
     /// for sentence
     GstRos2MsgPublisher                *m_pGstRos2MsgPublisher;
@@ -225,6 +196,7 @@ private:
     /// for images
     GstRos2MsgPublisher                *m_pGstRos2ImgPublisher[MAX_GST_ROS2_PIPELINES];
     GstRos2MsgListener                 *m_pGstRos2ImgListener[MAX_GST_ROS2_PIPELINES];
+    std::mutex                          m_lock;
 };
 
 #endif

@@ -68,6 +68,11 @@ void GstRos2Config::Destroy()
 
 int32_t GstRos2Config::Init(GstRos2CamConfig *camCfg)
 {
+    if (camCfg == NULL)
+    {
+        return -EINVAL;
+    }
+
     m_camCfg.pipelineId    = camCfg->pipelineId;
     m_camCfg.preStart      = camCfg->preStart;
     m_camCfg.cameraSource  = camCfg->cameraSource;
@@ -93,8 +98,8 @@ void GstRos2Config::Deinit()
 
 void GstRos2Config::PrintConfig()
 {
-    GSTROS2_INFO("pipelineId %u, preStart %d, cameraSource %s, cameraId %d, "
-                  "width %u, height %u, stride %u, slice %u, format %s, fps %d, "
+    GSTROS2_INFO("pipelineId %u, preStart %d, cameraSource %s, cameraId %d,\n"
+                  "width %u, height %u, stride %u, slice %u, format %s, fps %d,\n"
                   "memSave %d, publishFreq %d, dumpFreq %d, logLevel %d",
         m_camCfg.pipelineId,
         m_camCfg.preStart,
@@ -127,7 +132,7 @@ int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
 
     char fileName[256];
     snprintf(fileName, sizeof(fileName),
-        "%s/config_%d.xml", GSTROS2_CONFIG_DIRECTORY, index);
+        GSTROS2_CONFIG_DIRECTORY"config_%d.xml", index);
 
     tinyxml2::XMLDocument doc;
 
@@ -137,7 +142,7 @@ int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
         return -ENOENT;
     }
 
-    GSTROS2_INFO("Found config file for camera %d: %s", index, fileName);
+    GSTROS2_INFO("Found pre-configiure for pipeline %d: %s", index, fileName);
 
     tinyxml2::XMLElement *info = doc.RootElement();
     if (info == NULL)
@@ -232,8 +237,7 @@ int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
         camCfg.logLevel = 3;
     }
 
-    GetAlignment(isQmmfSrc,
-                 GetFormatType(camCfg.format),
+    GetAlignment(isQmmfSrc, camCfg.format,
                  camCfg.width,    camCfg.height,
                  &camCfg.stride, &camCfg.slice);
 
@@ -279,21 +283,23 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
         return -EINVAL;
     }
 
-    enum {
+    enum
+    {
         PIPELINE_ID,
         CAMEREA_SOURCE,
         CAMERA_ID,
         WIDHT,
         HEIGHT,
         FORMAT,
-        MEM_SAVE,
         FPS,
+        MEM_SAVE,
         PUBLISH_FREQ,
         DUMP_FREQ,
         LOG_LEVEL,
     };
 
-    char *const token[] = {
+    char *const token[] =
+    {
         [PIPELINE_ID]              = (char *const)"pipelineId",
         [CAMEREA_SOURCE]           = (char *const)"cameraSource",
         [CAMERA_ID]                = (char *const)"cameraId",
@@ -324,7 +330,8 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
 
     GSTROS2_INFO("ParseCfg: %s", cfgStr);
     char* value = NULL;
-    while (*cfgStr != '\0') {
+    while (*cfgStr != '\0')
+    {
         switch (getsubopt(&cfgStr, token, &value))
         {
             case PIPELINE_ID:
@@ -420,8 +427,7 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
         }
     }
 
-    GetAlignment(isQmmfSrc,
-                 GetFormatType(camCfg.format),
+    GetAlignment(isQmmfSrc, camCfg.format,
                  camCfg.width,    camCfg.height,
                  &camCfg.stride, &camCfg.slice);
 
@@ -438,3 +444,71 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
     return rc;
 }
 
+GstRos2Cmd GstRos2Config::ParseCmd(char *cmdStr)
+{
+    if (cmdStr == NULL)
+    {
+        GSTROS2_ERR("invalid params");
+        return GstRos2CmdNop;
+    }
+
+    char* value = NULL;
+    char *const token[] = {
+        [GstRos2CmdQuery]                  = (char *const)"query",
+        [GstRos2CmdSet]                    = (char *const)"set",
+        [GstRos2CmdStop]                   = (char *const)"stop",
+        [GstRos2CmdDump]                   = (char *const)"dump",
+        [GstRos2CmdExit]                   = (char *const)"exit",
+        [GstRos2CmdNop]                    = (char *const)"",
+        NULL
+    };
+
+    GSTROS2_DBG("Cmd: %s", cmdStr);
+    char cmdId = getsubopt(&cmdStr, token, &value);
+    switch(cmdId)
+    {
+        case GstRos2CmdQuery:
+        case GstRos2CmdSet:
+        case GstRos2CmdStop:
+        case GstRos2CmdDump:
+        case GstRos2CmdExit:
+        {
+            GSTROS2_DBG("cmdId: %d", cmdId);
+            break;
+        }
+        default:
+        {
+            cmdId = GstRos2CmdNop;
+            break;
+        }
+    }
+    return (GstRos2Cmd)cmdId;
+}
+
+int32_t GstRos2Config::GetIntParamFromStr(std::string &cmd, const char* paramStr)
+{
+    int32_t param = -1;
+    std::string::size_type pos = cmd.find(paramStr);
+    if (pos != cmd.npos)
+    {
+        std::string id = cmd.substr(pos + strlen(paramStr), 1);
+        param = atoi(id.c_str());
+        GSTROS2_DBG("%s = %d", paramStr, param);
+    }
+    return param;
+}
+
+int32_t GstRos2Config::GetPipelineId(std::string cmd)
+{
+    return GstRos2Config::GetIntParamFromStr(cmd, "pipelineId=");
+}
+
+int32_t GstRos2Config::GetMemSaveMode(std::string cmd)
+{
+    return GstRos2Config::GetIntParamFromStr(cmd, "memSave=");
+}
+
+int32_t GstRos2Config::GetDumpNumMode(std::string cmd)
+{
+    return GstRos2Config::GetIntParamFromStr(cmd, "dumpNum=");
+}

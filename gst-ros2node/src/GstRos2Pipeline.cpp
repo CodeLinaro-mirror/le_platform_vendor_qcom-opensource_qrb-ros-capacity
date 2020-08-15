@@ -256,18 +256,19 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
 void GstRos2Pipeline::Deinit()
 {
     /// stop pipeline
-    GSTROS2_INFO("Pipiline: %d stopping", m_pConfig->GetPipelineId());
+    uint32_t pipelineId = m_pConfig->GetPipelineId();
+    GSTROS2_INFO("Pipiline: %d stopping", pipelineId);
     g_mutex_lock (&m_mutex);
     gst_element_send_event (m_pPipeline, gst_event_new_eos ());
 
     gst_element_set_state (m_pPipeline, GST_STATE_PAUSED);
     if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
     {
-        GSTROS2_ERR("Pipiline: %d set GST_STATE_PAUSED failed", m_pConfig->GetPipelineId());
+        GSTROS2_ERR("Pipiline: %d set GST_STATE_PAUSED failed", pipelineId);
     }
     else
     {
-        GSTROS2_DBG("Pipiline: %d set GST_STATE_PAUSED", m_pConfig->GetPipelineId());
+        GSTROS2_DBG("Pipiline: %d set GST_STATE_PAUSED", pipelineId);
     }
 
     /* iterate mainloop to process pending stuff */
@@ -276,21 +277,21 @@ void GstRos2Pipeline::Deinit()
     gst_element_set_state (m_pPipeline, GST_STATE_READY);
     if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
     {
-        GSTROS2_ERR("Pipiline: %d set GST_STATE_READY failed", m_pConfig->GetPipelineId());
+        GSTROS2_ERR("Pipiline: %d set GST_STATE_READY failed", pipelineId);
     }
     else
     {
-        GSTROS2_DBG("Pipiline: %d set GST_STATE_READY", m_pConfig->GetPipelineId());
+        GSTROS2_DBG("Pipiline: %d set GST_STATE_READY", pipelineId);
     }
 
     gst_element_set_state (m_pPipeline, GST_STATE_NULL);
     if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
     {
-        GSTROS2_ERR("Pipiline: %d set GST_STATE_NULL failed", m_pConfig->GetPipelineId());
+        GSTROS2_ERR("Pipiline: %d set GST_STATE_NULL failed", pipelineId);
     }
     else
     {
-        GSTROS2_DBG("Pipiline: %d set GST_STATE_NULL", m_pConfig->GetPipelineId());
+        GSTROS2_DBG("Pipiline: %d set GST_STATE_NULL", pipelineId);
     }
 
     g_mutex_unlock (&m_mutex);
@@ -328,7 +329,7 @@ void GstRos2Pipeline::Deinit()
         m_pSinkPad = NULL;
     }
 
-    GSTROS2_INFO("Pipiline: %d stopped", m_pConfig->GetPipelineId());
+    GSTROS2_INFO("Pipiline: %d stopped", pipelineId);
 }
 
 int32_t GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)
@@ -418,15 +419,17 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
     //TODO: check pipeline status here
 
     GstRos2Frame      frame;
+    memset(&frame, 0, sizeof(GstRos2Frame));
+
     GstRos2FrameInfo* frameInfo = &frame.info;
     GstRos2CamConfig *camCfg = pipeline->m_pConfig->GetCameraConfig();
 
     GstBuffer *buffer = (GstBuffer*) probeInfo->data;
     GstMemory *memory = gst_buffer_get_memory(buffer, 0);
-	GstMapInfo mapInfo;
-	gst_memory_map(memory, &mapInfo, GST_MAP_READ);
-	frame.data               = mapInfo.data;
-	frameInfo->size	         = mapInfo.size;
+    GstMapInfo mapInfo;
+    gst_memory_map(memory, &mapInfo, GST_MAP_READ);
+    frame.data               = mapInfo.data;
+    frameInfo->size             = mapInfo.size;
     if (GetFormatType(frameInfo->format) == GstRos2Fmt_MONO)
     {
         // Just save the Y plane for mono images.
@@ -443,6 +446,7 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
     frameInfo->slice         = camCfg->slice;
     frameInfo->format        = camCfg->format;
     frameInfo->timestamp     = (int64_t)(GST_BUFFER_PTS(buffer) + pipeline->m_baseTime);
+    frameInfo->latency       = 0;
 
     frameInfo->memSave       = camCfg->memSave;
     frameInfo->fd = -1;
@@ -451,8 +455,16 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
         frameInfo->fd = gst_fd_memory_get_fd(memory);
     }
 
-    //GSTROS2_DBG("frameId %d, isFd %d, fd %d, size %lu, ts %ld(ns)",
-    //    frameInfo.frameId, gst_is_fd_memory(memory), frameInfo.fd , frameInfo.size, frameInfo.timestamp);
+    #if 0
+    GSTROS2_DBG("pipelineId %d, frameId %d, fd %d, w x h[%d x %d], size %lu, ts %ld(ns)",
+        frameInfo->pipelineId,
+        frameInfo->frameId,
+        frameInfo->fd,
+        frameInfo->width,
+        frameInfo->height,
+        frameInfo->size,
+        frameInfo->timestamp);
+    #endif
 
     if (camCfg->dumpFreq > 0 &&
         pipeline->m_curFrameId % camCfg->dumpFreq == 0)
@@ -466,8 +478,6 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
     {
         pipeline->m_pPublish(&frame, frameInfo->pipelineId);
     }
-
-    showFPS(&frame);
 
     if (memory && ((GObject *)memory)->ref_count > 0)
     {

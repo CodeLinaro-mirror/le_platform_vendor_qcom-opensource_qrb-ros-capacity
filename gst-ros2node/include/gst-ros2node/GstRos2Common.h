@@ -37,10 +37,15 @@
 #include <time.h>
 #include <pthread.h>
 #include <tinyxml2.h>
-#include <sys/mman.h>
 #include <fcntl.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
+#include <sys/ioctl.h>
+
 #include <linux/un.h>
+#include <linux/in.h>
+#include <linux/ion.h>
+#include <linux/msm_ion.h>
 
 //ROS2 headers
 #include <rclcpp/rclcpp.hpp>
@@ -67,11 +72,13 @@
 } while (0)
 
 #define GSTROS2_PRINT(fmt, args...) do { \
-    printf("%s: " fmt "\n", __func__, ##args); \
+    printf(fmt, ##args); \
 } while (0)
 
-#define MAX_CAMERA_NUM         (5)
-#define MAX_GST_ROS2_PIPELINES MAX_CAMERA_NUM
+#define MAX_CAMERA_NUM             (5)
+#define MAX_GST_ROS2_PIPELINES     MAX_CAMERA_NUM
+#define MAX_CLIENTS_PER_PIPELIEN   (5)
+
 #define QMMFSRC                "qtiqmmfsrc"
 #define V4L2SRC                "v4l2src"
 #define GSTROS2_WORKDIR        "/data/misc/ros2"
@@ -126,6 +133,7 @@ typedef struct _GstRos2FrameInfo
     uint32_t     slice;
     std::string  format;
     int64_t      timestamp; //ns
+    int64_t      latency;   //ns
     uint8_t      memSave;
     int32_t      fd;
 } GstRos2FrameInfo;
@@ -144,75 +152,6 @@ typedef struct _pthreadInfo{
     volatile bool            isRunning;
     void                    *prvData;
 } PthreadInfo;
-
-static GstRos2Cmd ParseCmd(char *cmdStr)
-{
-    if (cmdStr == NULL)
-    {
-        GSTROS2_ERR("invalid params");
-        return GstRos2CmdNop;
-    }
-
-    char* value = NULL;
-    char *const token[] = {
-        [GstRos2CmdQuery]                  = (char *const)"query",
-        [GstRos2CmdSet]                    = (char *const)"set",
-        [GstRos2CmdStop]                   = (char *const)"stop",
-        [GstRos2CmdDump]                   = (char *const)"dump",
-        [GstRos2CmdExit]                   = (char *const)"exit",
-        [GstRos2CmdNop]                    = (char *const)"",
-        NULL
-    };
-
-    GSTROS2_DBG("ParseCmd: %s", cmdStr);
-    char cmdId = getsubopt(&cmdStr, token, &value);
-    switch(cmdId)
-    {
-        case GstRos2CmdQuery:
-        case GstRos2CmdSet:
-        case GstRos2CmdStop:
-        case GstRos2CmdDump:
-        case GstRos2CmdExit:
-        {
-            GSTROS2_DBG("cmdId: %d", cmdId);
-            break;
-        }
-        default:
-        {
-            cmdId = GstRos2CmdNop;
-            break;
-        }
-    }
-    return (GstRos2Cmd)cmdId;
-}
-
-static inline int32_t GetPipelineId(std::string cmd)
-{
-    int32_t pipelineId = -1;
-    const char pIdStr[] = "pipelineId=";
-    std::string::size_type pos = cmd.find(pIdStr);
-    if (pos != cmd.npos)
-    {
-        std::string id = cmd.substr(pos + strlen(pIdStr), 1);
-        pipelineId = atoi(id.c_str());
-        GSTROS2_DBG("pipelineId=%d", pipelineId);
-    }
-    return pipelineId;
-}
-
-static inline int32_t GetMemSaveMode(std::string cmd)
-{
-    int32_t memSave = 0;
-    const char pStr[] = "memSave=";
-    std::string::size_type pos = cmd.find(pStr);
-    if (pos != cmd.npos)
-    {
-        std::string mode = cmd.substr(pos + strlen(pStr), 1);
-        memSave = atoi(mode.c_str());
-        GSTROS2_DBG("memSave=%d", memSave);
-    }
-    return memSave;
-}
 
 static inline GstRos2Fmt GetFormatType(std::string format)
 {
@@ -274,7 +213,7 @@ static inline uint32_t ALIGN(uint32_t operand, uint32_t alignment)
 }
 
 static void GetAlignment(
-    bool isQmmfsrc,   GstRos2Fmt fmt,
+    bool isQmmfsrc,   std::string format,
     uint32_t  width,  uint32_t height,
     uint32_t *stride, uint32_t *slice)
 {
@@ -283,26 +222,35 @@ static void GetAlignment(
         return;
     }
 
-    if (fmt == GstRos2Fmt_YUV)
+    GstRos2Fmt fmt = GetFormatType(format);
+    switch (fmt)
     {
-        /// 512 Alignment hardcode for kona venius buffer
-        *stride = isQmmfsrc? ALIGN(width,  512) : width;
-        *slice  = isQmmfsrc? ALIGN(height, 512) : height;
-    }
-    else if (fmt == GstRos2Fmt_MONO)
-    {
-        *stride = isQmmfsrc? ALIGN(width,  512) : width;
-        *slice  = height;
-    }
-    else if (fmt == GstRos2Fmt_RGB)
-    {
-        *stride = width;
-        *slice  = height;
-    }
-    else
-    {
-        *stride = width;
-        *slice  = height;
+        case GstRos2Fmt_YUV:
+        {
+            /// 512 Alignment hardcode for kona venius buffer
+            *stride = isQmmfsrc? ALIGN(width,  512) : width;
+            *slice  = isQmmfsrc? ALIGN(height, 512) : height;
+
+            break;
+        }
+        case GstRos2Fmt_MONO:
+        {
+            *stride = isQmmfsrc? ALIGN(width,  512) : width;
+            *slice  = height;
+            break;
+        }
+        case GstRos2Fmt_RGB:
+        {
+            *stride = width;
+            *slice  = height;
+            break;
+        }
+        default:
+        {
+            *stride = width;
+            *slice  = height;
+            break;
+        }
     }
 }
 
@@ -310,6 +258,7 @@ static void GetAlignment(
 static void showFPS(GstRos2Frame *frame)
 {
     static volatile int64_t   g_lastFpstime[MAX_GST_ROS2_PIPELINES];
+    static volatile int64_t   g_totalLatency[MAX_GST_ROS2_PIPELINES];
     static volatile uint32_t  g_frameCount[MAX_GST_ROS2_PIPELINES];
 
     uint32_t pipelineId = frame->info.pipelineId;
@@ -322,7 +271,8 @@ static void showFPS(GstRos2Frame *frame)
     {
         /// reset
         g_lastFpstime[pipelineId]    = 0;
-        g_frameCount[pipelineId] = 0;
+        g_totalLatency[pipelineId]   = 0;
+        g_frameCount[pipelineId]     = 0;
     }
 
     g_frameCount[pipelineId]++;
@@ -333,12 +283,16 @@ static void showFPS(GstRos2Frame *frame)
     int64_t now = S2NS(time.tv_sec) + time.tv_nsec;
 
     volatile int64_t diff = now - g_lastFpstime[pipelineId];
+    g_totalLatency[pipelineId] += frame->info.latency;
+
     if (diff > S2NS(5))
     {
         double fps = (((double)(g_frameCount[pipelineId])) *
                      (double)(S2NS(1))) / (double)diff;
-        GSTROS2_PRINT("Pipeline %u, Camera %u, fmt %s, width x height[%u x %u], stride x slice[%u x %u], "
-            "FPS: %.4f, frameCnt %u, frameId %u, ts %ld",
+
+        int64_t latency = g_totalLatency[pipelineId] / g_frameCount[pipelineId] / 1000;
+        GSTROS2_PRINT("showFPS: Pipeline %u, Camera %u, fmt %s, w x h[%u x %u], str x sli[%u x %u], "
+            "frameId %u, frameCnt %u, FPS: %.4f, latency %ld us \n",
             frame->info.pipelineId,
             frame->info.cameraId,
             frame->info.format.c_str(),
@@ -346,13 +300,14 @@ static void showFPS(GstRos2Frame *frame)
             frame->info.height,
             frame->info.stride,
             frame->info.slice,
-            fps,
-            g_frameCount[pipelineId],
             frame->info.frameId,
-            frame->info.timestamp);
+            g_frameCount[pipelineId],
+            fps,
+            latency);
 
-        g_lastFpstime[pipelineId] = now;
-        g_frameCount[pipelineId] = 0;
+        g_lastFpstime[pipelineId]  = now;
+        g_totalLatency[pipelineId] = 0;
+        g_frameCount[pipelineId]   = 0;
     }
 }
 
@@ -374,7 +329,7 @@ static void DumpFrameToFile(GstRos2Frame *frame, const char* name)
         frame->info.frameId,
         GetFileType(GetFormatType(frame->info.format)));
 
-    GSTROS2_PRINT("%s", fname);
+    GSTROS2_PRINT("%s\n", fname);
 
     FILE *fd = fopen (fname, "wb");
     fwrite(bufData, bufSize, 1, fd);

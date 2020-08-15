@@ -77,6 +77,13 @@ void GstRos2Mgr::Destroy()
 
 int32_t GstRos2Mgr::Init(GstRos2MgrCreateInfo *info)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
+    if (info == NULL)
+    {
+        return -EINVAL;
+    }
+
     m_ros2Node = info->ros2Node;
 
     {
@@ -109,19 +116,23 @@ int32_t GstRos2Mgr::Init(GstRos2MgrCreateInfo *info)
 
 void GstRos2Mgr::Deinit()
 {
-    //ReportResult("gst-ros2node is disconnecting...");
+    std::lock_guard<std::mutex> lock(m_lock);
 
-    if (m_pGstRos2Msg)
-    {
-        m_pGstRos2Msg->Destroy();
-        m_pGstRos2Msg = NULL;
-    }
+    ReportResult("gst-ros2node is destroying...");
 
+    // 1. stop pipeline
     if (m_pGstRos2PipelineMgr)
     {
         m_pGstRos2PipelineMgr->DestroyAllPipelines();
         m_pGstRos2PipelineMgr->Destroy();
         m_pGstRos2PipelineMgr = NULL;
+    }
+
+    // 2. stop ros msg
+    if (m_pGstRos2Msg)
+    {
+        m_pGstRos2Msg->Destroy();
+        m_pGstRos2Msg = NULL;
     }
 
     for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
@@ -146,13 +157,17 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
     char result[256];
     GstRos2Mgr *mgr = (GstRos2Mgr *)cb;
 
+    std::lock_guard<std::mutex> lock(mgr->m_lock);
+
     const char *string = (const char *)msg.data;
+    GSTROS2_INFO("Received string: %s", string);
+
     std::string order(string);
     std::string key, cmd, param;
 
     GstRos2Config::ParseInput(order, key, cmd, param);
 
-    switch (ParseCmd((char *)cmd.c_str()))
+    switch (GstRos2Config::ParseCmd((char *)cmd.c_str()))
     {
         case GstRos2CmdQuery:
         {
@@ -207,7 +222,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
         }
         case GstRos2CmdStop:
         {
-            int32_t pipelineId = GetPipelineId(param);
+            int32_t pipelineId = GstRos2Config::GetPipelineId(param);
             if (pipelineId < 0 || pipelineId >= MAX_GST_ROS2_PIPELINES)
             {
                 snprintf(result, sizeof(result),
@@ -225,8 +240,10 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
             else
             {
                 mgr->m_state[pipelineId] = GstRos2StateStop;
+
+                // Report to all clients if stop
                 snprintf(result, sizeof(result),
-                    "[%s]pipelineId %d stopped.", key.c_str(), pipelineId);
+                    "pipelineId %d stopped.", pipelineId);
             }
             break;
         }
@@ -243,7 +260,7 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
 
 void GstRos2Mgr::ReportResult(const char *result)
 {
-    GSTROS2_INFO("%s", result);
+    //GSTROS2_INFO("%s", result);
     if (m_pGstRos2Msg == NULL)
     {
         GSTROS2_ERR("invalid params");
@@ -295,6 +312,8 @@ int32_t GstRos2Mgr::Setup(GstRos2Config* cfg)
 
 void GstRos2Mgr::Run()
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     if (m_pGstRos2PipelineMgr == NULL || m_pGstRos2Msg == NULL)
     {
         return;

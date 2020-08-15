@@ -31,6 +31,7 @@ include (${DASHING_DIR}/share/ament_cmake_core/cmake/ament_cmake_coreConfig.cmak
 include_directories (${SYSROOT_INCDIR} PRIVATE)
 include_directories (${SYSROOT_INCDIR}/gstreamer-1.0 PRIVATE)
 include_directories (${SYSROOT_INCDIR}/glib-2.0 PRIVATE)
+include_directories (${KERNEL_INCDIR}/usr/include PRIVATE)
 include_directories (${DASHING_DIR}/include PRIVATE)
 include_directories (${SYSROOT_INCDIR}/Poco PRIVATE)
 link_directories(${SYSROOT_LIBDIR})
@@ -41,16 +42,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(image_transport REQUIRED)
-if(BUILD_TESTING)
-    find_package(ament_lint_auto REQUIRED)
-    # the following line skips the linter which checks for copyrights
-    # uncomment the line when a copyright and license is not present in all source files
-    #set(ament_cmake_copyright_FOUND TRUE)
-    # the following line skips cpplint (only works in a git repo)
-    # uncomment the line when this package is not in a git repo
-    #set(ament_cmake_cpplint_FOUND TRUE)
-    ament_lint_auto_find_test_dependencies()
-endif ()
+
 include_directories (/usr/include PRIVATE)
 include_directories (/usr/include/gstreamer-1.0 PRIVATE)
 include_directories (/usr/include/glib-2.0 PRIVATE)
@@ -94,61 +86,89 @@ set(ROS-DASHING
   builtin_interfaces__rosidl_generator_c
   image_transport
 )
+
+if (CMAKE_CROSSCOMPILING)
+set(INSTALL_PATH ${INSTALL_LIBDIR}/${PROJECT_NAME})
+else ()
+set(INSTALL_PATH lib/${PROJECT_NAME})
+endif ()
+############################################################################################
+add_library( gst-ros2
+  src/GstRos2Config.cpp
+  src/GstRos2Msg.cpp
+  src/GstRos2SharedMem.cpp
+  src/GstRos2Socket.cpp
+)
+
+if (CMAKE_CROSSCOMPILING)
+target_link_libraries( gst-ros2 PRIVATE
+  pthread
+  ${LIBTINYXML2-6}
+  ${LIBPOCO-DEV}
+  ${ROS-DASHING}
+)
+else ()
+
+ament_target_dependencies( gst-ros2
+  rclcpp
+  std_msgs
+  image_transport
+)
+
+endif ()
+
+#install(TARGETS gst-ros2 LIBRARY DESTINATION ${INSTALL_PATH})
 ############################################################################################
 add_executable( gst-ros2node
-  src/GstRos2Config.cpp
   src/GstRos2Node.cpp
   src/GstRos2Mgr.cpp
   src/GstRos2PipelineMgr.cpp
   src/GstRos2Pipeline.cpp
-  src/GstRos2Msg.cpp
 )
 
 if (CMAKE_CROSSCOMPILING)
 target_link_libraries( gst-ros2node PRIVATE
+  gst-ros2
   ${GSTREAMER}
   ${LIBTINYXML2-6}
   ${LIBPOCO-DEV}
   ${ROS-DASHING}
 )
-install(TARGETS gst-ros2node RUNTIME DESTINATION ${INSTALL_LIBDIR}/${PROJECT_NAME})
 else ()
 ament_target_dependencies( gst-ros2node
+  gst-ros2
+  ${GSTREAMER}
   rclcpp
   std_msgs
   image_transport
 )
-target_link_libraries( gst-ros2node
-  ${GSTREAMER}
-)
-install(TARGETS gst-ros2node RUNTIME DESTINATION lib/${PROJECT_NAME} )
 endif ()
+
+install(TARGETS gst-ros2node RUNTIME DESTINATION ${INSTALL_PATH})
 
 ############################################################################################
 add_executable( gst-ros2test
-  src/GstRos2Msg.cpp
   src/GstRos2Test.cpp
 )
 
 if (CMAKE_CROSSCOMPILING)
 target_link_libraries( gst-ros2test
+  gst-ros2
   pthread
   ${LIBTINYXML2-6}
   ${LIBPOCO-DEV}
   ${ROS-DASHING}
 )
-install(TARGETS gst-ros2test RUNTIME DESTINATION ${INSTALL_LIBDIR}/${PROJECT_NAME} )
 else ()
 ament_target_dependencies( gst-ros2test
+  gst-ros2
   rclcpp
   std_msgs
   image_transport
 )
-target_link_libraries( gst-ros2node
-  pthread
-)
-install(TARGETS gst-ros2test RUNTIME DESTINATION lib/${PROJECT_NAME} )
 endif ()
+
+install(TARGETS gst-ros2test RUNTIME DESTINATION ${INSTALL_PATH})
 
 ############################################################################################
 

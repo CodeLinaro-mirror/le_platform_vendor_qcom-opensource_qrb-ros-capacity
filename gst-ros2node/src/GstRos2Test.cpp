@@ -29,6 +29,7 @@
 
 #include <signal.h>
 #include "gst-ros2node/GstRos2Common.h"
+#include "gst-ros2node/GstRos2Config.h"
 #include "gst-ros2node/GstRos2Msg.h"
 
 static const char g_usageStr[] =
@@ -89,7 +90,12 @@ static const char g_usageStr[] =
 "------------------------------------------------------------------------------------------------\n"
 "dump:(dump images in test application)                                                          \n"
 "[Ex]                                                                                            \n"
-"dump                                                                                            \n"
+"dump: pipelineId=0,dumpNum=3                                                                    \n"
+"[params]                                                                                        \n"
+"      @pipelineId:   Pipeline Index                                                             \n"
+"                     - N (0 ~ MAX:4)                                                            \n"
+"      @dumpNum:      Numbers of frames to dump                                                  \n"
+"                     - N (>=1)                                                                  \n"
 "------------------------------------------------------------------------------------------------\n"
 "exit:(exit application)                                                                         \n"
 "[Ex]                                                                                            \n"
@@ -98,6 +104,23 @@ static const char g_usageStr[] =
 ;
 
 static int32_t g_dumpNum[MAX_GST_ROS2_PIPELINES] = {0};
+static void ProcessImage(GstRos2Frame *frame)
+{
+    if (frame == NULL ||
+        frame->info.pipelineId >= MAX_GST_ROS2_PIPELINES)
+    {
+        GSTROS2_ERR("invalid params");
+        return;
+    }
+
+    showFPS(frame);
+
+    if (g_dumpNum[frame->info.pipelineId] > 0)
+    {
+        g_dumpNum[frame->info.pipelineId]--;
+        DumpFrameToFile(frame, "Test");
+    }
+}
 
 static void MsgNotify(GstRos2MsgPkg msg)
 {
@@ -121,29 +144,20 @@ static void MsgNotify(GstRos2MsgPkg msg)
                 msgStr = msgStr.substr(pos_e + 1, msgStr.size());
             }
 
-            if (atoi(key.c_str()) == (int32_t)getpid())
+            if (key == "")
             {
-                GSTROS2_INFO("GstRos2MsgStr: %s", msgStr.c_str());
+                GSTROS2_INFO("Recv broadcast: %s", msgStr.c_str());
+            }
+            else if (atoi(key.c_str()) == (int32_t)getpid())
+            {
+                GSTROS2_INFO("Recv: %s", msgStr.c_str());
             }
 
             break;
         }
         case GstRos2MsgImg:
         {
-            GstRos2Frame *frame = (GstRos2Frame *)msg.data;
-            if (frame->info.pipelineId >= MAX_GST_ROS2_PIPELINES)
-            {
-                GSTROS2_ERR("invalid pipeline");
-                return;
-            }
-
-            showFPS(frame);
-
-            if (g_dumpNum[frame->info.pipelineId] > 0)
-            {
-                g_dumpNum[frame->info.pipelineId]--;
-                DumpFrameToFile(frame, "Test");
-            }
+            ProcessImage((GstRos2Frame *)msg.data);
 
             break;
         }
@@ -161,7 +175,8 @@ void* PublishThread(void *data)
 
     PthreadInfo *pme = (PthreadInfo*) (data);
     GstRos2Msg* ros2Msg = (GstRos2Msg*) pme->prvData;
-    if (NULL == ros2Msg) {
+    if (NULL == ros2Msg)
+    {
         GSTROS2_ERR("Get ros2Msg failed");
         return NULL;
     }
@@ -183,7 +198,8 @@ void* PublishThread(void *data)
     while (true == pme->isRunning)
     {
         printf("Please enter cmd:  \n");
-        if (!std::getline(std::cin, order)) {
+        if (!std::getline(std::cin, order))
+        {
             GSTROS2_ERR("Failed to getline!");
             continue;
         }
@@ -195,14 +211,22 @@ void* PublishThread(void *data)
 
         std::string::size_type pos = order.find(':');
         cmd = order.substr(0, pos);
-        switch (ParseCmd((char *) cmd.c_str()))
+        switch (GstRos2Config::ParseCmd((char *) cmd.c_str()))
         {
             case GstRos2CmdDump:
             {
-                for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+                int32_t id = GstRos2Config::GetPipelineId(order);
+                if (id < 0 || id >= MAX_GST_ROS2_PIPELINES)
                 {
-                    g_dumpNum[i] += 3;
+                    for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+                    {
+                        g_dumpNum[i] += 3;
+                    }
+                    break;
                 }
+
+                g_dumpNum[id] += GstRos2Config::GetDumpNumMode(order);
+
                 break;
             }
             case GstRos2CmdExit:
@@ -215,7 +239,15 @@ void* PublishThread(void *data)
             }
             case GstRos2CmdSet:
             {
-                int32_t id = GetPipelineId(order);
+                /// 1. setup master first
+                {
+                    snprintf(message, sizeof(message),
+                                        "[%d]%s", key, order.c_str());
+                    GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+                }
+
+                /// 2. Then setup client
+                int32_t id = GstRos2Config::GetPipelineId(order);
                 if (id >= 0 && id < MAX_GST_ROS2_PIPELINES)
                 {
                     GstRos2MsgTopic topicImg =
@@ -225,7 +257,7 @@ void* PublishThread(void *data)
                         GstRos2MsgImg,
                     };
 
-                    if (GetMemSaveMode(order) == GstRos2MemSaveBySharedMem)
+                    if (GstRos2Config::GetMemSaveMode(order) == GstRos2MemSaveBySharedMem)
                     {
                         topicImg.type = GstRos2MsgSharedImg;
                     }
@@ -235,13 +267,32 @@ void* PublishThread(void *data)
                     // ros2Msg will skip the same topic
                     ros2Msg->RegisterMsgNotify(topicImg, MsgNotify);
                 }
+
+                break;
+            }
+            case GstRos2CmdStop:
+            {
+                // un-registerMsgNotify
+                int32_t id = GstRos2Config::GetPipelineId(order);
+                if (id >= 0 && id < MAX_GST_ROS2_PIPELINES)
+                {
+                    GstRos2MsgTopic topicImg =
+                    {
+                        GstRos2MsgDirectionListen,
+                        (uint32_t)id,
+                        GstRos2MsgImg,
+                    };
+
+                    ros2Msg->RegisterMsgNotify(topicImg, NULL);
+                }
+
                 snprintf(message, sizeof(message),
                                     "[%d]%s", key, order.c_str());
                 GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+
                 break;
             }
             case GstRos2CmdQuery:
-            case GstRos2CmdStop:
             case GstRos2CmdNop:
             default:
             {

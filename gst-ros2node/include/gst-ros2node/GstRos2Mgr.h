@@ -61,6 +61,7 @@ private:
     GstRos2Config            *m_pConfig[MAX_GST_ROS2_PIPELINES];
     GstRos2State              m_state[MAX_GST_ROS2_PIPELINES];
     rclcpp::Node::SharedPtr   m_ros2Node;
+    std::mutex                m_lock;
 };
 
 #endif
