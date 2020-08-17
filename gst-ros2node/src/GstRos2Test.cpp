@@ -48,7 +48,7 @@ static const char g_usageStr[] =
 "      @pipelineId:   Pipeline Index                                                             \n"
 "                     - N (0 ~ MAX:4)                                                            \n"
 "      @cameraSource: Type of image source plugin                                                \n"
-"                     - v4l2src                                                                  \n"
+"                     - v4l2src (/dev/videoX is decided by cameraId)                             \n"
 "                     - qtiqmmfsrc                                                               \n"
 "      @cameraId:     Camera Index                                                               \n"
 "                     - N (0 ~ MAX:4)                                                            \n"

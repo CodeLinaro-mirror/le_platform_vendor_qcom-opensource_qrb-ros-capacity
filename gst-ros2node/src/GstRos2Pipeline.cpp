@@ -119,21 +119,25 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
     if (camCfg->cameraSource == QMMFSRC)
     {
         isQmmfsrc = true;
-        GSTROS2_DBG(QMMFSRC);
         g_object_set (G_OBJECT (m_pSrc),
                       "name", "qmmf",
                       "camera", camCfg->cameraId,
                       NULL
                       );
+        GSTROS2_DBG(QMMFSRC);
     }
     else if (camCfg->cameraSource == V4L2SRC)
     {
-        GSTROS2_DBG(V4L2SRC);
-        /// To set device
-        //g_object_set (G_OBJECT (m_pSrc),
-        //          "device", "/dev/video0",
-        //          NULL
-        //          );
+        char videoNode[16];
+        snprintf(videoNode, sizeof(videoNode),
+            "/dev/video%d", camCfg->cameraId);
+
+        g_object_set (G_OBJECT (m_pSrc),
+                "device", videoNode,
+                NULL
+                );
+
+        GSTROS2_DBG(V4L2SRC":%s", videoNode);
     }
 
     /// Set Args for capsfilter
@@ -235,12 +239,9 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
     GSTROS2_DBG("Got pad: %s", padName);
     gst_pad_add_probe(m_pSinkPad, GST_PAD_PROBE_TYPE_BUFFER, DataCb, this, NULL);
 
-    /// start pipeline
-    gst_element_set_state(m_pPipeline, GST_STATE_PLAYING);
-    /* wait until it's up and running or failed */
-    if (gst_element_get_state(m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE) {
-        GSTROS2_ERR ("Failed to Go into PLAYING state");
-        g_mutex_unlock (&m_mutex);
+    if (Start())
+    {
+        GSTROS2_ERR ("Start pipeline failed");
         return -EPERM;
     }
 
@@ -256,43 +257,9 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
 void GstRos2Pipeline::Deinit()
 {
     /// stop pipeline
-    uint32_t pipelineId = m_pConfig->GetPipelineId();
-    GSTROS2_INFO("Pipiline: %d stopping", pipelineId);
     g_mutex_lock (&m_mutex);
-    gst_element_send_event (m_pPipeline, gst_event_new_eos ());
 
-    gst_element_set_state (m_pPipeline, GST_STATE_PAUSED);
-    if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
-    {
-        GSTROS2_ERR("Pipiline: %d set GST_STATE_PAUSED failed", pipelineId);
-    }
-    else
-    {
-        GSTROS2_DBG("Pipiline: %d set GST_STATE_PAUSED", pipelineId);
-    }
-
-    /* iterate mainloop to process pending stuff */
-    while (g_main_context_iteration (NULL, FALSE));
-
-    gst_element_set_state (m_pPipeline, GST_STATE_READY);
-    if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
-    {
-        GSTROS2_ERR("Pipiline: %d set GST_STATE_READY failed", pipelineId);
-    }
-    else
-    {
-        GSTROS2_DBG("Pipiline: %d set GST_STATE_READY", pipelineId);
-    }
-
-    gst_element_set_state (m_pPipeline, GST_STATE_NULL);
-    if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
-    {
-        GSTROS2_ERR("Pipiline: %d set GST_STATE_NULL failed", pipelineId);
-    }
-    else
-    {
-        GSTROS2_DBG("Pipiline: %d set GST_STATE_NULL", pipelineId);
-    }
+    Stop();
 
     g_mutex_unlock (&m_mutex);
 
@@ -329,7 +296,62 @@ void GstRos2Pipeline::Deinit()
         m_pSinkPad = NULL;
     }
 
-    GSTROS2_INFO("Pipiline: %d stopped", pipelineId);
+    GSTROS2_INFO("Pipiline: %d stopped", m_pConfig->GetPipelineId());
+}
+
+int32_t GstRos2Pipeline::Start()
+{
+    /// start pipeline
+    gst_element_set_state(m_pPipeline, GST_STATE_PLAYING);
+    /* wait until it's up and running or failed */
+    if (gst_element_get_state(m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE) {
+        GSTROS2_ERR ("Failed to Go into PLAYING state");
+        g_mutex_unlock (&m_mutex);
+        return -EPERM;
+    }
+
+    return 0;
+}
+
+void GstRos2Pipeline::Stop()
+{
+    uint32_t pipelineId = m_pConfig->GetPipelineId();
+    GSTROS2_INFO("Pipiline: %d stopping", pipelineId);
+
+    gst_element_send_event (m_pPipeline, gst_event_new_eos ());
+
+    gst_element_set_state (m_pPipeline, GST_STATE_PAUSED);
+    if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
+    {
+        GSTROS2_ERR("Pipiline: %d set GST_STATE_PAUSED failed", pipelineId);
+    }
+    else
+    {
+        GSTROS2_DBG("Pipiline: %d set GST_STATE_PAUSED", pipelineId);
+    }
+
+    /* iterate mainloop to process pending stuff */
+    while (g_main_context_iteration (NULL, FALSE));
+
+    gst_element_set_state (m_pPipeline, GST_STATE_READY);
+    if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
+    {
+        GSTROS2_ERR("Pipiline: %d set GST_STATE_READY failed", pipelineId);
+    }
+    else
+    {
+        GSTROS2_DBG("Pipiline: %d set GST_STATE_READY", pipelineId);
+    }
+
+    gst_element_set_state (m_pPipeline, GST_STATE_NULL);
+    if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
+    {
+        GSTROS2_ERR("Pipiline: %d set GST_STATE_NULL failed", pipelineId);
+    }
+    else
+    {
+        GSTROS2_DBG("Pipiline: %d set GST_STATE_NULL", pipelineId);
+    }
 }
 
 int32_t GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)

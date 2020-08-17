@@ -48,6 +48,8 @@ public:
 private:
     int32_t Init(GstRos2Config* cfg);
     void Deinit();
+    int32_t Start();
+    void Stop();
     static GstPadProbeReturn DataCb(GstPad *pad, GstPadProbeInfo *probeInfo, gpointer userData);
     static gboolean BusCb(GstBus * bus, GstMessage * msg, gpointer userData);
 
