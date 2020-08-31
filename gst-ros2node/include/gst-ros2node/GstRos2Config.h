@@ -44,8 +44,8 @@ typedef struct _GstRos2CamConfig
     uint32_t    stride;
     uint32_t    slice;
     std::string format;
-    uint8_t     memSave;
     uint8_t     fps;
+    uint8_t     memSave;
     int32_t     publishFreq;
     int32_t     dumpFreq;
     uint8_t     logLevel;

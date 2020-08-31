@@ -493,7 +493,7 @@ int32_t GstRos2Config::GetIntParamFromStr(std::string &cmd, const char* paramStr
     {
         std::string id = cmd.substr(pos + strlen(paramStr), 1);
         param = atoi(id.c_str());
-        GSTROS2_DBG("%s = %d", paramStr, param);
+        GSTROS2_DBG("%s: %d", paramStr, param);
     }
     return param;
 }

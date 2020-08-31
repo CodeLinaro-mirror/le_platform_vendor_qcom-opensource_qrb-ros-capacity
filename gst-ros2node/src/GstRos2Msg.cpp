@@ -87,20 +87,21 @@ int32_t GstRos2MsgPublisher::Init(GstRos2MsgCreateInfo *info)
 
 void GstRos2MsgPublisher::Deinit()
 {
-    GSTROS2_ERR("GstRos2MsgPublisher::Deinit E");
     std::lock_guard<std::mutex> lock(m_lock);
+
     if (m_pShm)
     {
         m_pShm->Destroy();
         m_pShm = NULL;
     }
+
     if (m_pImageTransport)
     {
         delete m_pImageTransport;
         m_pImageTransport = NULL;
     }
+
     m_itImgPublisher.shutdown();
-    GSTROS2_ERR("GstRos2MsgPublisher::Deinit X");
 }
 
 int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
@@ -183,6 +184,27 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
     return 0;
 }
 
+void GstRos2MsgPublisher::GetBasicImgInfo(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg)
+{
+    imgMsg->header.stamp.sec      = (int32_t)(frame->info.timestamp / 1000000000);
+    imgMsg->header.stamp.nanosec  = (uint32_t)(frame->info.timestamp % 1000000000);
+
+    char frameIdStr[48];
+    snprintf((char *)frameIdStr, sizeof(frameIdStr),
+        GST_ROS2_FRAME_ID,
+        frame->info.cameraSource.c_str(),
+        frame->info.pipelineId,
+        frame->info.cameraId,
+        frame->info.frameId);
+
+    imgMsg->header.frame_id       = (const char*)frameIdStr;
+    imgMsg->width                 = frame->info.width;
+    imgMsg->height                = frame->info.height;
+    imgMsg->is_bigendian          = false;
+    imgMsg->step                  = frame->info.stride;
+    imgMsg->encoding              = frame->info.format;
+}
+
 void GstRos2MsgPublisher::ConvertFrame2Msg(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg, GstRos2Shm &shm)
 {
     if (frame == NULL || imgMsg == NULL)
@@ -190,19 +212,36 @@ void GstRos2MsgPublisher::ConvertFrame2Msg(GstRos2Frame *frame, sensor_msgs::msg
         return;
     }
 
-    GstRos2GetBasicImgInfo(frame, imgMsg);
+    GetBasicImgInfo(frame, imgMsg);
 
     if (frame->info.memSave == GstRos2MemSaveDisable)
     {
-        // TODO: copy non-blanking data according to format
-        imgMsg->data.insert(imgMsg->data.begin(), frame->data, frame->data + frame->info.size);
+        switch (GetFormatType(frame->info.format))
+        {
+            case GstRos2Fmt_MONO:
+            {
+                /// remove blanking
+                imgMsg->step = imgMsg->width;
+                for (uint32_t h = 0; h < frame->info.height; h++)
+                {
+                    uint8_t *curData = frame->data + frame->info.stride * h;
+                    imgMsg->data.insert(imgMsg->data.end(), curData, curData + frame->info.width);
+                }
+                break;
+            }
+            default:
+            {
+                imgMsg->data.insert(imgMsg->data.end(), frame->data, frame->data + frame->info.size);
+                break;
+            }
+        }
     }
     else if (frame->info.memSave == GstRos2MemSaveBySharedMem)
     {
         shm.info.type = GstRos2ShmTypeBuffer;
         shm.info.fd   = frame->info.fd;
         shm.info.size = frame->info.size;
-        shm.data      = (void *)0XFD;
+        shm.data      = frame->data;
         imgMsg->data.insert(imgMsg->data.begin(), (uint8_t *)(&shm), (uint8_t *)(&shm) + sizeof(GstRos2Shm));
     }
 
