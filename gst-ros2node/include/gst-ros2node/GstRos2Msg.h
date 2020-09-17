@@ -156,8 +156,8 @@ public:
     ~GstRos2Msg();
     static GstRos2Msg* CreateInstance(GstRos2MsgCreateInfo *info);
     void Destroy();
-    static int64_t CalLatency(rclcpp::Node::SharedPtr &ros2Node, int64_t ts);
-    static int64_t GetCurRosTime(rclcpp::Node::SharedPtr &ros2Node);
+    static int64_t CalLatency(int64_t ts);
+    static int64_t GetCurRosTime();
     void SyncTimestamp(int64_t gstTime);
     int32_t AdvertiseTopic(GstRos2MsgTopic topic);
     int32_t RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify);
@@ -167,7 +167,6 @@ public:
 private:
     int32_t Init(GstRos2MsgCreateInfo *info);
     void Deinit();
-    int64_t GetCurRosTime();
 
     GstRos2MsgCreateInfo                m_createInfo;
     /// for sentence

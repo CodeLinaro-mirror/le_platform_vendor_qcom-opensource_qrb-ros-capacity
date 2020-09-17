@@ -276,7 +276,7 @@ int32_t GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
 
     // Update timestamp with offset
     frame->info.timestamp  = frame->info.timestamp + m_timeNsOffset;
-    frame->info.latency    = GstRos2Msg::CalLatency(m_pRos2Node, frame->info.timestamp);
+    frame->info.latency    = GstRos2Msg::CalLatency(frame->info.timestamp);
 
     sensor_msgs::msg::Image::UniquePtr imgMsg(new sensor_msgs::msg::Image());
     GstRos2Shm shm;
@@ -491,7 +491,7 @@ void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg, void* userData)
         return;
     }
 
-    frame.info.latency = GstRos2Msg::CalLatency(listener->m_pRos2Node, frame.info.timestamp);
+    frame.info.latency = GstRos2Msg::CalLatency(frame.info.timestamp);
 
     {
         GstRos2MsgPkg msgPkg;
@@ -713,26 +713,26 @@ void GstRos2Msg::Deinit()
     }
 }
 
-int64_t GstRos2Msg::CalLatency(rclcpp::Node::SharedPtr      &ros2Node, int64_t ts)
+int64_t GstRos2Msg::CalLatency(int64_t ts)
 {
-    int64_t diff = GstRos2Msg::GetCurRosTime(ros2Node) - ts;
+    int64_t diff = GstRos2Msg::GetCurRosTime() - ts;
 
     return diff;
 }
 
-int64_t GstRos2Msg::GetCurRosTime(rclcpp::Node::SharedPtr       &ros2Node)
+int64_t GstRos2Msg::GetCurRosTime()
 {
-    //rclcpp::Clock rosClock(RCL_ROS_TIME);
-    //rclcpp::Time  rosTime = rosClock.now();
+    rclcpp::Clock rosClock(RCL_ROS_TIME);
+    rclcpp::Time  rosTime = rosClock.now();
 
-    rclcpp::Time  rosTime = ros2Node->now();
+    // rclcpp::Time  rosTime = ros2Node->now(); // unexpected crash issue in librclcpp.so
 
     return rosTime.nanoseconds();
 }
 
 void GstRos2Msg::SyncTimestamp(int64_t gstTime)
 {
-    int64_t curTime = GstRos2Msg::GetCurRosTime(m_createInfo.ros2Node);
+    int64_t curTime = GstRos2Msg::GetCurRosTime();
     m_createInfo.timeNsOffset = curTime - gstTime;
 
     GSTROS2_DBG("ros_time %ld, gstTime %ld, offset %ld",
