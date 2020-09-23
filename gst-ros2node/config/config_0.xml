@@ -52,10 +52,7 @@ Camera Source Plugin:
 <memSave>0</memSave>
 <!-- Image publish interval-->
 <!-- Publish per [publishFreq] images-->
-<publishFreq>20</publishFreq>
-<!-- Image dump interval in ros2node-->
-<!-- Dump per [dumpFreq] imagese -->
-<dumpFreq>0</dumpFreq>
+<publishFreq>1</publishFreq>
 <!--
    Gstreamer log level:
    GST_LEVEL_NONE    = 0,

@@ -627,11 +627,7 @@ int32_t GstRos2Pipeline::ProcessData(GstBuffer *buffer)
         (frameInfo->latency / 1000));
 #endif
 
-    if (camCfg->dumpFreq > 0 &&
-        m_curFrameId % camCfg->dumpFreq == 0)
-    {
-        DumpFrameToFile(&frame, "Node");
-    }
+   // DumpFrameToFile(&frame, "Node");
 
     if (m_pPublish &&
         camCfg->publishFreq > 0 &&
