@@ -124,6 +124,7 @@ typedef struct _GstRos2FrameInfo
     std::string  format;
     int64_t      timestamp; //ns
     int64_t      latency;   //ns
+    uint8_t      latencyType;
     uint8_t      memSave;
     int32_t      fd;
 } GstRos2FrameInfo;
@@ -273,6 +274,7 @@ static void showFPS(GstRos2Frame *frame)
     int64_t now = S2NS(time.tv_sec) + time.tv_nsec;
 
     volatile int64_t diff = now - g_lastFpstime[pipelineId];
+
     g_totalLatency[pipelineId] += frame->info.latency;
 
     if (diff > S2NS(5))
@@ -282,7 +284,7 @@ static void showFPS(GstRos2Frame *frame)
 
         int64_t latency = g_totalLatency[pipelineId] / g_frameCount[pipelineId] / 1000;
         GSTROS2_PRINT("showFPS: Pipeline %u, Camera %u, fmt %s, w x h[%u x %u], str x sli[%u x %u], "
-            "frameId %u, frameCnt %u, FPS: %.4f, latency %ld us, ts %ld ns \n",
+            "frameId %u, frameCnt %u, FPS: %.4f, ts %ld ns, latency %ld us \n",
             frame->info.pipelineId,
             frame->info.cameraId,
             frame->info.format.c_str(),
@@ -293,8 +295,9 @@ static void showFPS(GstRos2Frame *frame)
             frame->info.frameId,
             g_frameCount[pipelineId],
             fps,
-            latency,
-            frame->info.timestamp);
+            frame->info.timestamp,
+            latency
+        );
 
         g_lastFpstime[pipelineId]  = now;
         g_totalLatency[pipelineId] = 0;

@@ -604,6 +604,7 @@ int32_t GstRos2Pipeline::ProcessData(GstBuffer *buffer)
 
     // calculate shutter ts in GST time
     frameInfo->timestamp     = (int64_t)(GST_BUFFER_PTS(buffer) + m_baseTime);
+    frameInfo->latencyType   = camCfg->latencyType;
     frameInfo->latency       = 0;
 
     frameInfo->memSave       = camCfg->memSave;

@@ -85,6 +85,7 @@ int32_t GstRos2Config::Init(GstRos2CamConfig *camCfg)
     m_camCfg.memSave       = camCfg->memSave;
     m_camCfg.fps           = camCfg->fps;
     m_camCfg.publishFreq   = camCfg->publishFreq;
+    m_camCfg.latencyType   = camCfg->latencyType;
     m_camCfg.logLevel      = camCfg->logLevel;
 
     return 0;
@@ -107,6 +108,7 @@ char *const GstRos2Config::cmdToken[GstRos2CmdMax] = {
 char *const GstRos2Config::paramToken[GSTROS2PARAM_MAX] =
 {
     [PIPELINE_ID]              = (char *const)"pipelineId",
+    [PRE_START]                = (char *const)"preStart",
     [CAMEREA_SOURCE]           = (char *const)"cameraSource",
     [CAMERA_ID]                = (char *const)"cameraId",
     [WIDHT]                    = (char *const)"width",
@@ -115,6 +117,7 @@ char *const GstRos2Config::paramToken[GSTROS2PARAM_MAX] =
     [FPS]                      = (char *const)"fps",
     [MEM_SAVE]                 = (char *const)"memSave",
     [PUBLISH_FREQ]             = (char *const)"publishFreq",
+    [LATENCY_TYPE]             = (char *const)"latencyType",
     [LOG_LEVEL]                = (char *const)"logLevel",
     [DUMP_FREQ]                = (char *const)"dumpFreq",
     [DUMP_NUM]                 = (char *const)"dumpNum",
@@ -124,7 +127,7 @@ void GstRos2Config::PrintConfig()
 {
     GSTROS2_INFO("pipelineId %u, preStart %d, cameraSource %s, cameraId %d,\n"
                   "width %u, height %u, stride %u, slice %u, format %s, fps %d,\n"
-                  "memSave %d, publishFreq %d, logLevel %d",
+                  "memSave %d, publishFreq %d, latencyType %d, logLevel %d",
         m_camCfg.pipelineId,
         m_camCfg.preStart,
         m_camCfg.cameraSource.c_str(),
@@ -137,6 +140,7 @@ void GstRos2Config::PrintConfig()
         m_camCfg.fps,
         m_camCfg.memSave,
         m_camCfg.publishFreq,
+        m_camCfg.latencyType,
         m_camCfg.logLevel);
 }
 
@@ -174,19 +178,19 @@ int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
         return -EINVAL;
     }
 
-    temp = info->FirstChildElement("pipelineId")->GetText();
+    temp = info->FirstChildElement(paramToken[PIPELINE_ID])->GetText();
     if (temp)
     {
         camCfg.pipelineId = atoi(temp);
     }
 
-    temp = info->FirstChildElement("preStart")->GetText();
+    temp = info->FirstChildElement(paramToken[PRE_START])->GetText();
     if (temp)
     {
         camCfg.preStart = atoi(temp);
     }
 
-    temp = info->FirstChildElement("cameraSource")->GetText();
+    temp = info->FirstChildElement(paramToken[CAMEREA_SOURCE])->GetText();
     if (temp)
     {
         camCfg.cameraSource = temp;
@@ -196,7 +200,7 @@ int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
         }
     }
 
-    temp = info->FirstChildElement("cameraId")->GetText();
+    temp = info->FirstChildElement(paramToken[CAMERA_ID])->GetText();
     if (temp)
     {
         camCfg.cameraId = atoi(temp);
@@ -208,43 +212,49 @@ int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
         }
     }
 
-    temp = info->FirstChildElement("width")->GetText();
+    temp = info->FirstChildElement(paramToken[WIDHT])->GetText();
     if (temp)
     {
         camCfg.width = atoi(temp);
     }
 
-    temp = info->FirstChildElement("height")->GetText();
+    temp = info->FirstChildElement(paramToken[HEIGHT])->GetText();
     if (temp)
     {
         camCfg.height = atoi(temp);
     }
 
-    temp = info->FirstChildElement("format")->GetText();
+    temp = info->FirstChildElement(paramToken[FORMAT])->GetText();
     if (temp)
     {
         camCfg.format = temp;
     }
 
-    temp = info->FirstChildElement("fps")->GetText();
+    temp = info->FirstChildElement(paramToken[FPS])->GetText();
     if (temp)
     {
         camCfg.fps = atoi(temp);
     }
 
-    temp = info->FirstChildElement("memSave")->GetText();
+    temp = info->FirstChildElement(paramToken[MEM_SAVE])->GetText();
     if (temp)
     {
         camCfg.memSave = atoi(temp);
     }
 
-    temp = info->FirstChildElement("publishFreq")->GetText();
+    temp = info->FirstChildElement(paramToken[PUBLISH_FREQ])->GetText();
     if (temp)
     {
         camCfg.publishFreq = atoi(temp);
     }
 
-    temp = info->FirstChildElement("logLevel")->GetText();
+    temp = info->FirstChildElement(paramToken[LATENCY_TYPE])->GetText();
+    if (temp)
+    {
+        camCfg.publishFreq = atoi(temp);
+    }
+
+    temp = info->FirstChildElement(paramToken[LOG_LEVEL])->GetText();
     if (temp)
     {
         camCfg.logLevel = atoi(temp);
@@ -310,6 +320,7 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
         camCfg.fps           =  5;
         camCfg.memSave       =  0;
         camCfg.publishFreq   =  1;
+        camCfg.latencyType   =  0;
         camCfg.logLevel      =  3;
     }
 
@@ -393,12 +404,19 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
                 GSTROS2_DBG("publishFreq: %d", camCfg.publishFreq);
                 break;
             }
+            case LATENCY_TYPE:
+            {
+                camCfg.latencyType = atoi(value);
+                GSTROS2_DBG("latencyType: %d", camCfg.latencyType);
+                break;
+            }
             case LOG_LEVEL:
             {
                 camCfg.logLevel = atoi(value);
                 GSTROS2_DBG("logLevel: %d", camCfg.logLevel);
                 break;
             }
+            case PRE_START:
             case DUMP_FREQ:
             case DUMP_NUM:
             {
