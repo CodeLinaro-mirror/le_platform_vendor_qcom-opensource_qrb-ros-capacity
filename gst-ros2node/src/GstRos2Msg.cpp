@@ -274,9 +274,17 @@ int32_t GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
         return -EINVAL;
     }
 
-    // Update timestamp with offset
-    frame->info.timestamp  = frame->info.timestamp + m_timeNsOffset;
-    frame->info.latency    = GstRos2Msg::CalLatency(frame->info.timestamp);
+    if (frame->info.latencyType == 1)
+    {
+        frame->info.timestamp = GstRos2Msg::GetCurRosTime();
+        frame->info.latency   = 0;
+    }
+    else
+    {
+        // Update timestamp with offset
+        frame->info.timestamp  = frame->info.timestamp + m_timeNsOffset;
+        frame->info.latency    = GstRos2Msg::CalLatency(frame->info.timestamp);
+    }
 
     sensor_msgs::msg::Image::UniquePtr imgMsg(new sensor_msgs::msg::Image());
     GstRos2Shm shm;

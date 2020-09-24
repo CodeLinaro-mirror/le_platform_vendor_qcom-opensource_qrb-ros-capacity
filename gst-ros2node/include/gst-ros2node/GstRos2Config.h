@@ -47,6 +47,7 @@ typedef struct _GstRos2CamConfig
     uint8_t     fps;
     uint8_t     memSave;
     int32_t     publishFreq;
+    uint8_t     latencyType;
     uint8_t     logLevel;
     //int32_t     dumpFreq;
     //int32_t     dumpNum;
@@ -67,6 +68,7 @@ typedef enum _GstRos2Param
 {
     // set params
     PIPELINE_ID = 0,
+    PRE_START,
     CAMEREA_SOURCE,
     CAMERA_ID,
     WIDHT,
@@ -75,6 +77,7 @@ typedef enum _GstRos2Param
     FPS,
     MEM_SAVE,
     PUBLISH_FREQ,
+    LATENCY_TYPE,
     LOG_LEVEL,
     // dump params
     DUMP_FREQ,
