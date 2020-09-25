@@ -584,17 +584,20 @@ int32_t GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgN
 
             if (topic.type == GstRos2MsgSharedImg)
             {
+                if (m_pShm != NULL)
+                {
+                    m_pShm->Destroy();
+                    m_pShm = NULL;
+                }
+
+                GstRos2SharedMemCreateInfo info;
+                info.pipelineId = topic.idx;
+                info.isMaster   = false;
+                m_pShm = GstRos2SharedMem::CreateInstance(&info);
                 if (m_pShm == NULL)
                 {
-                    GstRos2SharedMemCreateInfo info;
-                    info.pipelineId = topic.idx;
-                    info.isMaster   = false;
-                    m_pShm = GstRos2SharedMem::CreateInstance(&info);
-                    if (m_pShm == NULL)
-                    {
-                        GSTROS2_ERR("Create GstRos2SharedMem failed");
-                        return -EINVAL;
-                    }
+                    GSTROS2_ERR("Create GstRos2SharedMem failed");
+                    return -EINVAL;
                 }
             }
 
@@ -814,21 +817,16 @@ int32_t GstRos2Msg::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb 
         listener = &m_pGstRos2ImgListener[idx];
     }
 
-    if (notify == NULL)
-    {
-        /// un-registerMsgNotify
-        if (*listener)
-        {
-            (*listener)->Destroy();
-            *listener = NULL;
-        }
-        return rc;
-    }
-
+    /// un-registerMsgNotify
     if (*listener)
     {
-        GSTROS2_DBG("Notify aready register!");
-        return -EINVAL;
+        (*listener)->Destroy();
+        *listener = NULL;
+    }
+
+    if (notify == NULL)
+    {
+        return rc;
     }
 
     *listener = GstRos2MsgListener::CreateInstance(&m_createInfo);

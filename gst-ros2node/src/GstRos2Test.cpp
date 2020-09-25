@@ -260,7 +260,7 @@ static bool ProcessInputCmd(GstRos2Msg* ros2Msg, int32_t key, std::string &order
 
                 snprintf((char*)topicImg.topicName, sizeof(topicImg.topicName),
                     GST_ROS2_TOPIC_IMG, topicImg.idx);
-                // ros2Msg will skip the same topic
+
                 ros2Msg->RegisterMsgNotify(topicImg, MsgNotify);
 
                 g_imgCnt[id] = 0;
