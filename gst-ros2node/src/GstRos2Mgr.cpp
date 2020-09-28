@@ -143,7 +143,6 @@ void GstRos2Mgr::Deinit()
             m_pConfig[i] = NULL;
         }
     }
-
 }
 
 void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)

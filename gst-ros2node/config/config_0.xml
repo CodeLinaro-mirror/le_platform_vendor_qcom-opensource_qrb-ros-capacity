@@ -53,6 +53,10 @@ Camera Source Plugin:
 <!-- Image publish interval-->
 <!-- Publish per [publishFreq] images-->
 <publishFreq>1</publishFreq>
+<!-- Select latency calculation type -->
+<!-- 0 (shutter latency) -->
+<!-- 1 (distribute latency) -->
+<latencyType>0</latencyType>
 <!--
    Gstreamer log level:
    GST_LEVEL_NONE    = 0,
