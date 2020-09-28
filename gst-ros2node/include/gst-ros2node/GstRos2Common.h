@@ -94,16 +94,6 @@ typedef enum _GstRos2State
     GstRos2StateMax          = 4,
 } GstRos2State;
 
-typedef enum _GstRos2Cmd
-{
-    GstRos2CmdQuery          = 0,
-    GstRos2CmdSet            = 1,
-    GstRos2CmdStop           = 2,
-    GstRos2CmdDump           = 3,
-    GstRos2CmdExit           = 4,
-    GstRos2CmdNop,
-} GstRos2Cmd;
-
 typedef enum _GstRos2Fmt
 {
     GstRos2Fmt_INVALID  = 0,

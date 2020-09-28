@@ -85,7 +85,6 @@ int32_t GstRos2Config::Init(GstRos2CamConfig *camCfg)
     m_camCfg.memSave       = camCfg->memSave;
     m_camCfg.fps           = camCfg->fps;
     m_camCfg.publishFreq   = camCfg->publishFreq;
-    m_camCfg.dumpFreq      = camCfg->dumpFreq;
     m_camCfg.logLevel      = camCfg->logLevel;
 
     return 0;
@@ -96,11 +95,36 @@ void GstRos2Config::Deinit()
 
 }
 
+char *const GstRos2Config::cmdToken[GstRos2CmdMax] = {
+    [GstRos2CmdQuery]                  = (char *const)"query",
+    [GstRos2CmdSet]                    = (char *const)"set",
+    [GstRos2CmdStop]                   = (char *const)"stop",
+    [GstRos2CmdDump]                   = (char *const)"dump",
+    [GstRos2CmdExit]                   = (char *const)"exit",
+    [GstRos2CmdNop]                    = (char *const)"",
+};
+
+char *const GstRos2Config::paramToken[GSTROS2PARAM_MAX] =
+{
+    [PIPELINE_ID]              = (char *const)"pipelineId",
+    [CAMEREA_SOURCE]           = (char *const)"cameraSource",
+    [CAMERA_ID]                = (char *const)"cameraId",
+    [WIDHT]                    = (char *const)"width",
+    [HEIGHT]                   = (char *const)"height",
+    [FORMAT]                   = (char *const)"format",
+    [FPS]                      = (char *const)"fps",
+    [MEM_SAVE]                 = (char *const)"memSave",
+    [PUBLISH_FREQ]             = (char *const)"publishFreq",
+    [LOG_LEVEL]                = (char *const)"logLevel",
+    [DUMP_FREQ]                = (char *const)"dumpFreq",
+    [DUMP_NUM]                 = (char *const)"dumpNum",
+};
+
 void GstRos2Config::PrintConfig()
 {
     GSTROS2_INFO("pipelineId %u, preStart %d, cameraSource %s, cameraId %d,\n"
                   "width %u, height %u, stride %u, slice %u, format %s, fps %d,\n"
-                  "memSave %d, publishFreq %d, dumpFreq %d, logLevel %d",
+                  "memSave %d, publishFreq %d, logLevel %d",
         m_camCfg.pipelineId,
         m_camCfg.preStart,
         m_camCfg.cameraSource.c_str(),
@@ -113,7 +137,6 @@ void GstRos2Config::PrintConfig()
         m_camCfg.fps,
         m_camCfg.memSave,
         m_camCfg.publishFreq,
-        m_camCfg.dumpFreq,
         m_camCfg.logLevel);
 }
 
@@ -221,12 +244,6 @@ int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
         camCfg.publishFreq = atoi(temp);
     }
 
-    temp = info->FirstChildElement("dumpFreq")->GetText();
-    if (temp)
-    {
-        camCfg.dumpFreq = atoi(temp);
-    }
-
     temp = info->FirstChildElement("logLevel")->GetText();
     if (temp)
     {
@@ -283,37 +300,6 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
         return -EINVAL;
     }
 
-    enum
-    {
-        PIPELINE_ID,
-        CAMEREA_SOURCE,
-        CAMERA_ID,
-        WIDHT,
-        HEIGHT,
-        FORMAT,
-        FPS,
-        MEM_SAVE,
-        PUBLISH_FREQ,
-        DUMP_FREQ,
-        LOG_LEVEL,
-    };
-
-    char *const token[] =
-    {
-        [PIPELINE_ID]              = (char *const)"pipelineId",
-        [CAMEREA_SOURCE]           = (char *const)"cameraSource",
-        [CAMERA_ID]                = (char *const)"cameraId",
-        [WIDHT]                    = (char *const)"width",
-        [HEIGHT]                   = (char *const)"height",
-        [FORMAT]                   = (char *const)"format",
-        [FPS]                      = (char *const)"fps",
-        [MEM_SAVE]                 = (char *const)"memSave",
-        [PUBLISH_FREQ]             = (char *const)"publishFreq",
-        [DUMP_FREQ]                = (char *const)"dumpFreq",
-        [LOG_LEVEL]                = (char *const)"logLevel",
-        NULL
-    };
-
     // init config
     {
         camCfg.pipelineId    =  0;
@@ -323,7 +309,6 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
         camCfg.height        =  1080;
         camCfg.fps           =  5;
         camCfg.memSave       =  0;
-        camCfg.dumpFreq      =  0;
         camCfg.publishFreq   =  1;
         camCfg.logLevel      =  3;
     }
@@ -332,7 +317,7 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
     char* value = NULL;
     while (*cfgStr != '\0')
     {
-        switch (getsubopt(&cfgStr, token, &value))
+        switch (getsubopt(&cfgStr, paramToken, &value))
         {
             case PIPELINE_ID:
             {
@@ -408,16 +393,15 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
                 GSTROS2_DBG("publishFreq: %d", camCfg.publishFreq);
                 break;
             }
-            case DUMP_FREQ:
-            {
-                camCfg.dumpFreq = atoi(value);
-                GSTROS2_DBG("dumpFreq: %d", camCfg.dumpFreq);
-                break;
-            }
             case LOG_LEVEL:
             {
                 camCfg.logLevel = atoi(value);
                 GSTROS2_DBG("logLevel: %d", camCfg.logLevel);
+                break;
+            }
+            case DUMP_FREQ:
+            case DUMP_NUM:
+            {
                 break;
             }
             default:
@@ -453,18 +437,9 @@ GstRos2Cmd GstRos2Config::ParseCmd(char *cmdStr)
     }
 
     char* value = NULL;
-    char *const token[] = {
-        [GstRos2CmdQuery]                  = (char *const)"query",
-        [GstRos2CmdSet]                    = (char *const)"set",
-        [GstRos2CmdStop]                   = (char *const)"stop",
-        [GstRos2CmdDump]                   = (char *const)"dump",
-        [GstRos2CmdExit]                   = (char *const)"exit",
-        [GstRos2CmdNop]                    = (char *const)"",
-        NULL
-    };
 
     GSTROS2_DBG("Cmd: %s", cmdStr);
-    char cmdId = getsubopt(&cmdStr, token, &value);
+    char cmdId = getsubopt(&cmdStr, cmdToken, &value);
     switch(cmdId)
     {
         case GstRos2CmdQuery:
@@ -485,14 +460,26 @@ GstRos2Cmd GstRos2Config::ParseCmd(char *cmdStr)
     return (GstRos2Cmd)cmdId;
 }
 
-int32_t GstRos2Config::GetIntParamFromStr(std::string &cmd, const char* paramStr)
+int32_t GstRos2Config::GetIntParamFromStr(std::string &cmd, char *const paramStr)
 {
     int32_t param = -1;
-    std::string::size_type pos = cmd.find(paramStr);
-    if (pos != cmd.npos)
+    char* value   = NULL;
+    std::string::size_type pos_s = cmd.find(paramStr);
+    if (pos_s != cmd.npos)
     {
-        std::string id = cmd.substr(pos + strlen(paramStr), 1);
-        param = atoi(id.c_str());
+        char *const token[] =
+        {
+            [0] = paramStr,
+        };
+
+        std::string tempStr = cmd.substr(pos_s, cmd.npos);
+        char *paramStr = (char *) tempStr.c_str();
+
+        if (getsubopt(&paramStr, token, &value) == 0)
+        {
+            param = atoi(value);
+        }
+
         GSTROS2_DBG("%s: %d", paramStr, param);
     }
     return param;
@@ -500,15 +487,20 @@ int32_t GstRos2Config::GetIntParamFromStr(std::string &cmd, const char* paramStr
 
 int32_t GstRos2Config::GetPipelineId(std::string cmd)
 {
-    return GstRos2Config::GetIntParamFromStr(cmd, "pipelineId=");
+    return GstRos2Config::GetIntParamFromStr(cmd, paramToken[PIPELINE_ID]);
 }
 
 int32_t GstRos2Config::GetMemSaveMode(std::string cmd)
 {
-    return GstRos2Config::GetIntParamFromStr(cmd, "memSave=");
+    return GstRos2Config::GetIntParamFromStr(cmd, paramToken[MEM_SAVE]);
 }
 
-int32_t GstRos2Config::GetDumpNumMode(std::string cmd)
+int32_t GstRos2Config::GetDumpFreq(std::string cmd)
 {
-    return GstRos2Config::GetIntParamFromStr(cmd, "dumpNum=");
+    return GstRos2Config::GetIntParamFromStr(cmd, paramToken[DUMP_FREQ]);
+}
+
+int32_t GstRos2Config::GetDumpNum(std::string cmd)
+{
+    return GstRos2Config::GetIntParamFromStr(cmd, paramToken[DUMP_NUM]);
 }

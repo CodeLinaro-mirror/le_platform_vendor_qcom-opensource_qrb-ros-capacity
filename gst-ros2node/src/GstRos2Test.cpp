@@ -69,15 +69,12 @@ static const char g_usageStr[] =
 "                       RAW10/mono                                                               \n"
 "      @fps:          Frames Per Second                                                          \n"
 "                     - N (fps)                                                                  \n"
+"      @publishFreq:  Image publish per [publishFreq]  (optional)                                \n"
+"                     - 0 (disable publish)                                                      \n"
+"                     - N (>=1)                                                                  \n"
 "      @memSave:      Memory save mode for image publish (optional)                              \n"
 "                     - 0 (disable, default)                                                     \n"
 "                     - 1 (enable inter-process shared memory)                                   \n"
-"      @publishFreq:  Image publish interval (optional)                                          \n"
-"                     - 0 (disable publish)                                                      \n"
-"                     - N (>=1)                                                                  \n"
-"      @dumpFreq:     Image internally dump interval in ros2node (optional)                      \n"
-"                     - 0 (disable dump)                                                         \n"
-"                     - N (>=1)                                                                  \n"
 "      @logLevel:     GST log level (optional)                                                   \n"
 "                     - N (1 ~ 7)                                                                \n"
 "------------------------------------------------------------------------------------------------\n"
@@ -90,10 +87,12 @@ static const char g_usageStr[] =
 "------------------------------------------------------------------------------------------------\n"
 "dump:(dump images in test application)                                                          \n"
 "[Ex]                                                                                            \n"
-"dump: pipelineId=0,dumpNum=3                                                                    \n"
+"dump: pipelineId=0,dumpFreq=1,dumpNum=3                                                         \n"
 "[params]                                                                                        \n"
 "      @pipelineId:   Pipeline Index                                                             \n"
 "                     - N (0 ~ MAX:4)                                                            \n"
+"      @dumpFreq:     Image dump per [dumpFreq]                                                  \n"
+"                     - N (>=1)                                                                  \n"
 "      @dumpNum:      Numbers of frames to dump                                                  \n"
 "                     - N (>=1)                                                                  \n"
 "------------------------------------------------------------------------------------------------\n"
@@ -103,7 +102,10 @@ static const char g_usageStr[] =
 "------------------------------------------------------------------------------------------------\n"
 ;
 
-static int32_t g_dumpNum[MAX_GST_ROS2_PIPELINES] = {0};
+static int32_t g_dumpFreq[MAX_GST_ROS2_PIPELINES] = {1};
+static int32_t g_dumpNum[MAX_GST_ROS2_PIPELINES]  = {0};
+static int32_t g_imgCnt[MAX_GST_ROS2_PIPELINES]   = {0};
+
 static void ProcessImage(GstRos2Frame *frame)
 {
     if (frame == NULL ||
@@ -113,11 +115,15 @@ static void ProcessImage(GstRos2Frame *frame)
         return;
     }
 
+    int32_t id = frame->info.pipelineId;
+
     showFPS(frame);
 
-    if (g_dumpNum[frame->info.pipelineId] > 0)
+    g_imgCnt[id]++;
+    if ((g_imgCnt[id] % g_dumpFreq[id] == 0) &&
+        (g_dumpNum[id] > 0))
     {
-        g_dumpNum[frame->info.pipelineId]--;
+        g_dumpNum[id]--;
         DumpFrameToFile(frame, "Test");
     }
 }
@@ -169,7 +175,134 @@ static void MsgNotify(GstRos2MsgPkg msg)
     }
 }
 
-void* PublishThread(void *data)
+static bool ProcessInputCmd(GstRos2Msg* ros2Msg, int32_t key, std::string &order)
+{
+    bool keepRunning = true;
+    std::string cmd;
+    char message[256];
+
+    if (ros2Msg == NULL)
+    {
+        keepRunning = false;
+        return keepRunning;
+    }
+
+    if (order == "")
+    {
+        return keepRunning;
+    }
+
+    std::string::size_type pos = order.find(':');
+    cmd = order.substr(0, pos);
+    switch (GstRos2Config::ParseCmd((char *) cmd.c_str()))
+    {
+        case GstRos2CmdDump:
+        {
+            int32_t id = GstRos2Config::GetPipelineId(order);
+            if (id < 0 || id >= MAX_GST_ROS2_PIPELINES)
+            {
+                for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
+                {
+                    g_dumpFreq[i] = 1;
+                    g_dumpNum[i] += 3;
+                }
+                break;
+            }
+
+            g_dumpFreq[id]  = GstRos2Config::GetDumpFreq(order);
+            if (g_dumpFreq[id] <= 0)
+            {
+                g_dumpFreq[id] = 1;
+            }
+            g_dumpNum[id]  += GstRos2Config::GetDumpNum(order);
+
+            GSTROS2_DBG("dumpFreq[%d]: %d, dumpNum[%d]: %d",
+                id, g_dumpFreq[id],
+                id, g_dumpNum[id]);
+
+            break;
+        }
+        case GstRos2CmdExit:
+        {
+            keepRunning = false;
+
+            /// unlock rclcpp::spin
+            raise(SIGINT);
+            break;
+        }
+        case GstRos2CmdSet:
+        {
+            /// 1. setup master first
+            {
+                snprintf(message, sizeof(message),
+                                    "[%d]%s", key, order.c_str());
+                GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+            }
+
+            /// 2. Then setup client
+            int32_t id = GstRos2Config::GetPipelineId(order);
+            if (id >= 0 && id < MAX_GST_ROS2_PIPELINES)
+            {
+                GstRos2MsgTopic topicImg =
+                {
+                    GstRos2MsgDirectionListen,
+                    (uint32_t)id,
+                    GstRos2MsgImg,
+                };
+
+                if (GstRos2Config::GetMemSaveMode(order) == GstRos2MemSaveBySharedMem)
+                {
+                    topicImg.type = GstRos2MsgSharedImg;
+                }
+
+                snprintf((char*)topicImg.topicName, sizeof(topicImg.topicName),
+                    GST_ROS2_TOPIC_IMG, topicImg.idx);
+                // ros2Msg will skip the same topic
+                ros2Msg->RegisterMsgNotify(topicImg, MsgNotify);
+
+                g_imgCnt[id] = 0;
+            }
+
+            break;
+        }
+        case GstRos2CmdStop:
+        {
+            // un-registerMsgNotify
+            int32_t id = GstRos2Config::GetPipelineId(order);
+            if (id >= 0 && id < MAX_GST_ROS2_PIPELINES)
+            {
+                GstRos2MsgTopic topicImg =
+                {
+                    GstRos2MsgDirectionListen,
+                    (uint32_t)id,
+                    GstRos2MsgImg,
+                };
+
+                ros2Msg->RegisterMsgNotify(topicImg, NULL);
+            }
+
+            snprintf(message, sizeof(message),
+                                "[%d]%s", key, order.c_str());
+            GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+
+            break;
+        }
+        case GstRos2CmdQuery:
+        case GstRos2CmdNop:
+        default:
+        {
+            snprintf(message, sizeof(message),
+                                "[%d]%s", key, order.c_str());
+            GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+
+            break;
+        }
+
+    }
+    return keepRunning;
+}
+
+static void* PublishThread(void *data)
 {
     GSTROS2_DBG("start");
 
@@ -190,10 +323,8 @@ void* PublishThread(void *data)
     };
     ros2Msg->AdvertiseTopic(topicConfig);
 
-    char message[256];
     int32_t key = (int32_t)getpid();
     std::string order;
-    std::string cmd;
 
     while (true == pme->isRunning)
     {
@@ -204,106 +335,7 @@ void* PublishThread(void *data)
             continue;
         }
 
-        if (order == "")
-        {
-            continue;
-        }
-
-        std::string::size_type pos = order.find(':');
-        cmd = order.substr(0, pos);
-        switch (GstRos2Config::ParseCmd((char *) cmd.c_str()))
-        {
-            case GstRos2CmdDump:
-            {
-                int32_t id = GstRos2Config::GetPipelineId(order);
-                if (id < 0 || id >= MAX_GST_ROS2_PIPELINES)
-                {
-                    for (int32_t i = 0; i < MAX_GST_ROS2_PIPELINES; i++)
-                    {
-                        g_dumpNum[i] += 3;
-                    }
-                    break;
-                }
-
-                g_dumpNum[id] += GstRos2Config::GetDumpNumMode(order);
-
-                break;
-            }
-            case GstRos2CmdExit:
-            {
-                pme->isRunning = false;
-
-                /// unlock rclcpp::spin
-                raise(SIGINT);
-                break;
-            }
-            case GstRos2CmdSet:
-            {
-                /// 1. setup master first
-                {
-                    snprintf(message, sizeof(message),
-                                        "[%d]%s", key, order.c_str());
-                    GstRos2Msg::PublishSentence(message, 0, ros2Msg);
-                }
-
-                /// 2. Then setup client
-                int32_t id = GstRos2Config::GetPipelineId(order);
-                if (id >= 0 && id < MAX_GST_ROS2_PIPELINES)
-                {
-                    GstRos2MsgTopic topicImg =
-                    {
-                        GstRos2MsgDirectionListen,
-                        (uint32_t)id,
-                        GstRos2MsgImg,
-                    };
-
-                    if (GstRos2Config::GetMemSaveMode(order) == GstRos2MemSaveBySharedMem)
-                    {
-                        topicImg.type = GstRos2MsgSharedImg;
-                    }
-
-                    snprintf((char*)topicImg.topicName, sizeof(topicImg.topicName),
-                        GST_ROS2_TOPIC_IMG, topicImg.idx);
-                    // ros2Msg will skip the same topic
-                    ros2Msg->RegisterMsgNotify(topicImg, MsgNotify);
-                }
-
-                break;
-            }
-            case GstRos2CmdStop:
-            {
-                // un-registerMsgNotify
-                int32_t id = GstRos2Config::GetPipelineId(order);
-                if (id >= 0 && id < MAX_GST_ROS2_PIPELINES)
-                {
-                    GstRos2MsgTopic topicImg =
-                    {
-                        GstRos2MsgDirectionListen,
-                        (uint32_t)id,
-                        GstRos2MsgImg,
-                    };
-
-                    ros2Msg->RegisterMsgNotify(topicImg, NULL);
-                }
-
-                snprintf(message, sizeof(message),
-                                    "[%d]%s", key, order.c_str());
-                GstRos2Msg::PublishSentence(message, 0, ros2Msg);
-
-                break;
-            }
-            case GstRos2CmdQuery:
-            case GstRos2CmdNop:
-            default:
-            {
-                snprintf(message, sizeof(message),
-                                    "[%d]%s", key, order.c_str());
-                GstRos2Msg::PublishSentence(message, 0, ros2Msg);
-
-                break;
-            }
-
-        }
+        pme->isRunning = ProcessInputCmd(ros2Msg, key, order);
     }
 
     GSTROS2_DBG("exit");

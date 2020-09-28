@@ -47,9 +47,40 @@ typedef struct _GstRos2CamConfig
     uint8_t     fps;
     uint8_t     memSave;
     int32_t     publishFreq;
-    int32_t     dumpFreq;
     uint8_t     logLevel;
+    //int32_t     dumpFreq;
+    //int32_t     dumpNum;
 } GstRos2CamConfig;
+
+typedef enum _GstRos2Cmd
+{
+    GstRos2CmdQuery          = 0,
+    GstRos2CmdSet            = 1,
+    GstRos2CmdStop           = 2,
+    GstRos2CmdDump           = 3,
+    GstRos2CmdExit           = 4,
+    GstRos2CmdNop            = 5,
+    GstRos2CmdMax,
+} GstRos2Cmd;
+
+typedef enum _GstRos2Param
+{
+    // set params
+    PIPELINE_ID = 0,
+    CAMEREA_SOURCE,
+    CAMERA_ID,
+    WIDHT,
+    HEIGHT,
+    FORMAT,
+    FPS,
+    MEM_SAVE,
+    PUBLISH_FREQ,
+    LOG_LEVEL,
+    // dump params
+    DUMP_FREQ,
+    DUMP_NUM,
+    GSTROS2PARAM_MAX,
+} GstRos2Param;
 
 class GstRos2Config
 {
@@ -65,10 +96,13 @@ public:
     static void ParseInput(std::string &order, std::string &key, std::string &cmd, std::string &param);
     static int32_t ParseCfg(GstRos2Config** cfg, char *cfgStr);
     static GstRos2Cmd ParseCmd(char *cmdStr);
-    static int32_t GetIntParamFromStr(std::string &cmd, const char* paramStr);
+    static int32_t GetIntParamFromStr(std::string &cmd, char *const paramStr);
     static int32_t GetPipelineId(std::string cmd);
     static int32_t GetMemSaveMode(std::string cmd);
-    static int32_t GetDumpNumMode(std::string cmd);
+    static int32_t GetDumpFreq(std::string cmd);
+    static int32_t GetDumpNum(std::string cmd);
+    static char *const cmdToken[GstRos2CmdMax];
+    static char *const paramToken[GSTROS2PARAM_MAX];
 
 private:
     int32_t Init(GstRos2CamConfig *camCfg);
