@@ -163,11 +163,11 @@ static inline GstRos2Fmt GetFormatType(std::string format)
     {
         return GstRos2Fmt_JPEG;
     }
-    else if (format == "RGB")
+    else if (format == "rgb8")
     {
         return GstRos2Fmt_RGB;
     }
-    else if (format == "MONO")
+    else if (format == "mono8")
     {
         return GstRos2Fmt_MONO;
     }
@@ -199,7 +199,7 @@ static inline const char* GetFileType(GstRos2Fmt format)
     }
     else if (format == GstRos2Fmt_MONO)
     {
-        return "mono";
+        return "mono8";
     }
 
     return "unknown";
@@ -236,7 +236,7 @@ static void GetAlignment(
         case GstRos2Fmt_MONO:
         {
             *stride = isQmmfsrc? ALIGN(width,  512) : width;
-            *slice  = height;
+            *slice  = isQmmfsrc? ALIGN(height, 512) : height;
             break;
         }
         case GstRos2Fmt_RGB:
@@ -292,7 +292,7 @@ static void showFPS(GstRos2Frame *frame)
 
         int64_t latency = g_totalLatency[pipelineId] / g_frameCount[pipelineId] / 1000;
         GSTROS2_PRINT("showFPS: Pipeline %u, Camera %u, fmt %s, w x h[%u x %u], str x sli[%u x %u], "
-            "frameId %u, frameCnt %u, FPS: %.4f, latency %ld us \n",
+            "frameId %u, frameCnt %u, FPS: %.4f, latency %ld us, ts %ld ns \n",
             frame->info.pipelineId,
             frame->info.cameraId,
             frame->info.format.c_str(),
@@ -303,7 +303,8 @@ static void showFPS(GstRos2Frame *frame)
             frame->info.frameId,
             g_frameCount[pipelineId],
             fps,
-            latency);
+            latency,
+            frame->info.timestamp);
 
         g_lastFpstime[pipelineId]  = now;
         g_totalLatency[pipelineId] = 0;

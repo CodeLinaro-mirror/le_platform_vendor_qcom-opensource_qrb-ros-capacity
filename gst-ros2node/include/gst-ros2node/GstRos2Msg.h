@@ -106,27 +106,7 @@ private:
     void Deinit();
     void ConvertFrame2Msg(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg, GstRos2Shm &shm);
     int32_t PublishShmBuffer(GstRos2Shm *shm);
-
-    void GstRos2GetBasicImgInfo(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg)
-    {
-        imgMsg->header.stamp.sec      = (int32_t)(frame->info.timestamp / 1000000000);
-        imgMsg->header.stamp.nanosec  = (uint32_t)(frame->info.timestamp % 1000000000);
-
-        char frameIdStr[48];
-        snprintf((char *)frameIdStr, sizeof(frameIdStr),
-            GST_ROS2_FRAME_ID,
-            frame->info.cameraSource.c_str(),
-            frame->info.pipelineId,
-            frame->info.cameraId,
-            frame->info.frameId);
-
-        imgMsg->header.frame_id       = (const char*)frameIdStr;
-        imgMsg->width                 = frame->info.width;
-        imgMsg->height                = frame->info.height;
-        imgMsg->encoding              = frame->info.format;
-        imgMsg->is_bigendian          = false;
-        imgMsg->step                  = frame->info.stride;
-    }
+    void GetBasicImgInfo(GstRos2Frame *frame, sensor_msgs::msg::Image::UniquePtr& imgMsg);
 
     rclcpp::Node::SharedPtr                                       m_pRos2Node;
     image_transport::ImageTransport                              *m_pImageTransport;
@@ -176,8 +156,8 @@ public:
     ~GstRos2Msg();
     static GstRos2Msg* CreateInstance(GstRos2MsgCreateInfo *info);
     void Destroy();
-    static int64_t CalLatency(rclcpp::Node::SharedPtr &ros2Node, int64_t ts);
-    static int64_t GetCurRosTime(rclcpp::Node::SharedPtr &ros2Node);
+    static int64_t CalLatency(int64_t ts);
+    static int64_t GetCurRosTime();
     void SyncTimestamp(int64_t gstTime);
     int32_t AdvertiseTopic(GstRos2MsgTopic topic);
     int32_t RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify);
@@ -187,7 +167,6 @@ public:
 private:
     int32_t Init(GstRos2MsgCreateInfo *info);
     void Deinit();
-    int64_t GetCurRosTime();
 
     GstRos2MsgCreateInfo                m_createInfo;
     /// for sentence

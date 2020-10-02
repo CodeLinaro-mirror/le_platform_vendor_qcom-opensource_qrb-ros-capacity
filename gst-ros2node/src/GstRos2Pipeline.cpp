@@ -33,10 +33,12 @@ GstRos2Pipeline::GstRos2Pipeline(GstRos2Config *cfg)
 {
     m_pPipeline    = NULL;
     m_pSrc         = NULL;
-    m_pFilter      = NULL;
+    m_pFilter0     = NULL;
+    m_pPostProcess = NULL;
+    m_pFilter1     = NULL;
+    m_pQueue       = NULL;
     m_pSink        = NULL;
     m_pSinkPad     = NULL;
-
     m_pConfig      = cfg;
     m_curFrameId   = 0;
     m_baseTime     = 0;
@@ -76,7 +78,7 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
     if (cfg == NULL)
     {
         GSTROS2_ERR("Error: set cfg first!");
-        return -EINVAL;;
+        return -EINVAL;
     }
 
     g_mutex_init(&m_mutex);
@@ -84,7 +86,8 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
 
     g_mutex_lock (&m_mutex);
     GstRos2CamConfig *camCfg = cfg->GetCameraConfig();
-    bool isQmmfsrc = false;
+    bool isQmmfsrc    = false;
+    bool needPostPro  = false;
 
     /// create pipeline
     char gstName[32];
@@ -97,20 +100,30 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
     m_pSrc      = gst_element_factory_make (camCfg->cameraSource.c_str(), gstName);
 
     snprintf(gstName, sizeof(gstName),
-        "capsfilter_%u", camCfg->pipelineId);
-    m_pFilter   = gst_element_factory_make ("capsfilter", gstName);
+        "filter0_%u", camCfg->pipelineId);
+    m_pFilter0   = gst_element_factory_make ("capsfilter", gstName);
 
+    #ifdef USE_APPSINK
+    snprintf(gstName, sizeof(gstName),
+        "queue_%u", camCfg->pipelineId);
+    m_pQueue    = gst_element_factory_make ("queue", gstName);
+
+    snprintf(gstName, sizeof(gstName),
+        "appsink_%u", camCfg->pipelineId);
+    m_pSink     = gst_element_factory_make ("appsink", gstName);
+    #else
     snprintf(gstName, sizeof(gstName),
         "ros2sink_%u", camCfg->pipelineId);
     m_pSink     = gst_element_factory_make ("ros2sink", gstName);
+    #endif
 
     if (m_pPipeline == NULL ||
         m_pSrc == NULL ||
-        m_pFilter == NULL ||
+        m_pFilter0 == NULL ||
         m_pSink == NULL)
     {
-        GSTROS2_ERR("Invalid params: m_pPipeline %p, m_pSrc %p, m_pFilter %p, m_pSink %p",
-            m_pPipeline, m_pSrc, m_pFilter, m_pSink);
+        GSTROS2_ERR("Invalid params: m_pPipeline %p, m_pSrc %p, m_pFilter0 %p, m_pSink %p",
+            m_pPipeline, m_pSrc, m_pFilter0, m_pSink);
         g_mutex_unlock (&m_mutex);
         return -EINVAL;
     }
@@ -119,12 +132,15 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
     if (camCfg->cameraSource == QMMFSRC)
     {
         isQmmfsrc = true;
+        snprintf(gstName, sizeof(gstName),
+            "qmmfsrc%u", camCfg->pipelineId);
+
         g_object_set (G_OBJECT (m_pSrc),
-                      "name", "qmmf",
+                      "name", gstName,
                       "camera", camCfg->cameraId,
                       NULL
                       );
-        GSTROS2_DBG(QMMFSRC);
+        GSTROS2_DBG(QMMFSRC":%s", gstName);
     }
     else if (camCfg->cameraSource == V4L2SRC)
     {
@@ -185,9 +201,17 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
     {
         /// Non RAW format
         const char *format;
-        if (isQmmfsrc && camCfg->format.find("MONO") != camCfg->format.npos)
+        if (camCfg->format == "mono8" ||
+            camCfg->format == "rgb8")
         {
-            format = "NV12";
+            if (isQmmfsrc)
+            {
+                format = "NV12";
+            }
+            else
+            {
+                format = "YUY2";
+            }
         }
         else
         {
@@ -206,19 +230,59 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
             format);
     }
 
-    GSTROS2_DBG("capString: %s", capString);
-    gst_util_set_object_arg (G_OBJECT (m_pFilter), "caps", capString);
+    GSTROS2_DBG("capString0: %s", capString);
+    gst_util_set_object_arg (G_OBJECT (m_pFilter0), "caps", capString);
+
+    if (isQmmfsrc && camCfg->format == "rgb8")
+    {
+        needPostPro = true;
+
+        snprintf(gstName, sizeof(gstName),
+            "postProcess_%u", camCfg->pipelineId);
+        m_pPostProcess   = gst_element_factory_make ("qtivtransform", gstName);
+
+        snprintf(gstName, sizeof(gstName),
+            "filter1_%u", camCfg->pipelineId);
+        m_pFilter1   = gst_element_factory_make ("capsfilter", gstName);
+        gst_util_set_object_arg (G_OBJECT (m_pFilter1), "caps", "video/x-raw,format=RGB");
+    }
+
+    #ifdef USE_APPSINK
+    snprintf(gstName, sizeof(gstName),
+        "appsink_%u", camCfg->pipelineId);
+    g_object_set (G_OBJECT (m_pSink),
+                  "name", gstName,
+                  "emit-signals", true,
+                  NULL
+                  );
+    #endif
 
     /// link
-    gst_bin_add_many (GST_BIN (m_pPipeline), m_pSrc, m_pFilter, m_pSink, NULL);
-    gst_element_link_many (m_pSrc, m_pFilter, m_pSink, NULL);
+    if (needPostPro == true &&
+        m_pPostProcess != NULL &&
+        m_pFilter1 != NULL)
+    {
+        #ifdef USE_APPSINK
+        gst_bin_add_many (GST_BIN (m_pPipeline), m_pSrc, m_pFilter0, m_pPostProcess, m_pFilter1, m_pQueue, m_pSink, NULL);
+        gst_element_link_many (m_pSrc, m_pFilter0, m_pQueue, m_pPostProcess, m_pFilter1, m_pSink, NULL);
+        #else
+        gst_bin_add_many (GST_BIN (m_pPipeline), m_pSrc, m_pFilter0, m_pPostProcess, m_pFilter1, m_pSink, NULL);
+        gst_element_link_many (m_pSrc, m_pFilter0, m_pPostProcess, m_pFilter1, m_pSink, NULL);
+        #endif
+    }
+    else
+    {
+        #ifdef USE_APPSINK
+        gst_bin_add_many (GST_BIN (m_pPipeline), m_pSrc, m_pFilter0, m_pQueue, m_pSink, NULL);
+        gst_element_link_many (m_pSrc, m_pFilter0, m_pQueue, m_pSink, NULL);
+        #else
+        gst_bin_add_many (GST_BIN (m_pPipeline), m_pSrc, m_pFilter0, m_pSink, NULL);
+        gst_element_link_many (m_pSrc, m_pFilter0, m_pSink, NULL);
+        #endif
+    }
 
     /// debug level
-    if (camCfg->logLevel <= GST_LEVEL_TRACE)
-    {
-        gst_debug_set_default_threshold((GstDebugLevel)camCfg->logLevel); //3 by default
-        gst_debug_set_colored (FALSE);
-    }
+    SetLogLevel(camCfg);
 
     /// set bus cb
     GstBus *bus = GST_ELEMENT_BUS (m_pPipeline);
@@ -226,6 +290,9 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
     gst_object_unref (bus);
 
     /// set data cb
+    #ifdef  USE_APPSINK
+    g_signal_connect (m_pSink, "new-sample", G_CALLBACK (SampleCb), this);
+    #else
     char padName[16];
     snprintf(padName, sizeof(padName), "video_%d", 0); // hardcode
     m_pSinkPad = gst_element_get_static_pad(m_pSink, padName);
@@ -238,6 +305,7 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
 
     GSTROS2_DBG("Got pad: %s", padName);
     gst_pad_add_probe(m_pSinkPad, GST_PAD_PROBE_TYPE_BUFFER, DataCb, this, NULL);
+    #endif
 
     if (Start())
     {
@@ -245,7 +313,7 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
         return -EPERM;
     }
 
-    m_baseTime = gst_element_get_base_time(m_pSink);
+    m_baseTime = gst_element_get_base_time(m_pSrc);
     GSTROS2_DBG("Gst base time: %lu", m_baseTime);
 
     GSTROS2_INFO("Pipiline started: %d", camCfg->pipelineId);
@@ -266,37 +334,65 @@ void GstRos2Pipeline::Deinit()
     g_mutex_clear (&m_mutex);
     g_cond_clear (&m_cond);
 
-    if (m_pPipeline && ((GObject *)m_pPipeline)->ref_count > 0)
+    if (m_pPipeline && (GET_REFCNT(m_pPipeline) > 0))
     {
         gst_object_unref (m_pPipeline);
         m_pPipeline = NULL;
     }
 
-    if (m_pSrc && ((GObject *)m_pSrc)->ref_count > 0)
+    if (m_pSrc && (GET_REFCNT(m_pSrc) > 0))
     {
         gst_object_unref (m_pSrc);
         m_pSrc = NULL;
     }
 
-    if (m_pFilter && ((GObject *)m_pFilter)->ref_count > 0)
+    if (m_pFilter0 && (GET_REFCNT(m_pFilter0) > 0))
     {
-        gst_object_unref (m_pFilter);
-        m_pFilter = NULL;
+        gst_object_unref (m_pFilter0);
+        m_pFilter0 = NULL;
     }
 
-    if (m_pSink && ((GObject *)m_pSink)->ref_count > 0)
+    if (m_pPostProcess && (GET_REFCNT(m_pPostProcess) > 0))
+    {
+        gst_object_unref (m_pPostProcess);
+        m_pPostProcess = NULL;
+    }
+
+    if (m_pFilter1 && (GET_REFCNT(m_pFilter1) > 0))
+    {
+        gst_object_unref (m_pFilter1);
+        m_pFilter1 = NULL;
+    }
+
+    if (m_pQueue && (GET_REFCNT(m_pQueue) > 0))
+    {
+        gst_object_unref (m_pQueue);
+        m_pQueue = NULL;
+    }
+
+    if (m_pSink && (GET_REFCNT(m_pSink) > 0))
     {
         gst_object_unref (m_pSink);
         m_pSink = NULL;
     }
 
-    if (m_pSinkPad && ((GObject *)m_pSinkPad)->ref_count > 0)
+    if (m_pSinkPad && (GET_REFCNT(m_pSinkPad) > 0))
     {
         gst_object_unref (m_pSinkPad);
         m_pSinkPad = NULL;
     }
 
     GSTROS2_INFO("Pipiline: %d stopped", m_pConfig->GetPipelineId());
+}
+
+void GstRos2Pipeline::SetLogLevel(GstRos2CamConfig *camCfg)
+{
+    if (camCfg && camCfg->logLevel <= GST_LEVEL_TRACE)
+    {
+        gst_debug_set_default_threshold (GST_LEVEL_FIXME); //3 by default
+        gst_debug_set_threshold_for_name(camCfg->cameraSource.c_str(), (GstDebugLevel)camCfg->logLevel);
+        gst_debug_set_colored (FALSE);
+    }
 }
 
 int32_t GstRos2Pipeline::Start()
@@ -315,42 +411,46 @@ int32_t GstRos2Pipeline::Start()
 
 void GstRos2Pipeline::Stop()
 {
+    int32_t rc = 0;
     uint32_t pipelineId = m_pConfig->GetPipelineId();
     GSTROS2_INFO("Pipiline: %d stopping", pipelineId);
 
     gst_element_send_event (m_pPipeline, gst_event_new_eos ());
 
     gst_element_set_state (m_pPipeline, GST_STATE_PAUSED);
-    if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
+    rc = gst_element_get_state (m_pPipeline, NULL, NULL, -1);
+    if (rc == GST_STATE_CHANGE_FAILURE)
     {
         GSTROS2_ERR("Pipiline: %d set GST_STATE_PAUSED failed", pipelineId);
     }
     else
     {
-        GSTROS2_DBG("Pipiline: %d set GST_STATE_PAUSED", pipelineId);
+        GSTROS2_DBG("Pipiline: %d set GST_STATE_PAUSED %d", pipelineId, rc);
     }
 
     /* iterate mainloop to process pending stuff */
     while (g_main_context_iteration (NULL, FALSE));
 
     gst_element_set_state (m_pPipeline, GST_STATE_READY);
-    if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
+    rc = gst_element_get_state (m_pPipeline, NULL, NULL, -1);
+    if (rc == GST_STATE_CHANGE_FAILURE)
     {
         GSTROS2_ERR("Pipiline: %d set GST_STATE_READY failed", pipelineId);
     }
     else
     {
-        GSTROS2_DBG("Pipiline: %d set GST_STATE_READY", pipelineId);
+        GSTROS2_DBG("Pipiline: %d set GST_STATE_READY %d", pipelineId, rc);
     }
 
     gst_element_set_state (m_pPipeline, GST_STATE_NULL);
-    if (gst_element_get_state (m_pPipeline, NULL, NULL, -1) == GST_STATE_CHANGE_FAILURE)
+    rc = gst_element_get_state (m_pPipeline, NULL, NULL, -1);
+    if (rc == GST_STATE_CHANGE_FAILURE)
     {
         GSTROS2_ERR("Pipiline: %d set GST_STATE_NULL failed", pipelineId);
     }
     else
     {
-        GSTROS2_DBG("Pipiline: %d set GST_STATE_NULL", pipelineId);
+        GSTROS2_DBG("Pipiline: %d set GST_STATE_NULL %d", pipelineId, rc);
     }
 }
 
@@ -362,7 +462,7 @@ int32_t GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)
     if (cfg == NULL || m_pConfig == NULL)
     {
         GSTROS2_ERR("Error: set cfg first!");
-        return -EINVAL;;
+        return -EINVAL;
     }
 
     g_mutex_lock (&m_mutex);
@@ -375,39 +475,46 @@ int32_t GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)
             camCfgNew->cameraSource.c_str(), camCfgNew->pipelineId);
         needRestart = true;
     }
-    else if (camCfgNew->format != camCfgOld->format)
+
+    if (camCfgNew->format != camCfgOld->format)
     {
         GSTROS2_INFO("format changed %s for pipeline %u",
             camCfgNew->format.c_str(), camCfgNew->pipelineId);
         needRestart = true;
     }
-    else if (camCfgNew->cameraId != camCfgOld->cameraId)
+
+    if (camCfgNew->cameraId != camCfgOld->cameraId)
     {
         GSTROS2_INFO("cameraId changed %d for pipeline %u", camCfgNew->cameraId, camCfgNew->pipelineId);
         needRestart = true;
     }
-    else if (camCfgNew->width != camCfgOld->width       ||
-             camCfgNew->height != camCfgOld->height     ||
-             camCfgNew->stride != camCfgOld->stride     ||
-             camCfgNew->slice != camCfgOld->slice)
+
+    if (camCfgNew->width != camCfgOld->width       ||
+        camCfgNew->height != camCfgOld->height     ||
+        camCfgNew->stride != camCfgOld->stride     ||
+        camCfgNew->slice != camCfgOld->slice)
     {
         GSTROS2_INFO("size changed for pipeline %u", camCfgNew->pipelineId);
         needRestart = true;
     }
-    else if (camCfgNew->fps != camCfgOld->fps)
+
+    if (camCfgNew->fps != camCfgOld->fps)
     {
         /// now fps is not supported for dynamic change in gst plugin.
         GSTROS2_INFO("fps changed %d for pipeline %u", camCfgNew->fps, camCfgNew->pipelineId);
         needRestart = true;
     }
-    else if (camCfgNew->logLevel != camCfgOld->logLevel)
+
+    if (camCfgNew->memSave != camCfgOld->memSave)
+    {
+        GSTROS2_INFO("memSave changed %d for pipeline %u", camCfgNew->memSave, camCfgNew->pipelineId);
+        needRestart = true;
+    }
+
+    if (camCfgNew->logLevel != camCfgOld->logLevel)
     {
         /// debug level
-        if (camCfgNew->logLevel <= GST_LEVEL_TRACE)
-        {
-            gst_debug_set_default_threshold((GstDebugLevel)camCfgNew->logLevel);
-            gst_debug_set_colored (FALSE);
-        }
+        SetLogLevel(camCfgNew);
     }
 
     m_pConfig = cfg;
@@ -429,45 +536,74 @@ void GstRos2Pipeline::RegisterPublish(GstRos2MsgPublishFrameFunc publish)
     m_pPublish = publish;
 }
 
-GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInfo, gpointer userData)
+int64_t GstRos2Pipeline::GetGstTime()
 {
-    GstRos2Pipeline *pipeline = (GstRos2Pipeline *) userData;
-    if (pipeline == NULL)
+    GstClock        *clock = gst_system_clock_obtain();
+    GstClockTime  gstTime  = gst_clock_get_time(clock);
+    gst_object_unref(clock);
+    return (int64_t)gstTime;
+}
+
+int32_t GstRos2Pipeline::ProcessData(GstBuffer *buffer)
+{
+    if (buffer == NULL)
     {
-        return GST_PAD_PROBE_DROP;
+        return -EINVAL;
     }
 
-    g_mutex_lock (&pipeline->m_mutex);
-    //TODO: check pipeline status here
+    GstMapInfo        mapInfo;
+    memset(&mapInfo, 0, sizeof(mapInfo));
 
     GstRos2Frame      frame;
     memset(&frame, 0, sizeof(GstRos2Frame));
 
     GstRos2FrameInfo* frameInfo = &frame.info;
-    GstRos2CamConfig *camCfg = pipeline->m_pConfig->GetCameraConfig();
+    GstRos2CamConfig *camCfg = m_pConfig->GetCameraConfig();
 
-    GstBuffer *buffer = (GstBuffer*) probeInfo->data;
     GstMemory *memory = gst_buffer_get_memory(buffer, 0);
-    GstMapInfo mapInfo;
-    gst_memory_map(memory, &mapInfo, GST_MAP_READ);
-    frame.data               = mapInfo.data;
-    frameInfo->size             = mapInfo.size;
-    if (GetFormatType(frameInfo->format) == GstRos2Fmt_MONO)
+    if (memory == NULL)
     {
-        // Just save the Y plane for mono images.
-        frameInfo->size    = frameInfo->stride * frameInfo->slice;
+        GSTROS2_ERR("Failed to get memory for pipeline %d", camCfg->pipelineId);
+        g_mutex_unlock (&m_mutex);
+        return -EINVAL;
+    }
+
+    if (camCfg->memSave == GstRos2MemSaveDisable)
+    {
+        if (!gst_memory_map(memory, &mapInfo, GST_MAP_READ))
+        {
+            GSTROS2_ERR("Failed to map buffers for pipeline %d", camCfg->pipelineId);
+            gst_memory_unref(memory);
+            return -EINVAL;
+        }
+        frame.data               = mapInfo.data;
+    }
+    else
+    {
+        frame.data               = (uint8_t *)0xFD;
     }
 
     frameInfo->cameraSource  = camCfg->cameraSource;
     frameInfo->pipelineId    = camCfg->pipelineId;
     frameInfo->cameraId      = camCfg->cameraId;
-    frameInfo->frameId       = pipeline->m_curFrameId;
+    frameInfo->frameId       = m_curFrameId;
     frameInfo->width         = camCfg->width;
     frameInfo->height        = camCfg->height;
     frameInfo->stride        = camCfg->stride;
     frameInfo->slice         = camCfg->slice;
     frameInfo->format        = camCfg->format;
-    frameInfo->timestamp     = (int64_t)(GST_BUFFER_PTS(buffer) + pipeline->m_baseTime);
+
+    if (GetFormatType(frameInfo->format) == GstRos2Fmt_MONO)
+    {
+        frameInfo->size      = frameInfo->stride * frameInfo->slice;
+    }
+    else
+    {
+        frameInfo->size      = gst_memory_get_sizes(memory, NULL, NULL);
+    }
+
+    // calculate shutter ts in GST time
+    frameInfo->timestamp     = (int64_t)(GST_BUFFER_PTS(buffer) + m_baseTime);
     frameInfo->latency       = 0;
 
     frameInfo->memSave       = camCfg->memSave;
@@ -477,40 +613,98 @@ GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInf
         frameInfo->fd = gst_fd_memory_get_fd(memory);
     }
 
-    #if 0
-    GSTROS2_DBG("pipelineId %d, frameId %d, fd %d, w x h[%d x %d], size %lu, ts %ld(ns)",
+#if 0
+    frameInfo->latency       = GetGstTime() - frameInfo->timestamp;
+    GSTROS2_DBG("pipelineId %d, frameId %d, fd %d, w x h[%d x %d], format %s, size %lu, ts %ld(ns), latency %ld(us)",
         frameInfo->pipelineId,
         frameInfo->frameId,
         frameInfo->fd,
         frameInfo->width,
         frameInfo->height,
+        frameInfo->format.c_str(),
         frameInfo->size,
-        frameInfo->timestamp);
-    #endif
+        frameInfo->timestamp,
+        (frameInfo->latency / 1000));
+#endif
 
     if (camCfg->dumpFreq > 0 &&
-        pipeline->m_curFrameId % camCfg->dumpFreq == 0)
+        m_curFrameId % camCfg->dumpFreq == 0)
     {
         DumpFrameToFile(&frame, "Node");
     }
 
-    if (pipeline->m_pPublish &&
+    if (m_pPublish &&
         camCfg->publishFreq > 0 &&
-        pipeline->m_curFrameId % camCfg->publishFreq == 0)
+        m_curFrameId % camCfg->publishFreq == 0)
     {
-        pipeline->m_pPublish(&frame, frameInfo->pipelineId);
+        m_pPublish(&frame, frameInfo->pipelineId);
     }
 
-    if (memory && ((GObject *)memory)->ref_count > 0)
+    if (camCfg->memSave == GstRos2MemSaveDisable)
     {
         gst_memory_unmap(memory, &mapInfo);
+    }
+
+    if (GET_REFCNT(memory) > 0)
+    {
         gst_memory_unref(memory);
     }
 
-    pipeline->m_curFrameId++;
+    m_curFrameId++;
+
+    return 0;
+}
+
+GstPadProbeReturn GstRos2Pipeline::DataCb(GstPad *pad, GstPadProbeInfo *probeInfo, gpointer userData)
+{
+    GstPadProbeReturn rc = GST_PAD_PROBE_OK;
+    GstRos2Pipeline *pipeline = (GstRos2Pipeline *) userData;
+    if (pipeline == NULL)
+    {
+        return GST_PAD_PROBE_DROP;
+    }
+
+    g_mutex_lock (&pipeline->m_mutex);
+    //TODO: check pipeline status here
+
+    GstBuffer *buffer = (GstBuffer*) probeInfo->data;
+    if (pipeline->ProcessData(buffer))
+    {
+        rc = GST_PAD_PROBE_DROP;
+    }
 
     g_mutex_unlock (&pipeline->m_mutex);
-    return GST_PAD_PROBE_OK;
+    return rc;
+}
+
+GstFlowReturn GstRos2Pipeline::SampleCb (GstElement *sink, gpointer userData)
+{
+    GstSample *sample = NULL;
+    GstFlowReturn rc = GST_FLOW_OK;
+    GstRos2Pipeline *pipeline = (GstRos2Pipeline *) userData;
+
+    if (sink == NULL || pipeline == NULL)
+    {
+        return GST_FLOW_ERROR;
+    }
+
+    g_mutex_lock (&pipeline->m_mutex);
+    g_signal_emit_by_name (sink, "pull-sample", &sample);
+    if (sample == NULL) {
+        GSTROS2_ERR ("Pulled sample is NULL!");
+        g_mutex_unlock (&pipeline->m_mutex);
+        return GST_FLOW_ERROR;
+    }
+
+    GstBuffer *buffer = gst_sample_get_buffer (sample);
+    if (pipeline->ProcessData(buffer))
+    {
+        rc = GST_FLOW_ERROR;
+    }
+
+    gst_sample_unref (sample);
+    g_mutex_unlock (&pipeline->m_mutex);
+    return rc;
 }
 
 gboolean GstRos2Pipeline::BusCb (GstBus *bus, GstMessage *msg, gpointer userData)
@@ -521,7 +715,7 @@ gboolean GstRos2Pipeline::BusCb (GstBus *bus, GstMessage *msg, gpointer userData
         case GST_MESSAGE_ERROR:{
             GError *err = NULL;
             gchar *dbg;
-
+            GSTROS2_ERR ("GST_MESSAGE_ERROR !");
             gst_message_parse_error (msg, &err, &dbg);
             gst_object_default_error (msg->src, err, dbg);
             g_clear_error (&err);

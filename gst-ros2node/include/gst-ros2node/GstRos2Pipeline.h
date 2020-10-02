@@ -35,6 +35,9 @@
 #include "gst-ros2node/GstRos2Config.h"
 #include "gst-ros2node/GstRos2Msg.h"
 
+//#define USE_APPSINK 1
+#define GET_REFCNT(e) (((GObject *)e)->ref_count)
+
 class GstRos2Pipeline
 {
 public:
@@ -48,9 +51,15 @@ public:
 private:
     int32_t Init(GstRos2Config* cfg);
     void Deinit();
+    void SetLogLevel(GstRos2CamConfig *camCfg);
     int32_t Start();
     void Stop();
+    int32_t ProcessData(GstBuffer *buffer);
+    int64_t GetGstTime();
+
     static GstPadProbeReturn DataCb(GstPad *pad, GstPadProbeInfo *probeInfo, gpointer userData);
+    static GstFlowReturn SampleCb (GstElement *sink, gpointer userData);
+
     static gboolean BusCb(GstBus * bus, GstMessage * msg, gpointer userData);
 
     GstRos2MsgPublishFrameFunc m_pPublish;
@@ -59,7 +68,10 @@ private:
     GCond       m_cond;
     GstElement *m_pPipeline;
     GstElement *m_pSrc;
-    GstElement *m_pFilter;
+    GstElement *m_pFilter0;
+    GstElement *m_pPostProcess;
+    GstElement *m_pFilter1;
+    GstElement *m_pQueue;
     GstElement *m_pSink;
     GstPad     *m_pSinkPad;
     //GMainLoop  *loop;
