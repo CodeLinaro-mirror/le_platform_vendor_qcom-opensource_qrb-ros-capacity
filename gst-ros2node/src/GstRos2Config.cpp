@@ -491,9 +491,9 @@ int32_t GstRos2Config::GetIntParamFromStr(std::string &cmd, char *const paramStr
         };
 
         std::string tempStr = cmd.substr(pos_s, cmd.npos);
-        char *paramStr = (char *) tempStr.c_str();
+        char *substr = (char *) tempStr.c_str();
 
-        if (getsubopt(&paramStr, token, &value) == 0)
+        if (getsubopt(&substr, token, &value) == 0)
         {
             param = atoi(value);
         }
