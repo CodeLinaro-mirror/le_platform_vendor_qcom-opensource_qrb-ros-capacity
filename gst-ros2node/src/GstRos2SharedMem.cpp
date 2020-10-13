@@ -777,7 +777,7 @@ int32_t GstRos2SharedTable::ReadShmFromTab(GstRos2Shm *shm, int32_t masterFd)
 {
     if (!GstRos2SharedMem::IsValidShm(&m_shTab, GstRos2ShmTypeTab))
     {
-        GSTROS2_ERR("Shm table is not setuped");
+        GSTROS2_INFO("Shm table is to be setuped");
         return -EINVAL;
     }
 
