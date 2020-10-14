@@ -94,7 +94,7 @@ static const char g_usageStr[] =
 "[params]                                                                                        \n"
 "      @pipelineId:   Pipeline Index                                                             \n"
 "                     - N (0 ~ MAX:4)                                                            \n"
-"      @dumpFreq:     Image dump per [dumpFreq]                                                  \n"
+"      @dumpFreq:     Image dump per [dumpFreq] (optional)                                       \n"
 "                     - N (>=1)                                                                  \n"
 "      @dumpNum:      Numbers of frames to dump                                                  \n"
 "                     - N (>=1)                                                                  \n"
