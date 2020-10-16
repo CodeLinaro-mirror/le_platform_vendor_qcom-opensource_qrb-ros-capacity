@@ -135,9 +135,11 @@ target_link_libraries( gst-ros2node PRIVATE
   ${ROS-DASHING}
 )
 else ()
-ament_target_dependencies( gst-ros2node
+target_link_libraries( gst-ros2node
   gst-ros2
   ${GSTREAMER}
+)
+ament_target_dependencies( gst-ros2node
   rclcpp
   std_msgs
   image_transport
@@ -160,8 +162,10 @@ target_link_libraries( gst-ros2test
   ${ROS-DASHING}
 )
 else ()
-ament_target_dependencies( gst-ros2test
+target_link_libraries( gst-ros2test
   gst-ros2
+)
+ament_target_dependencies( gst-ros2test
   rclcpp
   std_msgs
   image_transport

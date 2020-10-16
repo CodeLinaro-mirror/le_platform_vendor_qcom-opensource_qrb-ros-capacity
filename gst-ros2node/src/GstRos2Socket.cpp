@@ -93,7 +93,7 @@ std::vector<int32_t> GstRos2Socket::GetClientFdFromPid(std::vector<int32_t> &pid
         auto iterMap = m_clientMap.find(pidList[i]);
         if (iterMap == m_clientMap.end())
         {
-            GSTROS2_ERR("Not found fd %d in map", pidList[i]);
+            GSTROS2_ERR("Not found pid %d in map", pidList[i]);
             continue;
         }
 
@@ -224,6 +224,44 @@ void* GstRos2SocketServer::DetectThread(void *data)
 
         if (select(maxFd + 1, &rfds, NULL, NULL, &timeout) > 0)
         {
+            /// Check client disconnect first
+            {
+                std::lock_guard<std::mutex> lock(server->m_lock);
+
+                for (auto iter = server->m_clientMap.begin(); iter != server->m_clientMap.end(); )
+                {
+                    if (!FD_ISSET(iter->second, &rfds))
+                    {
+                        iter++;
+                        continue;
+                    }
+
+                    if (iter->second <= 0)
+                    {
+                        GSTROS2_ERR("invalid clientFd %d", iter->second);
+                        server->m_clientMap.erase(iter++);
+                        continue;
+                    }
+
+                    int8_t recvBuf = -1;
+                    int32_t count = recv(iter->second, &recvBuf, sizeof(recvBuf), 0);
+                    if (INVALID_SOCKET == count || 0 == count)
+                    {
+                        GSTROS2_DBG("Disconnect client: fd %d", iter->second);
+                        close(iter->second);
+                        if (server->m_pSyncCb)
+                        {
+                            GSTROS2_DBG("Notify disconnect event");
+                            server->m_pSyncCb(GstRos2SocketSyncDisconnect, iter->first);
+                        }
+                        server->m_clientMap.erase(iter++);
+                        continue;
+                    }
+                    iter++;
+                }
+            }
+
+            /// Check new client connect
             if(FD_ISSET(serverFd, &rfds))
             {
                 //GSTROS2_DBG("Detected client connect");
@@ -268,41 +306,6 @@ void* GstRos2SocketServer::DetectThread(void *data)
                 {
                     GSTROS2_DBG("Notify connect event");
                     server->m_pSyncCb(GstRos2SocketSyncConnect, clientPid);
-                }
-            }
-            else
-            {
-                //GSTROS2_DBG("Detected client disconnect");
-
-                for (auto iter = server->m_clientMap.begin(); iter != server->m_clientMap.end(); )
-                {
-                    if (!FD_ISSET(iter->second, &rfds))
-                    {
-                        iter++;;
-                        continue;
-                    }
-
-                    if (iter->second <= 0)
-                    {
-                        GSTROS2_ERR("invalid clientFd %d", iter->second);
-                        server->m_clientMap.erase(iter++);
-                        continue;
-                    }
-
-                    int8_t recvBuf = -1;
-                    int32_t count = recv(iter->second, &recvBuf, sizeof(recvBuf), 0);
-                    if (INVALID_SOCKET == count || 0 == count)
-                    {
-                        close(iter->second);
-                        if (server->m_pSyncCb)
-                        {
-                            GSTROS2_DBG("Notify disconnect event");
-                            server->m_pSyncCb(GstRos2SocketSyncDisconnect, iter->first);
-                        }
-                        server->m_clientMap.erase(iter++);
-                        continue;
-                    }
-                    iter++;
                 }
             }
         }
@@ -439,7 +442,7 @@ int32_t GstRos2SocketServer::SendFd(std::vector<int32_t> &fdList, int32_t sendFd
             {
                 tryMaxCnt--;
                 /// wait for 5ms and re-try.
-                GSTROS2_ERR("sendmsg failed to clientFd=%d, try again.", fdList[i]);
+                GSTROS2_ERR("failed to send %d to clientFd=%d, try again.", sendFd, fdList[i]);
                 usleep(5 * 1000);
                 continue;
             }
@@ -449,7 +452,7 @@ int32_t GstRos2SocketServer::SendFd(std::vector<int32_t> &fdList, int32_t sendFd
 
         if (tryMaxCnt == 0)
         {
-            GSTROS2_ERR("failed to sendmsg to client fd %d, %s", fdList[i], strerror(errno));
+            GSTROS2_ERR("failed to send %d to client fd %d, %s", sendFd, fdList[i], strerror(errno));
         }
         else
         {
