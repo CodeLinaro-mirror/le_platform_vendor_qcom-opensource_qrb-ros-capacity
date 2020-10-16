@@ -147,6 +147,7 @@ private:
     int32_t                                 m_id;
     int32_t                                 m_pid;
     bool                                    m_isMaster;
+    std::mutex                              m_lock;
 
 private:
     static std::map<int32_t, GstRos2Shm*>   g_shTabList;

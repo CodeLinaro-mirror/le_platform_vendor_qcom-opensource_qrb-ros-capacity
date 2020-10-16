@@ -452,7 +452,7 @@ void GstRos2SharedMem::SyncShTab(int32_t msg, int32_t msgData)
         case GstRos2SocketSyncDisconnect:
         {
             int32_t pid = msgData;
-            GSTROS2_INFO("client %d disconnected", pid);
+            GSTROS2_INFO("client pid %d disconnected", pid);
             break;
         }
         default:
@@ -480,21 +480,21 @@ GstRos2SharedTable::~GstRos2SharedTable()
 
 GstRos2SharedTable* GstRos2SharedTable::CreateInstance(GstRos2SharedMemCreateInfo* info)
 {
-    GstRos2SharedTable* g_GstRos2SharedTable = NULL;
+    GstRos2SharedTable* gstRos2SharedTable = NULL;
 
-    g_GstRos2SharedTable = new GstRos2SharedTable(info);
-    if (g_GstRos2SharedTable == NULL)
+    gstRos2SharedTable = new GstRos2SharedTable(info);
+    if (gstRos2SharedTable == NULL)
     {
-        return g_GstRos2SharedTable;
+        return gstRos2SharedTable;
     }
 
-    if (g_GstRos2SharedTable->Init(info) < 0)
+    if (gstRos2SharedTable->Init(info) < 0)
     {
-        g_GstRos2SharedTable->Destroy();
-        g_GstRos2SharedTable = NULL;
+        gstRos2SharedTable->Destroy();
+        gstRos2SharedTable = NULL;
     }
 
-    return  g_GstRos2SharedTable;
+    return  gstRos2SharedTable;
 }
 
 void GstRos2SharedTable::Destroy()
@@ -709,6 +709,8 @@ int32_t GstRos2SharedTable::ReleaseShTab()
 
 int32_t GstRos2SharedTable::WriteShmToTab(GstRos2Shm *shm, int32_t masterFd)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     if (shm == NULL)
     {
         GSTROS2_ERR("invalid shm");
@@ -775,6 +777,8 @@ int32_t GstRos2SharedTable::WriteShmToTab(GstRos2Shm *shm, int32_t masterFd)
 
 int32_t GstRos2SharedTable::ReadShmFromTab(GstRos2Shm *shm, int32_t masterFd)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     if (!GstRos2SharedMem::IsValidShm(&m_shTab, GstRos2ShmTypeTab))
     {
         GSTROS2_INFO("Shm table is to be setuped");
@@ -938,6 +942,8 @@ int32_t GstRos2SharedTable::MatchFdFromTab(int32_t pidIdx, int32_t fd)
 
 int32_t GstRos2SharedTable::InsertPidToTab(int32_t pid)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     int32_t pidIdx        = -1;
     if (pid <= 0)
     {
@@ -960,6 +966,12 @@ int32_t GstRos2SharedTable::InsertPidToTab(int32_t pid)
             pidIdx              = i;
             break;
         }
+        else if (tabData->pidList[i] == pid)
+        {
+            GSTROS2_ERR("pid %d already in shm tab", pid);
+            pidIdx = -1;
+            return pidIdx;
+        }
     }
 
     if (pidIdx < 0)
@@ -980,6 +992,8 @@ int32_t GstRos2SharedTable::InsertPidToTab(int32_t pid)
 
 int32_t GstRos2SharedTable::RemovePidFromTab(int32_t pid)
 {
+    std::lock_guard<std::mutex> lock(m_lock);
+
     int32_t pidIdx  = MatchPidFromTab(pid);
     if (pidIdx < 0)
     {
