@@ -202,7 +202,7 @@ int32_t GstRos2SharedMem::PublishShm(GstRos2Shm *shm)
         return -EINVAL;
     }
 
-    if (m_pShTab->ReadShmFromTab(shm, shm->info.fd))
+    if (m_pShTab->ReadShmFromTab(shm, shm->info.fd, shm->info.size))
     {
         if (m_pShTab->WriteShmToTab(shm, shm->info.fd))
         {
@@ -246,7 +246,7 @@ int32_t GstRos2SharedMem::GetShm(GstRos2Shm *shm)
         return -EINVAL;
     }
 
-    if (m_pShTab->ReadShmFromTab(shm, shm->info.fd) == 0)
+    if (m_pShTab->ReadShmFromTab(shm, shm->info.fd, shm->info.size) == 0)
     {
         /// Already in map table
         return 0;
@@ -271,6 +271,7 @@ int32_t GstRos2SharedMem::GetShm(GstRos2Shm *shm)
         if (m_pShTab->WriteShmToTab(shm, masterFd))
         {
             GSTROS2_ERR("unable to update tab, type %d", shm->info.type);
+            m_pShTab->PrintShTab();
             rc = -EINVAL;
         }
     }
@@ -280,7 +281,10 @@ int32_t GstRos2SharedMem::GetShm(GstRos2Shm *shm)
         /// error handler
         if (shm->data)
         {
-            GstRos2SharedMem::UnmapShm(shm);
+            if (GstRos2SharedMem::UnmapShm(shm))
+            {
+                GSTROS2_ERR("UnmapShm failed");
+            }
         }
         else if (shm->info.fd > 0)
         {
@@ -328,12 +332,14 @@ int32_t GstRos2SharedMem::UnmapShm(GstRos2Shm *shm)
     {
         if (munmap((void *)shm->data, shm->info.size) < 0)
         {
-          GSTROS2_ERR("unable to unmap buffer[%d]: %d[%s]",
-                 shm->info.fd, errno, strerror(errno));
+          GSTROS2_ERR("unable to unmap buffer[%d], data %p, size %lu, err:%d[%s]",
+                 shm->info.fd, shm->data, shm->info.size, errno, strerror(errno));
           return errno;
         }
 
-        GSTROS2_DBG("fd %d, data %p, size %lu", shm->info.fd, shm->data, shm->info.size);
+        GSTROS2_DBG("fd %d, data %p, size %lu",
+            shm->info.fd, shm->data, shm->info.size);
+
         if (shm->info.fd > 0)
         {
             close(shm->info.fd);
@@ -341,26 +347,42 @@ int32_t GstRos2SharedMem::UnmapShm(GstRos2Shm *shm)
         }
 
         shm->data      = NULL;
+        shm->info.type = GstRos2ShmTypeInvalid;
         shm->info.size = 0;
     }
 
     return 0;
 }
 
-bool GstRos2SharedMem::IsValidShm(GstRos2Shm *tab, GstRos2ShmType type)
+bool GstRos2SharedMem::IsValidShm(GstRos2Shm *shm)
 {
-    if (tab == NULL            ||
-        tab->info.type != type ||
-        tab->info.fd <= 0      ||
-        tab->info.size == 0    ||
-        tab->data == NULL)
+    if (shm == NULL                             ||
+        shm->info.type == GstRos2ShmTypeInvalid ||
+        shm->info.fd <= 0                       ||
+        shm->info.size == 0                     ||
+        shm->data == NULL)
+    {
+        //GSTROS2_DBG("%p %d %d %lu %p", shm, shm->info.type, shm->info.fd, shm->info.size, shm->data);
+        return false;
+    }
+
+    return true;
+}
+
+bool GstRos2SharedMem::IsValidShm(GstRos2Shm *shm, GstRos2ShmType type)
+{
+    if (shm == NULL            ||
+        shm->info.type != type ||
+        shm->info.fd <= 0      ||
+        shm->info.size == 0    ||
+        shm->data == NULL)
     {
         return false;
     }
 
-    if (tab->info.type == GstRos2ShmTypeTab)
+    if (shm->info.type == GstRos2ShmTypeTab)
     {
-        GstRos2ShTab *tabData = (GstRos2ShTab *) tab->data;
+        GstRos2ShTab *tabData = (GstRos2ShTab *) shm->data;
         if (tabData == NULL                                        ||
             tabData->header.id < 0                                 ||
             tabData->header.numActivePids > GST_ROS2_SHM_TAB_WIDTH ||
@@ -389,6 +411,16 @@ bool GstRos2SharedMem::CompareShm(GstRos2Shm *shmSrc, GstRos2Shm *shmDst)
     }
 
     return true;
+}
+
+int32_t GstRos2SharedMem::Flush()
+{
+    if (!m_pShTab)
+    {
+        GSTROS2_ERR("invalid shm tab");
+    }
+
+    return m_pShTab->Flush();
 }
 
 void GstRos2SharedMem::SyncShTab(int32_t msg, int32_t msgData)
@@ -747,11 +779,16 @@ int32_t GstRos2SharedTable::WriteShmToTab(GstRos2Shm *shm, int32_t masterFd)
 
     int32_t fdIdx = -1;
     fdIdx = MatchFdFromTab(GST_ROS2_SHM_TAB_MASTER_PID_INDEX, masterFd);
-    if (fdIdx < 0 && m_isMaster)
+    if (fdIdx < 0)
     {
         if (m_isMaster)
         {
-            fdIdx = GetActiveNumFds();
+            fdIdx = MatchFdFromTab(GST_ROS2_SHM_TAB_MASTER_PID_INDEX, 0);
+            if (fdIdx < 0 || fdIdx >= GST_ROS2_MAX_NUM_FD)
+            {
+                GSTROS2_ERR("Invalid fdIdx");
+                return -ENODATA;
+            }
         }
         else
         {
@@ -760,22 +797,28 @@ int32_t GstRos2SharedTable::WriteShmToTab(GstRos2Shm *shm, int32_t masterFd)
         }
     }
 
-    if (!GstRos2SharedMem::CompareShm(&(tabData->mapList[fdIdx][pidIdx]), shm))
+    GstRos2Shm *matchedShm = &tabData->mapList[fdIdx][pidIdx];
+    if ((!GstRos2SharedMem::IsValidShm(matchedShm)) ||
+        (!GstRos2SharedMem::CompareShm(matchedShm, shm)))
     {
         GSTROS2_INFO("Update shm(%d): pidIdx %d, fdIdx %d, fd %d",
             m_id, pidIdx, fdIdx, shm->info.fd);
-        tabData->mapList[fdIdx][pidIdx] = (*shm);
+
+        *matchedShm = (*shm);
     }
 
-    if (pidIdx == GST_ROS2_SHM_TAB_MASTER_PID_INDEX)
+    if (m_isMaster)
     {
         tabData->header.numActiveFds++;
+
+        GSTROS2_DBG("masterFd %d, numActiveFds %d",
+            masterFd, tabData->header.numActiveFds);
     }
 
     return 0;
 }
 
-int32_t GstRos2SharedTable::ReadShmFromTab(GstRos2Shm *shm, int32_t masterFd)
+int32_t GstRos2SharedTable::ReadShmFromTab(GstRos2Shm *shm, int32_t masterFd, uint64_t masterSize)
 {
     std::lock_guard<std::mutex> lock(m_lock);
 
@@ -816,10 +859,11 @@ int32_t GstRos2SharedTable::ReadShmFromTab(GstRos2Shm *shm, int32_t masterFd)
     }
 
     /// 3. Get mapped fd & vaddr
-    if (tabData->mapList[fdIdx][pidIdx].info.fd <= 0 ||
-        tabData->mapList[fdIdx][pidIdx].data == NULL)
+    GstRos2Shm *matchedShm = &tabData->mapList[fdIdx][pidIdx];
+    if ((!GstRos2SharedMem::IsValidShm(matchedShm)) ||
+        (matchedShm->info.size != masterSize))
     {
-        GSTROS2_DBG("Not found matched fd in client list");
+        GSTROS2_DBG("Not found expected shm (fd %d) in client list", masterFd);
         return -ENODATA;
     }
 
@@ -853,36 +897,23 @@ void GstRos2SharedTable::PrintShTab()
     GSTROS2_PRINT("[Pid]\n");
     for (int32_t i = 0; i < (GST_ROS2_SHM_TAB_WIDTH); i++)
     {
-        GSTROS2_PRINT("%-16d|", tabData->pidList[i]);
+        GSTROS2_PRINT("%-21d|", tabData->pidList[i]);
     }
     GSTROS2_PRINT("\n");
 
-    GSTROS2_PRINT("[Fd List]\n");
+    GSTROS2_PRINT("[Memory List]\n");
     for (int32_t i = 0; i < GST_ROS2_SHM_TAB_HEIGHT; i++)
     {
-        if (tabData->mapList[i][GST_ROS2_SHM_TAB_MASTER_PID_INDEX].info.fd <= 0)
+        if (tabData->mapList[i][GST_ROS2_SHM_TAB_MASTER_PID_INDEX].info.fd <= 0 ||
+            tabData->mapList[i][GST_ROS2_SHM_TAB_MASTER_PID_INDEX].data == NULL)
         {
-            break;
+            continue;
         }
 
         for (int32_t j = 0; j < GST_ROS2_SHM_TAB_WIDTH; j++)
         {
-            GSTROS2_PRINT("%-16d|", tabData->mapList[i][j].info.fd);
-        }
-        GSTROS2_PRINT("\n");
-    }
-
-    GSTROS2_PRINT("[Addr List]\n");
-    for (int32_t i = 0; i < GST_ROS2_SHM_TAB_HEIGHT; i++)
-    {
-        if (tabData->mapList[i][GST_ROS2_SHM_TAB_MASTER_PID_INDEX].data == NULL)
-        {
-            break;
-        }
-
-        for (int32_t j = 0; j < GST_ROS2_SHM_TAB_WIDTH; j++)
-        {
-            GSTROS2_PRINT("%-16lx|", (int64_t)tabData->mapList[i][j].data);
+            GSTROS2_PRINT("%-4d@%-16lx|",
+                tabData->mapList[i][j].info.fd, (int64_t)tabData->mapList[i][j].data);
         }
         GSTROS2_PRINT("\n");
     }
@@ -891,6 +922,13 @@ void GstRos2SharedTable::PrintShTab()
 int32_t GstRos2SharedTable::MatchPidFromTab(int32_t pid)
 {
     int32_t pidIdx  = -1;
+
+    if (pid <= 0)
+    {
+        GSTROS2_ERR("invalid pid");
+        return pidIdx;
+    }
+
     if (!GstRos2SharedMem::IsValidShm(&m_shTab, GstRos2ShmTypeTab))
     {
         GSTROS2_ERR("invalid shm tab");
@@ -923,13 +961,15 @@ int32_t GstRos2SharedTable::MatchFdFromTab(int32_t pidIdx, int32_t fd)
 
     GstRos2ShTab *tabData = (GstRos2ShTab *) m_shTab.data;
 
-    if (pidIdx < 0)
-    {
-        return fdIdx;
-    }
-
     for (int32_t i = 0; i < GST_ROS2_SHM_TAB_HEIGHT; i++)
     {
+        if (fd <= 0 && tabData->mapList[i][pidIdx].info.fd <= 0)
+        {
+            /// return free fdIdx
+            fdIdx = i;
+            break;
+        }
+
         if (tabData->mapList[i][pidIdx].info.fd == fd)
         {
             fdIdx = i;
@@ -1041,14 +1081,96 @@ std::vector<int32_t> GstRos2SharedTable::GetUnmapPid(int32_t masterFd)
             continue;
         }
 
-        /// Regard GstRos2ShmTypeTab as GstRos2ShmTypeBuffer when finding unmap pid.
         if (!GstRos2SharedMem::IsValidShm(
-                &tabData->mapList[fdIdx][i],
-                GstRos2ShmTypeBuffer))
+                &tabData->mapList[fdIdx][i]))
         {
             pidList.push_back(tabData->pidList[i]);
         }
     }
 
     return pidList;
+}
+
+int32_t GstRos2SharedTable::Flush()
+{
+    int32_t rc = 0;
+
+    GstRos2ShTab *tabData = (GstRos2ShTab *) (m_shTab.data);
+    if (tabData == NULL)
+    {
+        return -EINVAL;
+    }
+
+    GSTROS2_DBG("Before Flush");
+
+    PrintShTab();
+
+    GstRos2Shm *shm = NULL;
+    int32_t numActiveFds = GetActiveNumFds();
+
+    for (int32_t fdIdx = 0; fdIdx < numActiveFds; fdIdx++)
+    {
+        if (tabData->mapList[fdIdx][GST_ROS2_SHM_TAB_MASTER_PID_INDEX].info.type == GstRos2ShmTypeTab)
+        {
+            continue;
+        }
+
+        int32_t pidIdx = MatchPidFromTab(m_pid);
+        if (pidIdx < 0)
+        {
+            return -EINVAL;
+        }
+
+        shm = &tabData->mapList[fdIdx][pidIdx];
+
+        if (GstRos2SharedMem::IsValidShm(shm, GstRos2ShmTypeBuffer))
+        {
+            GSTROS2_DBG("Clearing fd %d", tabData->mapList[fdIdx][pidIdx].info.fd);
+
+            if (!m_isMaster)
+            {
+                /// remove shm in tab
+                rc = GstRos2SharedMem::UnmapShm(shm);
+                if (rc)
+                {
+                    GSTROS2_ERR("UnmapShm failed: pidIdx %d, fdIdx %d, fd %d, size %lu, data %p",
+                        pidIdx, fdIdx, shm->info.fd, shm->info.size, shm->data);
+                }
+            }
+
+            shm->info.type = GstRos2ShmTypeInvalid;
+        }
+
+        bool flushDone = true;
+        for (int32_t pidIdx = 0; pidIdx < GST_ROS2_SHM_TAB_WIDTH; pidIdx++)
+        {
+            shm = &tabData->mapList[fdIdx][pidIdx];
+            if (GstRos2SharedMem::IsValidShm(shm, GstRos2ShmTypeBuffer))
+            {
+                flushDone = false;
+                break;
+            }
+        }
+
+        if (flushDone)
+        {
+            /// clear master shm after flush done
+            shm = &tabData->mapList[fdIdx][GST_ROS2_SHM_TAB_MASTER_PID_INDEX];
+            shm->info.type = GstRos2ShmTypeInvalid;
+            shm->info.fd   = -1;
+            shm->info.size = 0;
+            shm->data      = NULL;
+
+            tabData->header.numActiveFds--;
+
+            GSTROS2_DBG("Flush shm tab done for fdIdx %d, numActiveFds %d",
+                fdIdx, tabData->header.numActiveFds);
+        }
+    }
+
+    GSTROS2_DBG("After Flush");
+
+    PrintShTab();
+
+    return rc;
 }

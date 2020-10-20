@@ -350,6 +350,9 @@ bool GstRos2Client::ProcessInputCmd(GstRos2Msg* ros2Msg, int32_t key, std::strin
                 GstRos2Msg::PublishSentence(message, 0, ros2Msg);
             }
 
+            /// TODO: Wait until get MsgNotify
+            //sleep(2);
+
             /// 2. Then setup client
             int32_t id = GstRos2Config::GetPipelineId(order);
             if (id >= 0 && id < MAX_GST_ROS2_PIPELINES)
