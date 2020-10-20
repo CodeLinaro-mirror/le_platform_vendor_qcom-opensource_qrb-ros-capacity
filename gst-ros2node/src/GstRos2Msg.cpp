@@ -37,7 +37,8 @@ GstRos2MsgPublisher::GstRos2MsgPublisher(GstRos2MsgCreateInfo *info)
     m_pStrPublisher        = NULL;
     m_pRos2Node            = NULL;
     m_timeNsOffset         = 0;
-    m_pShm = NULL;
+    m_pShm                 = NULL;
+    m_frameId              = 0;
 
     //memset(&m_topic, 0, sizeof(m_topic));
 }
@@ -99,9 +100,8 @@ void GstRos2MsgPublisher::Deinit()
     {
         delete m_pImageTransport;
         m_pImageTransport = NULL;
+        m_itImgPublisher.shutdown();
     }
-
-    m_itImgPublisher.shutdown();
 }
 
 int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
@@ -123,8 +123,13 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
         case GstRos2MsgSharedImg:
         {
             #ifdef ENABLE_IMAGE_TRANSPORT
-            if (m_pImageTransport == NULL && m_itImgPublisher == NULL)
             {
+                if (m_pImageTransport)
+                {
+                    delete m_pImageTransport;
+                    m_pImageTransport = NULL;
+                }
+
                 m_pImageTransport = new image_transport::ImageTransport(m_pRos2Node);
                 if (m_pImageTransport)
                 {
@@ -132,7 +137,6 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
                 }
             }
             #else
-            if (m_pImgPublisher == NULL)
             {
                 auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_IMG_QUEUE_DEPTH), rmw_qos_profile_default);
                 //qos.history(RMW_QOS_POLICY_HISTORY_KEEP_ALL);
@@ -157,6 +161,14 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
                         GSTROS2_ERR("Create GstRos2SharedMem failed");
                         return -EINVAL;
                     }
+                }
+            }
+            else
+            {
+                if (m_pShm)
+                {
+                    m_pShm->Destroy();
+                    m_pShm = NULL;
                 }
             }
 
@@ -274,7 +286,7 @@ int32_t GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
         return -EINVAL;
     }
 
-    if (frame->info.latencyType == 1)
+    if (frame->info.latencyType == GstRos2LatencyDistribution)
     {
         frame->info.timestamp = GstRos2Msg::GetCurRosTime();
         frame->info.latency   = 0;
@@ -302,10 +314,21 @@ int32_t GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
     }
     #endif
 
-    if (m_pShm && PublishShmBuffer(&shm))
+    if (m_pShm)
     {
-        GSTROS2_ERR("PublishSharedMem failed");
+        if (frame->info.frameId == 0 && m_frameId != 0)
+        {
+            GSTROS2_INFO("Trigger flush for pipeline restart");
+            m_pShm->Flush();
+        }
+
+        if (PublishShmBuffer(&shm))
+        {
+            GSTROS2_ERR("PublishSharedMem failed");
+        }
     }
+
+    m_frameId = frame->info.frameId;
 
     return 0;
 }
@@ -332,7 +355,8 @@ GstRos2MsgListener::GstRos2MsgListener(GstRos2MsgCreateInfo *info)
     m_pStrSubscriper        = NULL;
     m_pNotify               = NULL;
     m_pRos2Node             = NULL;
-    m_pShm = NULL;
+    m_pShm                  = NULL;
+    m_frameId               = 0;
 
     //memset(&m_topic, 0, sizeof(m_topic));
 }
@@ -493,13 +517,26 @@ void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg, void* userData)
 
     listener->ConvertImgMsg2Frame(imgMsg, &frame);
 
-    if (listener->m_pShm && listener->GetShmBuffer(&frame))
-    {
-        GSTROS2_ERR("GetShmBuffer failed");
-        return;
-    }
-
     frame.info.latency = GstRos2Msg::CalLatency(frame.info.timestamp);
+
+    if (listener->m_pShm)
+    {
+        if (frame.info.frameId == 0 && listener->m_frameId != 0)
+        {
+            GSTROS2_INFO("Trigger flush for pipeline restart");
+            if (listener->m_pShm->Flush())
+            {
+                GSTROS2_ERR("flush failed");
+                return;
+            }
+        }
+
+        if (listener->GetShmBuffer(&frame))
+        {
+            GSTROS2_ERR("GetShmBuffer failed");
+            return;
+        }
+    }
 
     {
         GstRos2MsgPkg msgPkg;
@@ -507,6 +544,8 @@ void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg, void* userData)
         msgPkg.data    = (void*)&frame;
         (listener->m_pNotify)(msgPkg);
     }
+
+    listener->m_frameId = frame.info.frameId;
 }
 
 void GstRos2MsgListener::SentenceNotify(const std_msgs::msg::String::SharedPtr msg, void* userData)

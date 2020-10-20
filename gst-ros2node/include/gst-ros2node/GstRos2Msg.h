@@ -117,6 +117,7 @@ private:
     //GstRos2MsgTopic                                               m_topic;
     GstRos2SharedMem                                             *m_pShm;
     std::mutex                                                    m_lock;
+    uint32_t                                                      m_frameId;
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -146,6 +147,7 @@ private:
     GstRos2SharedMem                                         *m_pShm;
     std::mutex                                                m_lock;
     //GstRos2MsgTopic                                           m_topic;
+    uint32_t                                                  m_frameId;
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////

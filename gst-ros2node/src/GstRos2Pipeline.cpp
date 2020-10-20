@@ -454,7 +454,7 @@ void GstRos2Pipeline::Stop()
     }
 }
 
-int32_t GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)
+bool GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)
 {
     int32_t rc = 0;
     bool needRestart = false;
@@ -462,7 +462,7 @@ int32_t GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)
     if (cfg == NULL || m_pConfig == NULL)
     {
         GSTROS2_ERR("Error: set cfg first!");
-        return -EINVAL;
+        return needRestart;
     }
 
     g_mutex_lock (&m_mutex);
@@ -519,16 +519,10 @@ int32_t GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)
 
     m_pConfig = cfg;
 
-    if (needRestart)
-    {
-        /// Will restart pipeline if return -EPERM.
-        rc = -EPERM;
-    }
-
     GSTROS2_INFO("needRestart %d for pipeline %u", needRestart, camCfgNew->pipelineId);
     g_mutex_unlock (&m_mutex);
 
-    return rc ;
+    return needRestart ;
 }
 
 void GstRos2Pipeline::RegisterPublish(GstRos2MsgPublishFrameFunc publish)

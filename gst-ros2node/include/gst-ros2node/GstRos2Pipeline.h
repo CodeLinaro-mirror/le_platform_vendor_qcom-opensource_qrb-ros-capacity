@@ -46,7 +46,7 @@ public:
     static GstRos2Pipeline* CreateInstance(GstRos2Config* cfg);
     void Destroy();
     void RegisterPublish(GstRos2MsgPublishFrameFunc publish);
-    int32_t UpdateParams(GstRos2Config* cfg);
+    bool UpdateParams(GstRos2Config* cfg);
 
 private:
     int32_t Init(GstRos2Config* cfg);

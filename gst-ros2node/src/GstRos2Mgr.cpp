@@ -200,7 +200,11 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
             }
             else if (mgr->m_state[pipelineId] == GstRos2StateStart)
             {
-                rc = mgr->m_pGstRos2PipelineMgr->UpdateParams(cfg);
+                bool needRestart = mgr->m_pGstRos2PipelineMgr->UpdateParams(cfg);
+                if (needRestart)
+                {
+                    rc = mgr->Setup(cfg);
+                }
             }
 
             if (rc)

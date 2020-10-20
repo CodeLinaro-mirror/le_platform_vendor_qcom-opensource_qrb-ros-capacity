@@ -110,6 +110,12 @@ typedef enum _GstRos2MemSaveMode
     GstRos2MemSaveBySharedMem  = 1,
 } GstRos2MemSaveMode;
 
+typedef enum _GstRos2LatencyType
+{
+    GstRos2LatencyShutter      = 0,
+    GstRos2LatencyDistribution = 1,
+} GstRos2LatencyType;
+
 typedef struct _GstRos2FrameInfo
 {
     std::string  cameraSource;
@@ -311,7 +317,7 @@ static void DumpFrameToFile(GstRos2Frame *frame, const char* name)
     int32_t   bufSize = frame->info.size;
 
     char fname[256];
-    snprintf(fname, sizeof(fname), "%s/%s_[%dx%d]_[%dx%d]_cam[%d-%d]_id[%d].%s",
+    snprintf(fname, sizeof(fname), "%s/%s_wh[%dx%d]_ali[%dx%d]_id[%d-%d-%d].%s",
         GSTROS2_WORKDIR,
         name,
         frame->info.width,
