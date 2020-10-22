@@ -98,7 +98,7 @@ int32_t GstRos2SharedMem::Init(GstRos2SharedMemCreateInfo* info)
         std::function<void(int32_t msg, int32_t msgData)> notifyCb =
             [&] (int32_t msg, int32_t msgData)
             {
-                this->SyncShTab(msg, msgData);
+                this->SyncCb(msg, msgData);
             };
 
         GstRos2SocketCreateInfo socketInfo;
@@ -139,11 +139,8 @@ void GstRos2SharedMem::Deinit()
         }
     }
 
-    if (m_pSocket)
-    {
-        m_pSocket->Destroy();
-        m_pSocket = NULL;
-    }
+    /// Clearing shm tab should be ahead of socket disconnect,
+    /// To avoid invaild communication in the process of client stopping.
 
     if (m_pShTab)
     {
@@ -154,6 +151,12 @@ void GstRos2SharedMem::Deinit()
     if (GstRos2SharedMem::g_idList.empty())
     {
         IonClose();
+    }
+
+    if (m_pSocket)
+    {
+        m_pSocket->Destroy();
+        m_pSocket = NULL;
     }
 }
 
@@ -423,7 +426,7 @@ int32_t GstRos2SharedMem::Flush()
     return m_pShTab->Flush();
 }
 
-void GstRos2SharedMem::SyncShTab(int32_t msg, int32_t msgData)
+void GstRos2SharedMem::SyncCb(int32_t msg, int32_t msgData)
 {
     switch (msg)
     {
@@ -895,7 +898,7 @@ void GstRos2SharedTable::PrintShTab()
                   tabData->header.numActiveFds);
 
     GSTROS2_PRINT("[Pid]\n");
-    for (int32_t i = 0; i < (GST_ROS2_SHM_TAB_WIDTH); i++)
+    for (int32_t i = 0; i < tabData->header.numActivePids; i++)
     {
         GSTROS2_PRINT("%-21d|", tabData->pidList[i]);
     }
@@ -910,7 +913,7 @@ void GstRos2SharedTable::PrintShTab()
             continue;
         }
 
-        for (int32_t j = 0; j < GST_ROS2_SHM_TAB_WIDTH; j++)
+        for (int32_t j = 0; j < tabData->header.numActivePids; j++)
         {
             GSTROS2_PRINT("%-4d@%-16lx|",
                 tabData->mapList[i][j].info.fd, (int64_t)tabData->mapList[i][j].data);
@@ -1045,6 +1048,16 @@ int32_t GstRos2SharedTable::RemovePidFromTab(int32_t pid)
     tabData->header.numActivePids--;
 
     return 0;
+}
+
+int32_t GstRos2SharedTable::GetActiveNumPids()
+{
+    GstRos2ShTab *tabData = (GstRos2ShTab *) (m_shTab.data);
+    if (tabData == NULL)
+    {
+        return -1;
+    }
+    return tabData->header.numActivePids;
 }
 
 int32_t GstRos2SharedTable::GetActiveNumFds()

@@ -829,6 +829,26 @@ int32_t GstRos2Msg::AdvertiseTopic(GstRos2MsgTopic topic)
     return rc;
 }
 
+int32_t GstRos2Msg::CancelImgTopic(GstRos2MsgTopic topic)
+{
+    std::lock_guard<std::mutex> lock(m_lock);
+
+    uint32_t idx = topic.idx;
+    if (idx >= MAX_GST_ROS2_PIPELINES)
+    {
+        GSTROS2_ERR("invalid idx");
+        return -EINVAL;
+    }
+
+    if (m_pGstRos2ImgPublisher[idx])
+    {
+        m_pGstRos2ImgPublisher[idx]->Destroy();
+        m_pGstRos2ImgPublisher[idx] = NULL;
+    }
+
+    return 0;
+}
+
 int32_t GstRos2Msg::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify)
 {
     std::lock_guard<std::mutex> lock(m_lock);

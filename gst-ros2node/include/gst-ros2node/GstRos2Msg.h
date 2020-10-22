@@ -163,6 +163,7 @@ public:
     void SyncTimestamp(int64_t gstTime);
     int32_t AdvertiseTopic(GstRos2MsgTopic topic);
     int32_t RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify);
+    int32_t CancelImgTopic(GstRos2MsgTopic topic);
     static void PublishImage(GstRos2Frame *frame, int32_t topicIdx, void* userData);
     static void PublishSentence(const        char* sentence, int32_t topicIdx, void* userData);
 

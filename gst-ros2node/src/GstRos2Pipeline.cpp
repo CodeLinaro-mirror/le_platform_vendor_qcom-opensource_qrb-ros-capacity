@@ -286,7 +286,7 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
 
     /// set bus cb
     GstBus *bus = GST_ELEMENT_BUS (m_pPipeline);
-    gst_bus_add_watch(bus, BusCb, NULL);
+    gst_bus_add_watch(bus, BusCb, this);
     gst_object_unref (bus);
 
     /// set data cb
@@ -700,7 +700,11 @@ GstFlowReturn GstRos2Pipeline::SampleCb (GstElement *sink, gpointer userData)
 
 gboolean GstRos2Pipeline::BusCb (GstBus *bus, GstMessage *msg, gpointer userData)
 {
-    //GMainLoop *loop = (GMainLoop *)userData;
+    GstRos2Pipeline *pipeline = (GstRos2Pipeline *) userData;
+    if (pipeline == NULL)
+    {
+        return TRUE;
+    }
 
     switch (GST_MESSAGE_TYPE (msg)) {
         case GST_MESSAGE_ERROR:{

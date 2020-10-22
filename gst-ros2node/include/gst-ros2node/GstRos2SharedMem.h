@@ -109,7 +109,7 @@ private:
     void    IonClose();
     int32_t Init(GstRos2SharedMemCreateInfo* info);
     void    Deinit();
-    void    SyncShTab(int32_t msg, int32_t msgData);
+    void    SyncCb(int32_t msg, int32_t msgData);
 
 private:
     GstRos2SharedTable          *m_pShTab;
@@ -138,6 +138,7 @@ public:
     int32_t MatchFdFromTab(int32_t pidIdx, int32_t fd);
     int32_t InsertPidToTab(int32_t pid);
     int32_t RemovePidFromTab(int32_t pid);
+    int32_t GetActiveNumPids();
     int32_t GetActiveNumFds();
     std::vector<int32_t> GetUnmapPid(int32_t masterFd);
     int32_t Flush();
