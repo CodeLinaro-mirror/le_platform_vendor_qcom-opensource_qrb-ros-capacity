@@ -85,6 +85,28 @@ int32_t GstRos2Socket::RecvFd(int32_t *recvFd, int32_t *mapFd)
     return -1;
 }
 
+
+bool GstRos2Socket::CheckFdInClientMap(int32_t fd)
+{
+    bool rc = false;
+    if (fd <= 0)
+    {
+        GSTROS2_ERR("invalid fd");
+        return rc;
+    }
+
+    for (auto iter = m_clientMap.begin(); iter != m_clientMap.end(); )
+    {
+        if (iter->second == fd)
+        {
+            rc = true;
+            break;
+        }
+        iter++;
+    }
+    return rc;
+}
+
 std::vector<int32_t> GstRos2Socket::GetClientFdFromPid(std::vector<int32_t> &pidList)
 {
     std::vector<int32_t> clientFdList;
@@ -249,6 +271,8 @@ void* GstRos2SocketServer::DetectThread(void *data)
                     {
                         GSTROS2_DBG("Disconnect client: fd %d", iter->second);
                         close(iter->second);
+                        iter->second = -1;
+
                         if (server->m_pSyncCb)
                         {
                             GSTROS2_DBG("Notify disconnect event");
@@ -381,7 +405,6 @@ int32_t GstRos2SocketServer::Setup(int pipelineId)
 
 int32_t GstRos2SocketServer::SendFd(std::vector<int32_t> &fdList, int32_t sendFd)
 {
-    std::lock_guard<std::mutex> lock(m_lock);
     if (fdList.empty())
     {
         GSTROS2_ERR("invalid fdList");
@@ -436,13 +459,28 @@ int32_t GstRos2SocketServer::SendFd(std::vector<int32_t> &fdList, int32_t sendFd
     for (int32_t i = 0; i < (int32_t)fdList.size(); i++)
     {
         uint8_t tryMaxCnt = 3;
-        while(sendmsg(fdList[i], &msgh, 0) <= 0)
+        int32_t len       = 0;
+        bool    isSkip    = false;
+
+        while(len <= 0 && tryMaxCnt > 0)
         {
-            if (tryMaxCnt > 0)
+            std::lock_guard<std::mutex> lock(m_lock);
+
+            len = sendmsg(fdList[i], &msgh, 0);
+
+            if (len <= 0 && tryMaxCnt > 0)
             {
                 tryMaxCnt--;
+
+                if (!CheckFdInClientMap(fdList[i]))
+                {
+                    GSTROS2_WARN("clientFd=%d disconnected, skip to send.", fdList[i]);
+                    isSkip = true;
+                    break;
+                }
+
                 /// wait for 5ms and re-try.
-                GSTROS2_ERR("failed to send %d to clientFd=%d, try again.", sendFd, fdList[i]);
+                GSTROS2_WARN("failed to send %d to clientFd=%d, try again.", sendFd, fdList[i]);
                 usleep(5 * 1000);
                 continue;
             }
@@ -450,7 +488,12 @@ int32_t GstRos2SocketServer::SendFd(std::vector<int32_t> &fdList, int32_t sendFd
             break;
         }
 
-        if (tryMaxCnt == 0)
+        if (isSkip)
+        {
+            continue;
+        }
+
+        if (len <= 0)
         {
             GSTROS2_ERR("failed to send %d to client fd %d, %s", sendFd, fdList[i], strerror(errno));
         }
@@ -552,7 +595,7 @@ int32_t GstRos2SocketClient::Setup(int pipelineId)
             {
                 tryMaxCnt--;
                 /// wait for 200ms and re-try.
-                GSTROS2_ERR("Connect failed clientFd=%d, try again.", clientFd);
+                GSTROS2_WARN("Connect failed clientFd=%d, try again.", clientFd);
                 usleep(200 * 1000);
                 continue;
             }

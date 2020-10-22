@@ -235,6 +235,15 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
 
             int32_t rc = mgr->m_pGstRos2PipelineMgr->DestroyPipeline(pipelineId);
 
+            GstRos2MsgTopic topicImg =
+            {
+                GstRos2MsgDirectionPublish,
+                (uint32_t) pipelineId,
+                GstRos2MsgImg
+            };
+
+            rc |= mgr->m_pGstRos2Msg->CancelImgTopic(topicImg);
+
             if (rc)
             {
                 snprintf(result, sizeof(result),

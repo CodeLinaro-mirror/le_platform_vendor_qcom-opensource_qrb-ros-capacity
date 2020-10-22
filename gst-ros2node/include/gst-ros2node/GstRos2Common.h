@@ -63,6 +63,10 @@
     printf("[ERROR] %s %d: " fmt "\n", __func__, __LINE__, ##args); \
 } while (0)
 
+#define GSTROS2_WARN(fmt, args...) do { \
+    printf("[WARN] %s %d: " fmt "\n", __func__, __LINE__, ##args); \
+} while (0)
+
 #define GSTROS2_INFO(fmt, args...) do { \
     printf("[INFO] %s %d: " fmt "\n", __func__, __LINE__, ##args); \
 } while (0)
