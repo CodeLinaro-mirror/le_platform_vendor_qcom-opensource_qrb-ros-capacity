@@ -251,7 +251,7 @@ int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
     temp = info->FirstChildElement(paramToken[LATENCY_TYPE])->GetText();
     if (temp)
     {
-        camCfg.publishFreq = atoi(temp);
+        camCfg.latencyType = atoi(temp);
     }
 
     temp = info->FirstChildElement(paramToken[LOG_LEVEL])->GetText();

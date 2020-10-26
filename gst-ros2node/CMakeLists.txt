@@ -43,7 +43,9 @@ find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(image_transport REQUIRED)
 
-include_directories (/usr/include PRIVATE)
+include_directories (/usr/src/qrb5165-linux-headers-4.19.113/usr/include/ PRIVATE)
+include_directories (/usr/include/qrb5165 PRIVATE)
+
 include_directories (/usr/include/gstreamer-1.0 PRIVATE)
 include_directories (/usr/include/glib-2.0 PRIVATE)
 include_directories (/usr/lib/aarch64-linux-gnu/glib-2.0/include PRIVATE)
