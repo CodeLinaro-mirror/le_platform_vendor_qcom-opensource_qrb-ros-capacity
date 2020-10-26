@@ -1,4 +1,15 @@
 cmake_minimum_required(VERSION 3.8.2)
+
+if (NOT CMAKE_CROSSCOMPILING)
+set (GST_VERSION_REQUIRED 1.14.4)
+set (GST_PLUGINS_QTI_OSS_PACKAGE "gst-ros2sink")
+set (GST_PLUGINS_QTI_OSS_VERSION 1.0)
+set (GST_PLUGINS_QTI_OSS_LICENSE "BSD")
+set (GST_PLUGINS_QTI_OSS_SUMMARY "QTI open-source GStreamer Plug-in for ROS2")
+set (GST_PLUGINS_QTI_OSS_ORIGIN "https://www.codeaurora.org/")
+set (GST_PLUGINS_QTI_OSS_INSTALL_LIBDIR /usr/lib/aarch64-linux-gnu/gstreamer-1.0/)
+endif ()
+
 project(GST_PLUGIN_QTI_OSS_GSTROS2SINK
   VERSION ${GST_PLUGINS_QTI_OSS_VERSION}
   LANGUAGES C CXX
@@ -7,8 +18,12 @@ project(GST_PLUGIN_QTI_OSS_GSTROS2SINK
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 include_directories (./include)
+if (CMAKE_CROSSCOMPILING)
 include_directories(${SYSROOT_INCDIR})
 link_directories(${SYSROOT_LIBDIR})
+else ()
+include_directories (/usr/include/gstreamer-1.0 PRIVATE)
+endif ()
 
 find_package(PkgConfig)
 
@@ -32,10 +47,10 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-variable")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-function")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-missing-field-initializers")
 
+#########################################################################
 # GStreamer plugin.
 set(GST_PLUGIN_ROS2_SINK gstros2sink)
 
-#########################################################################
 add_library(${GST_PLUGIN_ROS2_SINK} SHARED
   src/ros2sink.cc
   src/ros2sink_video_pad.cc
@@ -58,16 +73,18 @@ install(
               GROUP_EXECUTE GROUP_READ
 )
 #########################################################################
-add_executable( ros2sink_test
+set(GST_ROS2_SINK_TEST ros2sink_test)
+
+add_executable( ${GST_ROS2_SINK_TEST}
   src/ros2sink_test.cc
 )
 
-target_include_directories( ros2sink_test PRIVATE
+target_include_directories( ${GST_ROS2_SINK_TEST} PRIVATE
   ${GST_INCLUDE_DIRS}
 )
 
-target_link_libraries( ros2sink_test PRIVATE
+target_link_libraries( ${GST_ROS2_SINK_TEST} PRIVATE
   ${GST_LIBRARIES}
 )
 
-install(TARGETS ros2sink_test RUNTIME DESTINATION /usr/bin/ )
+install(TARGETS ${GST_ROS2_SINK_TEST} RUNTIME DESTINATION /usr/bin/ )
