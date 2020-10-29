@@ -111,23 +111,23 @@ public:
     GstRos2Client(rclcpp::Node::SharedPtr ros2Node);
     ~GstRos2Client();
     static GstRos2Client* CreateInstance(rclcpp::Node::SharedPtr ros2Node);
-    void    Destroy();
-    void ProcessImage(GstRos2Frame *frame);
+    void Destroy();
     void MsgNotify(GstRos2MsgPkg msg);
     GstRos2Msg* GetRos2Msg() { return m_pRos2Msg; }
-    bool ProcessInputCmd(GstRos2Msg* ros2Msg, int32_t key, std::string &order);
     static void* PublishThread(void *data);
     int32_t Run();
 
 private:
     int32_t Init(rclcpp::Node::SharedPtr ros2Node);
     void    Deinit();
+    void    ProcessResultMsg(GstRos2MsgPkg msg);
+    void    ProcessImage(GstRos2Frame *frame);
+    bool    ProcessInputCmd(GstRos2Msg* ros2Msg, std::string &order);
 
 private:
     rclcpp::Node::SharedPtr m_pRos2Node;
     GstRos2Msg*             m_pRos2Msg;
     PthreadInfo             m_publishThread;
-    std::mutex              m_inputLock;
     int32_t                 m_dumpFreq[MAX_GST_ROS2_PIPELINES];
     int32_t                 m_dumpNum[MAX_GST_ROS2_PIPELINES];
     int32_t                 m_imgCnt[MAX_GST_ROS2_PIPELINES];
@@ -237,6 +237,31 @@ void GstRos2Client::ProcessImage(GstRos2Frame *frame)
     }
 }
 
+void GstRos2Client::ProcessResultMsg(GstRos2MsgPkg msg)
+{
+    GstRos2Result res;
+    std::string key, cmd, param;
+    std::string resStr((const char *)msg.data);
+
+    GstRos2Config::ParseOrder(resStr, key, cmd, param);
+
+    if (key == "")
+    {
+        GSTROS2_INFO("Recv broadcast: %s", msg.data);
+    }
+    else if (atoi(key.c_str()) == (int32_t)getpid())
+    {
+        GSTROS2_INFO("Recv: %s", msg.data);
+        res = GstRos2Config::ParseResult(cmd, param);
+        if ((res.cmd == GstRos2CmdSet) &&
+            (res.success == true))
+        {
+            std::unique_lock<std::mutex> lock(m_publishThread.mutex);
+            m_publishThread.cond.notify_one();
+        }
+    }
+}
+
 void GstRos2Client::MsgNotify(GstRos2MsgPkg msg)
 {
     if (msg.data == NULL)
@@ -249,24 +274,7 @@ void GstRos2Client::MsgNotify(GstRos2MsgPkg msg)
     {
         case GstRos2MsgStr:
         {
-            std::string key;
-            std::string msgStr((const char *)msg.data);
-            std::string::size_type pos_s = msgStr.find('[');
-            std::string::size_type pos_e = msgStr.find(']');
-            if (pos_s != msgStr.npos && pos_e != msgStr.npos)
-            {
-                key    = msgStr.substr(pos_s + 1, pos_e - 1);
-                msgStr = msgStr.substr(pos_e + 1, msgStr.size());
-            }
-
-            if (key == "")
-            {
-                GSTROS2_INFO("Recv broadcast: %s", msgStr.c_str());
-            }
-            else if (atoi(key.c_str()) == (int32_t)getpid())
-            {
-                GSTROS2_INFO("Recv: %s", msgStr.c_str());
-            }
+            ProcessResultMsg(msg);
 
             break;
         }
@@ -284,13 +292,14 @@ void GstRos2Client::MsgNotify(GstRos2MsgPkg msg)
     }
 }
 
-bool GstRos2Client::ProcessInputCmd(GstRos2Msg* ros2Msg, int32_t key, std::string &order)
+bool GstRos2Client::ProcessInputCmd(GstRos2Msg* ros2Msg, std::string &order)
 {
-    std::lock_guard<std::mutex> lock(m_inputLock);
+    std::unique_lock<std::mutex> lock(m_publishThread.mutex);
 
+    std::string key  = std::to_string(getpid());
     bool keepRunning = true;
     std::string cmd;
-    char message[256];
+    std::string message = "[" + key + "]" + order;
 
     if (ros2Msg == NULL)
     {
@@ -305,7 +314,7 @@ bool GstRos2Client::ProcessInputCmd(GstRos2Msg* ros2Msg, int32_t key, std::strin
 
     std::string::size_type pos = order.find(':');
     cmd = order.substr(0, pos);
-    switch (GstRos2Config::ParseCmd((char *) cmd.c_str()))
+    switch (GstRos2Config::ParseCmd(cmd))
     {
         case GstRos2CmdDump:
         {
@@ -344,14 +353,18 @@ bool GstRos2Client::ProcessInputCmd(GstRos2Msg* ros2Msg, int32_t key, std::strin
         case GstRos2CmdSet:
         {
             /// 1. setup master first
-            {
-                snprintf(message, sizeof(message),
-                                    "[%d]%s", key, order.c_str());
-                GstRos2Msg::PublishSentence(message, 0, ros2Msg);
-            }
+            ros2Msg->PublishSentence(message, 0);
 
-            /// TODO: Wait until get MsgNotify
-            //sleep(2);
+            GSTROS2_DBG("waiting for ack from ros2node...");
+            if (m_publishThread.cond.wait_for(lock, std::chrono::seconds(5)) == std::cv_status::timeout)
+            {
+                GSTROS2_ERR("Wait ros2node timeout!");
+                break;
+            }
+            else
+            {
+                GSTROS2_INFO("ros2node setup done.");
+            }
 
             /// 2. Then setup client
             int32_t id = GstRos2Config::GetPipelineId(order);
@@ -401,9 +414,7 @@ bool GstRos2Client::ProcessInputCmd(GstRos2Msg* ros2Msg, int32_t key, std::strin
                 ros2Msg->RegisterMsgNotify(topicImg, NULL);
             }
 
-            snprintf(message, sizeof(message),
-                                "[%d]%s", key, order.c_str());
-            GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+            ros2Msg->PublishSentence(message, 0);
 
             break;
         }
@@ -411,9 +422,7 @@ bool GstRos2Client::ProcessInputCmd(GstRos2Msg* ros2Msg, int32_t key, std::strin
         case GstRos2CmdNop:
         default:
         {
-            snprintf(message, sizeof(message),
-                                "[%d]%s", key, order.c_str());
-            GstRos2Msg::PublishSentence(message, 0, ros2Msg);
+            ros2Msg->PublishSentence(message, 0);
 
             break;
         }
@@ -444,9 +453,7 @@ void* GstRos2Client::PublishThread(void *data)
     };
     ros2Msg->AdvertiseTopic(topicConfig);
 
-    int32_t key = (int32_t)getpid();
     std::string order;
-
     while (true == pme->isRunning)
     {
         printf("Please enter cmd:  \n");
@@ -456,7 +463,7 @@ void* GstRos2Client::PublishThread(void *data)
             continue;
         }
 
-        pme->isRunning = ros2Client->ProcessInputCmd(ros2Msg, key, order);
+        pme->isRunning = ros2Client->ProcessInputCmd(ros2Msg, order);
     }
 
     GSTROS2_DBG("exit");
