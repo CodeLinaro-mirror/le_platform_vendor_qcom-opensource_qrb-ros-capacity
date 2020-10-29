@@ -96,9 +96,8 @@ int32_t GstRos2Mgr::Init(GstRos2MgrCreateInfo *info)
 
     if (m_pGstRos2Msg)
     {
-        void* userData = (void*)m_pGstRos2Msg;
         std::function<void(GstRos2Frame *frame, uint32_t topicIdx)> PublishImage =
-            [&, userData] (GstRos2Frame *frame, uint32_t topicIdx) { GstRos2Msg::PublishImage(frame, topicIdx, userData); };
+            [&] (GstRos2Frame *frame, uint32_t topicIdx) { m_pGstRos2Msg->PublishImage(frame, topicIdx); };
 
         GstRos2PipelineMgrCreateInfo info;
         info.mPubilshFrameFunction = PublishImage;
@@ -118,7 +117,8 @@ void GstRos2Mgr::Deinit()
 {
     std::lock_guard<std::mutex> lock(m_lock);
 
-    ReportResult("gst-ros2node is destroying...");
+    std::string resStr("gst-ros2node is destroying...");
+    ReportResult(resStr);
 
     // 1. stop pipeline
     if (m_pGstRos2PipelineMgr)
@@ -145,82 +145,74 @@ void GstRos2Mgr::Deinit()
     }
 }
 
-void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
+void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg)
 {
-    if (msg.data == NULL || cb == NULL)
+    std::lock_guard<std::mutex> lock(m_lock);
+
+    if (msg.data == NULL)
     {
         GSTROS2_ERR("invalid params");
         return;
     }
 
-    char result[256];
-    GstRos2Mgr *mgr = (GstRos2Mgr *)cb;
-
-    std::lock_guard<std::mutex> lock(mgr->m_lock);
+    std::string result;
+    bool success = true;
 
     const char *string = (const char *)msg.data;
-    GSTROS2_INFO("Received string: %s", string);
+    GSTROS2_INFO("Received Msg: %s", string);
 
     std::string order(string);
     std::string key, cmd, param;
 
-    GstRos2Config::ParseInput(order, key, cmd, param);
+    GstRos2Config::ParseOrder(order, key, cmd, param);
 
-    switch (GstRos2Config::ParseCmd((char *)cmd.c_str()))
+    switch (GstRos2Config::ParseCmd(cmd))
     {
-        case GstRos2CmdQuery:
-        {
-            snprintf(result, sizeof(result),
-                "[%s]Camera Info: Not supportted yet.", key.c_str());
-
-            break;
-        }
         case GstRos2CmdSet:
         {
             int32_t rc = 0;
             GstRos2Config *cfg = NULL;
-            if(GstRos2Config::ParseCfg(&cfg, (char *)param.c_str()) || cfg == NULL)
+            if(GstRos2Config::ParseCfg(&cfg, param) || cfg == NULL)
             {
-                snprintf(result, sizeof(result),
-                    "[%s]Invalid cfg params!", key.c_str());
+                success = false;
+                result = "invalid_params";
+
                 break;
             }
 
             int32_t pipelineId = cfg->GetPipelineId();
 
-            if (mgr->m_state[pipelineId] == GstRos2StateUninitialize ||
-                mgr->m_state[pipelineId] == GstRos2StateConfigured   ||
-                mgr->m_state[pipelineId] == GstRos2StateStop)
+            if (m_state[pipelineId] == GstRos2StateUninitialize ||
+                m_state[pipelineId] == GstRos2StateConfigured   ||
+                m_state[pipelineId] == GstRos2StateStop)
             {
-                rc = mgr->Setup(cfg);
+                rc = Setup(cfg);
                 if (!rc)
                 {
-                    mgr->m_state[pipelineId] = GstRos2StateStart;
+                    m_state[pipelineId] = GstRos2StateStart;
                 }
             }
-            else if (mgr->m_state[pipelineId] == GstRos2StateStart)
+            else if (m_state[pipelineId] == GstRos2StateStart)
             {
-                bool needRestart = mgr->m_pGstRos2PipelineMgr->UpdateParams(cfg);
+                bool needRestart = m_pGstRos2PipelineMgr->UpdateParams(cfg);
                 if (needRestart)
                 {
-                    rc = mgr->Setup(cfg);
+                    rc = Setup(cfg);
                 }
             }
 
             if (rc)
             {
-                snprintf(result, sizeof(result),
-                    "[%s]Set pipelineId %d failed!", key.c_str(), pipelineId);
-            }
-            else
-            {
-                // save config
-                mgr->m_pConfig[pipelineId]->Destroy();
-                mgr->m_pConfig[pipelineId] = cfg;
+                success = false;
+                result = "setup_failed";
 
-                snprintf(result, sizeof(result),
-                    "[%s]Set pipelineId %d Successfully!", key.c_str(), pipelineId);;
+                break;
             }
+
+            // save config
+            m_pConfig[pipelineId]->Destroy();
+            m_pConfig[pipelineId] = cfg;
+
             break;
         }
         case GstRos2CmdStop:
@@ -228,12 +220,13 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
             int32_t pipelineId = GstRos2Config::GetPipelineId(param);
             if (pipelineId < 0 || pipelineId >= MAX_GST_ROS2_PIPELINES)
             {
-                snprintf(result, sizeof(result),
-                    "[%s]Invalid pipelineId!", key.c_str());
+                success = false;
+                result = "invalid_params";
+
                 break;
             }
 
-            int32_t rc = mgr->m_pGstRos2PipelineMgr->DestroyPipeline(pipelineId);
+            int32_t rc = m_pGstRos2PipelineMgr->DestroyPipeline(pipelineId);
 
             GstRos2MsgTopic topicImg =
             {
@@ -242,35 +235,43 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg, void *cb)
                 GstRos2MsgImg
             };
 
-            rc |= mgr->m_pGstRos2Msg->CancelImgTopic(topicImg);
+            rc |= m_pGstRos2Msg->CancelImgTopic(topicImg);
 
             if (rc)
             {
-                snprintf(result, sizeof(result),
-                    "[%s]Stop failed!", key.c_str());
-            }
-            else
-            {
-                mgr->m_state[pipelineId] = GstRos2StateStop;
+                success = false;
+                result = "stop_failed";
 
-                // Report to all clients if stop
-                snprintf(result, sizeof(result),
-                    "pipelineId %d stopped.", pipelineId);
+                break;
             }
+
+            m_state[pipelineId] = GstRos2StateStop;
+
+            // Reset key to NULL for sending msg to all clients if stop
+            key = "";
+
             break;
         }
+        case GstRos2CmdQuery:
         default:
         {
-            snprintf(result, sizeof(result),
-                "[%s]Unsupported cmd: %s!", key.c_str(), order.c_str());
+            success = false;
+            result = "unsupported_cmd";
+
             break;
         }
     }
 
-    mgr->ReportResult((const char *)result);
+    if (success)
+    {
+        result = "OK";
+    }
+
+    std::string res = GstRos2Config::ConstructResult(key, order, result);
+    ReportResult(res);
 }
 
-void GstRos2Mgr::ReportResult(const char *result)
+void GstRos2Mgr::ReportResult(std::string &result)
 {
     //GSTROS2_INFO("%s", result);
     if (m_pGstRos2Msg == NULL)
@@ -278,7 +279,7 @@ void GstRos2Mgr::ReportResult(const char *result)
         GSTROS2_ERR("invalid params");
         return;
     }
-    GstRos2Msg::PublishSentence(result, 0, m_pGstRos2Msg);
+    m_pGstRos2Msg->PublishSentence(result, 0);
 }
 
 int32_t GstRos2Mgr::Setup(GstRos2Config* cfg)
@@ -357,8 +358,7 @@ void GstRos2Mgr::Run()
         }
     }
 
-    void* userData = (void*) this;
-    std::function<void(GstRos2MsgPkg msg)> notifyCb = [&, userData] (GstRos2MsgPkg msg) { GstRos2Mgr::MsgNotify(msg, userData); };
+    std::function<void(GstRos2MsgPkg msg)> notifyCb = [&] (GstRos2MsgPkg msg) { this->MsgNotify(msg); };
 
     GstRos2MsgTopic topicL =
     {

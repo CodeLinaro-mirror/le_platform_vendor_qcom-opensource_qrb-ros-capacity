@@ -52,8 +52,8 @@ public:
 private:
     int32_t Init(GstRos2MgrCreateInfo *info);
     void Deinit();
-    static void MsgNotify(GstRos2MsgPkg msg, void *cb);
-    void ReportResult(const char *result);
+    void MsgNotify(GstRos2MsgPkg msg);
+    void ReportResult(std::string &result);
     int32_t Setup(GstRos2Config* cfg);
 
     GstRos2PipelineMgr       *m_pGstRos2PipelineMgr;

@@ -100,7 +100,7 @@ public:
     void Destroy();
     int32_t AdvertiseTopic(GstRos2MsgTopic topic);
     int32_t PublishImage(GstRos2Frame *frame);
-    int32_t PublishSentence(const char* sentence);
+    int32_t PublishSentence(std::string &sentence);
 private:
     int32_t Init(GstRos2MsgCreateInfo *info);
     void Deinit();
@@ -164,8 +164,8 @@ public:
     int32_t AdvertiseTopic(GstRos2MsgTopic topic);
     int32_t RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify);
     int32_t CancelImgTopic(GstRos2MsgTopic topic);
-    static void PublishImage(GstRos2Frame *frame, int32_t topicIdx, void* userData);
-    static void PublishSentence(const        char* sentence, int32_t topicIdx, void* userData);
+    void PublishImage(GstRos2Frame *frame, int32_t topicIdx);
+    void PublishSentence(std::string &sentence, int32_t topicIdx);
 
 private:
     int32_t Init(GstRos2MsgCreateInfo *info);

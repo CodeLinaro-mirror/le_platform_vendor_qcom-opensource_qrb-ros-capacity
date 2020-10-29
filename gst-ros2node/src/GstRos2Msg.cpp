@@ -333,7 +333,7 @@ int32_t GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
     return 0;
 }
 
-int32_t GstRos2MsgPublisher::PublishSentence(const char* sentence)
+int32_t GstRos2MsgPublisher::PublishSentence(std::string &sentence)
 {
     std::lock_guard<std::mutex> lock(m_lock);
 
@@ -898,31 +898,19 @@ int32_t GstRos2Msg::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb 
     return rc;
 }
 
-void GstRos2Msg::PublishImage(GstRos2Frame *frame, int32_t topicIdx, void* userData)
+void GstRos2Msg::PublishImage(GstRos2Frame *frame, int32_t topicIdx)
 {
-    if (userData == NULL)
+    if (m_pGstRos2ImgPublisher[topicIdx])
     {
-        return;
-    }
-
-    GstRos2Msg* msg = (GstRos2Msg*)userData;
-    if (msg->m_pGstRos2ImgPublisher[topicIdx])
-    {
-        msg->m_pGstRos2ImgPublisher[topicIdx]->PublishImage(frame);
+        m_pGstRos2ImgPublisher[topicIdx]->PublishImage(frame);
     }
 }
 
-void GstRos2Msg::PublishSentence(const char* sentence, int32_t topicIdx, void* userData)
+void GstRos2Msg::PublishSentence(std::string &sentence, int32_t topicIdx)
 {
-    if (userData == NULL)
+    if (m_pGstRos2MsgPublisher)
     {
-        return;
-    }
-
-    GstRos2Msg* msg = (GstRos2Msg*)userData;
-    if (msg->m_pGstRos2MsgPublisher)
-    {
-        msg->m_pGstRos2MsgPublisher->PublishSentence(sentence);
+        m_pGstRos2MsgPublisher->PublishSentence(sentence);
     }
 }
 

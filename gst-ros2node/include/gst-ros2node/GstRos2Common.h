@@ -148,8 +148,8 @@ typedef struct _GstRos2Frame
 typedef struct _pthreadInfo{
     pthread_t                pid;
     pthread_attr_t           attr;
-    //pthread_mutex_t          mutex;
-    //pthread_cond_t           cond;
+    std::mutex               mutex;
+    std::condition_variable  cond;
     volatile bool            isRunning;
     void                    *prvData;
 } PthreadInfo;
