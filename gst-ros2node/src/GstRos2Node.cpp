@@ -32,6 +32,7 @@
 
 int32_t main (int32_t argc, char **argv)
 {
+    GSTROS2_INFO("GST Ros2 Node is Running...");
     rclcpp::init(argc, argv);
     rclcpp::Node::SharedPtr ros2Node = rclcpp::Node::make_shared("GstRos2Node");
 
@@ -40,10 +41,10 @@ int32_t main (int32_t argc, char **argv)
     GstRos2Mgr* pGstRos2Mgr = GstRos2Mgr::CreateInstance(&info);
     if (pGstRos2Mgr)
     {
-        GSTROS2_INFO("GST Ros2 Node is Running...");
         pGstRos2Mgr->Run();
     }
 
+    GSTROS2_INFO("GST Ros2 Node start monitor...");
     // spin will block until work comes in, execute work as it becomes available, and keep blocking.
     // It will only be interrupted by Ctrl-C
     rclcpp::spin(ros2Node);

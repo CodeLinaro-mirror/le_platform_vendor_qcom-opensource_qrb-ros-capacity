@@ -126,9 +126,21 @@ char *const GstRos2Config::paramToken[GSTROS2PARAM_MAX] =
 
 void GstRos2Config::PrintConfig()
 {
-    GSTROS2_INFO("pipelineId %u, preStart %d, cameraSource %s, cameraId %d,\n"
-                  "width %u, height %u, stride %u, slice %u, format %s, fps %d,\n"
-                  "memSave %d, publishFreq %d, latencyType %d, logLevel %d",
+    GSTROS2_INFO( "\n"
+                  "pipelineId:   %u \n"
+                  "preStart:     %d \n"
+                  "cameraSource: %s \n"
+                  "cameraId:     %d \n"
+                  "width:        %u \n"
+                  "height:       %u \n"
+                  "stride:       %u \n"
+                  "slice:        %u \n"
+                  "format:       %s \n"
+                  "fps:          %d \n"
+                  "memSave:      %d \n"
+                  "publishFreq:  %d \n"
+                  "latencyType:  %d \n"
+                  "logLevel:     %d \n",
         m_camCfg.pipelineId,
         m_camCfg.preStart,
         m_camCfg.cameraSource.c_str(),
