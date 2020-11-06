@@ -78,7 +78,12 @@ int32_t GstRos2PipelineMgr::Init(GstRos2PipelineMgrCreateInfo *info)
         return -EINVAL;
     }
 
+    GSTROS2_DBG("GST init start");
+
     gst_init(0, NULL);
+
+    GSTROS2_DBG("GST init start done");
+
     m_pPublish = info->mPubilshFrameFunction;
     return 0;
 }

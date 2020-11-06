@@ -41,6 +41,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
+#include <sys/syscall.h>
 
 #include <linux/un.h>
 #include <linux/in.h>
@@ -59,24 +60,35 @@
 #endif
 #define LOG_TAG "GstRos2"
 
-#define GSTROS2_ERR(fmt, args...) do { \
-    printf("[ERROR] %s %d: " fmt "\n", __func__, __LINE__, ##args); \
+#define STRINGIZE(arg) #arg
+#define STRINGIZE_MACRO(arg) STRINGIZE(arg)
+
+#define GSTROS2_ERR(fmt, args...) do {                              \
+    GstRos2Log("[ERROR] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
+               __FUNCTION__,                                        \
+               ##args);                                             \
 } while (0)
 
-#define GSTROS2_WARN(fmt, args...) do { \
-    printf("[WARN] %s %d: " fmt "\n", __func__, __LINE__, ##args); \
+#define GSTROS2_WARN(fmt, args...) do {                             \
+    GstRos2Log("[WARN ] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
+                __FUNCTION__,                                       \
+               ##args);                                             \
 } while (0)
 
-#define GSTROS2_INFO(fmt, args...) do { \
-    printf("[INFO] %s %d: " fmt "\n", __func__, __LINE__, ##args); \
+#define GSTROS2_INFO(fmt, args...) do {                             \
+    GstRos2Log("[INFO ] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
+               __FUNCTION__,                                        \
+               ##args);                                             \
 } while (0)
 
-#define GSTROS2_DBG(fmt, args...) do { \
-    printf("[DEBUG] %s %d:" fmt "\n", __func__, __LINE__, ##args); \
+#define GSTROS2_DBG(fmt, args...) do {                              \
+    GstRos2Log("[DEBUG] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
+               __FUNCTION__,                                        \
+               ##args);                                             \
 } while (0)
 
-#define GSTROS2_PRINT(fmt, args...) do { \
-    printf(fmt, ##args); \
+#define GSTROS2_PRINT(fmt, args...) do {                            \
+    printf(fmt, ##args);                                            \
 } while (0)
 
 #define MAX_CAMERA_NUM             (5)
@@ -153,6 +165,11 @@ typedef struct _pthreadInfo{
     volatile bool            isRunning;
     void                    *prvData;
 } PthreadInfo;
+
+static inline int32_t gettid()
+{
+    return (int32_t)syscall(SYS_gettid);
+}
 
 static inline GstRos2Fmt GetFormatType(std::string format)
 {
@@ -339,6 +356,40 @@ static void DumpFrameToFile(GstRos2Frame *frame, const char* name)
     fwrite(bufData, bufSize, 1, fd);
     fclose(fd);
     fd = NULL;
+}
+
+static void GstRos2Log(const char* pFormat, ...)
+{
+    char logText[512];
+    va_list args;
+    va_start(args, pFormat);
+    vsnprintf(logText, sizeof(logText), pFormat, args);
+    va_end(args);
+
+    struct timespec spec;
+    clock_gettime(CLOCK_REALTIME, &spec);
+    struct tm* pCurrentTime = localtime((time_t *)&spec.tv_sec);
+
+    if (pCurrentTime != NULL)
+    {
+        printf("%02d-%02d %02d:%02d:%02d:%09ld %5d %5d %s\n",
+            (pCurrentTime->tm_mon + 1),
+            pCurrentTime->tm_mday,
+            pCurrentTime->tm_hour,
+            pCurrentTime->tm_min,
+            pCurrentTime->tm_sec,
+            spec.tv_nsec,
+            getpid(),
+            gettid(),
+            logText);
+    }
+    else
+    {
+        printf("%5d %5d %s\n",
+            getpid(),
+            gettid(),
+            logText);
+    }
 }
 
 #endif
