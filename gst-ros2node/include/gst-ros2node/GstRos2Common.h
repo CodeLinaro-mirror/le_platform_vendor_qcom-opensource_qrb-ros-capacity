@@ -290,7 +290,7 @@ static void showFPS(GstRos2Frame *frame)
     clock_gettime(CLOCK_MONOTONIC, &time);
     int64_t now = S2NS(time.tv_sec) + time.tv_nsec;
 
-    if (frame->info.frameId == 0)
+    if (frame->info.frameId == 0 || g_frameCount[pipelineId] == 0)
     {
         /// reset
         g_lastFpstime[pipelineId]    = now;

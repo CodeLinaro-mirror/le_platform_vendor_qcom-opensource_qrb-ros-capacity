@@ -234,7 +234,7 @@ void* GstRos2SocketServer::DetectThread(void *data)
         FD_ZERO(&rfds);
         FD_SET(serverFd, &rfds);
         struct timeval       timeout;
-        timeout.tv_sec       = 0;
+        timeout.tv_sec     = 0;
         timeout.tv_usec    = 500 * 1000; //500ms
 
         int32_t maxFd      = serverFd;
@@ -246,7 +246,13 @@ void* GstRos2SocketServer::DetectThread(void *data)
 
         if (select(maxFd + 1, &rfds, NULL, NULL, &timeout) > 0)
         {
-            /// Check client disconnect first
+            /// Check whether exiting
+            if (false == pme->isRunning)
+            {
+                break;
+            }
+
+            /// Check client disconnect
             {
                 std::lock_guard<std::mutex> lock(server->m_lock);
 
@@ -635,53 +641,76 @@ int32_t GstRos2SocketClient::RecvFd(int32_t *recvFd, int32_t *mapFd)
         return -EINVAL;
     }
 
-    char control[CMSG_SPACE(sizeof(int))];
+    int32_t len = -1;
 
-    struct cmsghdr *cmsghp = NULL;
-    struct iovec iov[1];
-    iov[0].iov_base = (int8_t *)recvFd;
-    iov[0].iov_len  = sizeof(int32_t);
+    fd_set rfds;
+    FD_ZERO(&rfds);
+    FD_SET(m_clientFd, &rfds);
 
-    struct msghdr msgh;
-    memset(&msgh, 0, sizeof(msgh));
-    msgh.msg_name = NULL;
-    msgh.msg_namelen = 0;
-    msgh.msg_control = control;
-    msgh.msg_controllen = sizeof(control);
-    msgh.msg_iov = iov;
-    msgh.msg_iovlen = 1;
+    struct timeval  timeout;
+    timeout.tv_sec  = 0;
+    timeout.tv_usec = 500 * 1000; //500ms
 
-    int32_t len = recvmsg(m_clientFd, &(msgh), 0);
-    if (len <= 0)
+    if (select(m_clientFd + 1, &rfds, NULL, NULL, &timeout) > 0)
     {
-        GSTROS2_ERR("recvmsg failed");
-        return len;
-    }
+        if (!FD_ISSET(m_clientFd, &rfds))
+        {
+            GSTROS2_ERR("invalid rfds");
+            return len;
+        }
 
-    //GSTROS2_DBG("msg_ctrl %p len %zd", msgh.msg_control,
-    //    msgh.msg_controllen);
-    cmsghp = CMSG_FIRSTHDR(&msgh);
-    if((cmsghp == NULL)                                   ||
-       (cmsghp->cmsg_len   != CMSG_LEN(sizeof(int32_t)))  ||
-       (cmsghp->cmsg_level != SOL_SOCKET)                 ||
-       (cmsghp->cmsg_type  != SCM_RIGHTS))
-    {
-        GSTROS2_ERR("Unexpected Control Msg");
-        return -EINVAL;
-    }
+        char control[CMSG_SPACE(sizeof(int))];
 
-    int32_t _mapFd = *((int32_t *) CMSG_DATA(cmsghp));
-    if (_mapFd > 0)
-    {
-        *mapFd = _mapFd;
+        struct cmsghdr *cmsghp = NULL;
+        struct iovec iov[1];
+        iov[0].iov_base = (int8_t *)recvFd;
+        iov[0].iov_len  = sizeof(int32_t);
+
+        struct msghdr msgh;
+        memset(&msgh, 0, sizeof(msgh));
+        msgh.msg_name = NULL;
+        msgh.msg_namelen = 0;
+        msgh.msg_control = control;
+        msgh.msg_controllen = sizeof(control);
+        msgh.msg_iov = iov;
+        msgh.msg_iovlen = 1;
+
+        len = recvmsg(m_clientFd, &(msgh), 0);
+        if (len <= 0)
+        {
+            GSTROS2_ERR("recvmsg failed");
+            return len;
+        }
+
+        //GSTROS2_DBG("msg_ctrl %p len %zd", msgh.msg_control,
+        //    msgh.msg_controllen);
+        cmsghp = CMSG_FIRSTHDR(&msgh);
+        if((cmsghp == NULL)                                   ||
+           (cmsghp->cmsg_len   != CMSG_LEN(sizeof(int32_t)))  ||
+           (cmsghp->cmsg_level != SOL_SOCKET)                 ||
+           (cmsghp->cmsg_type  != SCM_RIGHTS))
+        {
+            GSTROS2_ERR("Unexpected Control Msg");
+            return -EINVAL;
+        }
+
+        int32_t _mapFd = *((int32_t *) CMSG_DATA(cmsghp));
+        if (_mapFd > 0)
+        {
+            *mapFd = _mapFd;
+        }
+        else
+        {
+            *mapFd = -1;
+            len    = 0;
+        }
+
+        GSTROS2_INFO("Receieved fd = %d --> %d, len %d", *recvFd, *mapFd, len);
     }
     else
     {
-        *mapFd = -1;
-        len    = 0;
+        GSTROS2_WARN("timeout: m_clientFd %d", m_clientFd);
     }
-
-    GSTROS2_INFO("Receieved fd = %d --> %d, len %d", *recvFd, *mapFd, len);
 
     return len;
 }

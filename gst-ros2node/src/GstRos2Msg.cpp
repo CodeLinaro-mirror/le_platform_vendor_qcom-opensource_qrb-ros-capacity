@@ -517,8 +517,6 @@ void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg, void* userData)
 
     listener->ConvertImgMsg2Frame(imgMsg, &frame);
 
-    frame.info.latency = GstRos2Msg::CalLatency(frame.info.timestamp);
-
     if (listener->m_pShm)
     {
         if (frame.info.frameId == 0 && listener->m_frameId != 0)
@@ -537,6 +535,8 @@ void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg, void* userData)
             return;
         }
     }
+
+    frame.info.latency = GstRos2Msg::CalLatency(frame.info.timestamp);
 
     {
         GstRos2MsgPkg msgPkg;
