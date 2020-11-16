@@ -258,7 +258,10 @@ int32_t GstRos2SharedMem::GetShm(GstRos2Shm *shm)
     int32_t masterFd = -1;
     if (m_pSocket->RecvFd(&masterFd, &shm->info.fd) <= 0)
     {
-        GSTROS2_ERR("RecvFd failed");
+        GSTROS2_ERR("RecvFd failed: original fd %d", shm->info.fd);
+
+        m_pShTab->PrintShTab();
+
         return -EINVAL;
     }
 
