@@ -585,7 +585,13 @@ void GstRos2SharedTable::Deinit()
             return;
         }
 
-        /// 2. unmap fds
+        /// 2. remove pid
+        if (RemovePidFromTab(m_pid))
+        {
+            GSTROS2_ERR("remove pid %d failed", m_pid);
+        }
+
+        /// 3. unmap fds
         for (int32_t fdIdx = 0; fdIdx < GST_ROS2_SHM_TAB_HEIGHT; fdIdx++)
         {
             if (!GstRos2SharedMem::IsValidShm(&tabData->mapList[fdIdx][pidIdx],
@@ -618,12 +624,6 @@ void GstRos2SharedTable::Deinit()
                 tabData->mapList[fdIdx][pidIdx].info.size = 0;
                 tabData->mapList[fdIdx][pidIdx].data      = NULL;
             }
-        }
-
-        /// 3. remove pid
-        if (RemovePidFromTab(m_pid))
-        {
-            GSTROS2_ERR("remove pid %d failed", m_pid);
         }
 
         /// 4. clear header
@@ -901,9 +901,12 @@ void GstRos2SharedTable::PrintShTab()
                   tabData->header.numActiveFds);
 
     GSTROS2_PRINT("[Pid]\n");
-    for (int32_t i = 0; i < tabData->header.numActivePids; i++)
+    for (int32_t i = 0; i < GST_ROS2_SHM_TAB_WIDTH; i++)
     {
-        GSTROS2_PRINT("%-21d|", tabData->pidList[i]);
+        if (tabData->pidList[i] > 0)
+        {
+            GSTROS2_PRINT("%-21d|", tabData->pidList[i]);
+        }
     }
     GSTROS2_PRINT("\n");
 
@@ -916,10 +919,13 @@ void GstRos2SharedTable::PrintShTab()
             continue;
         }
 
-        for (int32_t j = 0; j < tabData->header.numActivePids; j++)
+        for (int32_t j = 0; j < GST_ROS2_SHM_TAB_WIDTH; j++)
         {
-            GSTROS2_PRINT("%-4d@%-16lx|",
-                tabData->mapList[i][j].info.fd, (int64_t)tabData->mapList[i][j].data);
+            if (tabData->pidList[j] > 0)
+            {
+                GSTROS2_PRINT("%-4d@%-16lx|",
+                    tabData->mapList[i][j].info.fd, (int64_t)tabData->mapList[i][j].data);
+            }
         }
         GSTROS2_PRINT("\n");
     }

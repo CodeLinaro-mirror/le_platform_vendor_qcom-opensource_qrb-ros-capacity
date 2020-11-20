@@ -51,7 +51,7 @@
 #define GST_ROS2_FRAME_ID  "%s cam[%u_%u] id[%u]"
 
 #define GST_ROS2_IMG_QUEUE_DEPTH (10)
-#define GST_ROS2_MSG_QUEUE_DEPTH (5)
+#define GST_ROS2_MSG_QUEUE_DEPTH (10)
 
 typedef enum _GstRos2MsgDirection
 {

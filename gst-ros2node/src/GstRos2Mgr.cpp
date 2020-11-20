@@ -199,6 +199,11 @@ void GstRos2Mgr::MsgNotify(GstRos2MsgPkg msg)
                 {
                     rc = Setup(cfg);
                 }
+                else
+                {
+                    /// add delay to avoid ack message missing
+                    usleep(5 * 1000);
+                }
             }
 
             if (rc)

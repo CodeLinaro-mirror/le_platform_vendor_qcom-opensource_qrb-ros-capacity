@@ -179,7 +179,7 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
             if (m_pStrPublisher == NULL)
             {
                 // publish msg info
-                auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_MSG_QUEUE_DEPTH), rmw_qos_profile_default);
+                auto qos = rclcpp::QoS(rclcpp::KeepAll(), rmw_qos_profile_default);
                 m_pStrPublisher =
                     m_pRos2Node->create_publisher<std_msgs::msg::String>(topic.topicName, qos);
             }
@@ -652,7 +652,7 @@ int32_t GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgN
                     GstRos2MsgListener::SentenceNotify(msg, cb);
                 };
 
-            auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_MSG_QUEUE_DEPTH), rmw_qos_profile_default);
+            auto qos = rclcpp::QoS(rclcpp::KeepAll(), rmw_qos_profile_default);
             m_pStrSubscriper =
                 m_pRos2Node->create_subscription<std_msgs::msg::String>(topic.topicName, qos, msgCb);
 

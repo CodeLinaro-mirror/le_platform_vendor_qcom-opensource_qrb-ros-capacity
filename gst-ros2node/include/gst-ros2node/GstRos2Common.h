@@ -55,33 +55,48 @@
 #include <sensor_msgs/msg/image.hpp>
 #include <image_transport/image_transport.h>
 
+#ifdef ENABLE_LIBLOG
+#include <log/log.h>
 #ifdef  LOG_TAG
 #undef  LOG_TAG
 #endif
+
+#define LOG_NDEBUG 0
 #define LOG_TAG "GstRos2"
+
+#else
+#define ALOGE(fmt, args...) do {} while (0)
+#define ALOGW(fmt, args...) do {} while (0)
+#define ALOGI(fmt, args...) do {} while (0)
+#define ALOGD(fmt, args...) do {} while (0)
+#endif
 
 #define STRINGIZE(arg) #arg
 #define STRINGIZE_MACRO(arg) STRINGIZE(arg)
 
 #define GSTROS2_ERR(fmt, args...) do {                              \
+    ALOGE("%s %d:" fmt, __FUNCTION__, __LINE__, ##args);            \
     GstRos2Log("[ERROR] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
                __FUNCTION__,                                        \
                ##args);                                             \
 } while (0)
 
 #define GSTROS2_WARN(fmt, args...) do {                             \
+    ALOGW("%s %d:" fmt, __FUNCTION__, __LINE__, ##args);            \
     GstRos2Log("[WARN ] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
                 __FUNCTION__,                                       \
                ##args);                                             \
 } while (0)
 
 #define GSTROS2_INFO(fmt, args...) do {                             \
+    ALOGI("%s %d:" fmt, __FUNCTION__, __LINE__, ##args);            \
     GstRos2Log("[INFO ] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
                __FUNCTION__,                                        \
                ##args);                                             \
 } while (0)
 
 #define GSTROS2_DBG(fmt, args...) do {                              \
+    ALOGD("%s %d:" fmt, __FUNCTION__, __LINE__, ##args);            \
     GstRos2Log("[DEBUG] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
                __FUNCTION__,                                        \
                ##args);                                             \
@@ -169,6 +184,40 @@ typedef struct _pthreadInfo{
 static inline int32_t gettid()
 {
     return (int32_t)syscall(SYS_gettid);
+}
+
+static void GstRos2Log(const char* pFormat, ...)
+{
+    char logText[512];
+    va_list args;
+    va_start(args, pFormat);
+    vsnprintf(logText, sizeof(logText), pFormat, args);
+    va_end(args);
+
+    struct timespec spec;
+    clock_gettime(CLOCK_REALTIME, &spec);
+    struct tm* pCurrentTime = localtime((time_t *)&spec.tv_sec);
+
+    if (pCurrentTime != NULL)
+    {
+        printf("%02d-%02d %02d:%02d:%02d:%09ld %5d %5d %s\n",
+            (pCurrentTime->tm_mon + 1),
+            pCurrentTime->tm_mday,
+            pCurrentTime->tm_hour,
+            pCurrentTime->tm_min,
+            pCurrentTime->tm_sec,
+            spec.tv_nsec,
+            getpid(),
+            gettid(),
+            logText);
+    }
+    else
+    {
+        printf("%5d %5d %s\n",
+            getpid(),
+            gettid(),
+            logText);
+    }
 }
 
 static inline GstRos2Fmt GetFormatType(std::string format)
@@ -310,8 +359,8 @@ static void showFPS(GstRos2Frame *frame)
                      (double)(S2NS(1))) / (double)diff;
 
         int64_t latency = g_totalLatency[pipelineId] / g_frameCount[pipelineId] / 1000;
-        GSTROS2_PRINT("showFPS: Pipeline %u, Camera %u, fmt %s, w x h[%u x %u], str x sli[%u x %u], "
-            "frameId %u, frameCnt %u, FPS: %.4f, ts %ld ns, latency %ld us \n",
+        GSTROS2_DBG("Pipeline %u, Camera %d, fmt %s, w x h[%u x %u], str x sli[%u x %u], "
+            "frameId %u, frameCnt %u, FPS: %.4lf, ts %ld ns, latency %ld us \n",
             frame->info.pipelineId,
             frame->info.cameraId,
             frame->info.format.c_str(),
@@ -356,40 +405,6 @@ static void DumpFrameToFile(GstRos2Frame *frame, const char* name)
     fwrite(bufData, bufSize, 1, fd);
     fclose(fd);
     fd = NULL;
-}
-
-static void GstRos2Log(const char* pFormat, ...)
-{
-    char logText[512];
-    va_list args;
-    va_start(args, pFormat);
-    vsnprintf(logText, sizeof(logText), pFormat, args);
-    va_end(args);
-
-    struct timespec spec;
-    clock_gettime(CLOCK_REALTIME, &spec);
-    struct tm* pCurrentTime = localtime((time_t *)&spec.tv_sec);
-
-    if (pCurrentTime != NULL)
-    {
-        printf("%02d-%02d %02d:%02d:%02d:%09ld %5d %5d %s\n",
-            (pCurrentTime->tm_mon + 1),
-            pCurrentTime->tm_mday,
-            pCurrentTime->tm_hour,
-            pCurrentTime->tm_min,
-            pCurrentTime->tm_sec,
-            spec.tv_nsec,
-            getpid(),
-            gettid(),
-            logText);
-    }
-    else
-    {
-        printf("%5d %5d %s\n",
-            getpid(),
-            gettid(),
-            logText);
-    }
 }
 
 #endif

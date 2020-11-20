@@ -245,20 +245,46 @@ void GstRos2Client::ProcessResultMsg(GstRos2MsgPkg msg)
 
     GstRos2Config::ParseOrder(resStr, key, cmd, param);
 
+    res = GstRos2Config::ParseResult(cmd, param);
+
     if (key == "")
     {
         GSTROS2_INFO("Recv broadcast: %s", msg.data);
+        if (res.cmd == GstRos2CmdStop &&
+                 res.success == true)
+        {
+            // un-registerMsgNotify
+            GstRos2Msg* ros2Msg = GetRos2Msg();
+
+            int32_t id = res.pipelineId;;
+            if (id >= 0 && id < MAX_GST_ROS2_PIPELINES)
+            {
+                GstRos2MsgTopic topicImg =
+                {
+                    GstRos2MsgDirectionListen,
+                    (uint32_t)id,
+                    GstRos2MsgImg,
+                };
+
+                ros2Msg->RegisterMsgNotify(topicImg, NULL);
+            }
+        }
+
     }
     else if (atoi(key.c_str()) == (int32_t)getpid())
     {
         GSTROS2_INFO("Recv: %s", msg.data);
-        res = GstRos2Config::ParseResult(cmd, param);
-        if ((res.cmd == GstRos2CmdSet) &&
-            (res.success == true))
+
+        if (res.cmd == GstRos2CmdSet &&
+            res.success == true)
         {
             std::unique_lock<std::mutex> lock(m_publishThread.mutex);
             m_publishThread.cond.notify_one();
         }
+    }
+    else
+    {
+        GSTROS2_DBG("Ingore msg: %s", msg.data);
     }
 }
 
@@ -353,17 +379,28 @@ bool GstRos2Client::ProcessInputCmd(GstRos2Msg* ros2Msg, std::string &order)
         case GstRos2CmdSet:
         {
             /// 1. setup master first
-            ros2Msg->PublishSentence(message, 0);
+            uint8_t tryMaxCnt = 3;
+            bool ack = false;
 
-            GSTROS2_DBG("waiting for ack from ros2node...");
-            if (m_publishThread.cond.wait_for(lock, std::chrono::seconds(5)) == std::cv_status::timeout)
+            while(ack == false && tryMaxCnt > 0)
             {
-                GSTROS2_ERR("Wait ros2node timeout!");
-                break;
+                ros2Msg->PublishSentence(message, 0);
+                if (m_publishThread.cond.wait_for(lock, std::chrono::seconds(2)) == std::cv_status::timeout)
+                {
+                    tryMaxCnt--;
+                    GSTROS2_WARN("Wait ack timeout, retrying");
+                }
+                else
+                {
+                    ack = true;
+                    GSTROS2_INFO("ros2node setup done.");
+                    break;
+                }
             }
-            else
+
+            if (ack == false)
             {
-                GSTROS2_INFO("ros2node setup done.");
+                GSTROS2_ERR("No response from ros2node!");
             }
 
             /// 2. Then setup client
@@ -452,6 +489,10 @@ void* GstRos2Client::PublishThread(void *data)
         GST_ROS2_TOPIC_CFG
     };
     ros2Msg->AdvertiseTopic(topicConfig);
+
+    /// To avoid ros msg dropping,
+    /// add delay to wait topic advertise done.
+    usleep(300 * 1000);
 
     std::string order;
     while (true == pme->isRunning)
