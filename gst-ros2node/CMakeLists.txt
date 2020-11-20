@@ -6,14 +6,14 @@ project(gst-ros2node
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 # Default to C99
-if(NOT CMAKE_C_STANDARD)
+if (NOT CMAKE_C_STANDARD)
   set(CMAKE_C_STANDARD 99)
-endif()
+endif ()
 
 # Default to C++14
-if(NOT CMAKE_CXX_STANDARD)
+if (NOT CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 14)
-endif()
+endif ()
 
 # Common compiler flags.
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Werror")
@@ -22,6 +22,10 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-variable")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-function")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-format-extra-args")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-missing-field-initializers")
+
+if (ENABLE_LIBLOG)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DENABLE_LIBLOG")
+endif ()
 
 include_directories (./ PRIVATE)
 include_directories (./include/ PRIVATE)
@@ -110,6 +114,13 @@ target_link_libraries( gst-ros2 PRIVATE
   ${LIBPOCO-DEV}
   ${ROS-DASHING}
 )
+
+if (ENABLE_LIBLOG)
+target_link_libraries( gst-ros2 PRIVATE
+  log
+)
+endif ()
+
 else ()
 
 ament_target_dependencies( gst-ros2
@@ -137,6 +148,7 @@ target_link_libraries( gst-ros2node PRIVATE
   ${LIBPOCO-DEV}
   ${ROS-DASHING}
 )
+
 else ()
 target_link_libraries( gst-ros2node
   gst-ros2
@@ -159,11 +171,11 @@ add_executable( gst-ros2test
 if (CMAKE_CROSSCOMPILING)
 target_link_libraries( gst-ros2test
   gst-ros2
-  pthread
   ${LIBTINYXML2-6}
   ${LIBPOCO-DEV}
   ${ROS-DASHING}
 )
+
 else ()
 target_link_libraries( gst-ros2test
   gst-ros2
