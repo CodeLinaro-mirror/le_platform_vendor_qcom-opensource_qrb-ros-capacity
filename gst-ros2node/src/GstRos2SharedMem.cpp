@@ -394,6 +394,9 @@ bool GstRos2SharedMem::IsValidShm(GstRos2Shm *shm, GstRos2ShmType type)
             tabData->header.numActivePids > GST_ROS2_SHM_TAB_WIDTH ||
             tabData->header.numActiveFds  > GST_ROS2_SHM_TAB_HEIGHT)
         {
+            GSTROS2_DBG("invalid shm tab %p: type %d, fd %d, size %lu, data %p, id %d, numActivePids %d, numActiveFds %d",
+                shm, shm->info.type, shm->info.fd, shm->info.size, shm->data,
+                tabData->header.id, tabData->header.numActivePids, tabData->header.numActiveFds);
             return false;
         }
     }
@@ -1089,6 +1092,12 @@ std::vector<int32_t> GstRos2SharedTable::GetUnmapPid(int32_t masterFd)
         return pidList;
     }
 
+    int32_t tabFdIdx = MatchFdFromTab(GST_ROS2_SHM_TAB_MASTER_PID_INDEX, m_shTab.info.fd);
+    if (tabFdIdx < 0)
+    {
+        GSTROS2_ERR("Not found tab fd %d", m_shTab.info.fd);
+    }
+
     int32_t fdIdx = MatchFdFromTab(GST_ROS2_SHM_TAB_MASTER_PID_INDEX, masterFd);
     if (fdIdx < 0)
     {
@@ -1100,6 +1109,13 @@ std::vector<int32_t> GstRos2SharedTable::GetUnmapPid(int32_t masterFd)
     {
         if (tabData->pidList[i] <= 0)
         {
+            continue;
+        }
+
+        if ((masterFd != m_shTab.info.fd) &&
+            (!GstRos2SharedMem::IsValidShm(&tabData->mapList[tabFdIdx][i])))
+        {
+            /// client tab is to be setup.
             continue;
         }
 
