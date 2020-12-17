@@ -41,6 +41,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/ioctl.h>
+#include <sys/syscall.h>
 
 #include <linux/un.h>
 #include <linux/in.h>
@@ -54,25 +55,55 @@
 #include <sensor_msgs/msg/image.hpp>
 #include <image_transport/image_transport.h>
 
+#ifdef ENABLE_LIBLOG
+#include <log/log.h>
 #ifdef  LOG_TAG
 #undef  LOG_TAG
 #endif
+
+#define LOG_NDEBUG 0
 #define LOG_TAG "GstRos2"
 
-#define GSTROS2_ERR(fmt, args...) do { \
-    printf("[ERROR] %s %d: " fmt "\n", __func__, __LINE__, ##args); \
+#else
+#define ALOGE(fmt, args...) do {} while (0)
+#define ALOGW(fmt, args...) do {} while (0)
+#define ALOGI(fmt, args...) do {} while (0)
+#define ALOGD(fmt, args...) do {} while (0)
+#endif
+
+#define STRINGIZE(arg) #arg
+#define STRINGIZE_MACRO(arg) STRINGIZE(arg)
+
+#define GSTROS2_ERR(fmt, args...) do {                              \
+    ALOGE("%s %d:" fmt, __FUNCTION__, __LINE__, ##args);            \
+    GstRos2Log("[ERROR] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
+               __FUNCTION__,                                        \
+               ##args);                                             \
 } while (0)
 
-#define GSTROS2_INFO(fmt, args...) do { \
-    printf("[INFO] %s %d: " fmt "\n", __func__, __LINE__, ##args); \
+#define GSTROS2_WARN(fmt, args...) do {                             \
+    ALOGW("%s %d:" fmt, __FUNCTION__, __LINE__, ##args);            \
+    GstRos2Log("[WARN ] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
+                __FUNCTION__,                                       \
+               ##args);                                             \
 } while (0)
 
-#define GSTROS2_DBG(fmt, args...) do { \
-    printf("[DEBUG] %s %d:" fmt "\n", __func__, __LINE__, ##args); \
+#define GSTROS2_INFO(fmt, args...) do {                             \
+    ALOGI("%s %d:" fmt, __FUNCTION__, __LINE__, ##args);            \
+    GstRos2Log("[INFO ] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
+               __FUNCTION__,                                        \
+               ##args);                                             \
 } while (0)
 
-#define GSTROS2_PRINT(fmt, args...) do { \
-    printf(fmt, ##args); \
+#define GSTROS2_DBG(fmt, args...) do {                              \
+    ALOGD("%s %d:" fmt, __FUNCTION__, __LINE__, ##args);            \
+    GstRos2Log("[DEBUG] %s() " STRINGIZE_MACRO(__LINE__) ": " fmt,  \
+               __FUNCTION__,                                        \
+               ##args);                                             \
+} while (0)
+
+#define GSTROS2_PRINT(fmt, args...) do {                            \
+    printf(fmt, ##args);                                            \
 } while (0)
 
 #define MAX_CAMERA_NUM             (5)
@@ -110,6 +141,12 @@ typedef enum _GstRos2MemSaveMode
     GstRos2MemSaveBySharedMem  = 1,
 } GstRos2MemSaveMode;
 
+typedef enum _GstRos2LatencyType
+{
+    GstRos2LatencyShutter      = 0,
+    GstRos2LatencyDistribution = 1,
+} GstRos2LatencyType;
+
 typedef struct _GstRos2FrameInfo
 {
     std::string  cameraSource;
@@ -138,11 +175,50 @@ typedef struct _GstRos2Frame
 typedef struct _pthreadInfo{
     pthread_t                pid;
     pthread_attr_t           attr;
-    //pthread_mutex_t          mutex;
-    //pthread_cond_t           cond;
+    std::mutex               mutex;
+    std::condition_variable  cond;
     volatile bool            isRunning;
     void                    *prvData;
 } PthreadInfo;
+
+static inline int32_t gettid()
+{
+    return (int32_t)syscall(SYS_gettid);
+}
+
+static void GstRos2Log(const char* pFormat, ...)
+{
+    char logText[512];
+    va_list args;
+    va_start(args, pFormat);
+    vsnprintf(logText, sizeof(logText), pFormat, args);
+    va_end(args);
+
+    struct timespec spec;
+    clock_gettime(CLOCK_REALTIME, &spec);
+    struct tm* pCurrentTime = localtime((time_t *)&spec.tv_sec);
+
+    if (pCurrentTime != NULL)
+    {
+        printf("%02d-%02d %02d:%02d:%02d:%09ld %5d %5d %s\n",
+            (pCurrentTime->tm_mon + 1),
+            pCurrentTime->tm_mday,
+            pCurrentTime->tm_hour,
+            pCurrentTime->tm_min,
+            pCurrentTime->tm_sec,
+            spec.tv_nsec,
+            getpid(),
+            gettid(),
+            logText);
+    }
+    else
+    {
+        printf("%5d %5d %s\n",
+            getpid(),
+            gettid(),
+            logText);
+    }
+}
 
 static inline GstRos2Fmt GetFormatType(std::string format)
 {
@@ -263,7 +339,7 @@ static void showFPS(GstRos2Frame *frame)
     clock_gettime(CLOCK_MONOTONIC, &time);
     int64_t now = S2NS(time.tv_sec) + time.tv_nsec;
 
-    if (frame->info.frameId == 0)
+    if (frame->info.frameId == 0 || g_frameCount[pipelineId] == 0)
     {
         /// reset
         g_lastFpstime[pipelineId]    = now;
@@ -283,8 +359,8 @@ static void showFPS(GstRos2Frame *frame)
                      (double)(S2NS(1))) / (double)diff;
 
         int64_t latency = g_totalLatency[pipelineId] / g_frameCount[pipelineId] / 1000;
-        GSTROS2_PRINT("showFPS: Pipeline %u, Camera %u, fmt %s, w x h[%u x %u], str x sli[%u x %u], "
-            "frameId %u, frameCnt %u, FPS: %.4f, ts %ld ns, latency %ld us \n",
+        GSTROS2_DBG("Pipeline %u, Camera %d, fmt %s, w x h[%u x %u], str x sli[%u x %u], "
+            "frameId %u, frameCnt %u, FPS: %.4lf, ts %ld ns, latency %ld us \n",
             frame->info.pipelineId,
             frame->info.cameraId,
             frame->info.format.c_str(),
@@ -311,7 +387,7 @@ static void DumpFrameToFile(GstRos2Frame *frame, const char* name)
     int32_t   bufSize = frame->info.size;
 
     char fname[256];
-    snprintf(fname, sizeof(fname), "%s/%s_[%dx%d]_[%dx%d]_cam[%d-%d]_id[%d].%s",
+    snprintf(fname, sizeof(fname), "%s/%s_wh[%dx%d]_ali[%dx%d]_id[%d-%d-%d].%s",
         GSTROS2_WORKDIR,
         name,
         frame->info.width,

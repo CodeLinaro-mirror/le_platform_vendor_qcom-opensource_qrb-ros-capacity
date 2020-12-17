@@ -85,6 +85,28 @@ int32_t GstRos2Socket::RecvFd(int32_t *recvFd, int32_t *mapFd)
     return -1;
 }
 
+
+bool GstRos2Socket::CheckFdInClientMap(int32_t fd)
+{
+    bool rc = false;
+    if (fd <= 0)
+    {
+        GSTROS2_ERR("invalid fd");
+        return rc;
+    }
+
+    for (auto iter = m_clientMap.begin(); iter != m_clientMap.end(); )
+    {
+        if (iter->second == fd)
+        {
+            rc = true;
+            break;
+        }
+        iter++;
+    }
+    return rc;
+}
+
 std::vector<int32_t> GstRos2Socket::GetClientFdFromPid(std::vector<int32_t> &pidList)
 {
     std::vector<int32_t> clientFdList;
@@ -93,7 +115,7 @@ std::vector<int32_t> GstRos2Socket::GetClientFdFromPid(std::vector<int32_t> &pid
         auto iterMap = m_clientMap.find(pidList[i]);
         if (iterMap == m_clientMap.end())
         {
-            GSTROS2_ERR("Not found fd %d in map", pidList[i]);
+            GSTROS2_ERR("Not found pid %d in map", pidList[i]);
             continue;
         }
 
@@ -212,7 +234,7 @@ void* GstRos2SocketServer::DetectThread(void *data)
         FD_ZERO(&rfds);
         FD_SET(serverFd, &rfds);
         struct timeval       timeout;
-        timeout.tv_sec       = 0;
+        timeout.tv_sec     = 0;
         timeout.tv_usec    = 500 * 1000; //500ms
 
         int32_t maxFd      = serverFd;
@@ -224,6 +246,52 @@ void* GstRos2SocketServer::DetectThread(void *data)
 
         if (select(maxFd + 1, &rfds, NULL, NULL, &timeout) > 0)
         {
+            /// Check whether exiting
+            if (false == pme->isRunning)
+            {
+                break;
+            }
+
+            /// Check client disconnect
+            {
+                std::lock_guard<std::mutex> lock(server->m_lock);
+
+                for (auto iter = server->m_clientMap.begin(); iter != server->m_clientMap.end(); )
+                {
+                    if (!FD_ISSET(iter->second, &rfds))
+                    {
+                        iter++;
+                        continue;
+                    }
+
+                    if (iter->second <= 0)
+                    {
+                        GSTROS2_ERR("invalid clientFd %d", iter->second);
+                        server->m_clientMap.erase(iter++);
+                        continue;
+                    }
+
+                    int8_t recvBuf = -1;
+                    int32_t count = recv(iter->second, &recvBuf, sizeof(recvBuf), 0);
+                    if (INVALID_SOCKET == count || 0 == count)
+                    {
+                        GSTROS2_DBG("Disconnect client: fd %d", iter->second);
+                        close(iter->second);
+                        iter->second = -1;
+
+                        if (server->m_pSyncCb)
+                        {
+                            GSTROS2_DBG("Notify disconnect event");
+                            server->m_pSyncCb(GstRos2SocketSyncDisconnect, iter->first);
+                        }
+                        server->m_clientMap.erase(iter++);
+                        continue;
+                    }
+                    iter++;
+                }
+            }
+
+            /// Check new client connect
             if(FD_ISSET(serverFd, &rfds))
             {
                 //GSTROS2_DBG("Detected client connect");
@@ -268,41 +336,6 @@ void* GstRos2SocketServer::DetectThread(void *data)
                 {
                     GSTROS2_DBG("Notify connect event");
                     server->m_pSyncCb(GstRos2SocketSyncConnect, clientPid);
-                }
-            }
-            else
-            {
-                //GSTROS2_DBG("Detected client disconnect");
-
-                for (auto iter = server->m_clientMap.begin(); iter != server->m_clientMap.end(); )
-                {
-                    if (!FD_ISSET(iter->second, &rfds))
-                    {
-                        iter++;;
-                        continue;
-                    }
-
-                    if (iter->second <= 0)
-                    {
-                        GSTROS2_ERR("invalid clientFd %d", iter->second);
-                        server->m_clientMap.erase(iter++);
-                        continue;
-                    }
-
-                    int8_t recvBuf = -1;
-                    int32_t count = recv(iter->second, &recvBuf, sizeof(recvBuf), 0);
-                    if (INVALID_SOCKET == count || 0 == count)
-                    {
-                        close(iter->second);
-                        if (server->m_pSyncCb)
-                        {
-                            GSTROS2_DBG("Notify disconnect event");
-                            server->m_pSyncCb(GstRos2SocketSyncDisconnect, iter->first);
-                        }
-                        server->m_clientMap.erase(iter++);
-                        continue;
-                    }
-                    iter++;
                 }
             }
         }
@@ -378,7 +411,6 @@ int32_t GstRos2SocketServer::Setup(int pipelineId)
 
 int32_t GstRos2SocketServer::SendFd(std::vector<int32_t> &fdList, int32_t sendFd)
 {
-    std::lock_guard<std::mutex> lock(m_lock);
     if (fdList.empty())
     {
         GSTROS2_ERR("invalid fdList");
@@ -433,13 +465,28 @@ int32_t GstRos2SocketServer::SendFd(std::vector<int32_t> &fdList, int32_t sendFd
     for (int32_t i = 0; i < (int32_t)fdList.size(); i++)
     {
         uint8_t tryMaxCnt = 3;
-        while(sendmsg(fdList[i], &msgh, 0) <= 0)
+        int32_t len       = 0;
+        bool    isSkip    = false;
+
+        while(len <= 0 && tryMaxCnt > 0)
         {
-            if (tryMaxCnt > 0)
+            std::lock_guard<std::mutex> lock(m_lock);
+
+            len = sendmsg(fdList[i], &msgh, 0);
+
+            if (len <= 0 && tryMaxCnt > 0)
             {
                 tryMaxCnt--;
+
+                if (!CheckFdInClientMap(fdList[i]))
+                {
+                    GSTROS2_WARN("clientFd=%d disconnected, skip to send.", fdList[i]);
+                    isSkip = true;
+                    break;
+                }
+
                 /// wait for 5ms and re-try.
-                GSTROS2_ERR("sendmsg failed to clientFd=%d, try again.", fdList[i]);
+                GSTROS2_WARN("failed to send %d to clientFd=%d, try again.", sendFd, fdList[i]);
                 usleep(5 * 1000);
                 continue;
             }
@@ -447,9 +494,14 @@ int32_t GstRos2SocketServer::SendFd(std::vector<int32_t> &fdList, int32_t sendFd
             break;
         }
 
-        if (tryMaxCnt == 0)
+        if (isSkip)
         {
-            GSTROS2_ERR("failed to sendmsg to client fd %d, %s", fdList[i], strerror(errno));
+            continue;
+        }
+
+        if (len <= 0)
+        {
+            GSTROS2_ERR("failed to send %d to client fd %d, %s", sendFd, fdList[i], strerror(errno));
         }
         else
         {
@@ -549,7 +601,7 @@ int32_t GstRos2SocketClient::Setup(int pipelineId)
             {
                 tryMaxCnt--;
                 /// wait for 200ms and re-try.
-                GSTROS2_ERR("Connect failed clientFd=%d, try again.", clientFd);
+                GSTROS2_WARN("Connect failed clientFd=%d, try again.", clientFd);
                 usleep(200 * 1000);
                 continue;
             }
@@ -589,53 +641,76 @@ int32_t GstRos2SocketClient::RecvFd(int32_t *recvFd, int32_t *mapFd)
         return -EINVAL;
     }
 
-    char control[CMSG_SPACE(sizeof(int))];
+    int32_t len = -1;
 
-    struct cmsghdr *cmsghp = NULL;
-    struct iovec iov[1];
-    iov[0].iov_base = (int8_t *)recvFd;
-    iov[0].iov_len  = sizeof(int32_t);
+    fd_set rfds;
+    FD_ZERO(&rfds);
+    FD_SET(m_clientFd, &rfds);
 
-    struct msghdr msgh;
-    memset(&msgh, 0, sizeof(msgh));
-    msgh.msg_name = NULL;
-    msgh.msg_namelen = 0;
-    msgh.msg_control = control;
-    msgh.msg_controllen = sizeof(control);
-    msgh.msg_iov = iov;
-    msgh.msg_iovlen = 1;
+    struct timeval  timeout;
+    timeout.tv_sec  = 0;
+    timeout.tv_usec = 500 * 1000; //500ms
 
-    int32_t len = recvmsg(m_clientFd, &(msgh), 0);
-    if (len <= 0)
+    if (select(m_clientFd + 1, &rfds, NULL, NULL, &timeout) > 0)
     {
-        GSTROS2_ERR("recvmsg failed");
-        return len;
-    }
+        if (!FD_ISSET(m_clientFd, &rfds))
+        {
+            GSTROS2_ERR("invalid rfds");
+            return len;
+        }
 
-    //GSTROS2_DBG("msg_ctrl %p len %zd", msgh.msg_control,
-    //    msgh.msg_controllen);
-    cmsghp = CMSG_FIRSTHDR(&msgh);
-    if((cmsghp == NULL)                                   ||
-       (cmsghp->cmsg_len   != CMSG_LEN(sizeof(int32_t)))  ||
-       (cmsghp->cmsg_level != SOL_SOCKET)                 ||
-       (cmsghp->cmsg_type  != SCM_RIGHTS))
-    {
-        GSTROS2_ERR("Unexpected Control Msg");
-        return -EINVAL;
-    }
+        char control[CMSG_SPACE(sizeof(int))];
 
-    int32_t _mapFd = *((int32_t *) CMSG_DATA(cmsghp));
-    if (_mapFd > 0)
-    {
-        *mapFd = _mapFd;
+        struct cmsghdr *cmsghp = NULL;
+        struct iovec iov[1];
+        iov[0].iov_base = (int8_t *)recvFd;
+        iov[0].iov_len  = sizeof(int32_t);
+
+        struct msghdr msgh;
+        memset(&msgh, 0, sizeof(msgh));
+        msgh.msg_name = NULL;
+        msgh.msg_namelen = 0;
+        msgh.msg_control = control;
+        msgh.msg_controllen = sizeof(control);
+        msgh.msg_iov = iov;
+        msgh.msg_iovlen = 1;
+
+        len = recvmsg(m_clientFd, &(msgh), 0);
+        if (len <= 0)
+        {
+            GSTROS2_ERR("recvmsg failed");
+            return len;
+        }
+
+        //GSTROS2_DBG("msg_ctrl %p len %zd", msgh.msg_control,
+        //    msgh.msg_controllen);
+        cmsghp = CMSG_FIRSTHDR(&msgh);
+        if((cmsghp == NULL)                                   ||
+           (cmsghp->cmsg_len   != CMSG_LEN(sizeof(int32_t)))  ||
+           (cmsghp->cmsg_level != SOL_SOCKET)                 ||
+           (cmsghp->cmsg_type  != SCM_RIGHTS))
+        {
+            GSTROS2_ERR("Unexpected Control Msg");
+            return -EINVAL;
+        }
+
+        int32_t _mapFd = *((int32_t *) CMSG_DATA(cmsghp));
+        if (_mapFd > 0)
+        {
+            *mapFd = _mapFd;
+        }
+        else
+        {
+            *mapFd = -1;
+            len    = 0;
+        }
+
+        GSTROS2_INFO("Receieved fd = %d --> %d, len %d", *recvFd, *mapFd, len);
     }
     else
     {
-        *mapFd = -1;
-        len    = 0;
+        GSTROS2_WARN("timeout: m_clientFd %d", m_clientFd);
     }
-
-    GSTROS2_INFO("Receieved fd = %d --> %d, len %d", *recvFd, *mapFd, len);
 
     return len;
 }

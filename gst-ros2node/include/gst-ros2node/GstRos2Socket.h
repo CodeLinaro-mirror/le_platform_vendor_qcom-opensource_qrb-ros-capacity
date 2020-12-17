@@ -67,6 +67,7 @@ public:
     virtual int32_t RecvFd(int32_t *recvFd, int32_t *mapFd);
     virtual int32_t Setup(int pipelineId);
     std::vector<int32_t> GetClientFdFromPid(std::vector<int32_t> &pidList);
+    bool CheckFdInClientMap(int32_t fd);
 
 protected:
     virtual int32_t Init(GstRos2SocketCreateInfo *info);

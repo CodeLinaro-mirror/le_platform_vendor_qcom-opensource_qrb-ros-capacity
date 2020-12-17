@@ -34,14 +34,15 @@
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 #define GST_ROS2_SHM_TAB_MASTER_PID_INDEX (0)
-#define GST_ROS2_MAX_NUM_FD               (128)
+#define GST_ROS2_MAX_NUM_FD               (32)
 #define GST_ROS2_SHM_TAB_WIDTH            (MAX_CLIENTS_PER_PIPELIEN + 1)
 #define GST_ROS2_SHM_TAB_HEIGHT           (GST_ROS2_MAX_NUM_FD)
 
 typedef enum _GstRos2ShmType
 {
-    GstRos2ShmTypeTab         = 0,
-    GstRos2ShmTypeBuffer      = 1,
+    GstRos2ShmTypeInvalid     = 0,
+    GstRos2ShmTypeTab         = 1,
+    GstRos2ShmTypeBuffer      = 2,
 } GstRos2ShmType;
 
 typedef struct _GstRos2ShmInfo
@@ -91,11 +92,13 @@ public:
     void    Destroy();
     int32_t PublishShm(GstRos2Shm *shm);
     int32_t GetShm(GstRos2Shm *shm);
+    int32_t Flush();
 
 public:
     static int32_t MapShm(GstRos2Shm *shm);
     static int32_t UnmapShm(GstRos2Shm *shm);
-    static bool    IsValidShm(GstRos2Shm *tab, GstRos2ShmType type);
+    static bool    IsValidShm(GstRos2Shm *shm);
+    static bool    IsValidShm(GstRos2Shm *shm, GstRos2ShmType type);
     static bool    CompareShm(GstRos2Shm *shmSrc, GstRos2Shm *shmDst);
 
 public:
@@ -106,7 +109,7 @@ private:
     void    IonClose();
     int32_t Init(GstRos2SharedMemCreateInfo* info);
     void    Deinit();
-    void    SyncShTab(int32_t msg, int32_t msgData);
+    void    SyncCb(int32_t msg, int32_t msgData);
 
 private:
     GstRos2SharedTable          *m_pShTab;
@@ -129,14 +132,16 @@ public:
     int32_t CreateShTab(GstRos2Shm *tab);
     int32_t ReleaseShTab();
     int32_t WriteShmToTab(GstRos2Shm *shm, int32_t masterFd);
-    int32_t ReadShmFromTab(GstRos2Shm *shm, int32_t masterFd);
+    int32_t ReadShmFromTab(GstRos2Shm *shm, int32_t masterFd, uint64_t masterSize);
     void    PrintShTab();
     int32_t MatchPidFromTab(int32_t pid);
     int32_t MatchFdFromTab(int32_t pidIdx, int32_t fd);
     int32_t InsertPidToTab(int32_t pid);
     int32_t RemovePidFromTab(int32_t pid);
+    int32_t GetActiveNumPids();
     int32_t GetActiveNumFds();
     std::vector<int32_t> GetUnmapPid(int32_t masterFd);
+    int32_t Flush();
     GstRos2Shm * GetShTab() { return &m_shTab; }
 private:
     int32_t Init(GstRos2SharedMemCreateInfo* info);
@@ -147,6 +152,7 @@ private:
     int32_t                                 m_id;
     int32_t                                 m_pid;
     bool                                    m_isMaster;
+    std::mutex                              m_lock;
 
 private:
     static std::map<int32_t, GstRos2Shm*>   g_shTabList;

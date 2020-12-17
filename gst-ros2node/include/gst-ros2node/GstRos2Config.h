@@ -82,8 +82,16 @@ typedef enum _GstRos2Param
     // dump params
     DUMP_FREQ,
     DUMP_NUM,
+    RESULT,
     GSTROS2PARAM_MAX,
 } GstRos2Param;
+
+typedef struct _GstRos2Result
+{
+    GstRos2Cmd cmd;
+    uint32_t   pipelineId;
+    bool       success;
+} GstRos2Result;
 
 class GstRos2Config
 {
@@ -96,9 +104,12 @@ public:
     uint32_t GetPipelineId() { return m_camCfg.pipelineId; }
 public:
     static int32_t PreLoadConfigure(GstRos2Config** cfg, uint32_t index);
-    static void ParseInput(std::string &order, std::string &key, std::string &cmd, std::string &param);
-    static int32_t ParseCfg(GstRos2Config** cfg, char *cfgStr);
-    static GstRos2Cmd ParseCmd(char *cmdStr);
+    static std::string ConstructResult(std::string &key, std::string &order, std::string &result);
+    static void ParseKey(std::string &orderIn, std::string &key, std::string &orderOut);
+    static void ParseOrder(std::string &order, std::string &key, std::string &cmd, std::string &param);
+    static GstRos2Cmd ParseCmd(std::string &cmd);
+    static GstRos2Result ParseResult(std::string &cmd, std::string &param);
+    static int32_t ParseCfg(GstRos2Config** cfg, std::string &param);
     static int32_t GetIntParamFromStr(std::string &cmd, char *const paramStr);
     static int32_t GetPipelineId(std::string cmd);
     static int32_t GetMemSaveMode(std::string cmd);

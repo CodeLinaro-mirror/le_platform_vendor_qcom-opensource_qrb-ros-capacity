@@ -37,7 +37,8 @@ GstRos2MsgPublisher::GstRos2MsgPublisher(GstRos2MsgCreateInfo *info)
     m_pStrPublisher        = NULL;
     m_pRos2Node            = NULL;
     m_timeNsOffset         = 0;
-    m_pShm = NULL;
+    m_pShm                 = NULL;
+    m_frameId              = 0;
 
     //memset(&m_topic, 0, sizeof(m_topic));
 }
@@ -99,9 +100,8 @@ void GstRos2MsgPublisher::Deinit()
     {
         delete m_pImageTransport;
         m_pImageTransport = NULL;
+        m_itImgPublisher.shutdown();
     }
-
-    m_itImgPublisher.shutdown();
 }
 
 int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
@@ -123,8 +123,13 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
         case GstRos2MsgSharedImg:
         {
             #ifdef ENABLE_IMAGE_TRANSPORT
-            if (m_pImageTransport == NULL && m_itImgPublisher == NULL)
             {
+                if (m_pImageTransport)
+                {
+                    delete m_pImageTransport;
+                    m_pImageTransport = NULL;
+                }
+
                 m_pImageTransport = new image_transport::ImageTransport(m_pRos2Node);
                 if (m_pImageTransport)
                 {
@@ -132,7 +137,6 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
                 }
             }
             #else
-            if (m_pImgPublisher == NULL)
             {
                 auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_IMG_QUEUE_DEPTH), rmw_qos_profile_default);
                 //qos.history(RMW_QOS_POLICY_HISTORY_KEEP_ALL);
@@ -159,6 +163,14 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
                     }
                 }
             }
+            else
+            {
+                if (m_pShm)
+                {
+                    m_pShm->Destroy();
+                    m_pShm = NULL;
+                }
+            }
 
             break;
         }
@@ -167,7 +179,7 @@ int32_t GstRos2MsgPublisher::AdvertiseTopic(GstRos2MsgTopic topic)
             if (m_pStrPublisher == NULL)
             {
                 // publish msg info
-                auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_MSG_QUEUE_DEPTH), rmw_qos_profile_default);
+                auto qos = rclcpp::QoS(rclcpp::KeepAll(), rmw_qos_profile_default);
                 m_pStrPublisher =
                     m_pRos2Node->create_publisher<std_msgs::msg::String>(topic.topicName, qos);
             }
@@ -274,7 +286,7 @@ int32_t GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
         return -EINVAL;
     }
 
-    if (frame->info.latencyType == 1)
+    if (frame->info.latencyType == GstRos2LatencyDistribution)
     {
         frame->info.timestamp = GstRos2Msg::GetCurRosTime();
         frame->info.latency   = 0;
@@ -302,15 +314,26 @@ int32_t GstRos2MsgPublisher::PublishImage(GstRos2Frame *frame)
     }
     #endif
 
-    if (m_pShm && PublishShmBuffer(&shm))
+    if (m_pShm)
     {
-        GSTROS2_ERR("PublishSharedMem failed");
+        if (frame->info.frameId == 0 && m_frameId != 0)
+        {
+            GSTROS2_INFO("Trigger flush for pipeline restart");
+            m_pShm->Flush();
+        }
+
+        if (PublishShmBuffer(&shm))
+        {
+            GSTROS2_ERR("PublishSharedMem failed");
+        }
     }
+
+    m_frameId = frame->info.frameId;
 
     return 0;
 }
 
-int32_t GstRos2MsgPublisher::PublishSentence(const char* sentence)
+int32_t GstRos2MsgPublisher::PublishSentence(std::string &sentence)
 {
     std::lock_guard<std::mutex> lock(m_lock);
 
@@ -332,7 +355,8 @@ GstRos2MsgListener::GstRos2MsgListener(GstRos2MsgCreateInfo *info)
     m_pStrSubscriper        = NULL;
     m_pNotify               = NULL;
     m_pRos2Node             = NULL;
-    m_pShm = NULL;
+    m_pShm                  = NULL;
+    m_frameId               = 0;
 
     //memset(&m_topic, 0, sizeof(m_topic));
 }
@@ -493,10 +517,23 @@ void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg, void* userData)
 
     listener->ConvertImgMsg2Frame(imgMsg, &frame);
 
-    if (listener->m_pShm && listener->GetShmBuffer(&frame))
+    if (listener->m_pShm)
     {
-        GSTROS2_ERR("GetShmBuffer failed");
-        return;
+        if (frame.info.frameId == 0 && listener->m_frameId != 0)
+        {
+            GSTROS2_INFO("Trigger flush for pipeline restart");
+            if (listener->m_pShm->Flush())
+            {
+                GSTROS2_ERR("flush failed");
+                return;
+            }
+        }
+
+        if (listener->GetShmBuffer(&frame))
+        {
+            GSTROS2_ERR("GetShmBuffer failed");
+            return;
+        }
     }
 
     frame.info.latency = GstRos2Msg::CalLatency(frame.info.timestamp);
@@ -507,6 +544,8 @@ void GstRos2MsgListener::ImageNotify(Ros2ImageMsgType imgMsg, void* userData)
         msgPkg.data    = (void*)&frame;
         (listener->m_pNotify)(msgPkg);
     }
+
+    listener->m_frameId = frame.info.frameId;
 }
 
 void GstRos2MsgListener::SentenceNotify(const std_msgs::msg::String::SharedPtr msg, void* userData)
@@ -613,7 +652,7 @@ int32_t GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgN
                     GstRos2MsgListener::SentenceNotify(msg, cb);
                 };
 
-            auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_MSG_QUEUE_DEPTH), rmw_qos_profile_default);
+            auto qos = rclcpp::QoS(rclcpp::KeepAll(), rmw_qos_profile_default);
             m_pStrSubscriper =
                 m_pRos2Node->create_subscription<std_msgs::msg::String>(topic.topicName, qos, msgCb);
 
@@ -790,6 +829,26 @@ int32_t GstRos2Msg::AdvertiseTopic(GstRos2MsgTopic topic)
     return rc;
 }
 
+int32_t GstRos2Msg::CancelImgTopic(GstRos2MsgTopic topic)
+{
+    std::lock_guard<std::mutex> lock(m_lock);
+
+    uint32_t idx = topic.idx;
+    if (idx >= MAX_GST_ROS2_PIPELINES)
+    {
+        GSTROS2_ERR("invalid idx");
+        return -EINVAL;
+    }
+
+    if (m_pGstRos2ImgPublisher[idx])
+    {
+        m_pGstRos2ImgPublisher[idx]->Destroy();
+        m_pGstRos2ImgPublisher[idx] = NULL;
+    }
+
+    return 0;
+}
+
 int32_t GstRos2Msg::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify)
 {
     std::lock_guard<std::mutex> lock(m_lock);
@@ -839,31 +898,19 @@ int32_t GstRos2Msg::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb 
     return rc;
 }
 
-void GstRos2Msg::PublishImage(GstRos2Frame *frame, int32_t topicIdx, void* userData)
+void GstRos2Msg::PublishImage(GstRos2Frame *frame, int32_t topicIdx)
 {
-    if (userData == NULL)
+    if (m_pGstRos2ImgPublisher[topicIdx])
     {
-        return;
-    }
-
-    GstRos2Msg* msg = (GstRos2Msg*)userData;
-    if (msg->m_pGstRos2ImgPublisher[topicIdx])
-    {
-        msg->m_pGstRos2ImgPublisher[topicIdx]->PublishImage(frame);
+        m_pGstRos2ImgPublisher[topicIdx]->PublishImage(frame);
     }
 }
 
-void GstRos2Msg::PublishSentence(const char* sentence, int32_t topicIdx, void* userData)
+void GstRos2Msg::PublishSentence(std::string &sentence, int32_t topicIdx)
 {
-    if (userData == NULL)
+    if (m_pGstRos2MsgPublisher)
     {
-        return;
-    }
-
-    GstRos2Msg* msg = (GstRos2Msg*)userData;
-    if (msg->m_pGstRos2MsgPublisher)
-    {
-        msg->m_pGstRos2MsgPublisher->PublishSentence(sentence);
+        m_pGstRos2MsgPublisher->PublishSentence(sentence);
     }
 }
 

@@ -78,7 +78,12 @@ int32_t GstRos2PipelineMgr::Init(GstRos2PipelineMgrCreateInfo *info)
         return -EINVAL;
     }
 
+    GSTROS2_DBG("GST init start");
+
     gst_init(0, NULL);
+
+    GSTROS2_DBG("GST init start done");
+
     m_pPublish = info->mPubilshFrameFunction;
     return 0;
 }
@@ -123,28 +128,24 @@ int32_t GstRos2PipelineMgr::Setup(GstRos2Config* cfg)
     return rc;
 }
 
-int32_t GstRos2PipelineMgr::UpdateParams(GstRos2Config* cfg)
+bool GstRos2PipelineMgr::UpdateParams(GstRos2Config* cfg)
 {
-    int32_t rc = 0;
+    bool needRestart = false;
 
     if (cfg == NULL ||
         cfg->GetPipelineId() >= MAX_GST_ROS2_PIPELINES)
     {
-        return -EINVAL;
+        GSTROS2_ERR("Invalid cfg!");
+        return needRestart;
     }
     uint32_t pipelineId = cfg->GetPipelineId();
 
     if (m_pGstPipeline[pipelineId])
     {
-        rc = m_pGstPipeline[pipelineId]->UpdateParams(cfg);
+        needRestart = m_pGstPipeline[pipelineId]->UpdateParams(cfg);
     }
 
-    if (rc == -EPERM)
-    {
-        rc = Setup(cfg);
-    }
-
-    return rc ;
+    return needRestart ;
 }
 
 int32_t GstRos2PipelineMgr::DestroyPipeline(uint32_t id)

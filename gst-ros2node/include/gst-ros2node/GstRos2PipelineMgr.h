@@ -47,7 +47,7 @@ public:
     static GstRos2PipelineMgr* CreateInstance(GstRos2PipelineMgrCreateInfo *info);
     void Destroy();
     int32_t Setup(GstRos2Config* cfg);
-    int32_t UpdateParams(GstRos2Config* cfg);
+    bool UpdateParams(GstRos2Config* cfg);
     int64_t GetGstTime();
     int32_t DestroyPipeline(uint32_t id);
     int32_t DestroyAllPipelines();

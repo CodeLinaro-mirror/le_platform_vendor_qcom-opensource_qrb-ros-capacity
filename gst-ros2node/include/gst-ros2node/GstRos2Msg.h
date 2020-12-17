@@ -51,7 +51,7 @@
 #define GST_ROS2_FRAME_ID  "%s cam[%u_%u] id[%u]"
 
 #define GST_ROS2_IMG_QUEUE_DEPTH (10)
-#define GST_ROS2_MSG_QUEUE_DEPTH (5)
+#define GST_ROS2_MSG_QUEUE_DEPTH (10)
 
 typedef enum _GstRos2MsgDirection
 {
@@ -100,7 +100,7 @@ public:
     void Destroy();
     int32_t AdvertiseTopic(GstRos2MsgTopic topic);
     int32_t PublishImage(GstRos2Frame *frame);
-    int32_t PublishSentence(const char* sentence);
+    int32_t PublishSentence(std::string &sentence);
 private:
     int32_t Init(GstRos2MsgCreateInfo *info);
     void Deinit();
@@ -117,6 +117,7 @@ private:
     //GstRos2MsgTopic                                               m_topic;
     GstRos2SharedMem                                             *m_pShm;
     std::mutex                                                    m_lock;
+    uint32_t                                                      m_frameId;
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -146,6 +147,7 @@ private:
     GstRos2SharedMem                                         *m_pShm;
     std::mutex                                                m_lock;
     //GstRos2MsgTopic                                           m_topic;
+    uint32_t                                                  m_frameId;
 };
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -161,8 +163,9 @@ public:
     void SyncTimestamp(int64_t gstTime);
     int32_t AdvertiseTopic(GstRos2MsgTopic topic);
     int32_t RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgNotifyCb notify);
-    static void PublishImage(GstRos2Frame *frame, int32_t topicIdx, void* userData);
-    static void PublishSentence(const        char* sentence, int32_t topicIdx, void* userData);
+    int32_t CancelImgTopic(GstRos2MsgTopic topic);
+    void PublishImage(GstRos2Frame *frame, int32_t topicIdx);
+    void PublishSentence(std::string &sentence, int32_t topicIdx);
 
 private:
     int32_t Init(GstRos2MsgCreateInfo *info);

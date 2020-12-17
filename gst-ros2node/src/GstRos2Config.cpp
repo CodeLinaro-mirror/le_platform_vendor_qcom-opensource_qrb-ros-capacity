@@ -121,13 +121,26 @@ char *const GstRos2Config::paramToken[GSTROS2PARAM_MAX] =
     [LOG_LEVEL]                = (char *const)"logLevel",
     [DUMP_FREQ]                = (char *const)"dumpFreq",
     [DUMP_NUM]                 = (char *const)"dumpNum",
+    [RESULT]                   = (char *const)"result",
 };
 
 void GstRos2Config::PrintConfig()
 {
-    GSTROS2_INFO("pipelineId %u, preStart %d, cameraSource %s, cameraId %d,\n"
-                  "width %u, height %u, stride %u, slice %u, format %s, fps %d,\n"
-                  "memSave %d, publishFreq %d, latencyType %d, logLevel %d",
+    GSTROS2_INFO( "\n"
+                  "pipelineId:   %u \n"
+                  "preStart:     %d \n"
+                  "cameraSource: %s \n"
+                  "cameraId:     %d \n"
+                  "width:        %u \n"
+                  "height:       %u \n"
+                  "stride:       %u \n"
+                  "slice:        %u \n"
+                  "format:       %s \n"
+                  "fps:          %d \n"
+                  "memSave:      %d \n"
+                  "publishFreq:  %d \n"
+                  "latencyType:  %d \n"
+                  "logLevel:     %d \n",
         m_camCfg.pipelineId,
         m_camCfg.preStart,
         m_camCfg.cameraSource.c_str(),
@@ -251,7 +264,7 @@ int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
     temp = info->FirstChildElement(paramToken[LATENCY_TYPE])->GetText();
     if (temp)
     {
-        camCfg.publishFreq = atoi(temp);
+        camCfg.latencyType = atoi(temp);
     }
 
     temp = info->FirstChildElement(paramToken[LOG_LEVEL])->GetText();
@@ -281,16 +294,40 @@ int32_t GstRos2Config::PreLoadConfigure(GstRos2Config** cfg, uint32_t index)
     return 0;
 }
 
-void GstRos2Config::ParseInput(std::string &order, std::string &key, std::string &cmd, std::string &param)
+std::string GstRos2Config::ConstructResult(std::string &key, std::string &order, std::string &result)
+{
+    std::string resStr;
+
+    resStr = order + "," + paramToken[RESULT] + "=" + result;
+
+    if (key != "")
+    {
+        resStr = "[" + key + "]" + resStr;
+    }
+
+    return resStr;
+}
+
+void GstRos2Config::ParseKey(std::string &orderIn, std::string &key, std::string &orderOut)
 {
     /// Parse Key
-    std::string::size_type pos_s = order.find('[');
-    std::string::size_type pos_e = order.find(']');
-    if (pos_s != order.npos && pos_e != order.npos)
+    std::string::size_type pos_s = orderIn.find('[');
+    std::string::size_type pos_e = orderIn.find(']');
+
+    if (pos_s != orderIn.npos && pos_e != orderIn.npos)
     {
-        key   = order.substr(pos_s + 1, pos_e - 1);
-        order = order.substr(pos_e + 1, order.size());
+        key      = orderIn.substr(pos_s + 1, pos_e - 1);
+        orderOut = orderIn.substr(pos_e + 1, orderIn.size());
     }
+    else
+    {
+        orderOut = orderIn;
+    }
+}
+
+void GstRos2Config::ParseOrder(std::string &order, std::string &key, std::string &cmd, std::string &param)
+{
+    ParseKey(order, key, order);
 
     /// Parse Cmds
     std::string::size_type pos = order.find(':');
@@ -298,12 +335,99 @@ void GstRos2Config::ParseInput(std::string &order, std::string &key, std::string
     param = order.substr(pos+1, order.size());
 }
 
-int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
+GstRos2Cmd GstRos2Config::ParseCmd(std::string &cmd)
+{
+    char *cmdStr = (char *)cmd.c_str();
+    if (cmdStr == NULL)
+    {
+        GSTROS2_ERR("invalid params");
+        return GstRos2CmdNop;
+    }
+
+    char* value = NULL;
+
+    GSTROS2_DBG("Cmd: %s", cmdStr);
+    char cmdId = getsubopt(&cmdStr, cmdToken, &value);
+    switch(cmdId)
+    {
+        case GstRos2CmdQuery:
+        case GstRos2CmdSet:
+        case GstRos2CmdStop:
+        case GstRos2CmdDump:
+        case GstRos2CmdExit:
+        {
+            //GSTROS2_DBG("cmdId: %d", cmdId);
+            break;
+        }
+        default:
+        {
+            cmdId = GstRos2CmdNop;
+            break;
+        }
+    }
+    return (GstRos2Cmd)cmdId;
+}
+
+GstRos2Result GstRos2Config::ParseResult(std::string &cmd, std::string &param)
+{
+    GstRos2Result res;
+    memset(&res, 0, sizeof(res));
+
+    res.cmd = ParseCmd(cmd);
+
+    char *resStr = (char *)param.c_str();
+    if (resStr == NULL)
+    {
+        GSTROS2_ERR("invalid params");
+        return res;
+    }
+
+    char* value = NULL;
+    while (*resStr != '\0')
+    {
+        switch (getsubopt(&resStr, paramToken, &value))
+        {
+            case PIPELINE_ID:
+            {
+                res.pipelineId = atoi(value);
+
+                if (res.pipelineId >= MAX_GST_ROS2_PIPELINES)
+                {
+                    GSTROS2_ERR("invalid PIPELINE_ID");
+                    return res;
+                }
+
+                break;
+            }
+            case RESULT:
+            {
+                if (!strcmp(value, "OK"))
+                {
+                    res.success = true;
+                }
+                else
+                {
+                    res.success = false;
+                }
+                break;
+            }
+            default:
+            {
+                break;
+            }
+        }
+    }
+
+    return res;
+}
+
+int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, std::string &param)
 {
     int32_t rc         = 0;
     bool isQmmfSrc = false;
     GstRos2CamConfig camCfg;
 
+    char *cfgStr = (char *)param.c_str();
     if (cfgStr == NULL || cfg == NULL)
     {
         GSTROS2_ERR("invalid params");
@@ -419,6 +543,7 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
             case PRE_START:
             case DUMP_FREQ:
             case DUMP_NUM:
+            case RESULT:
             {
                 break;
             }
@@ -444,38 +569,6 @@ int32_t GstRos2Config::ParseCfg(GstRos2Config **cfg, char *cfgStr)
     }
 
     return rc;
-}
-
-GstRos2Cmd GstRos2Config::ParseCmd(char *cmdStr)
-{
-    if (cmdStr == NULL)
-    {
-        GSTROS2_ERR("invalid params");
-        return GstRos2CmdNop;
-    }
-
-    char* value = NULL;
-
-    GSTROS2_DBG("Cmd: %s", cmdStr);
-    char cmdId = getsubopt(&cmdStr, cmdToken, &value);
-    switch(cmdId)
-    {
-        case GstRos2CmdQuery:
-        case GstRos2CmdSet:
-        case GstRos2CmdStop:
-        case GstRos2CmdDump:
-        case GstRos2CmdExit:
-        {
-            GSTROS2_DBG("cmdId: %d", cmdId);
-            break;
-        }
-        default:
-        {
-            cmdId = GstRos2CmdNop;
-            break;
-        }
-    }
-    return (GstRos2Cmd)cmdId;
 }
 
 int32_t GstRos2Config::GetIntParamFromStr(std::string &cmd, char *const paramStr)
