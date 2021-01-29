@@ -181,7 +181,7 @@ typedef struct _pthreadInfo{
     void                    *prvData;
 } PthreadInfo;
 
-static inline int32_t gettid()
+static inline int32_t getTid()
 {
     return (int32_t)syscall(SYS_gettid);
 }
@@ -208,14 +208,14 @@ static void GstRos2Log(const char* pFormat, ...)
             pCurrentTime->tm_sec,
             spec.tv_nsec,
             getpid(),
-            gettid(),
+            getTid(),
             logText);
     }
     else
     {
         printf("%5d %5d %s\n",
             getpid(),
-            gettid(),
+            getTid(),
             logText);
     }
 }

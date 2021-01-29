@@ -23,6 +23,10 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-unused-function")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-format-extra-args")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-missing-field-initializers")
 
+if (NOT GNU)
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-c99-designator")
+endif ()
+
 if (ENABLE_LIBLOG)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DENABLE_LIBLOG")
 endif ()
@@ -31,9 +35,10 @@ include_directories (./ PRIVATE)
 include_directories (./include/ PRIVATE)
 
 if (CMAKE_CROSSCOMPILING)
-set(ament_cmake_core_DIR "${DASHING_DIR}/share/ament_cmake_core/cmake")
-include (${DASHING_DIR}/share/ament_cmake_core/cmake/ament_cmake_coreConfig.cmake)
+set(ament_cmake_core_DIR "${DASHING_NATIVE_DIR}/share/ament_cmake_core/cmake")
+include (${DASHING_NATIVE_DIR}/share/ament_cmake_core/cmake/ament_cmake_coreConfig.cmake)
 include_directories (${SYSROOT_INCDIR} PRIVATE)
+include_directories (${SYSROOT_INCDIR}/../lib/glib-2.0/include PRIVATE)
 include_directories (${SYSROOT_INCDIR}/gstreamer-1.0 PRIVATE)
 include_directories (${SYSROOT_INCDIR}/glib-2.0 PRIVATE)
 include_directories (${KERNEL_INCDIR}/usr/include PRIVATE)
@@ -66,6 +71,38 @@ set(GSTREAMER
 )
 set(LIBTINYXML2-6 tinyxml2)
 set(LIBPOCO-DEV PocoFoundation)
+
+if (ROS_FOXY)
+set(ROS-DASHING
+  rclcpp
+  rcutils
+  yaml
+  rcl
+  rcl_interfaces__rosidl_generator_c
+  rcl_interfaces__rosidl_typesupport_c
+  rcl_interfaces__rosidl_typesupport_cpp
+  rcl_logging_noop
+  rcl_yaml_param_parser
+  rosgraph_msgs__rosidl_typesupport_cpp
+  message_filters
+  ament_index_cpp
+  class_loader
+  rmw
+  rmw_implementation
+  rosidl_typesupport_c
+  rosidl_typesupport_cpp
+  std_msgs__rosidl_generator_c
+  std_msgs__rosidl_typesupport_c
+  std_msgs__rosidl_typesupport_cpp
+  sensor_msgs__rosidl_typesupport_cpp
+  console_bridge
+  builtin_interfaces__rosidl_generator_c
+  image_transport
+  libstatistics_collector
+  statistics_msgs__rosidl_typesupport_cpp
+  tracetools
+)
+else ()
 set(ROS-DASHING
   rclcpp
   rcutils
@@ -93,6 +130,8 @@ set(ROS-DASHING
   builtin_interfaces__rosidl_generator_c
   image_transport
 )
+endif ()
+
 
 if (CMAKE_CROSSCOMPILING)
 set(INSTALL_PATH ${INSTALL_LIBDIR}/${PROJECT_NAME})
