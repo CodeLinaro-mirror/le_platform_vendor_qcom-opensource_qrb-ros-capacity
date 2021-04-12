@@ -334,6 +334,12 @@ void GstRos2Pipeline::Deinit()
     g_mutex_clear (&m_mutex);
     g_cond_clear (&m_cond);
 
+    GstBus *bus = GST_ELEMENT_BUS (m_pPipeline);
+    if (bus && (GET_REFCNT(bus) > 0))
+    {
+       gst_bus_remove_watch(bus);
+    }
+
     if (m_pPipeline && (GET_REFCNT(m_pPipeline) > 0))
     {
         gst_object_unref (m_pPipeline);
