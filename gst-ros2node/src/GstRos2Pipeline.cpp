@@ -325,14 +325,16 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
 void GstRos2Pipeline::Deinit()
 {
     /// stop pipeline
-    g_mutex_lock (&m_mutex);
-
     Stop();
-
-    g_mutex_unlock (&m_mutex);
 
     g_mutex_clear (&m_mutex);
     g_cond_clear (&m_cond);
+
+    GstBus *bus = GST_ELEMENT_BUS (m_pPipeline);
+    if (bus && (GET_REFCNT(bus) > 0))
+    {
+       gst_bus_remove_watch(bus);
+    }
 
     if (m_pPipeline && (GET_REFCNT(m_pPipeline) > 0))
     {
@@ -417,6 +419,8 @@ void GstRos2Pipeline::Stop()
 
     gst_element_send_event (m_pPipeline, gst_event_new_eos ());
 
+    g_mutex_lock (&m_mutex);
+
     gst_element_set_state (m_pPipeline, GST_STATE_PAUSED);
     rc = gst_element_get_state (m_pPipeline, NULL, NULL, -1);
     if (rc == GST_STATE_CHANGE_FAILURE)
@@ -452,6 +456,8 @@ void GstRos2Pipeline::Stop()
     {
         GSTROS2_DBG("Pipiline: %d set GST_STATE_NULL %d", pipelineId, rc);
     }
+
+    g_mutex_unlock (&m_mutex);
 }
 
 bool GstRos2Pipeline::UpdateParams(GstRos2Config* cfg)
