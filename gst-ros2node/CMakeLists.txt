@@ -26,7 +26,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-missing-field-initializers")
 if (NOT GNU)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-c99-designator")
 endif ()
-
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-c99-designator")
 if (ENABLE_LIBLOG)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DENABLE_LIBLOG")
 endif ()
@@ -72,8 +72,11 @@ set(GSTREAMER
 set(LIBTINYXML2-6 tinyxml2)
 set(LIBPOCO-DEV PocoFoundation)
 
+set (ROS_FOXY 1)
 if (ROS_FOXY)
 set(ROS-DASHING
+  rosidl_runtime_c
+  rcpputils
   rclcpp
   rcutils
   yaml
