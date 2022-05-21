@@ -6,7 +6,7 @@ set (GST_PLUGINS_QTI_OSS_PACKAGE "gst-ros2sink")
 set (GST_PLUGINS_QTI_OSS_VERSION 1.0)
 set (GST_PLUGINS_QTI_OSS_LICENSE "BSD")
 set (GST_PLUGINS_QTI_OSS_SUMMARY "QTI open-source GStreamer Plug-in for ROS2")
-set (GST_PLUGINS_QTI_OSS_ORIGIN "https://www.codeaurora.org/")
+set (GST_PLUGINS_QTI_OSS_ORIGIN "https://www.codelinaro.org/")
 set (GST_PLUGINS_QTI_OSS_INSTALL_LIBDIR /usr/lib/aarch64-linux-gnu/gstreamer-1.0/)
 endif ()
 
