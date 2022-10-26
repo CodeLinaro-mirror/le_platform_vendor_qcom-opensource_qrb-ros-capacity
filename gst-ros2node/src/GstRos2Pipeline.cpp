@@ -287,7 +287,6 @@ int32_t GstRos2Pipeline::Init(GstRos2Config *cfg)
     /// set bus cb
     GstBus *bus = GST_ELEMENT_BUS (m_pPipeline);
     gst_bus_add_watch(bus, BusCb, this);
-    gst_object_unref (bus);
 
     /// set data cb
     #ifdef  USE_APPSINK
