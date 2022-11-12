@@ -1,0 +1,55 @@
+# Copyright (c) 2022 Qualcomm Innovation Center, Inc. All rights reserved.
+# Not a contribution.
+
+# Copyright (c) 2018 Intel Corporation
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# 
+
+from launch import LaunchDescription
+from launch.substitutions import EnvironmentVariable
+import launch.actions
+import launch_ros.actions
+
+
+def generate_launch_description():
+    use_sim_time = launch.substitutions.LaunchConfiguration('use_sim_time', default='false')
+    return LaunchDescription([
+        launch_ros.actions.Node(
+            package='slam_gmapping', executable='slam_gmapping', output='screen', parameters=[{'use_sim_time':use_sim_time}]),
+
+        launch_ros.actions.Node(
+            package='tf2_ros',
+            executable='static_transform_publisher',
+            name='static_tf_publisher_odom_base',
+            output='screen',
+            parameters=[{'use_sim_time': use_sim_time}],
+            arguments=['0', '0', '0', '0', '0', '0', 'odom', 'base_footprint']),
+
+        launch_ros.actions.Node(
+            package='tf2_ros',
+            executable='static_transform_publisher',
+            name='static_tf_publisher_footprint_link',
+            output='screen',
+            parameters=[{'use_sim_time': use_sim_time}],
+            arguments=['0', '0', '0', '0', '0', '0', 'base_footprint', 'base_link']),
+
+        launch_ros.actions.Node(
+            package='tf2_ros',
+            executable='static_transform_publisher',
+            name='static_tf_publisher_link_laser',
+            output='screen',
+            parameters=[{'use_sim_time': use_sim_time}],
+            arguments=['0', '0', '0', '0', '0', '0', 'base_link', 'laser']),
+
+    ])
