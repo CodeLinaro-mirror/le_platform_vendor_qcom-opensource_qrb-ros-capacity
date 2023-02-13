@@ -616,7 +616,7 @@ int32_t GstRos2MsgListener::RegisterMsgNotify(GstRos2MsgTopic topic, GstRos2MsgN
             #else
             if (m_pImgSubscriber == NULL)
             {
-                auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_IMG_QUEUE_DEPTH), rmw_qos_profile_default);
+                auto qos = rclcpp::QoS(rclcpp::KeepLast(GST_ROS2_IMG_QUEUE_DEPTH/2), rmw_qos_profile_sensor_data);
                 //qos.history(RMW_QOS_POLICY_HISTORY_KEEP_ALL);
 
                 // TO Check: drop frames if using with SensorDataQoS
