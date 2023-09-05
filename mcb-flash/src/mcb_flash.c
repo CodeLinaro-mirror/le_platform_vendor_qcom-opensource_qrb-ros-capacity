@@ -64,7 +64,7 @@ static int mcb_reboot(int fd)
 /* check if MCB in bootloader mode with char 'a', try 3 times */
 static bool mcb_check_bootloader_mode(int fd)
 {
-   int try = 5;
+   int try = 3;
    bool ret =false;
    char rec_data[2];
    ssize_t rec_bytes;
@@ -82,6 +82,7 @@ static bool mcb_check_bootloader_mode(int fd)
    }
    
    printf("\ncheck bootloader mode failed\n");
+   printf("\nplease check MCB bootloader \n");
    return false;
 }
 
@@ -160,6 +161,7 @@ int do_flash(void *p, int* p_count)
    char *bin_arr;
    size_t read_num;
    int ret = -1;
+   char cmd;
 
    if (fd < 0)
    {
@@ -212,8 +214,15 @@ int do_flash(void *p, int* p_count)
       }
       printf(" flash nuttx.bin successed !\n");
    }
-   else
+   else {
       printf(" read nuttx.bin failed num = %ld\n",read_num);
+   }
+ 
+	printf(" Reboot MCB  !\n");
+	mcb_reboot(fd);
+	usleep(300000);
+	cmd = CMD_BOOT;
+	write(fd,&cmd,sizeof(cmd));
 
 err_return:
    free(bin_arr);

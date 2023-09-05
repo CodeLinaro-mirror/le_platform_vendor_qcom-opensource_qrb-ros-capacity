@@ -119,7 +119,10 @@ bool xmodem_send(int fd, char *bin_arr ,size_t bin_size,int * p_count)
 	usleep(50000);
 	//check if recevice  ACK
 	if (rec_ack == X_ACK)
+		printf("bootloader send frame done\n");
+	else {
 		write(fd,&end_eot,sizeof(uint8_t));
-
+		printf("send again EOF\n");
+	}
 	return true;
 }
