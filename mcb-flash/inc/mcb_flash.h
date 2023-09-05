@@ -8,8 +8,7 @@
 
 #define VERSION_STR         ("v1.0\n")
 
-//#define NUTTX_BIN "/data/misc/mcb/nuttx.bin"
-#define NUTTX_BIN "./nuttx.bin"
+#define NUTTX_BIN "/data/misc/mcb/nuttx.bin"
 
 #define QRC_DEV  "/dev/qrc"
 
