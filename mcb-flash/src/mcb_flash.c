@@ -64,7 +64,7 @@ static int mcb_reboot(int fd)
 /* check if MCB in bootloader mode with char 'a', try 3 times */
 static bool mcb_check_bootloader_mode(int fd)
 {
-   int try = 3;
+   int try = 10;
    bool ret =false;
    char rec_data[2];
    ssize_t rec_bytes;
@@ -72,13 +72,17 @@ static bool mcb_check_bootloader_mode(int fd)
    //read 字符。
    while (try --)
    {
-      sleep(2);
+      sleep(3);
       rec_bytes = read(fd, rec_data, sizeof(rec_data));
       if (rec_bytes == 2) {
          if (rec_data[0]==X_a && rec_data[1]==X_a) {
             return true;
          }
       }
+	  if (try <6) {
+		  mcb_reboot(int fd);
+	  }
+		  
    }
    
    printf("\ncheck bootloader mode failed\n");
@@ -145,17 +149,18 @@ int do_reboot(void *p)
    if (fd < 0)
    {
       printf("Open Dev QRC Error!\n");
+	  close(fd);
       return -1;
    }
    mcb_reboot(fd);
    close(fd);
+
    return 0;
 }
 
-
 int do_flash(void *p, int* p_count)
 {
-   int fd = open(QRC_DEV, O_RDWR);
+   int fd = *(int*)p;
    FILE *bin_file;
    int bin_size = 0;
    char *bin_arr;
@@ -166,7 +171,6 @@ int do_flash(void *p, int* p_count)
    if (fd < 0)
    {
       printf("Open Dev QRC Error!\n");
-      close(fd);
       return -1;
    }
 
@@ -227,6 +231,5 @@ int do_flash(void *p, int* p_count)
 err_return:
    free(bin_arr);
    fclose(bin_file);
-   close(fd);
    return ret;
 }
