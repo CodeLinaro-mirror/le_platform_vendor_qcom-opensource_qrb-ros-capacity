@@ -85,7 +85,7 @@ while ( retry > 0) {
       // exit present thread.
       pthread_cancel(flash_id);
       pthread_count = 0;
-      if (pthread_create(&flash_id,NULL,thread_callback_flash,(void *)&fd_qrc_g))) {
+      if (pthread_create(&flash_id,NULL,thread_callback_flash,(void *)&fd_qrc_g)) {
          printf("create flash thread error\n");
 		 close(fd_qrc_g);
          return -1;

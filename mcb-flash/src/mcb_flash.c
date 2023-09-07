@@ -80,7 +80,7 @@ static bool mcb_check_bootloader_mode(int fd)
          }
       }
 	  if (try <6) {
-		  mcb_reboot(int fd);
+		  mcb_reboot(fd);
 	  }
 		  
    }
@@ -89,6 +89,33 @@ static bool mcb_check_bootloader_mode(int fd)
    printf("\nplease check MCB bootloader \n");
    return false;
 }
+
+static bool clean_qrc_buff(int fd)
+{
+   int try = 10;
+   bool ret =false;
+   char rec_data[20001];
+   ssize_t rec_bytes;
+
+   //read 字符。
+   while (try --)
+   {
+      rec_bytes = read(fd, rec_data, 20000);
+	  if (rec_bytes < 0) {
+		  return false;
+	  }
+      if (rec_bytes < 20000) {
+          return true;
+      }
+	  if (try <6) {
+		  mcb_reboot(fd);
+	  }
+   }
+
+   printf("\n clean qrc failed\n");
+   return false;
+}
+
 
 static bool bootloader_flash(int fd, char *bin_arr, size_t bin_size,int * p_count)
 {
@@ -176,11 +203,10 @@ int do_flash(void *p, int* p_count)
 
    //reboot mcb
    mcb_reboot(fd);
-   //clean  serial buffer. (need todo)
 
    //clean qrc
    qrc_clean_rx_buff(fd);
-
+   clean_qrc_buff(fd);
    //check nuttx.bin file
    bin_file = fopen(NUTTX_BIN, "r");  //open the file
    if (bin_file == NULL) {
