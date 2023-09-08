@@ -122,6 +122,7 @@ static bool bootloader_flash(int fd, char *bin_arr, size_t bin_size,int * p_coun
    char cmd;
    int retry =5;
    char rec_data;
+
    //send '1' cmd
    cmd = CMD_FLASH;
    write(fd,&cmd,sizeof(cmd));
@@ -132,9 +133,9 @@ static bool bootloader_flash(int fd, char *bin_arr, size_t bin_size,int * p_coun
 			if (read(fd,&rec_data,1)) {
 				printf("receive handshake =%d\n",rec_data);
 				if (rec_data == X_C) {
-               printf("Xmodem protocol begin\n");
-               return xmodem_send(fd, bin_arr ,bin_size,p_count);
-            }
+					printf("Xmodem protocol begin\n");
+					return xmodem_send(fd, bin_arr ,bin_size,p_count);
+				}
 			}
    }
 
@@ -249,6 +250,7 @@ int do_flash(void *p, int* p_count)
    }
  
 	printf(" Reboot MCB  !\n");
+	usleep(300000);
 	mcb_reboot(fd);
 	usleep(300000);
 	cmd = CMD_BOOT;

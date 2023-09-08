@@ -18,7 +18,7 @@
 #define X_PACKET_128_SIZE     ((uint16_t)128u)
 #define X_PACKET_CRC_SIZE     ((uint16_t)2u)
 
-#define PADDING		(0xFF)
+#define PADDING		(0x1A)  //EOF
 
 static uint16_t xmodem_calc_crc(uint8_t *data, uint16_t length)
 {
@@ -68,9 +68,11 @@ bool xmodem_send(int fd, char *bin_arr ,size_t bin_size,int * p_count)
 			memcpy(&frame[3],&bin_arr[bin_index],bin_len);
 			padding_num = X_PACKET_128_SIZE - bin_len;
 			memset(&frame[3+bin_len], PADDING, padding_num);
-			bin_len = 0;
-			bin_index = bin_index + bin_len;
-
+			if (chunk%2 == 1) {
+				printf("send the last package \n");
+				bin_len = 0;
+				bin_index = bin_index + bin_len;
+			}
 		} else {
 		//> 128 bytes
 			memcpy(&frame[3],&bin_arr[bin_index],X_PACKET_128_SIZE);
