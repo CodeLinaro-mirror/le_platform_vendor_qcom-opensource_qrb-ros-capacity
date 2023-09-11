@@ -1,0 +1,13 @@
+uint8 status_change_id
+bool amr_exception
+uint8 error_code
+uint8 current_pose
+uint8 map
+uint8 current_state
+uint8 battery_level
+uint8 linear_vel
+uint8 linear_acc
+uint8 angular_vel
+uint8 angular_acc
+float64 mileage
+std_msgs/Header header

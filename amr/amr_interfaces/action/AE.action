@@ -1,0 +1,5 @@
+uint8 goal
+---
+uint8 result
+---
+uint8 current_pose

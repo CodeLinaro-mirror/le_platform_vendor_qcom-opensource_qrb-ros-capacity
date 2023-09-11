@@ -1,0 +1,9 @@
+uint8 api_id
+uint32 narrow_area_id
+float64[8] narrow_area
+uint8 point
+---
+float64[] narrow_area
+uint8 point1
+uint8 point2
+int8 result
