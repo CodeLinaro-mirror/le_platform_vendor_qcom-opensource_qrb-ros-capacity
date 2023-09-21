@@ -103,6 +103,10 @@ bool xmodem_send(int fd, char *bin_arr ,size_t bin_size,int * p_count)
 				}
 				else if (rec_ack == X_CAN) {
 					printf("bootloader error\n");
+					//waiting for reset
+					while(true) {
+						sleep(1);
+					}
 					return false;
 				}
 
@@ -119,12 +123,28 @@ bool xmodem_send(int fd, char *bin_arr ,size_t bin_size,int * p_count)
 	//send EOF.
 	write(fd,&end_eot,sizeof(uint8_t));
 	usleep(50000);
+	read(fd,&rec_ack,1);
 	//check if recevice  ACK
 	if (rec_ack == X_ACK)
 		printf("bootloader send frame done\n");
 	else {
 		write(fd,&end_eot,sizeof(uint8_t));
 		printf("send again EOF\n");
+	}
+	//check if received the last package flash error
+	try = 5;
+	while(try--) {
+		usleep(50000);
+		if (read(fd,&rec_ack,1)) {
+			if (rec_ack == X_CAN) {
+				printf("failed: bootloader flash error\n");
+				//waiting for reset
+				while(true) {
+					sleep(1);
+				}
+				return false;
+			}
+		}
 	}
 	return true;
 }
