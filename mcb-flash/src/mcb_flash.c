@@ -241,7 +241,13 @@ int do_flash(void *p, int* p_count)
 
       if (!bootloader_flash(fd, bin_arr, bin_size, p_count)) {
           printf(" failed flash  nuttx.bin \n");
-          goto err_return;
+		  free(bin_arr);
+		  fclose(bin_file);
+		  //waiting for reset
+		  printf("failed: bootloader error\n");
+          while(true) {
+			  sleep(1);
+		  }
       }
       printf(" flash nuttx.bin successed !\n");
    }
