@@ -108,6 +108,7 @@ enum frame_command
     CMD_CONTROL_MODE_SWITCH,
     CMD_POSITION_SET,
     CMD_ANGLE_SET,
+    CMD_QUICK_STOP_ENABLE,
     Cmd_GetTime = 0x41,
     Cmd_ChargStatus,
     Cmd_ExceptionStatus,
