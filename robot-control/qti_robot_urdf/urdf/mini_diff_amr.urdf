@@ -1,7 +1,7 @@
+<?xml version="1.0" ?>
 <!-- Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved. -->
 <!-- SPDX-License-Identifier: BSD-3-Clause-Clear -->
 
-<?xml version="1.0" ?>
 <robot name="qti_robot">
 
    <link name="base_footprint"/>
