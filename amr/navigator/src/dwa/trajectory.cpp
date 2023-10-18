@@ -1,0 +1,107 @@
+/*
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
+ */
+
+#include "trajectory.hpp"
+
+namespace navigator
+{
+Trajectory::Trajectory() : x_vel_(0.0), y_vel_(0.0), theta_vel_(0.0), cost_(-1.0)
+{
+}
+
+Trajectory::Trajectory(double x_vel, double y_vel, double theta_vel, double duration,
+                       uint32_t number_points)
+  : x_vel_(x_vel)
+  , y_vel_(y_vel)
+  , theta_vel_(theta_vel)
+  , cost_(-1.0)
+  , duration_(duration)
+  , points_x_(number_points)
+  , points_y_(number_points)
+  , points_theta_(number_points)
+{
+}
+
+Trajectory::~Trajectory()
+{
+}
+
+void Trajectory::get_point(uint32_t index, double& x, double& y, double& theta)
+{
+}
+
+void Trajectory::set_point(uint32_t index, double x, double y, double theta)
+{
+}
+
+void Trajectory::add_point(double x, double y, double theta)
+{
+}
+
+void Trajectory::reset_points()
+{
+}
+
+void Trajectory::get_end_point(double& x, double& y, double& theta)
+{
+}
+
+uint32_t Trajectory::get_points_size()
+{
+  return points_x_.size();
+}
+
+double Trajectory::get_x_velocity()
+{
+  return x_vel_;
+}
+
+void Trajectory::set_x_velocity(double vel)
+{
+  x_vel_ = vel;
+}
+
+double Trajectory::get_y_velocity()
+{
+  return y_vel_;
+}
+
+void Trajectory::set_y_velocity(double vel)
+{
+  y_vel_ = vel;
+}
+
+double Trajectory::get_angular_velocity()
+{
+  return theta_vel_;
+}
+
+void Trajectory::set_angular_velocity(double vel)
+{
+  theta_vel_ = vel;
+}
+
+double Trajectory::get_cost()
+{
+  return cost_;
+}
+
+void Trajectory::set_cost(double cost)
+{
+  cost_ = cost;
+}
+
+double Trajectory::get_duration()
+{
+  return duration_;
+}
+
+void Trajectory::set_duration(double duration)
+{
+  duration_ = duration;
+}
+
+
+}  // namespace navigator

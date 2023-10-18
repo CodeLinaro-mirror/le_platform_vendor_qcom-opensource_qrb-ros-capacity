@@ -1,0 +1,27 @@
+/*
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
+ */
+
+#include "trajectory_cost_function.hpp"
+
+namespace navigator
+{
+TrajectoryCostFunction::TrajectoryCostFunction() : scale_(1.0)
+{
+}
+
+TrajectoryCostFunction::~TrajectoryCostFunction()
+{
+}
+
+double TrajectoryCostFunction::get_scale()
+{
+  return scale_;
+}
+
+void TrajectoryCostFunction::set_scale(double scale)
+{
+  scale_ = scale;
+}
+}  // namespace navigator
