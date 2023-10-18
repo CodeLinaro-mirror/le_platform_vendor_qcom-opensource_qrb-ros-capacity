@@ -1,0 +1,4 @@
+uint8 api_id
+bool developer_mode
+---
+bool result

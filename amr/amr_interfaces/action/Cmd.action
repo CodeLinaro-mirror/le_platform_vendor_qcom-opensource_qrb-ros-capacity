@@ -1,0 +1,7 @@
+uint8 command
+uint8 goal
+uint8 path
+---
+bool result
+---
+uint8 current_pose
