@@ -6,6 +6,11 @@
 #ifndef NAVIGATOR_COST_MAP_2D_ROS_H_
 #define NAVIGATOR_COST_MAP_2D_ROS_H_
 
+
+#include <tf2/exceptions.h>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/create_timer_ros.h>
+#include <tf2_ros/transform_listener.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -14,37 +19,111 @@
 #include <fstream>
 #include <functional>
 #include <mutex>
-
+#include <opencv2/opencv.hpp>
+#include <sensor_msgs/msg/laser_scan.hpp>
 #include <string>
 #include <vector>
 
-
+#include "geometry_msgs/msg/pose.hpp"
+#include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/twist.hpp"
+#include "message_filters/subscriber.h"
+#include "message_filters/time_synchronizer.h"
+#include "nav_msgs/msg/occupancy_grid.hpp"
+#include "rclcpp/rclcpp.hpp"
 #include "rvCostmapGenerator.h"
 
 #define DEBUG_VIEWER
 #define DEBUG_LOGGING
 
-class CostMap2DROS
+using namespace std::chrono_literals;
+
+using std::placeholders::_1;
+
+class CostMap2DROS : public rclcpp::Node
 {
   struct ObstacleData
   {
     time_t time;
+    sensor_msgs::msg::LaserScan data;
+    geometry_msgs::msg::TransformStamped sensorPoseInWorld;
   };
 
+  struct StaticData
+  {
+    nav_msgs::msg::OccupancyGrid staticMap;
+  };
 
 public:
-  CostMap2DROS(std::string confPath, std::string name)
+  CostMap2DROS(std::string confPath, std::string name) : Node(name)
   {
+    // s0: load parameters for initialization
+    RCLCPP_INFO(this->get_logger(), "root configuration path is : %s\n", confPath.c_str());
+    isStaticMapReceived = false;
+    bool initFlag = initParameter(confPath);
+    rvCostMapObj = rvCOSTMAP_Initialize(confPath.c_str());
+    if (rvCostMapObj == NULL || !initFlag) {
+      printf(
+          "Failed to do initilization of rvCostMapObj OR failed to initialize parameter for cost "
+          "map ROS warpper and will return!\n");
+      while (1) {
+      }
+    }
+
+    // s1: init costmap conversion tale from unsigned char to int8_t
+    conversionTableGeneration();
+
+    // s2: publisher definition
+    this->costmapPub =
+        this->create_publisher<nav_msgs::msg::OccupancyGrid>(costmapTopicName, costmapPublishFreq);
+
+    // s3: callback function to process map
+    tfBuffer = std::make_shared<tf2_ros::Buffer>(get_clock());
+    auto timerInterface = std::make_shared<tf2_ros::CreateTimerROS>(get_node_base_interface(),
+                                                                    get_node_timers_interface());
+    tfBuffer->setCreateTimerInterface(timerInterface);
+    tfListener = std::make_shared<tf2_ros::TransformListener>(*tfBuffer);
+
+    mapSubscription = this->create_subscription<nav_msgs::msg::OccupancyGrid>(
+        "/map", 10, std::bind(&CostMap2DROS::mapCallback, this, _1));
+
+    // s4: callback function to process laser scan and tf
+    laserSubscription = this->create_subscription<sensor_msgs::msg::LaserScan>(
+        "/scan", rclcpp::SensorDataQoS(), std::bind(&CostMap2DROS::laserCallback, this, _1));
+
+    // s5: timer to triggle costmap generation
+    std::chrono::milliseconds timer1(timeDuration1);
+    timer4costmapGeneration =
+        this->create_wall_timer(timer1, std::bind(&CostMap2DROS::costmapGenerationCallback, this));
+
+    std::chrono::milliseconds timer2(timeDuration2);
+    costmapPublisherTimer =
+        this->create_wall_timer(timer2, std::bind(&CostMap2DROS::costmapPublisher, this));
   }
 
   ~CostMap2DROS()
   {
+    rvCOSTMAP_Deinitialize(rvCostMapObj);
+    rvCostMapObj = NULL;
   }
 
   bool initParameter(std::string path);
+
+  nav_msgs::msg::OccupancyGrid getCostmap();
+
   rvCOSTMAP* rvCostMapObj;
 
 private:
+  // rclcpp::Node::SharedPtr node_;
+  rclcpp::Publisher<nav_msgs::msg::OccupancyGrid>::SharedPtr costmapPub;
+
+  std::shared_ptr<tf2_ros::Buffer> tfBuffer;
+  std::shared_ptr<tf2_ros::TransformListener> tfListener;
+  rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::SharedPtr mapSubscription;
+  rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr laserSubscription;
+  rclcpp::TimerBase::SharedPtr timer4costmapGeneration;
+  rclcpp::TimerBase::SharedPtr costmapPublisherTimer;
+
   float costmapGenerationFrequency;
   float costmapFrequency;
   std::string costmapTopicName;
@@ -65,6 +144,7 @@ private:
   /////////////////////// save the data from call back functions ///////////////
   std::vector<ObstacleData> obstacleData;
   StaticData staticData;
+  nav_msgs::msg::OccupancyGrid costMap;
 
   std::mutex obstacleDataMutex;
   std::mutex staticDataMutex;
@@ -86,11 +166,14 @@ private:
                                 std::vector<Pointcloud2D>& pointCloud);
   bool transform2MapInfo(StaticData& staticData, MapInfo& gridMap);
   void costmapGenerationCallback();
+  void mapCallback(nav_msgs::msg::OccupancyGrid::ConstSharedPtr map);
+  void laserCallback(sensor_msgs::msg::LaserScan::ConstSharedPtr scan);
 
   // conversion map table from unsigned char to int8_t
   void conversionTableGeneration();
   char costmapConversionTable[256];
-  uint64_t print_count_;
+  uint64_t print_map_count_;
+  uint64_t print_laser_count_;
 };
 #endif  // NAVIGATOR_COST_MAP_2D_ROS_H_
 

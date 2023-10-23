@@ -6,19 +6,19 @@
 #ifndef NAVIGATOR_DWA_PLANNER_HPP_
 #define NAVIGATOR_DWA_PLANNER_HPP_
 
-
+#include <Eigen/Core>
 #include <vector>
 
 #include "alignment_cost_function.hpp"
 #include "binary_cost_map.hpp"
 #include "dwa_util.hpp"
-
+#include "geometry_msgs/msg/twist.hpp"
 #include "goal_cost_function.hpp"
 #include "goal_front_cost_function.hpp"
 #include "obstacle_cost_function.hpp"
 #include "oscillation_cost_function.hpp"
 #include "path_cost_function.hpp"
-
+#include "rclcpp/rclcpp.hpp"
 #include "trajectory.hpp"
 #include "trajectory_generator.hpp"
 #include "trajectory_scorer.hpp"
@@ -52,14 +52,14 @@ public:
    * @param current_point The current position of AMR
    * @param global_path The new global plan path
    */
-  void update_plan_and_local_costs(point_2d current_point, std::vector<nav_2d_path_t>& global_path);
+  bool update_plan_and_local_costs(point_2d current_point, std::vector<nav_2d_path_t>& global_path);
 
   /**
    * @desc Update the cost functions before planning
    * @param current_point The current position of AMR
    * @param global_path The sample point from new global plan path
    */
-  void update_plan_and_local_costs(point_2d current_point, std::vector<point_2d>& global_path);
+  bool update_plan_and_local_costs(point_2d current_point, std::vector<point_2d>& cost_map_global_path);
 
   /**
    * @desc Configures the trajectory planner
@@ -72,13 +72,16 @@ public:
    * @param robot_vel The current velocity of robot
    * @param twist The velocities to send to the robot
    */
-  Trajectory find_best_path(point_2d current_point);
+  Trajectory find_best_path(point_2d current_point, const Eigen::Vector3f robot_vel,
+                            geometry_msgs::msg::Twist& twist);
+
+  uint32_t get_prune_point_of_local_path();
 
 private:
   /**
    * @desc Set the velocity from the best trajectory
    */
-  void set_twist(Trajectory& traj);
+  void set_twist(Trajectory& traj, geometry_msgs::msg::Twist& twist);
 
   /**
    * @desc Get the path of the global path in the cost map window
@@ -87,8 +90,10 @@ private:
    * @param local_cost_map The local cost map
    * @param local_path The local path
    */
-  void get_local_plan_path(point_2d current_point, std::vector<point_2d>& global_path,
-                           std::shared_ptr<BinaryCostMap> local_cost_map, std::vector<point_2d>& local_path);
+  void get_local_plan_path(point_2d current_point,
+                           std::vector<point_2d>& local_cost_map_global_path,
+                           std::shared_ptr<BinaryCostMap> local_cost_map,
+                           std::vector<point_2d>& local_path);
 
   /**
    * @desc Delete a passed waypoint
@@ -133,6 +138,7 @@ private:
 
   void print_binary_map();
 
+  rclcpp::Logger logger_{ rclcpp::get_logger("dwa_planner") };
   DWAUtil* dwa_util_;
   TrajectoryGenerator generator_;
   TrajectoryScorer scorers_;
@@ -146,10 +152,12 @@ private:
   AlignmentCostFunction alignment_costs_;
 
   std::vector<point_2d> local_path_;
+  uint32_t local_point_count_;
   LocalPathPlannerLimits limits_;
 
   bool enable_trajectory_drawer_;
   TrajectoryDrawer drawer_;
+  std::mutex mtx_;
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_DWA_PLANNER_HPP_

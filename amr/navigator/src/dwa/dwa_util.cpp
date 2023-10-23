@@ -38,14 +38,47 @@ void DWAUtil::get_simulation_config(
                              double& sim_distance,
                              Eigen::Vector3f& vsamples)
 {
+  sim_time = sim_time_;
+  sim_dist_granularity = sim_dist_granularity_;
+  sim_angle_granularity = sim_angle_granularity_;
+  sim_sample_number = sim_sample_number_;
+  sim_distance = sim_distance_;
+  get_velocity_sample_number(vsamples);
 }
 
 void DWAUtil::get_global_path_sample_config(double& global_path_sample_step)
 {
+  global_path_sample_step = global_path_sample_step_;
 }
 
 void DWAUtil::get_velocity_sample_number(Eigen::Vector3f& vsamples)
 {
+  uint32_t vx_samp, vy_samp, vth_samp;
+  vx_samp = velocity_x_sample_number_;
+  vy_samp = velocity_y_sample_number_;
+  vth_samp = velocity_theta_sample_number_;
+
+  RCLCPP_DEBUG(logger_, "vx_samp=%u, vy_samp=%u, vth_samp=%u,",
+                        vx_samp, vy_samp, vth_samp);
+
+  if (vx_samp <= 0) {
+    RCLCPP_DEBUG(logger_, "set vx_samples to 50 instead");
+    vx_samp = 50;
+  }
+
+  if (vy_samp <= 0) {
+    RCLCPP_DEBUG(logger_, "set vy_samples to 50 instead");
+    vy_samp = 50;
+  }
+
+  if (vth_samp <= 0) {
+    RCLCPP_DEBUG(logger_, "set vth_samples to 50 instead");
+    vth_samp = 50;
+  }
+
+  vsamples[0] = vx_samp;
+  vsamples[1] = vy_samp;
+  vsamples[2] = vth_samp;
 }
 
 std::shared_ptr<BinaryCostMap> DWAUtil::get_cost_map()

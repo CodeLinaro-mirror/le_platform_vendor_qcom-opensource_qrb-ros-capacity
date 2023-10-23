@@ -6,11 +6,12 @@
 #ifndef NAVIGATOR_TRAJECTORY_GENERATOR_HPP_
 #define NAVIGATOR_TRAJECTORY_GENERATOR_HPP_
 
+#include <Eigen/Core>
 #include <vector>
 
 #include "dwa_util.hpp"
 #include "local_path_planner_limits.hpp"
-
+#include "rclcpp/rclcpp.hpp"
 #include "trajectory.hpp"
 
 using namespace std;
@@ -50,6 +51,7 @@ public:
                       double& angular_sim_granularity,
                       uint32_t& sim_sample_number,
                       double& sim_distance,
+                      const Eigen::Vector3f& vsamples,
                       LocalPathPlannerLimits* limits);
 
   /**
@@ -58,7 +60,8 @@ public:
    * @param rebot_vel The current velocity of robot
    * @param local_plan_path The local plan path
    */
-  void initialize();
+  void initialize(const point_2d& current_point, const Eigen::Vector3f& rebot_vel,
+                  std::vector<point_2d>& local_plan_path);
 
   /**
    * @desc Whether the trajectory generator can create more trajectories
@@ -83,7 +86,7 @@ private:
    * @param velocity The velocity from sample space
    * @param dt The duration of simulation
    */
-  point_2d compute_next_point();
+  point_2d compute_next_point(point_2d& current_point, const Eigen::Vector3f& velocity, double dt);
 
   /**
    * @desc Create an simulation trajectory
@@ -91,7 +94,8 @@ private:
    * @param sample_target_velocity The velocity from sample space
    * @param traj The simulation trajectory
    */
-  bool generate_trajectory();
+  bool generate_trajectory(point_2d current_point, Eigen::Vector3f sample_target_velocity,
+                           Trajectory& traj);
 
   void print_trajectory(Trajectory& traj);
   void debug_assert();
@@ -102,14 +106,18 @@ private:
   uint32_t simulation_sample_number_;
   double simulation_distance_;
   LocalPathPlannerLimits* limits_;
+  Eigen::Vector3f vsamples_;
 
   // to store velocity sample params of each sample
+  std::vector<Eigen::Vector3f> velocity_sample_params_;
+  Eigen::Vector3f current_velocity_;
   point_2d current_point_;
 
   uint32_t next_sample_index_;
 
   std::vector<point_2d> local_plan_path_;
 
+  rclcpp::Logger logger_{ rclcpp::get_logger("trajectory_generator") };
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_TRAJECTORY_GENERATOR_HPP_

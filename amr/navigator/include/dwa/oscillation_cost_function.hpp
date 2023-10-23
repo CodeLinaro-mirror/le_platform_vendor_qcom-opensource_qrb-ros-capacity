@@ -6,6 +6,7 @@
 #ifndef NAVIGATOR_OSCILLATION_COST_FUNCTION_HPP_
 #define NAVIGATOR_OSCILLATION_COST_FUNCTION_HPP_
 
+#include <Eigen/Core>
 #include <trajectory_cost_function.hpp>
 
 #include "dwa_util.hpp"
@@ -116,6 +117,7 @@ private:
   double oscillation_reset_distance_;
   double oscillation_reset_angle_;
 
+  rclcpp::Logger logger_{ rclcpp::get_logger("oscillation_cost_function") };
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_OSCILLATION_COST_FUNCTION_HPP_

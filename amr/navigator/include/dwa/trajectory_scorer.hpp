@@ -10,11 +10,14 @@
 
 #include <vector>
 
+#include "rclcpp/rclcpp.hpp"
 #include "trajectory.hpp"
 #include "trajectory_cost_function.hpp"
 #include "trajectory_generator.hpp"
 
 using namespace std;
+
+#define DEBUG_TRAJECTORY false
 
 namespace navigator
 {
@@ -48,6 +51,7 @@ public:
    * @param all_explored  NULL or a container to collect all trajectories
    */
   bool find_best_trajectory(
+                 const Eigen::Vector3f& rebot_vel,
                  Trajectory& traj,
                  std::vector<Trajectory>* all_explored);
 
@@ -60,6 +64,7 @@ private:
   double score_trajectory(Trajectory& loop_traj, double& loop_traj_cost);
 
   void get_best_trajectory(
+                 const Eigen::Vector3f& rebot_vel,
                  Trajectory& traj,
                  std::vector<Trajectory>& trajs);
 
@@ -70,12 +75,12 @@ private:
   std::string function_id_to_string(uint8_t id);
 
   void print_best_trajectory(Trajectory& traj);
-  void print_binary_map();
 
   TrajectoryGenerator* generator_;
   std::vector<TrajectoryCostFunction*> scorers_;
   DWAUtil* dwa_util_;
 
+  rclcpp::Logger logger_{ rclcpp::get_logger("trajectory_scorer") };
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_TRAJECTORY_SCORER_HPP_

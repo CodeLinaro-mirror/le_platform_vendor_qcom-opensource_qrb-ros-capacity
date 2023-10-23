@@ -23,7 +23,7 @@ namespace navigator
  * when scoring a trajectory according to the cost values in the grid map, we can use
  * the last point (Last) or the sum for all points(Sum)
  */
-enum CostAggregationType {Last, Sum};
+enum CostAggregationType { Last, Sum};
 
 
 /**
@@ -89,6 +89,7 @@ private:
   // xshift is used to compute the front goal or aligment cost
   double xshift_;
 
+  rclcpp::Logger logger_{ rclcpp::get_logger("grid_map_cost_function") };
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_GRID_MAP_COST_FUNCTION_HPP_

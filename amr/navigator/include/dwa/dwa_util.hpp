@@ -6,9 +6,12 @@
 #ifndef NAVIGATOR_DWA_UTIL_HPP_
 #define NAVIGATOR_DWA_UTIL_HPP_
 
+#include <Eigen/Core>
+
 #include "binary_cost_map.hpp"
 #include "common/common.hpp"
 #include "local_path_planner_limits.hpp"
+#include "rclcpp/rclcpp.hpp"
 
 namespace navigator
 {
@@ -87,7 +90,8 @@ public:
                              double& sim_dist_granularity,
                              double& sim_angle_granularity,
                              uint32_t& sim_sample_number,
-                             double& sim_distance);
+                             double& sim_distance,
+                             Eigen::Vector3f& vsamples);
 
   /**
    * @desc Get the sample config for sampling global path
@@ -109,8 +113,9 @@ public:
 private:
   /**
    * @desc Get velocity sample parameters
+   * @param vsamples The velocity sample parameters
    */
-  void get_velocity_sample_number();
+  void get_velocity_sample_number(Eigen::Vector3f& vsamples);
 
   LocalPathPlannerLimits limits_;
   double sim_time_;
@@ -125,6 +130,7 @@ private:
 
   std::shared_ptr<BinaryCostMap> costmap_;
 
+  rclcpp::Logger logger_{ rclcpp::get_logger("dwa_util") };
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_DWA_UTIL_HPP_

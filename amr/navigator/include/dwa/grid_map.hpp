@@ -177,6 +177,7 @@ private:
   void print_global_path(std::vector<point_2d>& global_path);
 
   std::vector<Cell> cells_;  // Record the cells
+  rclcpp::Logger logger_{ rclcpp::get_logger("grid_map") };
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_GIRD_MAP_HPP_

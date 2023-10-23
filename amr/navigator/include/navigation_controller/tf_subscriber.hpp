@@ -8,16 +8,25 @@
 
 #include <string>
 
+#include "rclcpp/rclcpp.hpp"
+#include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/transform_stamped.hpp"
+#include "tf2_geometry_msgs/tf2_geometry_msgs.h"
+#include "tf2_ros/buffer.h"
+#include "tf2_ros/transform_listener.h"
+#include "tf2/LinearMath/Quaternion.h"
+
 #include "navigation_controller/follow_path_action_server.hpp"
 #include "navigation_controller/navigation_action_server.hpp"
 
+using Pose = geometry_msgs::msg::PoseStamped;
 
 namespace navigator
 {
 // TODO
 // get the pose of radar in the robot, susggest use config file
 // use TransformListener to get TF to convert the post of robot in map;
-class TFSubscriber
+class TFSubscriber : public rclcpp::Node
 {
 public:
   TFSubscriber(std::shared_ptr<FollowPathActionServer>& folloa_path,
@@ -32,13 +41,23 @@ private:
 
   void convert_tf_to_pose();
 
-  void update_amr_pose();
+  void update_amr_pose(Pose& pose);
+
+  bool is_pose_change();
+
+  bool is_equal(double a, double b);
 
   std::shared_ptr<FollowPathActionServer> follow_path_server_;
   std::shared_ptr<NavigationActionServer> navigation_server_;
+  std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
   std::string target_frame_ = "map";
   std::string source_frame_ = "base_link";
+  Pose source_pose_;
+  Pose target_pose_;
+  Pose last_pose_;
+  rclcpp::TimerBase::SharedPtr timer_{ nullptr };
   std::mutex mtx_;
 };
 

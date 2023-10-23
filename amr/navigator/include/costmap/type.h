@@ -8,6 +8,7 @@
 
 #include <math.h>
 
+#include <opencv2/opencv.hpp>
 #include <string>
 #include <vector>
 
@@ -71,6 +72,7 @@ struct Pointcloud2D
 struct MapInfo
 {
 public:
+  cv::Mat map;
   unsigned int mapWidth;
   unsigned int mapHeight;
 
@@ -85,11 +87,22 @@ inline int sign(int x)
 
 inline bool world2map(double& wx, double& wy, unsigned int& mx, unsigned int& my, MapInfo& tmp)
 {
+  if (wx < tmp.origin[0] || wy < tmp.origin[1])
+    return false;
+
+  mx = (int)((wx - tmp.origin[0]) / tmp.mapResolution);
+  my = (int)((wy - tmp.origin[1]) / tmp.mapResolution);
+
+  if (mx < tmp.mapWidth && my < tmp.mapHeight && mx >= 0 && my >= 0)
+    return true;
+
   return false;
 }
 
 inline void map2world(unsigned int& mx, unsigned int& my, double& wx, double& wy, MapInfo& tmp)
 {
+  wx = tmp.origin[0] + (mx + 0.5) * tmp.mapResolution;
+  wy = tmp.origin[1] + (my + 0.5) * tmp.mapResolution;
 }
 
 #endif
