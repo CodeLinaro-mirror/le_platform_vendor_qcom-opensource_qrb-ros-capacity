@@ -101,13 +101,13 @@ enum class APIID
  */
 enum class StatusID
 {
+  ALL = 0, //all items need be updated
   AMR_Exception = 1, //AMR happens an exception or restores to normal
   Battery_Level = 2, //Battery level of AMR is changed
-  Charging = 3, //Charing status of AMR is changed
-  Map = 4, //New mapping
-  Pose = 5, //Pose of AMR is changed
-  State_Machine = 6, //State of AMR is changed
-  Wheel = 7 //The linear or angular velocities of wheels is changed
+  Map = 3, //New mapping
+  Pose = 4, //Pose of AMR is changed
+  State_Machine = 5, //State of AMR is changed
+  Wheel = 6 //The linear or angular velocities of wheels is changed
 };
 
 /**
@@ -428,6 +428,8 @@ public:
    */
   bool get_map(grid_map& map);
 
+  void save_map(grid_map& map);
+
   /**
    * @desc Send command to AMR controller
    * @param cmd Reference to amr_api::Command
@@ -508,6 +510,18 @@ public:
   bool delete_marked_narrow_area(uint32_t id);
 
   bool delete_marked_point(amr_pose& point);
+
+  bool change_mode(uint8_t mode);
+
+  bool check_anchor_point();
+
+  bool adjust_angle(double angle);
+
+  bool adjust_linear_odom(double odom);
+
+  uint8_t generate_follow_path(double* path, uint32_t len);
+
+  bool remove_follow_path(uint32_t id);
 
 private:
 
