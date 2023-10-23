@@ -10,6 +10,7 @@
 #include <mutex>
 
 #include "amr_interfaces/srv/amr_mode.hpp"
+#include "rclcpp/rclcpp.hpp"
 
 namespace amr_controller
 {
@@ -23,9 +24,10 @@ enum class AMRControlMode
   Navigation = 2, //Control AMR moving by navigator
 };
 
-class AMRModeServiceClient
+class AMRModeServiceClient : public rclcpp::Node
 {
 private:
+  rclcpp::Client<amr_interfaces::srv::AMRMode>::SharedPtr client_;
   std::mutex mtx_;
   std::condition_variable cv_;
   bool execute_resulte_;
@@ -35,7 +37,7 @@ private:
 public:
   bool change_mode(AMRControlMode cm);
   bool reset_odometer();
-  explicit AMRModeServiceClient();
+  explicit AMRModeServiceClient(const rclcpp::NodeOptions& options = rclcpp::NodeOptions());
   ~AMRModeServiceClient();
 };
 }//namespace amr_controller

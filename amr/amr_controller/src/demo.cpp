@@ -4,7 +4,7 @@
  */
 
 #include <iostream>
-
+#include "rclcpp/rclcpp.hpp"
 #include "control_center.h"
 #include <memory>
 
@@ -12,6 +12,9 @@ using namespace std;
 
 int main(int argc, char * argv[])
 {
-    amr_controller::ControlCenter control;
-    return 0;
+  rclcpp::init(argc, argv);
+  amr_controller::ControlCenter control;
+  (control.executor_)->spin();
+  rclcpp::shutdown();
+  return 0;
 }

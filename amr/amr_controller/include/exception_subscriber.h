@@ -6,24 +6,26 @@
 #ifndef AMR_CONTROLLER_EXCEPTION_SUB
 #define AMR_CONTROLLER_EXCEPTION_SUB
 
-
+#include "rclcpp/rclcpp.hpp"
 #include "amr_state_machine.h"
 #include "amr_interfaces/msg/exception.hpp"
 #include <memory>
 
 namespace amr_controller{
 
-class ExceptionSubscriber
+class ExceptionSubscriber : public rclcpp::Node
 {
 private:
-
+  rclcpp::Subscription<amr_interfaces::msg::Exception>::SharedPtr sub_;
   std::shared_ptr<AMRStateMachine> state_machine_;
 
   void subscriber_callback(const amr_interfaces::msg::Exception::SharedPtr msg);
   void init_subscription();
 
 public:
-  ExceptionSubscriber(std::shared_ptr<AMRStateMachine> & state_machine);
+  ExceptionSubscriber(
+      std::shared_ptr<AMRStateMachine> & state_machine,
+      const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
   ~ExceptionSubscriber();
 
 };

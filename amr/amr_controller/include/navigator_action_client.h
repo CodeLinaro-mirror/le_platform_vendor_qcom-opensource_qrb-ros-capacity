@@ -6,32 +6,56 @@
 #ifndef AMR_CONTROLLER_NAV_ACTION_CLIENT
 #define AMR_CONTROLLER_NAV_ACTION_CLIENT
 
-
+#include "rclcpp_action/rclcpp_action.hpp"
+#include "nav2_msgs/action/navigate_to_pose.hpp"
+#include "nav2_msgs/action/follow_path.hpp"
+#include "nav_msgs/msg/path.hpp"
 #include "amr_state_machine.h"
 #include <memory>
 
 
-
+using Pose = geometry_msgs::msg::PoseStamped;
+using Path = nav_msgs::msg::Path;
+using FollowPath = nav2_msgs::action::FollowPath;
+using P2P = nav2_msgs::action::NavigateToPose;
+using GoalHandleFollow = rclcpp_action::ClientGoalHandle<FollowPath>;
+using GoalHandleP2P = rclcpp_action::ClientGoalHandle<P2P>;
 
 namespace amr_controller
 {
 class AMRStateMachine;
 
-class NavigatorActionClient
+class NavigatorActionClient : public rclcpp::Node
 {
 private:
-
+  Pose temp_pose_;
+  Path temp_path_;
+  Pose charging_station_;
   std::shared_ptr<AMRStateMachine> state_machine_;
 
+  rclcpp_action::Client<nav2_msgs::action::FollowPath>::SharedPtr follow_path_client_ptr_;
+  rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SharedPtr p2p_client_ptr_;
+  rclcpp_action::GoalUUID p2p_uuid_;
+  rclcpp_action::GoalUUID follow_uuid_;
   bool is_pausing_ = false;
   bool is_return_charging_ = false;
 
   void create_client();
   void p2p_send_goal(void* buffer = NULL);
   void follow_send_goal(void* path);
+  void p2p_goal_response_callback(std::shared_future<GoalHandleP2P::SharedPtr> future);
+  void follow_goal_response_callback(std::shared_future<GoalHandleFollow::SharedPtr> future);
+  void p2p_feedback_callback(GoalHandleP2P::SharedPtr,
+    const std::shared_ptr<const P2P::Feedback> feedback);
+  void follow_feedback_callback(GoalHandleFollow::SharedPtr,
+    const std::shared_ptr<const FollowPath::Feedback> feedback);
+  void p2p_result_callback(const GoalHandleP2P::WrappedResult & result);
+  void follow_result_callback(const GoalHandleFollow::WrappedResult & result);
 
 public:
-  NavigatorActionClient(std::shared_ptr<AMRStateMachine> & state_machine);
+  NavigatorActionClient(
+      std::shared_ptr<AMRStateMachine> & state_machine,
+	  const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
   ~NavigatorActionClient();
   void start_p2p_nav(void* buffer);
   void start_follow_path(void* path);
