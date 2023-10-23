@@ -6,6 +6,7 @@
 #ifndef AMR_DAEMON_AMR_STATUS_SUBSCRIBER_NODE_HPP_
 #define AMR_DAEMON_AMR_STATUS_SUBSCRIBER_NODE_HPP_
 
+#include "rclcpp/rclcpp.hpp"
 #include "amr_interfaces/msg/amr_status.hpp"
 #include "amr_daemon/amr_daemon_params.hpp"
 
@@ -13,7 +14,7 @@ using AMRStatus = amr_interfaces::msg::AMRStatus;
 namespace amr_daemon
 {
 
-class AMRStatusSubscriberNode
+class AMRStatusSubscriberNode : public rclcpp::Node
 {
   public:
     AMRStatusSubscriberNode();
@@ -21,13 +22,16 @@ class AMRStatusSubscriberNode
 
     void register_amr_status_cb(amr_status_changed_func_t cb);
     void register_amr_motion_path_cb(motion_pose_changed_func_t cb);
-    void amr_pose_changed();
+    void amr_pose_changed(geometry_msgs::msg::PoseStamped& pose);
 
-    void get_amr_pose();
+    nav_msgs::msg::OccupancyGrid* get_map();
+
+    void get_amr_pose(geometry_msgs::msg::PoseStamped& pose);
 
     AMRStatus* get_status_info();
 
   private:
+    rclcpp::Subscription<AMRStatus>::SharedPtr subscriber_;
     amr_status_changed_func_t amr_status_cb_ = nullptr;
     motion_pose_changed_func_t amr_pose_cb_ = nullptr;
     AMRStatus* status_info_;

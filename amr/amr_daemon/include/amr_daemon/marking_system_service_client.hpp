@@ -6,7 +6,7 @@
 #ifndef AMR_DAEMON_MARKING_SYSTEM_SERVICE_CLIENT_HPP_
 #define AMR_DAEMON_MARKING_SYSTEM_SERVICE_CLIENT_HPP_
 
-
+#include "rclcpp/rclcpp.hpp"
 #include "amr_interfaces/srv/api.hpp"
 #include "amr_interfaces/srv/narrow_area.hpp"
 #include "amr_daemon/amr_daemon_params.hpp"
@@ -21,7 +21,7 @@ namespace amr_daemon
  * @desc The MarkingSystemServiceClient create service client to send requests to
  * record narrow area information.
  */
-class MarkingSystemServiceClient
+class MarkingSystemServiceClient : public rclcpp::Node
 {
 public:
 
@@ -55,6 +55,8 @@ public:
 
   bool delete_marked_point(point_2d& point);
 
+  bool check_anchor_point();
+
 private:
   int8_t send_api_request(auto request);
   int8_t send_api_request(auto request, vector<double>& narrow_area);
@@ -64,11 +66,13 @@ private:
     auto request, vector<double>& narrow_area, vector<point_2d>& points);
   void init_client();
 
+  std::shared_ptr<rclcpp::Client<NarrowArea>> client_;
   std::mutex mtx_;
   std::condition_variable cv_;
   int8_t response_result_;
   vector<double> narrow_area_;
   vector<point_2d> points_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("marking_system_service_client") };
 };
 }
 #endif//AMR_DAEMON_MARKING_SYSTEM_SERVICE_CLIENT_HPP_

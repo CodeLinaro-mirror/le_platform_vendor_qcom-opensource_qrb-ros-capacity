@@ -6,6 +6,8 @@
  #ifndef AMR_DAEMON_SUB_CMD_SERVICE_CLIENT_NODE_HPP_
 #define AMR_DAEMON_SUB_CMD_SERVICE_CLIENT_NODE_HPP_
 
+#include "rclcpp/rclcpp.hpp"
+#include "rclcpp_action/rclcpp_action.hpp"
 #include "amr_interfaces/srv/sub_cmd.hpp"
 #include "amr_daemon/amr_daemon_params.hpp"
 
@@ -14,7 +16,7 @@ using SubCmd = amr_interfaces::srv::SubCmd;
 namespace amr_daemon
 {
 
-class SubCmdServiceClientNode
+class SubCmdServiceClientNode : public rclcpp::Node
 {
   public:
     SubCmdServiceClientNode();
@@ -23,6 +25,7 @@ class SubCmdServiceClientNode
     bool handle_sub_cmd(uint8_t sub_cmd);
 
   private:
+    std::shared_ptr<rclcpp::Client<SubCmd>> client_;
     std::mutex mtx_;
     std::condition_variable cv_;
     bool response_result_;

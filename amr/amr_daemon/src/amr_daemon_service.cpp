@@ -11,13 +11,16 @@
 #include <utility>
 
 #include "amr_daemon/amr_daemon_service.hpp"
+#include "rclcpp/clock.hpp"
+#include <tf2/LinearMath/Quaternion.h>
+#include <tf2/LinearMath/Matrix3x3.h>
 
 namespace amr_daemon
 {
 AMRDaemonService::AMRDaemonService()
 {
   std::unique_lock<std::mutex> lk(request_mutex_);
-  RCLCPP_INFO(logger_, "create\n");
+  RCLCPP_INFO(logger_, "create");
 
   executor_ = std::shared_ptr<rclcpp::executors::MultiThreadedExecutor>(new rclcpp::executors::MultiThreadedExecutor());
 
@@ -26,17 +29,21 @@ AMRDaemonService::AMRDaemonService()
   cmd_action_client_node_ = std::shared_ptr<CmdActionClientNode>(new CmdActionClientNode());
   sub_cmd_service_client_node_ = std::shared_ptr<SubCmdServiceClientNode>(new SubCmdServiceClientNode());
   marking_system_service_client_ = std::shared_ptr<MarkingSystemServiceClient>(new MarkingSystemServiceClient());
+  position_mode_service_client_ = std::shared_ptr<PositionModeServiceClient>(new PositionModeServiceClient());
+  follow_path_service_client_ = std::shared_ptr<FollowPathServiceClient>(new FollowPathServiceClient());
   executor_->add_node(api_service_client_node_);
   executor_->add_node(amr_status_subscribe_node_);
   executor_->add_node(cmd_action_client_node_);
   executor_->add_node(sub_cmd_service_client_node_);
   executor_->add_node(marking_system_service_client_);
+  executor_->add_node(position_mode_service_client_);
+  executor_->add_node(follow_path_service_client_);
   register_send_cmd_result_cb();
 }
 
 AMRDaemonService::~AMRDaemonService()
 {
-  RCLCPP_INFO(logger_, "destroy\n");
+  RCLCPP_INFO(logger_, "destroy");
 }
 
 void AMRDaemonService::int_amr(uint64_t request_id)
@@ -103,13 +110,52 @@ void AMRDaemonService::delete_marked_point(uint64_t request_id, point_2d& point)
   send_api_result(request_id, APIID::DeleteMarkedPoint, result);
 }
 
+void AMRDaemonService::change_mode(uint64_t request_id, uint8_t mode)
+{
+  bool result = position_mode_service_client_->change_mode(mode);
+  send_api_result(request_id, APIID::ChangeMode, result);
+}
+
+void AMRDaemonService::adjust_angle(uint64_t request_id, double angle)
+{
+  bool result = position_mode_service_client_->adjust_angle(angle);
+  send_api_result(request_id, APIID::AdjustAngle, result);
+}
+
+void AMRDaemonService::adjust_linear_odom(uint64_t request_id, double odom)
+{
+  bool result = position_mode_service_client_->adjust_linear_odom(odom);
+  send_api_result(request_id, APIID::AdjustLinearOdom, result);
+}
+
+void AMRDaemonService::generate_follow_path(uint64_t request_id, vector<point_2d>& path)
+{
+  uint8_t id = follow_path_service_client_->generate_follow_path(path);
+  send_api_result(request_id, APIID::GenerateFollowPath, id);
+}
+
+void AMRDaemonService::remove_follow_path(uint64_t request_id, uint32_t id)
+{
+  bool result = follow_path_service_client_->remove_follow_path(id);
+  send_api_result(request_id, APIID::RemoveFollowPath, result);
+}
+
+void AMRDaemonService::check_anchor_point(uint64_t request_id)
+{
+  bool result = marking_system_service_client_->check_anchor_point();
+  send_api_result(request_id, APIID::CheckAnchorPoint, result);
+}
+
 void AMRDaemonService::handle_sub_cmd(uint64_t request_id, uint8_t sub_cmd_id)
 {
   bool result = sub_cmd_service_client_node_->handle_sub_cmd(sub_cmd_id);
   send_sub_cmd_result(request_id, APIID::SendSubCmd, result);
 }
 
-void AMRDaemonService::handle_command(uint64_t request_id, uint8_t cmd_id, geometry_msgs::msg::PoseStamped& pose, nav_msgs::msg::Path& path)
+void AMRDaemonService::handle_command(
+  uint64_t request_id, uint8_t cmd_id,
+  geometry_msgs::msg::PoseStamped& pose,
+  nav_msgs::msg::Path& path)
 {
   cmd_action_client_node_->handle_command(request_id, cmd_id, pose, path);
   // return result by cmd_status_completed_callback_
@@ -178,6 +224,15 @@ void AMRDaemonService::send_api_result(uint64_t request_id, APIID api_id, bool r
     tmp = ApiResult::SUCCESS;
   }
   msg.append(to_string((uint8_t)tmp));
+  send_socket_msg(request_id, msg.c_str());
+}
+
+void AMRDaemonService::send_api_result(uint64_t request_id, APIID api_id, uint8_t result)
+{
+  string msg = "";
+  msg.append(to_string((uint8_t)api_id));
+  msg.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg.append(to_string(result));
   send_socket_msg(request_id, msg.c_str());
 }
 
@@ -446,7 +501,7 @@ void AMRDaemonService::send_status_info(
         break;
       }
     default:
-        RCLCPP_DEBUG(logger_,"Ingore all status info updating\n");
+        RCLCPP_DEBUG(logger_,"Ingore all status info updating");
         return;
   }
   send_socket_msg(request_id, msg.c_str());
@@ -531,28 +586,28 @@ void AMRDaemonService::init_socket()
   // create socket
   socket_server_fd_ = socket(AF_LOCAL, SOCK_STREAM, 0);
   if (socket_server_fd_ < 0) {
-    RCLCPP_INFO(logger_,"Create socket failed\n");
+    RCLCPP_INFO(logger_,"Create socket failed");
     return;
   }
 
-  RCLCPP_INFO(logger_,"Create socket...\n");
+  RCLCPP_INFO(logger_,"Create socket...");
 
   // bind socket
   struct sockaddr_un server_addr;
   server_addr.sun_family = AF_LOCAL;
   snprintf(server_addr.sun_path, strlen(SERVER_SOCKET_PATH) + 1, SERVER_SOCKET_PATH);
   unlink(SERVER_SOCKET_PATH);
-  RCLCPP_INFO(logger_, "sun_path= %s \n", server_addr.sun_path);
+  RCLCPP_INFO(logger_, "sun_path= %s", server_addr.sun_path);
   ret = bind(socket_server_fd_, (struct sockaddr *)&server_addr, sizeof(server_addr));
   if (ret < 0) {
-    RCLCPP_INFO(logger_, "Bind socket %s failed\n", SERVER_SOCKET_PATH);
+    RCLCPP_INFO(logger_, "Bind socket %s failed", SERVER_SOCKET_PATH);
     return;
   }
 
   //listen socket
   ret = listen(socket_server_fd_, 100);
   if (ret != 0) {
-    RCLCPP_ERROR(logger_, "Error on socket listen\n");
+    RCLCPP_ERROR(logger_, "Error on socket listen");
     return;
   }
 
@@ -561,10 +616,10 @@ void AMRDaemonService::init_socket()
   unsigned int len = sizeof(client_addr);
   socket_client_fd_ = accept(socket_server_fd_, (struct sockaddr *)&client_addr, &len);
   if (socket_client_fd_ == -1) {
-    RCLCPP_ERROR(logger_, "Error on socket accpet\n");
+    RCLCPP_ERROR(logger_, "Error on socket accpet");
     return;
   }
-  RCLCPP_INFO(logger_, "Accept client socket: %s, %d\n",
+  RCLCPP_INFO(logger_, "Accept client socket: %s, %d",
       client_addr.sun_path, socket_client_fd_);
 
   socket_disconnection_ = false;
@@ -574,7 +629,7 @@ void AMRDaemonService::init_socket()
     receive_socket_msg();
   };
   thread_ = std::make_shared<std::thread>(fun);
-  RCLCPP_INFO(logger_, "Initialize socket %s successfully\n", SERVER_SOCKET_PATH);
+  RCLCPP_INFO(logger_, "Initialize socket %s successfully", SERVER_SOCKET_PATH);
 }
 
 void AMRDaemonService::init_socket_daemon()
@@ -585,7 +640,7 @@ void AMRDaemonService::init_socket_daemon()
     reinitialize_socket();
   };
   daemon_thread_ = std::make_shared<std::thread>(fun);
-  RCLCPP_INFO(logger_, "Initialize socket daemon thread successfully\n");
+  RCLCPP_INFO(logger_, "Initialize socket daemon thread successfully");
 }
 
 void AMRDaemonService::release_socket()
@@ -595,7 +650,7 @@ void AMRDaemonService::release_socket()
     thread_->detach();
     thread_ = nullptr;
   }
-  RCLCPP_INFO(logger_, "Release socket %s successfully\n", SERVER_SOCKET_PATH);
+  RCLCPP_INFO(logger_, "Release socket %s successfully", SERVER_SOCKET_PATH);
 }
 
 void AMRDaemonService::reinitialize_socket()
@@ -627,11 +682,11 @@ void AMRDaemonService::send_socket_msg(uint64_t id, const char* msg_body)
   uint32_t msg_body_len = strlen(msg_body);
 
   if ((nullptr == msg_body) || (msg_body_len == 0)) {
-    RCLCPP_INFO(logger_, "Socket msg is invalid\n");
+    RCLCPP_INFO(logger_, "Socket msg is invalid");
     return;
   }
 
-  RCLCPP_DEBUG(logger_, "Socket message msg_body_len:%u\n", msg_body_len);
+  RCLCPP_DEBUG(logger_, "Socket message msg_body_len:%u", msg_body_len);
   // send_message = MSG_ID + MSG_SEPARATOR + msg_body_len + MSG_SEPARATOR +  msg_body
   std::string msg_separator = SOCKET_MSG_SEPARATOR;
   std::string msg_header = "";
@@ -649,11 +704,11 @@ void AMRDaemonService::send_socket_msg(uint64_t id, const char* msg_body)
     uint32_t msg_len = strlen(buf);
     int sent_len = send(socket_client_fd_, buf, msg_len, 0);
     if (sent_len < 0) {
-      RCLCPP_INFO(logger_, "Send socket msg failed, sent_len:%d, error:%s\n",
+      RCLCPP_INFO(logger_, "Send socket msg failed, sent_len:%d, error:%s",
               sent_len, strerror(errno));
       return;
     }
-    RCLCPP_INFO(logger_, "Send socket msg(%s) successful, header_len:%d, body_len:%d, sent_len:%d\n",
+    RCLCPP_INFO(logger_, "Send socket msg(%s) successful, header_len:%d, body_len:%d, sent_len:%d",
            buf, msg_header_len, msg_body_len, sent_len);
     return;
   } else {
@@ -667,7 +722,7 @@ void AMRDaemonService::send_socket_msg(uint64_t id, const char* msg_body)
       } else {
         send_body_len = unsend_body_len;
       }
-      RCLCPP_INFO(logger_, "to_send_body_len:%u, unsend_body_len=%u, total_sent_body_len=%u\n",
+      RCLCPP_INFO(logger_, "to_send_body_len:%u, unsend_body_len=%u, total_sent_body_len=%u",
             send_body_len, unsend_body_len, total_sent_body_len);
       memcpy(buf, (const char*)msg_header.c_str(), msg_header_len);
       memcpy(buf + msg_header_len, msg_body + total_sent_body_len, send_body_len);
@@ -676,22 +731,22 @@ void AMRDaemonService::send_socket_msg(uint64_t id, const char* msg_body)
 
       int res = send(socket_client_fd_, buf, send_len, 0);
       if (res < 0) {
-        RCLCPP_INFO(logger_, "Send socket message failed, res:%d\n", res);
+        RCLCPP_INFO(logger_, "Send socket message failed, res:%d", res);
         return;
       }
-      RCLCPP_INFO(logger_, "Send socket msg(%s), header_len:%d, body_len:%d, total_body_len:%d\n",
+      RCLCPP_INFO(logger_, "Send socket msg(%s), header_len:%d, body_len:%d, total_body_len:%d",
            buf, msg_header_len, send_body_len, msg_body_len);
 
       total_sent_body_len += send_body_len;
       if (total_sent_body_len == msg_body_len) {
         break;
       } else if (total_sent_body_len > msg_body_len) {
-        RCLCPP_INFO(logger_, "Send socket msg failed, msg_body_len:%u, total_sent_body_len:%u\n",
+        RCLCPP_INFO(logger_, "Send socket msg failed, msg_body_len:%u, total_sent_body_len:%u",
                   msg_body_len, total_sent_body_len);
         return;
       }
     }
-    RCLCPP_INFO(logger_, "Send socket msg body(%d) successfully\n", total_sent_body_len);
+    RCLCPP_INFO(logger_, "Send socket msg body(%d) successfully", total_sent_body_len);
   }
 }
 
@@ -709,11 +764,11 @@ void AMRDaemonService::receive_socket_msg()
     memset(buf, 0x00, sizeof(buf));
     int recv_len = recv(socket_client_fd_, buf, sizeof(buf), 0);
     if (recv_len <= 0) {
-      RCLCPP_INFO(logger_, "Socket maybe disconnect, result:%d\n", recv_len);
+      RCLCPP_INFO(logger_, "Socket maybe disconnect, result:%d", recv_len);
       notify_socket_reinitialize();
       return;
     }
-    RCLCPP_INFO(logger_, "Receive socket message(%s), len=%d\n", buf, recv_len);
+    RCLCPP_INFO(logger_, "Receive socket message(%s), len=%d", buf, recv_len);
 
     string msg_separator = SOCKET_MSG_SEPARATOR;
     string msg_id_str = "";
@@ -722,7 +777,7 @@ void AMRDaemonService::receive_socket_msg()
     int separator_count = SOCKET_MSG_SEPARATOR_ID_INDEX;
     for(int i = 0; i < recv_len; i++) {
       char tmp = buf[i];
-      RCLCPP_DEBUG(logger_, "tmp=%c\n", tmp);
+      RCLCPP_DEBUG(logger_, "tmp=%c", tmp);
       if (separator_count == 0) {
         //parse msg id
         if (tmp != *(msg_separator.c_str())) {
@@ -753,7 +808,7 @@ void AMRDaemonService::receive_socket_msg()
       receiving_long_msg = true;
       long_msg_body_total_len = msg_body_len;
       long_msg_id = msg_id;
-      RCLCPP_INFO(logger_, "Received long msg, total size=%ld, msg id=%ld\n",
+      RCLCPP_INFO(logger_, "Received long msg, total size=%ld, msg id=%ld",
             long_msg_body_total_len, long_msg_id);
     }
 
@@ -761,11 +816,11 @@ void AMRDaemonService::receive_socket_msg()
       received_long_msg_body_total_len += received_msg_len;
       long_msg_body_str.append(msg_body_str);
       if (received_long_msg_body_total_len < long_msg_body_total_len) {
-        RCLCPP_INFO(logger_, "Received long msg(%ld), total=%ld, total_received_len=%ld, continue...\n",
+        RCLCPP_INFO(logger_, "Received long msg(%ld), total=%ld, total_received_len=%ld, continue...",
               received_msg_len, long_msg_body_total_len, received_long_msg_body_total_len);
         continue;
       } else {
-        RCLCPP_INFO(logger_, "Received long msg completed, total=%ld, total_received_len=%ld\n",
+        RCLCPP_INFO(logger_, "Received long msg completed, total=%ld, total_received_len=%ld",
               long_msg_body_total_len, received_long_msg_body_total_len);
         parse_socket_msg_to_api(long_msg_id, long_msg_body_str);
         receiving_long_msg = false;
@@ -778,7 +833,7 @@ void AMRDaemonService::receive_socket_msg()
     }
 
     parse_socket_msg_to_api(msg_id, msg_body_str);
-    RCLCPP_DEBUG(logger_, "Receive msg id(%ld), len(%d), body(%s)\n",
+    RCLCPP_DEBUG(logger_, "Receive msg id(%ld), len(%d), body(%s)",
                  msg_id, msg_body_len, msg_body_str.c_str());
   }
 }
@@ -786,12 +841,12 @@ void AMRDaemonService::receive_socket_msg()
 void AMRDaemonService::parse_socket_msg_to_api(uint64_t api_request_id, string& msg)
 {
   if (msg.empty()) {
-    RCLCPP_INFO(logger_, "Socket msg is null\n");
+    RCLCPP_INFO(logger_, "Socket msg is null");
     return;
   }
   uint8_t api_id = get_api_id(msg);
 
-  RCLCPP_INFO(logger_, "Receive API request, request id:%lu, API id:%s\n",
+  RCLCPP_INFO(logger_, "Receive API request, request id:%lu, API id:%s",
          api_request_id, StringUtil::api_id_to_string(api_id).c_str());
 
   switch((APIID)api_id) {
@@ -884,6 +939,42 @@ void AMRDaemonService::parse_socket_msg_to_api(uint64_t api_request_id, string& 
       delete_marked_point(api_request_id, point);
       break;
     }
+    case APIID::ChangeMode:
+    {
+      uint8_t mode = get_mode(msg);
+      change_mode(api_request_id, mode);
+      break;
+    }
+    case APIID::AdjustAngle:
+    {
+      double angle = get_angle_or_linear_odom(msg);
+      adjust_angle(api_request_id, angle);
+      break;
+    }
+    case APIID::AdjustLinearOdom:
+    {
+      double odom = get_angle_or_linear_odom(msg);
+      adjust_linear_odom(api_request_id, odom);
+      break;
+    }
+    case APIID::CheckAnchorPoint:
+    {
+      check_anchor_point(api_request_id);
+      break;
+    }
+    case APIID::GenerateFollowPath:
+    {
+      vector<point_2d> path;
+      get_follow_path(msg, path);
+      generate_follow_path(api_request_id, path);
+      break;
+    }
+    case APIID::RemoveFollowPath:
+    {
+      uint32_t id = get_follow_path_id(msg);
+      remove_follow_path(api_request_id, id);
+      break;
+    }
   }
 }
 
@@ -898,7 +989,7 @@ uint8_t AMRDaemonService::get_api_id(string& msg)
     tmp = msg.substr(0);
   }
   uint8_t id = stoi(tmp);
-  RCLCPP_DEBUG(logger_, "get api id = %d\n", id);
+  RCLCPP_DEBUG(logger_, "get api id = %d", id);
   return id;
 }
 
@@ -912,7 +1003,7 @@ uint8_t AMRDaemonService::get_cmd(string& msg)
   uint16_t len = cmd_index - start_index;
   tmp = msg.substr(start_index, len);
   uint8_t cmd = stoi(tmp);
-  RCLCPP_INFO(logger_, "get cmd = %s\n",
+  RCLCPP_INFO(logger_, "get cmd = %s",
          StringUtil::cmd_to_string(cmd).c_str());
   return cmd;
 }
@@ -925,7 +1016,7 @@ uint8_t AMRDaemonService::get_sub_cmd(string& msg)
   size_t start_index = api_id_index + 1;
   tmp = msg.substr(start_index);
   uint8_t cmd = stoi(tmp);
-  RCLCPP_INFO(logger_, "get sub cmd = %s\n",
+  RCLCPP_INFO(logger_, "get sub cmd = %s",
           StringUtil::subcmd_to_string(cmd).c_str());
   return cmd;
 }
@@ -937,7 +1028,7 @@ bool AMRDaemonService::get_developer_mode_param(string& msg)
   size_t start_index = api_id_index + 1;
   string tmp = msg.substr(start_index);
   uint8_t result = stoi(tmp);
-  RCLCPP_INFO(logger_, "result = %d\n", result);
+  RCLCPP_INFO(logger_, "result = %d", result);
   if (result == (uint8_t)BoolValue::True) {
     return true;
   }
@@ -1000,7 +1091,7 @@ void AMRDaemonService::get_path(string& msg, nav_msgs::msg::Path& path)
     print_pose_str.append(to_string(z));
     print_pose_str.append(")");
   }
-  RCLCPP_INFO(logger_, "path= %s, len = %d\n", print_pose_str.c_str(), pose_index);
+  RCLCPP_INFO(logger_, "path= %s, len = %d", print_pose_str.c_str(), pose_index);
 }
 
 void AMRDaemonService::get_pose(string& msg, geometry_msgs::msg::PoseStamped& pose)
@@ -1027,7 +1118,7 @@ void AMRDaemonService::get_pose(string& msg, geometry_msgs::msg::PoseStamped& po
   tmp = msg.substr(start_index);
   double z = stof(tmp);
 
-  RCLCPP_INFO(logger_, "pose.x = %f, pose.y = %f, pose.z = %f\n", x, y, z);
+  RCLCPP_INFO(logger_, "pose.x = %f, pose.y = %f, pose.z = %f", x, y, z);
 
   generate_pose(x, y, z, pose);
 }
@@ -1067,7 +1158,7 @@ void AMRDaemonService::get_marked_narrow_area(string& msg, narrow_area& area)
   area.x4 = info[6];
   area.y4 = info[7];
 
-  RCLCPP_INFO(logger_, "narrow_area(%f,%f,%f,%f,%f,%f,%f,%f)\n",
+  RCLCPP_INFO(logger_, "narrow_area(%f,%f,%f,%f,%f,%f,%f,%f)",
       area.x1, area.y1, area.x2, area.y2, area.x3, area.y3, area.x4, area.y4);
 }
 
@@ -1078,7 +1169,7 @@ uint8_t AMRDaemonService::get_narrow_area_id(string& msg)
   size_t start_index = api_id_index + 1;
   string tmp = msg.substr(start_index);
   uint8_t result = stoi(tmp);
-  RCLCPP_INFO(logger_, "narrow_area_id = %d\n", result);
+  RCLCPP_INFO(logger_, "narrow_area_id = %d", result);
   return result;
 }
 
@@ -1110,7 +1201,7 @@ void AMRDaemonService::get_marked_point(string& msg, point_2d& point)
   point.x = info[0];
   point.y = info[1];
   point.angle = info[2];
-  RCLCPP_INFO(logger_, "point(%f,%f,%f) in narrow area\n",
+  RCLCPP_INFO(logger_, "point(%f,%f,%f) in narrow area",
       point.x, point.y, point.angle);
 }
 
@@ -1130,6 +1221,89 @@ void AMRDaemonService::generate_pose(double& x, double& y, double& z, geometry_m
   pose.pose.orientation.z = quat.z();
   pose.pose.orientation.w = quat.w();
 }
+
+uint8_t AMRDaemonService::get_mode(string& msg)
+{
+  //msg = api_id + "," + mode
+  std::string tmp;
+  size_t api_id_index = msg.find(SOCKET_MSG_BODY_SEPARATOR);
+  size_t start_index = api_id_index + 1;
+  tmp = msg.substr(start_index);
+  uint8_t mode = stoi(tmp);
+  RCLCPP_INFO(logger_, "get mode= %d", mode);
+  return mode;
+}
+
+double AMRDaemonService::get_angle_or_linear_odom(string& msg)
+{
+  //msg = api_id + "," + angle/linear_odom
+  std::string tmp;
+  size_t api_id_index = msg.find(SOCKET_MSG_BODY_SEPARATOR);
+  size_t start_index = api_id_index + 1;
+  tmp = msg.substr(start_index);
+  double val = stof(tmp);
+  RCLCPP_INFO(logger_, "get angle or linear_odom = %f", val);
+  return val;
+}
+
+void AMRDaemonService::get_follow_path(string& msg, vector<point_2d>& path)
+{
+  //msg = api_id + "," + "pose1.x" + "," + "pose1.y" + "," + "pose1.z" + ...
+  std::string tmp;
+  size_t start_index = 0;
+  size_t current_index = msg.find(SOCKET_MSG_BODY_SEPARATOR);
+  vector<double> pose_info;
+  uint8_t separator_count = 0;
+  while (current_index != string::npos) {
+    separator_count++;
+    if (separator_count > 1) {
+      if (current_index > start_index) {
+        uint16_t len = current_index - start_index;
+        tmp = msg.substr(start_index, len);
+        pose_info.push_back(stof(tmp));
+      }
+    }
+    start_index = current_index + 1;
+    current_index = msg.find(SOCKET_MSG_BODY_SEPARATOR, start_index);
+  }
+  if (start_index != msg.size()) {
+    tmp = msg.substr(start_index);
+    pose_info.push_back(stof(tmp));
+  }
+  uint32_t info_len = pose_info.size();
+  RCLCPP_INFO(logger_, "info_len=%d", info_len);
+  uint32_t pose_index = 0;
+  string print_pose_str = "";
+
+  for (uint32_t i = 0; i < info_len; i += 3) {
+    point_2d pose;
+    pose.x = pose_info[i];
+    pose.y = pose_info[i + 1];
+    pose.angle = pose_info[i + 2];
+    path.push_back(pose);
+    pose_index++;
+    print_pose_str.append("(");
+    print_pose_str.append(to_string(pose.x));
+    print_pose_str.append(SOCKET_MSG_BODY_SEPARATOR);
+    print_pose_str.append(to_string(pose.y));
+    print_pose_str.append(SOCKET_MSG_BODY_SEPARATOR);
+    print_pose_str.append(to_string(pose.angle));
+    print_pose_str.append(")");
+  }
+  RCLCPP_INFO(logger_, "follow path = %s, len = %d", print_pose_str.c_str(), pose_index);
+}
+
+uint8_t AMRDaemonService::get_follow_path_id(string& msg)
+{
+  //msg = api_id + "," + follow_path_id
+  size_t api_id_index = msg.find(SOCKET_MSG_BODY_SEPARATOR);
+  size_t start_index = api_id_index + 1;
+  string tmp = msg.substr(start_index);
+  uint8_t result = stoi(tmp);
+  RCLCPP_INFO(logger_, "follow_path_id = %d", result);
+  return result;
+}
+
 } //namespace amr_daemon
 
 using namespace std;
