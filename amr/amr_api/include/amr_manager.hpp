@@ -94,6 +94,12 @@ enum class APIID
   GetMarkedPointList = 16,
   DeleteMarkedNarrowArea = 17,
   DeleteMarkedPoint = 18,
+  ChangeMode = 19,
+  AdjustAngle = 20,
+  AdjustLinearOdom = 21,
+  CheckAnchorPoint = 22,
+  GenerateFollowPath = 23,
+  RemoveFollowPath = 24,
 };
 
 /**
@@ -255,6 +261,18 @@ public:
         break;
       case APIID::DeleteMarkedPoint:
         str = "DeleteMarkedPoint";
+        break;
+      case APIID::ChangeMode:
+        str = "ChangeMode";
+        break;
+      case APIID::AdjustAngle:
+        str = "AdjustAngle";
+        break;
+      case APIID::AdjustLinearOdom:
+        str = "AdjustLinearOdom";
+        break;
+      case APIID::CheckAnchorPoint:
+        str = "CheckAnchorPoint";
         break;
       default:
         str = "INVAILD";
@@ -459,6 +477,8 @@ public:
    */
   bool get_map(grid_map& map);
 
+  void save_map(grid_map& map);
+
   /**
    * @desc Send command to AMR controller
    * @param cmd Reference to amr_api::Command
@@ -528,6 +548,18 @@ public:
 
   bool delete_marked_point(amr_pose& point);
 
+  bool change_mode(uint8_t mode);
+
+  bool check_anchor_point();
+
+  bool adjust_angle(double angle);
+
+  bool adjust_linear_odom(double odom);
+
+  uint32_t generate_follow_path(double* buf, uint32_t len);
+
+  bool remove_follow_path(uint32_t id);
+
 private:
 
   AMRManager(const AMRManager &signal);
@@ -537,7 +569,7 @@ private:
   /**
    * @desc Initialize to create & bind & connect a local socket
    */
-  void init_socket();
+  bool init_socket();
 
   void release_socket();
 
@@ -621,6 +653,26 @@ private:
   void call_delete_marked_point_api(
         uint64_t api_request_id, uint8_t api_id, amr_pose& point);
 
+  void call_change_mode_api(
+        uint64_t api_request_id, uint8_t api_id, uint8_t mode);
+
+  void call_adjust_angle_api(
+        uint64_t api_request_id, uint8_t api_id, double angle);
+
+  void call_adjust_linear_odom_api(
+        uint64_t api_request_id, uint8_t api_id, double odom);
+
+  void call_check_anchor_point_api(
+        uint64_t api_request_id, uint8_t api_id);
+
+  void call_generate_follow_path_api(
+        uint64_t api_request_id,
+        uint8_t api_id,
+        vector<amr_pose>& path);
+
+  void call_remove_follow_path_api(
+        uint64_t api_request_id, uint8_t api_id, uint32_t follow_path_id);
+
   bool get_string_return_value(uint64_t request_id, string& buf);
 
   /**
@@ -658,6 +710,11 @@ private:
 
   bool confirm_separator(string& str, size_t start_index);
 
+  void init_socket_daemon();
+  void reinitialize_socket();
+  void wait();
+  void notify_socket_reinitialize();
+
   static AMRManager* m_AMRManager;
   int socket_client_fd_;
   std::mutex request_mutex_;
@@ -667,6 +724,11 @@ private:
 
   std::condition_variable cv_;
   bool socket_ready_ = false;
+
+  std::mutex socket_mtx_;
+  std::condition_variable socket_cv_;
+  std::shared_ptr<std::thread> daemon_thread_;
+  bool socket_disconnection_;
 
 };
 
