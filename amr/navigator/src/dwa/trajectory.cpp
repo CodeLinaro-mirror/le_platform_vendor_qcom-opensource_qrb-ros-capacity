@@ -30,22 +30,37 @@ Trajectory::~Trajectory()
 
 void Trajectory::get_point(uint32_t index, double& x, double& y, double& theta)
 {
+  x = points_x_[index];
+  y = points_y_[index];
+  theta = points_theta_[index];
 }
 
 void Trajectory::set_point(uint32_t index, double x, double y, double theta)
 {
+  points_x_[index] = x;
+  points_y_[index] = y;
+  points_theta_[index] = theta;
 }
 
 void Trajectory::add_point(double x, double y, double theta)
 {
+  points_x_.push_back(x);
+  points_y_.push_back(y);
+  points_theta_.push_back(theta);
 }
 
 void Trajectory::reset_points()
 {
+  points_x_.clear();
+  points_y_.clear();
+  points_theta_.clear();
 }
 
 void Trajectory::get_end_point(double& x, double& y, double& theta)
 {
+  x = points_x_.back();
+  y = points_y_.back();
+  theta = points_theta_.back();
 }
 
 uint32_t Trajectory::get_points_size()

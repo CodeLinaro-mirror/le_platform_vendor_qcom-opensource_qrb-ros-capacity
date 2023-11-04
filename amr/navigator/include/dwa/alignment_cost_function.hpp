@@ -45,6 +45,7 @@ private:
 
   std::vector<point_2d> target_points_;  // stores target points
   DWAUtil* dwa_util_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("alignment_cost_function") };
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_ALIGNMENT_COST_FUNCTION_HPP_

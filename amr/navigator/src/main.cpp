@@ -6,6 +6,9 @@
 #include "navigation_controller/navigation_controller.hpp"
 
 int32_t main(int32_t argc, char **argv) {
+  rclcpp::init(argc, argv);
   navigator::NavigationController control;
+  (control.executor_)->spin();
+  rclcpp::shutdown();
   return 0;
 }

@@ -139,7 +139,20 @@ private:
   inline void enqueue(unsigned int index, unsigned int mx, unsigned int my, unsigned int src_x,
                       unsigned int src_y)
   {
+    if (!seen[index]) {
+      // we compute our distance table one cell further than the inflation radius dictates so we can
+      // make the check below
+      double distance = distanceLookup(mx, my, src_x, src_y);
 
+      // we only want to put the cell in the list if it is within the inflation radius of the
+      // obstacle point
+      if (distance > cellInflationRdius)
+        return;
+
+      // push the cell data onto the inflation list and mark
+      inflationCells[distance].push_back(CellData(index, mx, my, src_x, src_y));
+    }
+  }
 };
 
 #endif

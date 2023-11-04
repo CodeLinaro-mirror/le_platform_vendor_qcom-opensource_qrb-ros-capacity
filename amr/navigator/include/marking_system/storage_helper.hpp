@@ -6,10 +6,12 @@
 #ifndef STORAGE_HELPER_HPP_
 #define STORAGE_HELPER_HPP_
 
+#include <tinyxml2.h>
 
 #include <map>
 
 #include "marking_system/narrow_info.hpp"
+#include "rclcpp/rclcpp.hpp"
 
 namespace navigator
 {
@@ -28,11 +30,14 @@ private:
   inline bool path_exits(std::string path);
   bool create_parent_dir(std::string file_path);
 
-  void createXMLDocument();
-  bool parseXMLDocument();
+  void createXMLDocument(tinyxml2::XMLDocument& doc,
+                         std::map<uint8_t, narrow_info>& narrow_info_list);
+  bool parseXMLDocument(tinyxml2::XMLDocument& doc,
+                        std::map<uint8_t, narrow_info>& narrow_info_list);
 
   std::string save_file_path_;
   std::string backup_file_path_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("storage_helper") };
 };
 
 }  // namespace navigator

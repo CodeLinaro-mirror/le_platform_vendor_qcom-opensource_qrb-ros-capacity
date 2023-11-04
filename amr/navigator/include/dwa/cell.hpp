@@ -20,7 +20,7 @@ public:
   /**
    * @desc A constructor for navigator::Cell
    */
-  Cell();
+  explicit Cell();
 
   /**
    * @desc  Copy constructor

@@ -7,6 +7,7 @@
 #define NAVIGATION_EXCEPTION_SUBSCRIBER_NODE_HPP_
 
 #include "amr_interfaces/msg/exception.hpp"
+#include "rclcpp/rclcpp.hpp"
 #include "path_planner/global_path_planner.hpp"
 #include "path_planner/follow_path_planner.hpp"
 
@@ -15,7 +16,7 @@ using Exception = amr_interfaces::msg::Exception;
 
 namespace navigator
 {
-class ExceptionSubscriber
+class ExceptionSubscriber : public rclcpp::Node
 {
 public:
   ExceptionSubscriber(
@@ -29,9 +30,13 @@ private:
   void init_subscriber();
 
   void topic_callback(const Exception::SharedPtr msg);
+  void laser_callback(sensor_msgs::msg::LaserScan::ConstSharedPtr scan);
 
+  rclcpp::Subscription<Exception>::SharedPtr subscriber_;
+  rclcpp::Subscription<sensor_msgs::msg::LaserScan>::SharedPtr laser_sub_;
   std::shared_ptr<GlobalPathPlanner> global_path_planner_;
   std::shared_ptr<FollowPathPlanner> follow_path_planner_;
+  bool emergency_braking_;
 };
 
 }  // namespace navigator

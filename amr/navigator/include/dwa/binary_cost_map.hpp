@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include <vector>
+#include "rclcpp/rclcpp.hpp"
 
 
 using namespace std;
@@ -84,7 +85,7 @@ public:
   double origin_y;
 
 private:
-
+  rclcpp::Logger logger_{ rclcpp::get_logger("binary_cost_map") };
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_BINARY_COST_MAP_HPP_
