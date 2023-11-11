@@ -6,7 +6,7 @@
 #ifndef AMR_CONTROLLER_MESSAGE
 #define AMR_CONTROLLER_MESSAGE
 
-
+#include "rclcpp_action/rclcpp_action.hpp"
 #include <memory>
 #include <string>
 
@@ -39,6 +39,7 @@ public:
   const static int ME_COMPLETED = 43;
 
   int type;
+  rclcpp_action::GoalUUID uuid;
   void* param;
   size_t len;
 
@@ -109,9 +110,6 @@ public:
     }
     return message;
   }
-
 };
-
 }
-
 #endif

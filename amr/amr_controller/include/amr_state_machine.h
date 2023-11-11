@@ -50,6 +50,7 @@ private:
 
   MessageQueue queue_;
   std::shared_ptr<std::thread> thread_handle_msg_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("amr_state_machine") };
 
   void enter_idle_state();
   void enter_ready_state();

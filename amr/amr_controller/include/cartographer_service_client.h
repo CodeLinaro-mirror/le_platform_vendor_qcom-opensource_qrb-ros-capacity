@@ -6,6 +6,7 @@
 #ifndef AMR_CONTROLLER_CARTOGRAPHER_SERVICE_CLIENT_HPP_
 #define AMR_CONTROLLER_CARTOGRAPHER_SERVICE_CLIENT_HPP_
 
+#include "rclcpp/rclcpp.hpp"
 #include "amr_interfaces/srv/me.hpp"
 
 using ME = amr_interfaces::srv::ME;
@@ -26,7 +27,7 @@ enum class MEAction
  * @desc The CartographerServiceClientNode create service client to send requests to
  * notify cartographer.
  */
-class CartographerServiceClient
+class CartographerServiceClient:public rclcpp::Node
 {
 public:
 
@@ -42,9 +43,11 @@ private:
   bool send_and_wait_for_request(auto request);
   void init_client();
 
+  std::shared_ptr<rclcpp::Client<ME>> client_;
   std::mutex mtx_;
   std::condition_variable cv_;
   bool response_result_;
+  rclcpp::Logger logger_{rclcpp::get_logger("cartographer_service_client")};
 };
 
 }

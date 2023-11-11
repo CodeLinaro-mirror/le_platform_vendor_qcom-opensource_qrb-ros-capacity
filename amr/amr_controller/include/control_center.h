@@ -49,14 +49,15 @@ private:
 
   void init_node();
   void init_module();
+  rclcpp::Logger logger_{rclcpp::get_logger("control_center")};
 
 public:
   void init_amr();
   void release_amr();
   void me_completed();
   ControlCenter();
+  std::shared_ptr<rclcpp::executors::MultiThreadedExecutor> executor_;
   ~ControlCenter();
-
 };
 
 }
