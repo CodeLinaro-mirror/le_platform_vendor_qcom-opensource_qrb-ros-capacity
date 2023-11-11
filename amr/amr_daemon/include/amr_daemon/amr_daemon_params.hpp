@@ -6,7 +6,11 @@
 #ifndef AMR_DAEMON_AMR_DAEMON_PARAMS_HPP_
 #define AMR_DAEMON_AMR_DAEMON_PARAMS_HPP_
 
+#include "geometry_msgs/msg/pose_stamped.hpp"
 
+#include "nav_msgs/msg/path.hpp"
+#include "nav_msgs/msg/occupancy_grid.hpp"
+#include "geometry_msgs/msg/vector3.hpp"
 #include "amr_interfaces/msg/amr_status.hpp"
 
 namespace amr_daemon
@@ -72,6 +76,12 @@ enum class APIID
   GetMarkedPointList = 16,
   DeleteMarkedNarrowArea = 17,
   DeleteMarkedPoint = 18,
+  ChangeMode = 19,
+  AdjustAngle = 20,
+  AdjustLinearOdom = 21,
+  CheckAnchorPoint = 22,
+  GenerateFollowPath = 23,
+  RemoveFollowPath = 24,
 };
 
 /**
@@ -225,6 +235,24 @@ public:
       case APIID::DeleteMarkedPoint:
         message = "DeleteMarkedPoint";
         break;
+      case APIID::ChangeMode:
+        message = "ChangeMode";
+        break;
+      case APIID::AdjustAngle:
+        message = "AdjustAngle";
+        break;
+      case APIID::AdjustLinearOdom:
+        message = "AdjustLinearOdom";
+        break;
+      case APIID::CheckAnchorPoint:
+        message = "CheckAnchorPoint";
+        break;
+      case APIID::GenerateFollowPath:
+        message = "GenerateFollowPath";
+        break;
+      case APIID::RemoveFollowPath:
+        message = "RemoveFollowPath";
+        break;
       default:
         message = "INVAILD";
         break;
@@ -267,7 +295,7 @@ public:
 
 // CALLBACK
 // =============================================================================================
-typedef std::function<void()> motion_pose_changed_func_t;
+typedef std::function<void(const geometry_msgs::msg::PoseStamped & pose)> motion_pose_changed_func_t;
 typedef std::function<void(uint64_t request_id, uint8_t cmd_id, bool result)> command_status_completed_func_t;
 typedef std::function<void(const amr_interfaces::msg::AMRStatus & msg)> amr_status_changed_func_t;
 }

@@ -7,10 +7,12 @@
 #define AMR_DAEMON_API_SERVICE_CLIENT_NODE_HPP_
 
 
+#include "rclcpp/rclcpp.hpp"
 #include "amr_interfaces/srv/api.hpp"
 #include "amr_daemon/amr_daemon_params.hpp"
+#include "std_msgs/msg/u_int8.hpp"
 
-
+using API = amr_interfaces::srv::API;
 namespace amr_daemon
 {
 
@@ -19,7 +21,7 @@ namespace amr_daemon
  * @desc The ApiServiceClientNode create service client to send requests to
  * control the AMR.
  */
-class ApiServiceClientNode
+class ApiServiceClientNode : public rclcpp::Node
 {
 public:
 
@@ -55,9 +57,11 @@ private:
   bool send_and_wait_for_request(auto request);
   void init_client();
 
+  std::shared_ptr<rclcpp::Client<API>> client_;
   std::mutex mtx_;
   std::condition_variable cv_;
   bool response_result_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("api_service_client_node") };
 };
 
 }

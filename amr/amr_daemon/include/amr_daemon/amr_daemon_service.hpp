@@ -12,12 +12,15 @@
 #include <condition_variable>
 #include <pthread.h>
 
+#include "rclcpp/rclcpp.hpp"
 #include "amr_daemon/amr_daemon_params.hpp"
 #include "amr_daemon/api_service_client_node.hpp"
 #include "amr_daemon/amr_status_subscriber_node.hpp"
 #include "amr_daemon/cmd_action_client_node.hpp"
 #include "amr_daemon/sub_cmd_service_client_node.hpp"
 #include "amr_daemon/marking_system_service_client.hpp"
+#include "amr_daemon/position_mode_service_client.hpp"
+#include "amr_daemon/follow_path_service_client.hpp"
 
 #define CLIENT_SOCKET_PATH "/tmp/client.sock"
 #define SERVER_SOCKET_PATH "/tmp/server.sock"
@@ -57,6 +60,10 @@ public:
    * @param buf message
    */
   void init_socket();
+
+  void init_socket_daemon();
+
+  std::shared_ptr<rclcpp::executors::MultiThreadedExecutor> executor_;
 
 private:
 
@@ -103,6 +110,18 @@ private:
 
   void delete_marked_point(uint64_t request_id, point_2d& point);
 
+  void change_mode(uint64_t request_id, uint8_t mode);
+
+  void adjust_angle(uint64_t request_id, double angle);
+
+  void adjust_linear_odom(uint64_t request_id, double odom);
+
+  void check_anchor_point(uint64_t request_id);
+
+  void generate_follow_path(uint64_t request_id, vector<point_2d>& path);
+
+  void remove_follow_path(uint64_t request_id, uint32_t id);
+
   /**
    * @desc Send command to AMR controller
    * If the socket message api_id is amr_daemon::APIID::SendCmd, the method is called.
@@ -112,7 +131,9 @@ private:
    * @param path Follow path data when command is FollowPath, null for other command
    */
   void handle_command(uint64_t request_id,
-                      uint8_t cmd_id);
+                      uint8_t cmd_id,
+                      geometry_msgs::msg::PoseStamped& pose,
+                      nav_msgs::msg::Path& path);
 
   /**
    * @desc Send sub command to AMR controller
@@ -173,14 +194,15 @@ private:
    */
   void send_amr_pose(
          uint64_t request_id,
-         uint8_t api_id);
+         uint8_t api_id,
+         const geometry_msgs::msg::PoseStamped & pose);
 
   /**
    * @desc Send AMR map information to client.
    * @param request_id Request id
    * @param map map information
    */
-  void send_amr_map(uint64_t request_id);
+  void send_amr_map(uint64_t request_id, const nav_msgs::msg::OccupancyGrid & map);
 
   /**
    * @desc Send AMR status information to client.
@@ -209,6 +231,8 @@ private:
    */
   void send_api_result(uint64_t request_id, APIID api_id, bool result);
 
+  void send_api_result(uint64_t request_id, APIID api_id, uint8_t result);
+
   void send_marked_info_result(uint64_t request_id, APIID api_id, int8_t result);
 
   void send_amr_status_info(uint64_t request_id, const amr_interfaces::msg::AMRStatus & info);
@@ -235,24 +259,35 @@ private:
    * @desc Parse the socket message
    * @param buf message
    */
-  void parse_socket_msg_to_api(uint64_t api_request_id, string msg);
+  void parse_socket_msg_to_api(uint64_t api_request_id, string& msg);
 
   uint8_t get_api_id(string& msg);
   uint8_t get_cmd(string& msg);
   uint8_t get_sub_cmd(string& msg);
   bool get_developer_mode_param(string& msg);
-  void get_path(string& msg);
-  void get_pose(string& msg);
+  void get_path(string& msg, nav_msgs::msg::Path& path);
+  void get_pose(string& msg, geometry_msgs::msg::PoseStamped& pose);
   uint8_t get_narrow_area_id(string& msg);
   void get_marked_narrow_area(string& msg, narrow_area& area);
   void get_marked_point(string& msg, point_2d& point);
-  void generate_pose(double& x, double& y, double& z);
+  void generate_pose(double& x, double& y, double& z, geometry_msgs::msg::PoseStamped& pose);
+  uint8_t get_mode(string& msg);
+  double get_angle_or_linear_odom(string& msg);
+  void get_follow_path(string& msg, vector<point_2d>& path);
+  uint8_t get_follow_path_id(string& msg);
+
+  void release_socket();
+  void reinitialize_socket();
+  void wait();
+  void notify_socket_reinitialize();
 
   int socket_server_fd_;
   int socket_client_fd_;
   std::mutex request_mutex_;
   uint64_t api_requst_id_ = 0;
   std::shared_ptr<std::thread> thread_;
+  std::shared_ptr<std::thread> daemon_thread_;
+  bool socket_disconnection_;
 
   amr_daemon::motion_pose_changed_func_t motion_pose_changed_callback_;
   amr_daemon::command_status_completed_func_t cmd_status_completed_callback_;
@@ -264,11 +299,17 @@ private:
   std::shared_ptr<CmdActionClientNode> cmd_action_client_node_;
   std::shared_ptr<SubCmdServiceClientNode> sub_cmd_service_client_node_;
   std::shared_ptr<MarkingSystemServiceClient> marking_system_service_client_;
+  std::shared_ptr<PositionModeServiceClient> position_mode_service_client_;
+  std::shared_ptr<FollowPathServiceClient> follow_path_service_client_;
 
   const uint64_t bool_size_ = 1;
   const uint64_t request_id_size_ = sizeof(uint64_t);
   const uint64_t float_size_ = sizeof(float);
   const uint64_t double_size_ = sizeof(double);
+  rclcpp::Clock clock{RCL_ROS_TIME};
+  std::mutex socket_mtx_;
+  std::condition_variable cv_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("amr_daemon_service") };
 };
 
 }

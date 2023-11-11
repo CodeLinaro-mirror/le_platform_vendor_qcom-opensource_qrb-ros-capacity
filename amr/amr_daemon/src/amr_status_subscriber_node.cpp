@@ -13,7 +13,7 @@ namespace amr_daemon
 
 using namespace std::placeholders;
 
-AMRStatusSubscriberNode::AMRStatusSubscriberNode()
+AMRStatusSubscriberNode::AMRStatusSubscriberNode() : Node(node_name)
 {
   RCLCPP_INFO(this->get_logger(), "Creating");
   init_subscriber();
@@ -36,12 +36,12 @@ void AMRStatusSubscriberNode::register_amr_motion_path_cb(motion_pose_changed_fu
   amr_pose_cb_ = cb;
 }
 
-void * AMRStatusSubscriberNode::get_map()
+nav_msgs::msg::OccupancyGrid * AMRStatusSubscriberNode::get_map()
 {
   return & (status_info_->map);
 }
 
-void AMRStatusSubscriberNode::get_amr_pose()
+void AMRStatusSubscriberNode::get_amr_pose(geometry_msgs::msg::PoseStamped& pose)
 {
   pose = status_info_->current_pose;
 }
@@ -74,7 +74,7 @@ void AMRStatusSubscriberNode::topic_callback(const amr_interfaces::msg::AMRStatu
   update_amr_status_info(msg);
 }
 
-void AMRStatusSubscriberNode::amr_pose_changed()
+void AMRStatusSubscriberNode::amr_pose_changed(geometry_msgs::msg::PoseStamped& pose)
 {
   if (amr_pose_cb_ != nullptr) {
     amr_pose_cb_(pose);
