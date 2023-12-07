@@ -57,7 +57,7 @@ void turn_on_robot::parse_mcb_time_loop_(uint8_t *buff)
 {
     standard_frame_s *frame = (struct standard_frame_s *)buff;
 
-    //RCLCPP_INFO(this->get_logger(), "debug parse_mcb_time_loop_\n");
+    RCLCPP_INFO(this->get_logger(), "debug parse_mcb_time_loop_\n");
     if (is_time_syncing_ == true)
     {
         if (loop_num_ >0)
@@ -65,9 +65,9 @@ void turn_on_robot::parse_mcb_time_loop_(uint8_t *buff)
             //save the present time delta.
             time2_ = rclcpp::Clock().now();
             loop_num_ = loop_num_ -1;
-            //RCLCPP_INFO(this->get_logger(), " loop_num_ %d \n",loop_num_);
+            RCLCPP_INFO(this->get_logger(), " loop_num_ %d \n",loop_num_);
             delta_time_.push_back((time2_.seconds() - time1_.seconds() )*1000);
-            //RCLCPP_INFO(this->get_logger(), " msec= %f \n",delta_time_.end());
+            RCLCPP_INFO(this->get_logger(), " msec= %f \n",delta_time_.end());
         }
 
         else if (loop_num_ == 0)
@@ -77,7 +77,7 @@ void turn_on_robot::parse_mcb_time_loop_(uint8_t *buff)
             link_time_ = link_time_/2;//loopback, so need to divide 2;
             have_link_time_ = true;
             is_time_syncing_ = false;
-            //RCLCPP_INFO(this->get_logger(), "Get link time %f \n",link_time_);
+            RCLCPP_INFO(this->get_logger(), "Get link time %f \n",link_time_);
             this->send_time_to_mcb_();
         }
 
@@ -124,7 +124,7 @@ void turn_on_robot::send_time_to_mcb_(void)
     //send frame
     if (this -> ipc_write_((const uint8_t *)&set_time_frame, STANDARD_FRAME_LEN) > 0)
     {
-        //RCLCPP_INFO(this->get_logger(), "Send set_time frame\n");
+        RCLCPP_INFO(this->get_logger(), "Send set_time frame\n");
     }
 
     else
@@ -143,7 +143,7 @@ void turn_on_robot::send_ipc_loopback_(void)
     //send frame
     if (this -> ipc_write_((const uint8_t *)&time_loop_frame, STANDARD_FRAME_LEN) > 0)
     {
-        //RCLCPP_INFO(this->get_logger(), "Send time_loop_frame frame\n");
+        RCLCPP_INFO(this->get_logger(), "Send time_loop_frame frame\n");
     }
 
     else
@@ -187,7 +187,7 @@ void turn_on_robot::parse_gettime_frame_(uint8_t *buff)
     mcb_time_msec = (time.seconds() - get_sec);
     mcb_time_msec = mcb_time_msec *1000 - get_msec;
 
-    //RCLCPP_INFO(this->get_logger(), "@@@Get RB5 & MCB delta time msec='%f'\n",mcb_time_msec);
+    RCLCPP_INFO(this->get_logger(), "@@@Get RB5 & MCB delta time msec='%f'\n",mcb_time_msec);
 
     if (std::abs(mcb_time_msec - link_time_) > MCB_TIME_OFFSET )
     {
@@ -200,13 +200,13 @@ void turn_on_robot::request_mcb_time_(void)
 {
     standard_frame_s request_time_frame(Cmd_GetTime);
 
-    //RCLCPP_INFO(this->get_logger(), "Debug Time get MCB time \n");
+    RCLCPP_INFO(this->get_logger(), "Debug Time get MCB time \n");
     request_time_frame.check_sum = this->ipc_check_sum_((const uint8_t*) &request_time_frame, STANDARD_FRAME_LEN-2);
 
     //send frame
     if (this -> ipc_write_((const uint8_t *)&request_time_frame, STANDARD_FRAME_LEN) > 0)
     {
-        //RCLCPP_INFO(this->get_logger(), "Send request_time frame\n");
+        RCLCPP_INFO(this->get_logger(), "Send request_time frame\n");
     }
 
     else
@@ -217,7 +217,7 @@ void turn_on_robot::request_mcb_time_(void)
 
 void turn_on_robot::trigger_time_sync_(void)
 {
-    //RCLCPP_INFO(this->get_logger(), "Enter trigger_time_sync loop");
+    RCLCPP_INFO(this->get_logger(), "Enter trigger_time_sync loop");
     if (is_time_syncing_ == true)
     {
         //time is syncing, so, just return.
@@ -232,7 +232,7 @@ void turn_on_robot::trigger_time_sync_(void)
     have_link_time_ = false;
     delta_time_.clear();
     loop_num_ = TIME_LOOP_NUM;
-    //RCLCPP_INFO(this->get_logger(), "Trigger time sync\n");
+    RCLCPP_INFO(this->get_logger(), "Trigger time sync\n");
     time1_ = rclcpp::Clock().now();
     this->send_ipc_loopback_();
 }
@@ -255,13 +255,37 @@ void turn_on_robot::send_speed_to_mcb_(float vx, float vz)
 
     if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
     {
-        //RCLCPP_INFO(this->get_logger(), "Send speed frame\n");
+        RCLCPP_INFO(this->get_logger(), "Send speed frame\n");
     }
 
     else
     {
         RCLCPP_ERROR(this->get_logger(), "Send speed frame failed\n");
     }
+}
+
+bool turn_on_robot::send_quick_stop_enable_to_mcb_(int enable)
+{
+    standard_frame_s speed_frame(CMD_QUICK_STOP_ENABLE);
+
+    //send frame
+    speed_frame.data1 = enable & 0xff;
+
+    speed_frame.check_sum = this->ipc_check_sum_((const uint8_t*) &speed_frame, STANDARD_FRAME_LEN-2);
+
+    if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
+    {
+        RCLCPP_INFO(this->get_logger(), "Send quick stop enable %d\n", enable);
+    }
+    else
+    {
+        //send error
+        RCLCPP_ERROR(this->get_logger(), "Send control mode failed\n");
+
+        return false;
+    }
+
+    return true;
 }
 
 bool turn_on_robot::send_mode_switch_to_mcb_(int mode)
@@ -274,7 +298,7 @@ bool turn_on_robot::send_mode_switch_to_mcb_(int mode)
 
     if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
     {
-        //RCLCPP_INFO(this->get_logger(), "Send control mode switch %d\n", mode);
+        RCLCPP_INFO(this->get_logger(), "Send control mode switch %d\n", mode);
     }
 
     else
@@ -299,7 +323,7 @@ bool turn_on_robot::send_pos_distance_to_mcb_(float pos_x)
 
     if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
     {
-        //RCLCPP_INFO(this->get_logger(), "Send pos x %.3f\n", pos_x);
+        RCLCPP_INFO(this->get_logger(), "Send pos x %.3f\n", pos_x);
     }
 
     else
@@ -324,7 +348,7 @@ bool turn_on_robot::send_pos_angle_to_mcb_(float pos_z)
 
     if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
     {
-        //RCLCPP_INFO(this->get_logger(), "Send pos z %.3f\n", pos_z);
+        RCLCPP_INFO(this->get_logger(), "Send pos z %.3f\n", pos_z);
     }
 
     else
@@ -362,7 +386,7 @@ void turn_on_robot::parse_odom_frame_(uint8_t *buff)
         RCLCPP_ERROR(this->get_logger(), "Parse  gettime_frame check_sum failed\n");
     }
 
-  //get time stamp
+    //get time stamp
     get_sec = ((odom_frame->data1 << 24) | (odom_frame->data2 << 16) |
                (odom_frame->data3 << 8) | odom_frame->data4);
     get_msec = ((odom_frame->data5 << 8) | (odom_frame->data6));
@@ -374,11 +398,9 @@ void turn_on_robot::parse_odom_frame_(uint8_t *buff)
     robot_vx = (float)vx/1000;
     robot_vz = (float)vz/1000;
 
-    //RCLCPP_INFO(this->get_logger(), "@@@@@@@@@@@@Debug Get vx ='%d' vz = '%d' data11 %d data12 %d\n",vx,vz,odom_frame->data11,odom_frame->data12);
-    //RCLCPP_INFO(this->get_logger(), "@@@@@@@@@@@@Debug Get speedx ='%f' speedz = '%f' ,timestamp =%f\n",robot_vx,robot_vz,frame_timestamp);
     if(i++ % 20 == 0)
     {
-        //RCLCPP_INFO(this->get_logger(), "timestamp:%f vx=%f vz=%f\n",frame_timestamp, robot_vx,robot_vz);
+        RCLCPP_INFO(this->get_logger(), "timestamp:%f vx=%f vz=%f\n",frame_timestamp, robot_vx,robot_vz);
     }
 
     //publish odom
@@ -426,10 +448,8 @@ void turn_on_robot::parse_pos_odom_frame_(uint8_t *buff)
 
     if(i++ % 20 == 0)
     {
-        //RCLCPP_INFO(this->get_logger(), "timestamp:%f reach:%d px=%f pz=%f\n",frame_timestamp,target_reached, robot_px,robot_pz);
+        RCLCPP_INFO(this->get_logger(), "timestamp:%f reach:%d px=%f pz=%f\n",frame_timestamp,target_reached, robot_px,robot_pz);
     }
-
-    //RCLCPP_INFO(this->get_logger(), "@@@@@@@@@@@@Debug Get speedx ='%f' speedz = '%f' ,timestamp =%f\n",robot_px,robot_pz,frame_timestamp);
 
     //publish odom
     this->publish_odom_position_mode_(robot_px,robot_pz,frame_timestamp);
@@ -487,7 +507,7 @@ void turn_on_robot::send_parameter_to_mcb_(int subcmd, int16_t data)
 
     if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
     {
-        //RCLCPP_INFO(this->get_logger(), "Send parameter subcmd %d data %d\n", subcmd, data);
+        RCLCPP_INFO(this->get_logger(), "Send parameter subcmd %d data %d\n", subcmd, data);
     }
 
     else
@@ -590,8 +610,6 @@ void turn_on_robot::get_ipc_frame_(void)
     uint8_t frame_len;
     uint8_t command;
     uint8_t rec_data_len;
-    //bool ros::Duration::sleep()
-    //ros::Duration(0.5).sleep(); // sleep for half a second
 
     while (thread_running_)
     {
@@ -662,6 +680,7 @@ void turn_on_robot::get_ipc_frame_(void)
                             break;
 
                         case Cmd_ExceptionStatus:
+                            RCLCPP_INFO(this->get_logger(), "quick stop status %d\n", buffer[6]);
                             break;
 
                         case Cmd_IMU:
@@ -670,7 +689,7 @@ void turn_on_robot::get_ipc_frame_(void)
                         case CMD_RESET_STATUS:
                             parameter_download_stat = STATE_CAR_TYPE;
                             init_stat = true;
-                            //RCLCPP_INFO(this->get_logger(), "receive mcb reset!\n");
+                            RCLCPP_INFO(this->get_logger(), "receive mcb reset!\n");
                             break;
 
                         case CMD_PARAMETER_DOWNLOAD:
@@ -681,7 +700,7 @@ void turn_on_robot::get_ipc_frame_(void)
                             break;
 
                         case CMD_CONTROL_MODE_STATUS:
-                            //RCLCPP_INFO(this->get_logger(), "control mode %d result %d\n", buffer[3], buffer[2]);
+                            RCLCPP_INFO(this->get_logger(), "control mode %d result %d\n", buffer[3], buffer[2]);
                             break;
 
                         default:
@@ -708,7 +727,7 @@ void turn_on_robot::reset_mcb(void)
 
     cmd = MCB_RESET_MAGIC_CMD;
     ret = this->ipc_ioctl_(cmd);
-    //RCLCPP_INFO(this->get_logger(),"qti_robot_amr reset mcb %d", ret);
+    RCLCPP_INFO(this->get_logger(),"qti_robot_amr reset mcb %d", ret);
     std::this_thread::sleep_for(std::chrono::seconds(18));  // MCU loader wait 15s + delta 3s
 }
 
@@ -724,7 +743,7 @@ bool turn_on_robot::init(void)
 
     if(qrc_.isOpen())
     {
-        //RCLCPP_INFO(this->get_logger(),"qti_robot_amr qrc port opened");
+        RCLCPP_INFO(this->get_logger(),"qti_robot_amr qrc port opened");
     }
 
 #ifdef ODOM_DATA_TEST
@@ -736,7 +755,7 @@ bool turn_on_robot::init(void)
     while (ifs_config_f_.is_open()&&!ifs_config_f_.eof())
     {
         ifs_config_f_.getline(buffer, CAR_CHAR_LEN);
-        //RCLCPP_INFO(this->get_logger(),"car config is %s", buffer);
+        RCLCPP_INFO(this->get_logger(),"car config is %s", buffer);
         for (int i = 0; i < CAR_PARAMETER_NUM; i++)
         {
             pch = strstr(buffer, car_config[i].name);
@@ -758,6 +777,5 @@ bool turn_on_robot::init(void)
 
     // create read thread;
     thread_mc_ipc_ = std::make_shared<std::thread>(std::mem_fn(&turn_on_robot::get_ipc_frame_), this);
-    //timer_sync_ = this->create_wall_timer(15s,&turn_on_robot::time_sync);
-    // timer_sync_ = this->create_wall_timer(15s, std::bind(&turn_on_robot::time_sync_callback, this));
+
 }
