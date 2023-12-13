@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -63,14 +64,12 @@ private:
 public:
   SubCmdServer(
       std::mutex & mtx,
-	  std::condition_variable & cv,
-	  bool & success,
+      std::condition_variable & cv,
+      bool & success,
       std::shared_ptr<AMRStateMachine> & state_machine,
-	  const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
+      const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
   ~SubCmdServer();
-
 };
-
 }
 
 #endif

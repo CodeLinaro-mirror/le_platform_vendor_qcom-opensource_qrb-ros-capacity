@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -34,6 +35,7 @@ private:
   rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr narrow_pub_;
   rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr area_pub_;
   rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr real_pub_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("path_publisher") };
 };
 }
 #endif

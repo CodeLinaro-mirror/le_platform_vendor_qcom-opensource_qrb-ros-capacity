@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -28,8 +29,14 @@ enum class APIID
   AdjustAngle = 20,
   AdjustLinearOdom = 21,
   CheckAnchorPoint = 22,
-  GenerateFollowPath = 23,
-  RemoveFollowPath = 24,
+  AddWaypoint = 23,
+  RemoveWaypoint = 24,
+  GetWaypointIDList = 25,
+  GetWaypoint = 26,
+  AddVirtualPath = 27,
+  RemoveVirtualPath = 28,
+  GetVirtualPath = 29,
+  AddTargetWaypoint = 30,
 };
 
 class StringUtil
@@ -69,11 +76,29 @@ public:
       case APIID::CheckAnchorPoint:
         message = "CheckAnchorPoint";
         break;
-      case APIID::GenerateFollowPath:
-        message = "GenerateFollowPath";
+      case APIID::AddWaypoint:
+        message = "AddWaypoint";
         break;
-      case APIID::RemoveFollowPath:
-        message = "RemoveFollowPath";
+      case APIID::RemoveWaypoint:
+        message = "RemoveWaypoint";
+        break;
+      case APIID::GetWaypointIDList:
+        message = "GetWaypointIDList";
+        break;
+      case APIID::GetWaypoint:
+        message = "GetWaypoint";
+        break;
+      case APIID::AddVirtualPath:
+        message = "AddVirtualPath";
+        break;
+      case APIID::RemoveVirtualPath:
+        message = "RemoveVirtualPath";
+        break;
+      case APIID::GetVirtualPath:
+        message = "GetVirtualPath";
+        break;
+      case APIID::AddTargetWaypoint:
+        message = "AddTargetWaypoint";
         break;
       default:
         message = "INVAILD";

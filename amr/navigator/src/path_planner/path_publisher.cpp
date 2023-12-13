@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -10,6 +11,7 @@ namespace navigator
 void PathPublisher::publish_global_path(
   const std::vector<point_2d>& point_list, double& origin_x, double& origin_y)
 {
+  RCLCPP_DEBUG(logger_, "origin_x = %f, origin_y = %f", origin_x, origin_y);
   nav_msgs::msg::Path path;
   geometry_msgs::msg::PoseStamped pose;
   auto time = get_clock()->now();

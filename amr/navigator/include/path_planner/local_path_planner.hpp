@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -195,7 +196,7 @@ private:
 
   std::mutex ondemand_mtx_;
   std::mutex timer_mtx_;
-  // CostMapGenerator costmap_generator_;
+
   std::shared_ptr<nav_msgs::msg::OccupancyGrid> map_;
   std::shared_ptr<BinaryCostMap> binary_costmap_;
   std::vector<nav_2d_path_t> p2p_path_by_angle_astar_;

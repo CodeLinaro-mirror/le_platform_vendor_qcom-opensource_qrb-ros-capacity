@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -102,6 +103,14 @@ public:
     while (!queue_.size()) cv_.wait(lck);
     msg = queue_.front();
     queue_.pop();
+  }
+
+  void remove()
+  {
+    std::unique_lock<std::mutex> lck(mtx_);
+    while (queue_.size()) {
+      queue_.pop();
+    }
   }
 
   size_t size()

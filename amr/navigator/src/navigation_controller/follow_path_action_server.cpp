@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -45,8 +46,7 @@ rclcpp_action::GoalResponse FollowPathActionServer::handle_goal(
   nav_msgs::msg::Path path = goal->path;
 
   if (follow_path_planner_ !=  nullptr) {
-    uint64_t request_id = follow_path_planner_->request_follow_path(
-                          path, follow_path_planner_->TYPE_KEY_POINT_PATH);
+    uint64_t request_id = follow_path_planner_->request_follow_path(path);
     if (request_id != 0) {
       RCLCPP_INFO(this->get_logger(), "request follow path, request_id: %ld", request_id);
       request_id_map_.insert(std::pair<rclcpp_action::GoalUUID, uint64_t>(uuid, request_id));

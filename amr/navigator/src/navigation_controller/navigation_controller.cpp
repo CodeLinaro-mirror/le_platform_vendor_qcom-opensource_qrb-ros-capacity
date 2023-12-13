@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -48,16 +49,16 @@ void NavigationController::init_nodes()
   algorithm_ = std::shared_ptr<NavPlanner>(
     new NavPlanner());
 
-  manager_ = std::shared_ptr<FollowPathManager>(
-    new FollowPathManager());
+  manager_ = std::shared_ptr<VirtualPathManager>(
+    new VirtualPathManager());
 
   rclcpp::NodeOptions option;
 
   twist_client_ = std::shared_ptr<ReducedTwistServiceClient>(
     new ReducedTwistServiceClient(option));
 
-  follow_path_service_server_ = std::shared_ptr<FollowPathServiceServer>(
-    new FollowPathServiceServer(manager_));
+  virtual_path_service_server_ = std::shared_ptr<VirtualPathServiceServer>(
+    new VirtualPathServiceServer(manager_));
 
   odom_sub_ = std::shared_ptr<OdomSubscriber>(
     new OdomSubscriber(option));
@@ -68,8 +69,8 @@ void NavigationController::init_nodes()
   narrow_nav_ = std::shared_ptr<LaserFeatureROS>(
     new LaserFeatureROS(vel_publisher_));
 
-  robot_ctrl_ = std::shared_ptr<RobotCtrl>(
-    new RobotCtrl());
+  robot_ctrl_ = std::shared_ptr<PidController>(
+    new PidController());
 
   path_publisher_ = std::shared_ptr<PathPublisher>(
     new PathPublisher());
@@ -164,6 +165,6 @@ void NavigationController::init_nodes()
   executor_->add_node(local_cost_map_generator_);
   executor_->add_node(global_cost_map_generator_);
   executor_->add_node(narrow_nav_);
-  executor_->add_node(follow_path_service_server_);
+  executor_->add_node(virtual_path_service_server_);
 }
 }

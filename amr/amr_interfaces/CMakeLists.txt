@@ -21,6 +21,7 @@ find_package(rosidl_default_generators REQUIRED)
 find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(cartographer_ros_msgs REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "action/Cmd.action"
@@ -34,7 +35,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/ME.srv"
   "srv/AMRMode.srv"
   "srv/NarrowArea.srv"
-  DEPENDENCIES nav_msgs geometry_msgs std_msgs)
+  DEPENDENCIES nav_msgs geometry_msgs std_msgs cartographer_ros_msgs)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

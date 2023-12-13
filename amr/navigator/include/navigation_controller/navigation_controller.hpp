@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -12,14 +13,14 @@
 
 #include "navigation_controller/exception_subscriber.hpp"
 #include "navigation_controller/follow_path_action_server.hpp"
-#include "navigation_controller/follow_path_service_server.hpp"
+#include "navigation_controller/virtual_path_service_server.hpp"
 #include "navigation_controller/marking_system_service_server.hpp"
 #include "navigation_controller/navigation_action_server.hpp"
 #include "navigation_controller/tf_subscriber.hpp"
 #include "path_planner/odom_subscriber.hpp"
 #include "navigation_algorithm/nav_planner.hpp"
 #include "narrow_controller/laser_feature_ros.h"
-#include "narrow_controller/robot_controller.h"
+#include "narrow_controller/pid_controller.hpp"
 
 namespace navigator
 {
@@ -70,9 +71,9 @@ private:
   std::shared_ptr<TwistPublisher> vel_publisher_;
   std::shared_ptr<PathPublisher> path_publisher_;
   std::shared_ptr<LaserFeatureROS> narrow_nav_;
-  std::shared_ptr<RobotCtrl> robot_ctrl_;
-  std::shared_ptr<FollowPathManager> manager_;
-  std::shared_ptr<FollowPathServiceServer> follow_path_service_server_;
+  std::shared_ptr<PidController> robot_ctrl_;
+  std::shared_ptr<VirtualPathManager> manager_;
+  std::shared_ptr<VirtualPathServiceServer> virtual_path_service_server_;
 };
 }  // namespace navigator
 #endif  // NAVIGATION_CONTROLLER_HPP_

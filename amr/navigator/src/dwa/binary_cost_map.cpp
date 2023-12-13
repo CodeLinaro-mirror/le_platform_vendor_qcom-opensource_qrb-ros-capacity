@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -39,6 +40,8 @@ uint32_t BinaryCostMap::get_cell_y_size()
 
 bool BinaryCostMap::out_of_map(uint32_t px, uint32_t py)
 {
+  px = 0;
+  py = 0;
   return false;
 }
 

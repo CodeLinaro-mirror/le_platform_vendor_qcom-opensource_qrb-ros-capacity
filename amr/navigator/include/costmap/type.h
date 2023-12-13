@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -93,7 +94,7 @@ inline bool world2map(double& wx, double& wy, unsigned int& mx, unsigned int& my
   mx = (int)((wx - tmp.origin[0]) / tmp.mapResolution);
   my = (int)((wy - tmp.origin[1]) / tmp.mapResolution);
 
-  if (mx < tmp.mapWidth && my < tmp.mapHeight && mx >= 0 && my >= 0)
+  if (mx < tmp.mapWidth && my < tmp.mapHeight)
     return true;
 
   return false;

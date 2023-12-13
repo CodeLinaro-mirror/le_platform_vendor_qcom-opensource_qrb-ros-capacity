@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -15,12 +16,12 @@
 
 #include <math.h>
 
-#define WINDOW_WIDTH 1000
-#define WINDOW_HEIGHT 700
+#define WINDOW_WIDTH 1200
+#define WINDOW_HEIGHT 750
 
 #define BUTTON_START_X 10
 #define BUTTON_START_Y 10
-#define BUTTON_INTERVAL_X 400
+#define BUTTON_INTERVAL_X 600
 #define BUTTON_INTERVAL_Y 40
 
 #define INPUT_TEXT_SIZE 1024 * 10
@@ -41,9 +42,6 @@ static GtkTextBuffer* command_status_cb_text_view;
 static GtkTextBuffer* amr_status_cb_text_view;
 static GtkTextBuffer* devleoper_mode_text_view;
 static GtkTextBuffer* me_completed_text_view;
-static GtkTextBuffer* charging_text_view;
-static GtkTextBuffer* finish_demo_text_view;
-
 static GtkTextBuffer* send_me_cmd_text_view;
 static GtkTextBuffer* send_ae_cmd_text_view;
 static GtkTextBuffer* send_p2p_cmd_text_view;
@@ -57,22 +55,23 @@ static GtkTextBuffer* get_marked_narrow_area_list_text_view;
 static GtkTextBuffer* get_marked_point_list_text_view;
 static GtkTextBuffer* delete_marked_narrow_area_text_view;
 static GtkTextBuffer* delete_marked_point_text_view;
-static GtkTextBuffer* change_mode_text_view;
-static GtkTextBuffer* check_anchor_point_text_view;
 static GtkTextBuffer* adjust_angle_text_view;
 static GtkTextBuffer* adjust_linear_odom_text_view;
-static GtkTextBuffer* waypoint_count_text_view;
-static GtkTextBuffer* generate_follow_path_text_view;
-static GtkTextBuffer* remove_follow_path_text_view;
+static GtkTextBuffer* record_compensated_position_text_view;
+static GtkTextBuffer* compensate_position_text_view;
+static GtkTextBuffer* add_waypoint_text_view;
+static GtkTextBuffer* remove_waypoint_text_view;
+static GtkTextBuffer* get_waypoint_id_list_text_view;
+static GtkTextBuffer* get_waypoint_text_view;
+static GtkTextBuffer* add_virtual_path_text_view;
+static GtkTextBuffer* remove_virtual_path_text_view;
+static GtkTextBuffer* get_virtual_path_text_view;
+static GtkTextBuffer* add_target_waypoint_text_view;
 
 static GCond* cond_ = g_cond_new();
 static GMutex* mutex_ = g_mutex_new();
 
 static bool enable_developer_mode = false;
-static bool show_demo = false;
-static bool p2p_return_val = false;
-static amr_pose follow_path[255];
-static uint8_t waypoint_count = 0;
 
 static void show_text(GtkTextBuffer *buffer, gchar* msg);
 static void async_show_text(GtkTextBuffer *buffer, gchar* msg);
@@ -233,21 +232,37 @@ static int get_goal(double* goal)
   return goal_count;
 }
 
-static int get_follow_path(double* path)
+static uint32_t get_virtual_path(uint32_t* path)
 {
-  int count = 0;
+  uint32_t count = 0;
+  char buf[20];
+  uint32_t j = 0;
 
-  g_print("waypoint_count = %d\n", waypoint_count);
-  for(int i = 0; i < waypoint_count; i++) {
-    amr_pose waypoint = follow_path[i];
-    path[count] = waypoint.x;
-    count++;
-    path[count] = waypoint.y;
-    count++;
-    path[count] = waypoint.angle;
-    count++;
+  memset(buf, 0, 20);
+
+  uint32_t input_len = strlen(input_text);
+  g_print("input_len = %d\n", input_len);
+  for(uint32_t i = 0; i < input_len; i++) {
+    char tmp = input_text[i];
+    if (tmp != ',') {
+      buf[j] = tmp;
+      j++;
+    } else if (tmp == ',') {
+      double result = atoi(buf);
+      path[count] = result;
+      count++;
+      j = 0;
+      memset(buf, 0, 20);
+    }
   }
-  g_print("path count=%d\n", count);
+  if (count == 0) {
+    return count;
+  }
+  uint32_t result = atoi(buf);
+  g_print("waypoint val=%d\n", result);
+  path[count] = result;
+  count++;
+  g_print("count of waypoints =%d\n", count);
   return count;
 }
 
@@ -310,6 +325,16 @@ static int get_input_text_separator_count()
     }
   }
   return count;
+}
+
+static bool is_input_point()
+{
+  uint32_t count = get_input_text_separator_count();
+  g_print("separator_count = %d\n", count);
+  if ((count == 2) || (count == 3)) {
+    return true;
+  }
+  return false;
 }
 
 static void get_points(amr_pose& point1, amr_pose& point2)
@@ -457,19 +482,13 @@ static void get_point(amr_pose& point)
   point.angle = buffer[2];
 }
 
+static int get_waypoint_id()
+{
+  int result = atoi(input_text);
+  return result;
+}
+
 static int get_narrow_area_id()
-{
-  int result = atoi(input_text);
-  return result;
-}
-
-static int get_follow_path_id()
-{
-  int result = atoi(input_text);
-  return result;
-}
-
-static int get_mode()
 {
   int result = atoi(input_text);
   return result;
@@ -562,6 +581,38 @@ static gchar* get_marked_point_list(amr_pose* list)
   result = g_strdup_printf("marked point:(%.2f,%.2f,%.2f),(%.2f,%.2f,%.2f)",
            list->x, list->y, list->angle,
            (list+1)->x, (list+1)->y, (list+1)->angle);
+  return result;
+}
+
+static gchar* get_waypoint_id_list(uint32_t* list, uint32_t len)
+{
+  gchar* result;
+  char str[1024];
+  memset(str, 0, 1024);
+  gchar* tmp;
+  for(uint32_t i = 0; i < len; i++) {
+    uint32_t id = *(list + i);
+    tmp = g_strdup_printf("%d,", id);
+    g_strlcat(str, tmp, 1024);
+  }
+  result = g_strdup_printf("waypoint_id_list:%s", str);
+  return result;
+}
+
+static gchar* get_virtual_path_str(uint32_t id, amr_pose& point, uint32_t* list, uint32_t count)
+{
+  gchar* result;
+  char str[1024];
+  memset(str, 0, 1024);
+  gchar* tmp;
+  for(uint32_t i = 0; i < count; i++) {
+    uint32_t id = *(list + i);
+    g_print("adjacent id=%d\n", id);
+    tmp = g_strdup_printf("%d,", id);
+    g_strlcat(str, tmp, 1024);
+  }
+  result = g_strdup_printf("wp%d(%.2f,%.2f,%.2f)(%s),",
+          id, point.x, point.y, point.angle, str);
   return result;
 }
 
@@ -728,146 +779,6 @@ static void call_me_completed_api()
     }
     gchar* msg = g_strdup_printf("me completed %s", result ? "success" : "failed");
     show_text(me_completed_text_view, msg);
-    g_free(msg);
-  }
-}
-
-static void demo_p2p_cmd_status_changed(Command cmd, CmdStatus result)
-{
-  if(cmd != Command::P2PNav) {
-    printf("cmd is not p2p\n");
-    return;
-  }
-
-  if(result != CmdStatus::SUCCEEDED) {
-    printf("execute p2p cmd failed\n");
-    p2p_return_val = false;
-    g_mutex_lock(mutex_);
-    g_cond_signal(cond_);
-    g_mutex_unlock(mutex_);
-    return;
-  }
-
-  gchar* msg = g_strdup_printf("arrive target position");
-  async_show_text(charging_text_view, msg);
-  g_free(msg);
-
-  sleep(2);
-
-  g_mutex_lock(mutex_);
-  g_cond_signal(cond_);
-  g_mutex_unlock(mutex_);
-  p2p_return_val = true;
-  printf("execute p2p cmd success\n");
-}
-
-static bool p2p(double* goal)
-{
-  CmdStatus result = amr_manager->send_cmd(Command::P2PNav, goal, 3);
-  if (result !=  CmdStatus::SUCCEEDED) {
-    printf("send p2p failed\n");
-    return false;
-  }
-  g_mutex_lock(mutex_);
-  g_cond_wait(cond_, mutex_);
-  g_mutex_unlock(mutex_);
-
-  if (!p2p_return_val) {
-    return false;
-  }
-  printf("execute next p2p\n");
-  return true;
-}
-
-static void* demo(void*)
-{
-  if (check_input_text()) {
-    double goals[200] = {0.0};
-    int len = get_goal(goals);
-    amr_manager->register_command_status_cb(demo_p2p_cmd_status_changed);
-
-    int cycle_count = 0;
-    show_demo = true;
-    while(show_demo) {
-      int count = 0;
-      cycle_count++;
-      for (int i = 0; i < len; i += 3) {
-        double goal[3];
-        goal[0] = goals[i + 0];
-        goal[1] = goals[i + 1];
-        goal[2] = goals[i + 2];
-        count++;
-        g_print("going to point%d(%.2f,%.2f,%.2f) of cycle %d\n",
-            count, goal[0], goal[1], goal[2], cycle_count);
-        gchar* msg = g_strdup_printf("going to point%d(%.2f,%.2f,%.2f) of cycle %d",
-          count, goal[0], goal[1], goal[2], cycle_count);
-        async_show_text(charging_text_view, msg);
-        g_free(msg);
-        bool result = p2p(goal);
-        if(!result) {
-          g_print("go to state point%d(%.2f,%.2f,%.2f)of cycle %d failed\n",
-            count, goal[0], goal[1], goal[2], cycle_count);
-          gchar* msg2 = g_strdup_printf("go to state point%d(%.2f,%.2f,%.2f)of cycle %d failed",
-            count, goal[0], goal[1], goal[2], cycle_count);
-          async_show_text(charging_text_view, msg2);
-          g_free(msg2);
-          show_demo = false;
-          break;
-        }
-        if (!show_demo) {
-          break;
-        }
-      }
-      g_print("cycle_count = %d, show_demo= %d\n",cycle_count, show_demo);
-    }
-  }
-}
-
-static void call_demo_api()
-{
-  if (check_amr_manager()) {
-    g_thread_new("demo", demo, nullptr);
-    g_print("showing demo\n");
-    gchar* msg = g_strdup_printf("showing demo");
-    show_text(charging_text_view, msg);
-    g_free(msg);
-  }
-}
-
-static bool charging()
-{
-  //mcb will charge on developer mode even if power is normal
-  amr_manager->set_developer_mode(true);
-  //charging state is origin point
-  double goal[3] = {0.0,0.0,0.0};
-  CmdStatus result = amr_manager->send_cmd(Command::P2PNav, goal, 3);
-  if (result ==  CmdStatus::SUCCEEDED) {
-    return true;
-  } else {
-    return false;
-  }
-}
-
-static void call_finish_demo_api()
-{
-    show_demo = false;
-    g_print("finish demo\n");
-    gchar* msg = g_strdup_printf("finish demo");
-    show_text(finish_demo_text_view, msg);
-    g_free(msg);
-}
-
-static void call_charging_api()
-{
-  if (check_amr_manager()) {
-    bool result = charging();
-    if (result) {
-        g_print("charging success\n");
-    } else {
-        g_print("charging failed\n");
-    }
-    gchar* msg = g_strdup_printf("charging %s", result ? "success" : "failed");
-    show_text(charging_text_view, msg);
     g_free(msg);
   }
 }
@@ -1132,68 +1043,30 @@ static void call_delete_marked_point_api()
   }
 }
 
-static void call_change_mode_api()
-{
-  if (check_amr_manager()) {
-    //0: speed mode, 1: position mode
-    uint8_t mode = get_mode();
-    bool result = amr_manager->change_mode(mode);
-    if (result) {
-      g_print("Change mode %d success\n", mode);
-    } else {
-      g_print("Change mode %d failed\n", mode);
-    }
-    gchar* msg = g_strdup_printf("Change mode %d %s",
-        mode, result ? "success" : "failed");
-    show_text(change_mode_text_view, msg);
-    g_free(msg);
-  }
-}
-
-static void call_check_anchor_point_api()
-{
-  if (check_amr_manager()) {
-    gchar* msg = g_strdup_printf("Checking anchor point...\n");
-    show_text(check_anchor_point_text_view, msg);
-    bool result = amr_manager->check_anchor_point();
-    if (result) {
-      g_print("Check anchor point success\n");
-    } else {
-      g_print("Check anchor point failed\n");
-    }
-    msg = g_strdup_printf("Check anchor point %s",
-         result ? "success" : "failed");
-    show_text(check_anchor_point_text_view, msg);
-    g_free(msg);
-  }
-}
-
 static void call_add_waypoint_api()
 {
   if (check_amr_manager()) {
-    amr_pose pose;
-    if (check_input_text()) {
-      get_point(pose);
+    amr_pose point;
+    if (check_input_text() && is_input_point()) {
+      get_point(point);
     } else {
-      bool result = amr_manager->get_amr_pose(pose);
+      bool result = amr_manager->get_amr_pose(point);
       if (result) {
-        g_print("Get amr pose success\n");
+        g_print("Get amr point success\n");
       } else {
-        g_print("Get amr pose failed\n");
+        g_print("Get amr point failed\n");
         return;
       }
     }
-    if (waypoint_count > 254) {
-      g_print("Add waypoint failed, count=%d\n", waypoint_count);
-      return;
+    uint32_t id = amr_manager->add_waypoint(point);
+    if (id > 0) {
+      g_print("Add waypoint success\n");
+    } else {
+      g_print("Add waypoint failed\n");
     }
-    follow_path[waypoint_count].x = pose.x;
-    follow_path[waypoint_count].y = pose.y;
-    follow_path[waypoint_count].angle = pose.angle;
-    waypoint_count++;
-    g_print("Add waypoint success, count=%d\n", waypoint_count);
-    gchar* msg = g_strdup_printf("%d", waypoint_count);
-    show_text(waypoint_count_text_view, msg);
+    gchar* msg = g_strdup_printf("Add waypoint(%d) %s",
+        id, (id > 0) ? "success" : "failed");
+    show_text(add_waypoint_text_view, msg);
     g_free(msg);
   }
 }
@@ -1201,57 +1074,187 @@ static void call_add_waypoint_api()
 static void call_remove_waypoint_api()
 {
   if (check_amr_manager()) {
-    if (waypoint_count == 0) {
-      g_print("Remove waypoint failed, count=%d\n", waypoint_count);
-      return;
-    }
-    waypoint_count--;
-    follow_path[waypoint_count].x = 0;
-    follow_path[waypoint_count].y = 0;
-    follow_path[waypoint_count].angle = 0;
-    g_print("Remove waypoint success, count=%d\n", waypoint_count);
-    gchar* msg = g_strdup_printf("%d", waypoint_count);
-    show_text(waypoint_count_text_view, msg);
-    g_free(msg);
-  }
-}
-
-static void call_generate_follow_path_api()
-{
-  if (check_amr_manager()) {
-    if (waypoint_count == 0) {
-      g_print("Generate follow path failed due to no waypoints\n");
-      return;
-    }
-    double path[3000] = {0.0};
-    uint32_t len = get_follow_path(path);
-
-    uint32_t index = amr_manager->generate_follow_path(path, len);
-    if (index > 0) {
-      g_print("Generate follow path success\n");
+    amr_pose point;
+    uint32_t waypoint_id = 0;
+    bool result = false;
+    if (check_input_text()) {
+      uint32_t count = get_input_text_separator_count();
+      g_print("separator_count = %d\n", count);
+      if ((count == 2) || (count == 3)) {
+        get_point(point);
+        result = amr_manager->remove_waypoint(point);
+      } else if (count < 2) {
+        waypoint_id = get_waypoint_id();
+        result = amr_manager->remove_waypoint(waypoint_id);
+      } else {
+        g_print("Remove waypoint failed\n");
+        return;
+      }
     } else {
-      g_print("Generate follow path failed\n");
+      g_print("Remove waypoint failed\n");
+      return;
     }
-    gchar* msg = g_strdup_printf("Generate follow path(%d) %s",
-         index, (index > 0) ? "success" : "failed");
-    show_text(generate_follow_path_text_view, msg);
-    g_free(msg);
-  }
-}
 
-static void call_remove_follow_path_api()
-{
-  if (check_amr_manager()) {
-    uint32_t id = get_follow_path_id();
-    bool result = amr_manager->remove_follow_path(id);
     if (result) {
-      g_print("Remove follow path success\n");
+      g_print("Remove waypoint success\n");
     } else {
-      g_print("Remove follow path failed\n");
+      g_print("Remove waypoint failed\n");
     }
-    gchar* msg = g_strdup_printf("Remove follow path %s",
+    gchar* msg = g_strdup_printf("Remove waypoint %s",
         result ? "success" : "failed");
-    show_text(remove_follow_path_text_view, msg);
+    show_text(remove_waypoint_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_get_waypoint_id_list_api()
+{
+  if (check_amr_manager()) {
+    uint32_t list[255];
+    uint32_t len = amr_manager->get_waypoint_id_list(list);
+    if (len > 0) {
+      g_print("Get waypoint id list success\n");
+    } else {
+      g_print("Get waypoint id list failed\n");
+    }
+
+    gchar* msg = get_waypoint_id_list(list, len);
+    show_text(get_waypoint_id_list_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_get_waypoint_api()
+{
+  if (check_amr_manager()) {
+    amr_pose point;
+    uint32_t id = get_waypoint_id();
+    bool result = amr_manager->get_waypoint(id, point);
+    if (result) {
+      g_print("Get waypoint success\n");
+    } else {
+      g_print("Get waypoint failed\n");
+    }
+
+    gchar* msg = g_strdup_printf("Get waypoint(%.2f, %.2f, %.2f)",
+        point.x, point.y, point.angle);
+    show_text(get_waypoint_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_add_virtual_path_api()
+{
+  if (check_amr_manager() && check_input_text()) {
+    uint32_t virtual_path[100] = {0};
+    uint32_t len = get_virtual_path(virtual_path);
+    uint32_t waypoint_id = virtual_path[0];
+    uint32_t path[100] = {0};
+    for (uint32_t i = 1; i < len; i++) {
+      path[i - 1] = virtual_path[i];
+      g_print("path=%d\n", path[i - 1]);
+    }
+    g_print("waypoint_id=%d,len=%d\n", waypoint_id, len);
+    bool result = amr_manager->add_virtual_path(waypoint_id, path, len - 1);
+    if (result) {
+        g_print("Add virtual path success\n");
+    } else {
+        g_print("Add virtual path failed\n");
+    }
+    gchar* msg = g_strdup_printf("Add virtual path %s",
+        result ? "success" : "failed");
+    show_text(add_virtual_path_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_remove_virtual_path_api()
+{
+  if (check_amr_manager() && check_input_text()) {
+    uint32_t virtual_path[100] = {0};
+    uint32_t len = get_virtual_path(virtual_path);
+    uint32_t waypoint_id = virtual_path[0];
+    uint32_t path[100] = {0};
+    for (uint32_t i = 1; i < len; i++) {
+      path[i - 1] = virtual_path[i];
+    }
+    bool result = amr_manager->remove_virtual_path(waypoint_id, path, len - 1);
+    if (result) {
+        g_print("Remove virtual path success\n");
+    } else {
+        g_print("Remove virtual path failed\n");
+    }
+    gchar* msg = g_strdup_printf("Remove virtual path %s",
+        result ? "success" : "failed");
+    show_text(remove_virtual_path_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_get_virtual_path_api()
+{
+  if (check_amr_manager()) {
+    uint32_t adjacent_waypoints[255];
+    uint32_t list[255];
+    uint32_t len = amr_manager->get_waypoint_id_list(list);
+    if (len > 0) {
+      g_print("Get waypoint id list(%d) success\n", len);
+    } else {
+      g_print("Get waypoint id list(%d) failed\n", len);
+    }
+
+    char str[1024];
+    memset(str, 0, 1024);
+    for(uint32_t i = 0; i < len; i++) {
+      uint32_t id = *(list + i);
+      uint32_t count = amr_manager->get_virtual_path(id, adjacent_waypoints);
+      if (count > 0) {
+        g_print("Get virtual path(%d) success\n", count);
+      } else {
+        g_print("Get virtual path(%d) failed\n", count);
+      }
+      amr_pose point;
+      bool result = amr_manager->get_waypoint(id, point);
+      if (result) {
+        g_print("Get waypoint success\n");
+      } else {
+        g_print("Get waypoint failed\n");
+      }
+
+      gchar* res = get_virtual_path_str(id, point, adjacent_waypoints, count);
+      g_strlcat(str, res, 1024);
+      g_free(res);
+    }
+    gchar* msg = g_strdup_printf("vp=%s", str);
+    show_text(get_virtual_path_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_add_target_waypoint_api()
+{
+  if (check_amr_manager()) {
+    amr_pose point;
+    if (check_input_text() && is_input_point()) {
+      get_point(point);
+    } else {
+      bool result = amr_manager->get_amr_pose(point);
+      if (result) {
+        g_print("Get amr point success\n");
+      } else {
+        g_print("Get amr point failed\n");
+        return;
+      }
+    }
+    uint32_t id = amr_manager->add_target_waypoint(point);
+    if (id > 0) {
+      g_print("Add target waypoint success\n");
+    } else {
+      g_print("Add target waypoint failed\n");
+    }
+    gchar* msg = g_strdup_printf("Add target waypoint(%d) %s",
+        id, (id > 0) ? "success" : "failed");
+    show_text(add_target_waypoint_text_view, msg);
     g_free(msg);
   }
 }
@@ -1286,6 +1289,40 @@ static void call_adjust_linear_odom_api()
     gchar* msg = g_strdup_printf("Adjust linear odom %s",
         result ? "success" : "failed");
     show_text(adjust_linear_odom_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_record_compensated_position_api()
+{
+  if (check_amr_manager()) {
+    uint32_t id = get_waypoint_id();
+    bool result = amr_manager->record_compensated_position(id);
+    if (result) {
+      g_print("Record compensated position success\n");
+    } else {
+      g_print("Record compensated position failed\n");
+    }
+    gchar* msg = g_strdup_printf("Record compensated position %s",
+        result ? "success" : "failed");
+    show_text(record_compensated_position_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_compensate_position_api()
+{
+  if (check_amr_manager()) {
+    uint32_t id = get_waypoint_id();
+    bool result = amr_manager->compensate_position(id);
+    if (result) {
+      g_print("Compensate position success\n");
+    } else {
+      g_print("Compensate position  failed\n");
+    }
+    gchar* msg = g_strdup_printf("Compensate position %s",
+        result ? "success" : "failed");
+    show_text(compensate_position_text_view, msg);
     g_free(msg);
   }
 }
@@ -1342,41 +1379,37 @@ static void add_all_button(GtkWidget *fixed)
     BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 9);
   g_signal_connect(button, "clicked", G_CALLBACK(call_me_completed_api), NULL);
 
-  button = add_button(fixed, (gchar*)"demo",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 10);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_demo_api), NULL);
-
-  button = add_button(fixed, (gchar*)"charging",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 11);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_charging_api), NULL);
-
-  button = add_button(fixed, (gchar*)"finish_demo",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 12);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_finish_demo_api), NULL);
-
-  button = add_button(fixed, (gchar*)"change_mode",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_change_mode_api), NULL);
-
-  button = add_button(fixed, (gchar*)"check_anchor_point",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_check_anchor_point_api), NULL);
-
   button = add_button(fixed, (gchar*)"add_waypoint",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 10);
   g_signal_connect(button, "clicked", G_CALLBACK(call_add_waypoint_api), NULL);
 
   button = add_button(fixed, (gchar*)"remove_waypoint",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 11);
   g_signal_connect(button, "clicked", G_CALLBACK(call_remove_waypoint_api), NULL);
 
-  button = add_button(fixed, (gchar*)"generate_follow_path",
-    BUTTON_START_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_generate_follow_path_api), NULL);
+  button = add_button(fixed, (gchar*)"get_waypoint_id_list",
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 12);
+  g_signal_connect(button, "clicked", G_CALLBACK(call_get_waypoint_id_list_api), NULL);
 
-  button = add_button(fixed, (gchar*)"remove_follow_path",
+  button = add_button(fixed, (gchar*)"get_waypoint",
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13);
+  g_signal_connect(button, "clicked", G_CALLBACK(call_get_waypoint_api), NULL);
+
+  button = add_button(fixed, (gchar*)"add_virtual_path",
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14);
+  g_signal_connect(button, "clicked", G_CALLBACK(call_add_virtual_path_api), NULL);
+
+  button = add_button(fixed, (gchar*)"remove_virtual_path",
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15);
+  g_signal_connect(button, "clicked", G_CALLBACK(call_remove_virtual_path_api), NULL);
+
+  button = add_button(fixed, (gchar*)"get_virtual_path",
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16);
+  g_signal_connect(button, "clicked", G_CALLBACK(call_get_virtual_path_api), NULL);
+
+  button = add_button(fixed, (gchar*)"add_target_waypoint",
     BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_remove_follow_path_api), NULL);
+  g_signal_connect(button, "clicked", G_CALLBACK(call_add_target_waypoint_api), NULL);
 
   ////col two
   button = add_button(fixed, (gchar*)"send_me_cmd",
@@ -1438,6 +1471,14 @@ static void add_all_button(GtkWidget *fixed)
   button = add_button(fixed, (gchar*)"adjust_linear_odom",
     BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14);
   g_signal_connect(button, "clicked", G_CALLBACK(call_adjust_linear_odom_api), NULL);
+
+  button = add_button(fixed, (gchar*)"record_compensated_position",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15);
+  g_signal_connect(button, "clicked", G_CALLBACK(call_record_compensated_position_api), NULL);
+
+  button = add_button(fixed, (gchar*)"compensate_position",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16);
+  g_signal_connect(button, "clicked", G_CALLBACK(call_compensate_position_api), NULL);
 }
 
 //TextView
@@ -1472,20 +1513,22 @@ static void add_all_text_view(GtkWidget *fixed)
     fixed, BUTTON_START_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 8 + 10);
   me_completed_text_view = add_text_view(
     fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 9 + 10);
-  charging_text_view = add_text_view(
-    fixed, BUTTON_START_X + 100, BUTTON_START_Y + BUTTON_INTERVAL_Y * 11 + 10);
-  finish_demo_text_view = add_text_view(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 12 + 10);
-  change_mode_text_view = add_text_view(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13 + 10);
-  check_anchor_point_text_view = add_text_view(
-    fixed, BUTTON_START_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14 + 10);
-  waypoint_count_text_view = add_text_view(
+  add_waypoint_text_view = add_text_view(
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 10 + 10);
+  remove_waypoint_text_view = add_text_view(
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 11 + 10);
+  get_waypoint_id_list_text_view = add_text_view(
+    fixed, BUTTON_START_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 12 + 10);
+  get_waypoint_text_view = add_text_view(
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13 + 10);
+  add_virtual_path_text_view = add_text_view(
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14 + 10);
+  remove_virtual_path_text_view = add_text_view(
     fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15 + 10);
-  generate_follow_path_text_view = add_text_view(
-    fixed, BUTTON_START_X + 300, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17 + 10);
-  remove_follow_path_text_view = add_text_view(
-    fixed, BUTTON_START_X + 300, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17 + 10);
+  get_virtual_path_text_view = add_text_view(
+    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16 + 10);
+  add_target_waypoint_text_view = add_text_view(
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17 + 10);
 
   //col two
   send_me_cmd_text_view = add_text_view(
@@ -1518,6 +1561,10 @@ static void add_all_text_view(GtkWidget *fixed)
     fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13 + 10);
   adjust_linear_odom_text_view = add_text_view(
     fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14 + 10);
+  record_compensated_position_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15 + 10);
+  compensate_position_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16 + 10);
 }
 
 //Edit
@@ -1527,7 +1574,7 @@ static void p2p_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
   printf("p2p:%s\n", input_text);
 }
 
@@ -1537,7 +1584,7 @@ static void follow_path_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
   printf("follow path:%s\n", input_text);
 }
 
@@ -1547,7 +1594,7 @@ static void add_narrow_area_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
   printf("add narrow area:%s\n", input_text);
 }
 
@@ -1557,7 +1604,7 @@ static void add_marked_point_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
   printf("add narrow area:%s\n", input_text);
 }
 
@@ -1567,7 +1614,7 @@ static void get_narrow_area_id_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
   printf("get narrow area id:%s\n", input_text);
 }
 
@@ -1577,7 +1624,7 @@ static void delete_narrow_area_id_input_callback(GtkWidget *widget, gpointer inp
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
   printf("delete narrow area id:%s\n", input_text);
 }
 
@@ -1587,7 +1634,7 @@ static void delete_point_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
   printf("point:%s\n", input_text);
 }
 
@@ -1597,7 +1644,7 @@ static void adjust_angle_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
   printf("angle:%s\n", input_text);
 }
 
@@ -1607,48 +1654,88 @@ static void adjust_linear_odom_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
   printf("linear odom:%s\n", input_text);
-}
-
-static void demo_input_callback(GtkWidget *widget, gpointer input)
-{
-  g_print("Receive demo path\n");
-  const gchar* text;
-  text = gtk_entry_get_text(GTK_ENTRY(input));
-  memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
-  printf("demo path:%s\n", input_text);
-}
-
-static void change_mode_input_callback(GtkWidget *widget, gpointer input)
-{
-  g_print("Receive mode\n");
-  const gchar* text;
-  text = gtk_entry_get_text(GTK_ENTRY(input));
-  memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
-  printf("mode:%s\n", input_text);
-}
-
-static void remove_follow_path_input_callback(GtkWidget *widget, gpointer input)
-{
-  g_print("Receive index of follow path\n");
-  const gchar* text;
-  text = gtk_entry_get_text(GTK_ENTRY(input));
-  memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
-  printf("index:%s\n", input_text);
 }
 
 static void add_waypoint_input_callback(GtkWidget *widget, gpointer input)
 {
-  g_print("Add waypoint\n");
+  g_print("Receive waypoint\n");
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  g_strlcpy(input_text, text, INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
   printf("waypoint:%s\n", input_text);
+}
+
+static void remove_waypoint_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Receive waypoint\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
+  printf("remove waypoint:%s\n", input_text);
+}
+
+static void get_waypoint_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Receive waypoint id\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
+  printf("get waypoint:%s\n", input_text);
+}
+
+static void add_virtual_path_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Add virtual path\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
+  printf("Add virtual path:%s\n", input_text);
+}
+
+static void remove_virtual_path_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Remove virtual path\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
+  printf("Remove virtual path:%s\n", input_text);
+}
+
+static void add_target_waypoint_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Receive target waypoint\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
+  printf("target waypoint:%s\n", input_text);
+}
+
+static void record_compensated_position_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Record compensated position\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
+  printf("Record compensated position:%s\n", input_text);
+}
+
+static void compensate_position_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Compensate position\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strcpy(input_text, text);
+  printf("Compensate position:%s\n", input_text);
 }
 
 static GtkWidget* add_edit(GtkWidget* fixed, int x, int y)
@@ -1664,58 +1751,57 @@ static void add_all_edit(GtkWidget* fixed)
   GtkWidget* edit;
 
   //col two
-  edit = add_edit(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 2);
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 2);
   g_signal_connect(edit, "activate", G_CALLBACK(p2p_input_callback), edit);
 
-  edit = add_edit(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 3);
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 3);
   g_signal_connect(edit, "activate", G_CALLBACK(follow_path_input_callback), edit);
 
-  edit = add_edit(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 7);
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 7);
   g_signal_connect(edit, "activate", G_CALLBACK(add_narrow_area_input_callback), edit);
 
-  edit = add_edit(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 8);
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 8);
   g_signal_connect(edit, "activate", G_CALLBACK(add_marked_point_input_callback), edit);
 
-  edit = add_edit(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 10);
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 10);
   g_signal_connect(edit, "activate", G_CALLBACK(get_narrow_area_id_input_callback), edit);
 
-  edit = add_edit(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 11);
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 11);
   g_signal_connect(edit, "activate", G_CALLBACK(delete_narrow_area_id_input_callback), edit);
 
-  edit = add_edit(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 12);
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 12);
   g_signal_connect(edit, "activate", G_CALLBACK(delete_point_input_callback), edit);
 
-  edit = add_edit(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13);
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13);
   g_signal_connect(edit, "activate", G_CALLBACK(adjust_angle_input_callback), edit);
 
-  edit = add_edit(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14);
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14);
   g_signal_connect(edit, "activate", G_CALLBACK(adjust_linear_odom_input_callback), edit);
 
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 250, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15);
+  g_signal_connect(edit, "activate", G_CALLBACK(record_compensated_position_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16);
+  g_signal_connect(edit, "activate", G_CALLBACK(compensate_position_input_callback), edit);
+
   //col one
-  edit = add_edit(
-    fixed, BUTTON_START_X + 100, BUTTON_START_Y + BUTTON_INTERVAL_Y * 10);
-  g_signal_connect(edit, "activate", G_CALLBACK(demo_input_callback), edit);
-
-  edit = add_edit(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13);
-  g_signal_connect(edit, "activate", G_CALLBACK(change_mode_input_callback), edit);
-
-  edit = add_edit(
-    fixed, BUTTON_START_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17);
-  g_signal_connect(edit, "activate", G_CALLBACK(remove_follow_path_input_callback), edit);
-
-  edit = add_edit(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15);
+  edit = add_edit(fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 10);
   g_signal_connect(edit, "activate", G_CALLBACK(add_waypoint_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + 170, BUTTON_START_Y + BUTTON_INTERVAL_Y * 11);
+  g_signal_connect(edit, "activate", G_CALLBACK(remove_waypoint_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13);
+  g_signal_connect(edit, "activate", G_CALLBACK(get_waypoint_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14);
+  g_signal_connect(edit, "activate", G_CALLBACK(add_virtual_path_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15);
+  g_signal_connect(edit, "activate", G_CALLBACK(remove_virtual_path_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17);
+  g_signal_connect(edit, "activate", G_CALLBACK(add_target_waypoint_input_callback), edit);
 }
 
 static void activate(GtkApplication *app, gpointer user_data)

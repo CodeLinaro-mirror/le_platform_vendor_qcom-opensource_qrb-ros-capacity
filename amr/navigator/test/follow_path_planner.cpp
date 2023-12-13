@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -48,11 +49,11 @@ public:
       } else if (msg->data >= 3 && msg->data < 4) {
         RCLCPP_INFO(this->get_logger(), "request follow path include narrow");
         path = create_path_include_narrow();
-        follow_path_planner_->request_follow_path(path, FollowPathPlanner::TYPE_EVEN_POINT_PATH);
+        follow_path_planner_->request_follow_path(path);
       } else if (msg->data >= 4 && msg->data < 5) {
         RCLCPP_INFO(this->get_logger(), "request follow path without narrow");
         path = create_path_exclude_narrow();
-        follow_path_planner_->request_follow_path(path, FollowPathPlanner::TYPE_EVEN_POINT_PATH);
+        follow_path_planner_->request_follow_path(path);
       }
     };
     stop_sub_ = create_subscription<std_msgs::msg::Float32>("test", 10, stop_callback);
@@ -126,7 +127,7 @@ int main(int argc, char** argv)
 
   auto odom_sub = std::shared_ptr<OdomSubscriber>(new OdomSubscriber());
   auto twist_pub = std::shared_ptr<TwistPublisher>(new TwistPublisher());
-  auto manager = std::shared_ptr<FollowPathManager>(new FollowPathManager());
+  auto manager = std::shared_ptr<VirtualPathManager>(new VirtualPathManager());
 
   auto narrow_path = std::shared_ptr<NarrowPathPlanner>(new NarrowPathPlanner(rtwist_client_));
   std::shared_ptr<LocalPathPlanner> local_path;
@@ -134,7 +135,7 @@ int main(int argc, char** argv)
 
   auto pub = std::shared_ptr<PathPublisher>(new PathPublisher());
 
-  auto robot_ctrl = std::shared_ptr<RobotCtrl>(new RobotCtrl());
+  auto robot_ctrl = std::shared_ptr<PidController>(new PidController());
 
   auto mannual_marker = std::shared_ptr<MannualMarker>(new MannualMarker(pub));
   uint8_t id =mannual_marker->add_marked_narrow_area({ 10, 10, 15, 10, 10, 15, 15, 15 });

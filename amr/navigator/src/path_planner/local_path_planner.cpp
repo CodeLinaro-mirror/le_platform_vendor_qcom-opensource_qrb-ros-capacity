@@ -1,4 +1,5 @@
 /*
+ * ​​​​​Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -135,7 +136,7 @@ void LocalPathPlanner::local_path_planner_function(void* arg)
     p->compute_velocity(p, p->binary_costmap_, twist);
     p->release_timer_lock();
     p->publish_twist(p, twist);
-    usleep(1000 * 1000);
+    usleep(200 * 1000);//sleep 200ms
     p->release_ondemand_lock();
   }
 }

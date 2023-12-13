@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -109,7 +110,7 @@ private:
   double y_vel_;      // The y velocities of the trajectory
   double theta_vel_;  // The angular velocities of the trajectory
   double cost_;       // The cost/score of the trajectory
-  double duration_;   // The duration between two points
+  double duration_ = 0;   // The duration between two points
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_TRAJECTORY_HPP_

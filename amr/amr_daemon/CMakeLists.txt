@@ -38,7 +38,10 @@ add_executable(amr_daemon_service
   src/amr_status_subscriber_node.cpp
   src/cmd_action_client_node.cpp
   src/sub_cmd_service_client_node.cpp
-  src/marking_system_service_client.cpp)
+  src/marking_system_service_client.cpp
+  src/virtual_path_service_client.cpp
+  src/arm_service_client.cpp
+  src/position_mode_service_client.cpp)
 
 ament_target_dependencies(
   amr_daemon_service
@@ -51,5 +54,10 @@ ament_target_dependencies(
 install(TARGETS
   amr_daemon_service
   DESTINATION lib/${PROJECT_NAME})
+
+install(DIRECTORY
+  launch
+  DESTINATION share/${PROJECT_NAME}/
+)
 
 ament_package()

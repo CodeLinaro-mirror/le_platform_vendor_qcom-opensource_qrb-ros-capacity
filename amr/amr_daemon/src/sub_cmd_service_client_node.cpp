@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -51,7 +52,7 @@ bool SubCmdServiceClientNode::wait_for_service()
   return true;
 }
 
-bool SubCmdServiceClientNode::send_and_wait_for_request(auto request)
+bool SubCmdServiceClientNode::send_and_wait_for_request(SubCmd::Request::SharedPtr request)
 {
   using ServiceResponseFuture =
       rclcpp::Client<amr_interfaces::srv::SubCmd>::SharedFuture;

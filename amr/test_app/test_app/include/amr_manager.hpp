@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -519,9 +520,17 @@ public:
 
   bool adjust_linear_odom(double odom);
 
-  uint8_t generate_follow_path(double* path, uint32_t len);
-
-  bool remove_follow_path(uint32_t id);
+  uint32_t add_waypoint(amr_pose& point);
+  bool remove_waypoint(amr_pose& waypoint);
+  bool remove_waypoint(uint32_t id);
+  uint32_t get_waypoint_id_list(uint32_t* list);
+  bool get_waypoint(uint32_t id, amr_pose& point);
+  bool add_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t len);
+  bool remove_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t len);
+  uint32_t get_virtual_path(uint32_t waypoint_id, uint32_t* buf);
+  uint32_t add_target_waypoint(amr_pose& point);
+  bool record_compensated_position(uint32_t id);
+  bool compensate_position(uint32_t id);
 
 private:
 

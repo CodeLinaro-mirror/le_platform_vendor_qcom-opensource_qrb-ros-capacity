@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -211,13 +212,12 @@ bool MannualMarker::is_narrow_path(point_2d start_point, point_2d end_point) con
 
 uint8_t MannualMarker::get_new_narrow_area_index()
 {
-  uint8_t index = 0;
   uint8_t tmp[NARROW_AREA_ID_MAX_INDEX + 1] = {0};
   for (auto& info : narrow_info_list_) {
     uint8_t id = info.first;
     tmp[id] = id;
   }
-  for (uint8_t i = NARROW_AREA_ID_START_INDEX; i < 256; i++) {
+  for (uint16_t i = NARROW_AREA_ID_START_INDEX; i < 256; i++) {
     if (tmp[i] == 0) {
       return i;
     }
@@ -318,7 +318,7 @@ bool MannualMarker::is_point_in_narrow_area(const narrow_area& area, point_2d& p
   contour.emplace_back(area.point3_x, area.point3_y);
   contour.emplace_back(area.point4_x, area.point4_y);
 
-  if (cv::pointPolygonTest(contour, { point.x, point.y }, false) >= 0) {
+  if (cv::pointPolygonTest(contour, { float(point.x), float(point.y) }, false) >= 0) {
     return true;
   }
   return false;
@@ -415,9 +415,9 @@ void MannualMarker::publish_info(
       area.point3_x, area.point3_y, area.point4_x, area.point4_y);
 
   std::vector<point_2d> list;
-  point_2d p = {p1->x, p1->y};
+  point_2d p = {p1->x, p1->y, p1->angle};
   list.push_back(p);
-  p = {p2->x, p2->y};
+  p = {p2->x, p2->y, p1->angle};
   list.push_back(p);
   narrow_path_pub_->publish_narrow_info(list, false);
 
@@ -448,15 +448,15 @@ void MannualMarker::publish_info(
     list.push_back(p);
     RCLCPP_INFO(logger_, "L4=(%f,%f)", p.x, p.y);
   }*/
-  p = {area.point1_x, area.point1_y};
+  p = {area.point1_x, area.point1_y, 0};
   list.push_back(p);
-  p = {area.point2_x, area.point2_y};
+  p = {area.point2_x, area.point2_y, 0};
   list.push_back(p);
-  p = {area.point3_x, area.point3_y};
+  p = {area.point3_x, area.point3_y, 0};
   list.push_back(p);
-  p = {area.point4_x, area.point4_y};
+  p = {area.point4_x, area.point4_y, 0};
   list.push_back(p);
-  p = {area.point1_x, area.point1_y};
+  p = {area.point1_x, area.point1_y, 0};
   list.push_back(p);
   narrow_path_pub_->publish_narrow_info(list, true);
 }

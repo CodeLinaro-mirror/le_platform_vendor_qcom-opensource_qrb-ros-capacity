@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -58,12 +59,16 @@ public:
   bool check_anchor_point();
 
 private:
-  int8_t send_api_request(auto request);
-  int8_t send_api_request(auto request, vector<double>& narrow_area);
-  int8_t send_api_request(auto request, vector<point_2d>& points);
+  int8_t send_api_request(NarrowArea::Request::SharedPtr request);
+  int8_t send_api_request(
+    NarrowArea::Request::SharedPtr request, vector<double>& narrow_area);
+  int8_t send_api_request(
+    NarrowArea::Request::SharedPtr request, vector<point_2d>& points);
   bool wait_for_service();
   int8_t send_and_wait_for_request(
-    auto request, vector<double>& narrow_area, vector<point_2d>& points);
+    NarrowArea::Request::SharedPtr request,
+    vector<double>& narrow_area,
+    vector<point_2d>& points);
   void init_client();
 
   std::shared_ptr<rclcpp::Client<NarrowArea>> client_;

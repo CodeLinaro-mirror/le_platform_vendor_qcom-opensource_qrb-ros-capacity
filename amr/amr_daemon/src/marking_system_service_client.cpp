@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -116,7 +117,8 @@ bool MarkingSystemServiceClient::check_anchor_point()
   return false;
 }
 
-int8_t MarkingSystemServiceClient::send_api_request(auto request)
+int8_t MarkingSystemServiceClient::send_api_request(
+  NarrowArea::Request::SharedPtr request)
 {
   if (!wait_for_service()) {
     return false;
@@ -128,7 +130,8 @@ int8_t MarkingSystemServiceClient::send_api_request(auto request)
   return send_and_wait_for_request(request, narrow_area, points);
 }
 
-int8_t MarkingSystemServiceClient::send_api_request(auto request, vector<double>& narrow_area)
+int8_t MarkingSystemServiceClient::send_api_request(
+  NarrowArea::Request::SharedPtr request, vector<double>& narrow_area)
 {
   if (!wait_for_service()) {
     return false;
@@ -139,7 +142,8 @@ int8_t MarkingSystemServiceClient::send_api_request(auto request, vector<double>
   return send_and_wait_for_request(request, narrow_area, points);
 }
 
-int8_t MarkingSystemServiceClient::send_api_request(auto request, vector<point_2d>& points)
+int8_t MarkingSystemServiceClient::send_api_request(
+  NarrowArea::Request::SharedPtr request, vector<point_2d>& points)
 {
   if (!wait_for_service()) {
     return false;
@@ -164,7 +168,7 @@ bool MarkingSystemServiceClient::wait_for_service()
 }
 
 int8_t MarkingSystemServiceClient::send_and_wait_for_request(
-      auto request, vector<double>& narrow_area, vector<point_2d>& points)
+      NarrowArea::Request::SharedPtr request, vector<double>& narrow_area, vector<point_2d>& points)
 {
   using ServiceResponseFuture =
       rclcpp::Client<NarrowArea>::SharedFuture;

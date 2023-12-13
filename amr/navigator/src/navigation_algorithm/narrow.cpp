@@ -1,4 +1,5 @@
 /*
+ * ​​​​​Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -210,7 +211,7 @@ bool check_path_in_narrow_area(std::vector<float> &pathx,
   }
   //赋值新的path
   if (x.size() !=pathx.size()) {
-    printf("narrow astar : update path x size = %ld, pathx size = %d\n",x.size(),pathx.size());
+    printf("narrow astar : update path x size = %ld, pathx size = %ld\n",x.size(),pathx.size());
     pathx.assign(x.begin(),x.end());
     pathy.assign(y.begin(),y.end());
   } else {

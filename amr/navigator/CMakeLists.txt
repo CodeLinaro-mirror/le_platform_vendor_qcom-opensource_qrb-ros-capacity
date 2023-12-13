@@ -47,8 +47,8 @@ set(source
   src/path_planner/reduced_twist_service_client.cpp
   src/path_planner/path_planner.cpp
   src/path_planner/follow_path_planner.cpp
-  src/path_planner/follow_path_manager.cpp
-  src/path_planner/follow_path_helper.cpp
+  src/path_planner/virtual_path_manager.cpp
+  src/path_planner/virtual_path_helper.cpp
   src/path_planner/local_path_planner.cpp
   src/path_planner/odom_subscriber.cpp
   src/path_planner/twist_publisher.cpp
@@ -79,7 +79,7 @@ set(source
   src/navigation_controller/position_mode_service_server.cpp
   src/navigation_controller/tf_subscriber.cpp
   src/navigation_controller/follow_path_action_server.cpp
-  src/navigation_controller/follow_path_service_server.cpp
+  src/navigation_controller/virtual_path_service_server.cpp
   src/navigation_controller/navigation_action_server.cpp
   src/navigation_controller/exception_subscriber.cpp
   src/costmap/CostMap2DROS.cpp
@@ -96,7 +96,7 @@ set(source
   src/narrow_controller/laser_feature_ros.cpp
   src/narrow_controller/extract_line_feature.cpp
   src/narrow_controller/narrow_drawer.cpp
-  src/narrow_controller/robot_controller.cpp
+  src/narrow_controller/pid_controller.cpp
   src/narrow_controller/pid.cpp
 )
 
@@ -203,8 +203,8 @@ if(BUILD_TESTING)
     src/path_planner/reduced_twist_service_client.cpp
     src/path_planner/path_planner.cpp
     src/path_planner/follow_path_planner.cpp
-    src/path_planner/follow_path_manager.cpp
-    src/path_planner/follow_path_helper.cpp
+    src/path_planner/virtual_path_manager.cpp
+    src/path_planner/virtual_path_helper.cpp
     src/path_planner/local_path_planner.cpp
     src/path_planner/global_path_planner.cpp
     src/path_planner/odom_subscriber.cpp
@@ -215,7 +215,7 @@ if(BUILD_TESTING)
     src/navigation_controller/position_mode_service_server.cpp
     src/navigation_controller/tf_subscriber.cpp
     src/navigation_controller/follow_path_action_server.cpp
-    src/navigation_controller/follow_path_service_server.cpp
+    src/navigation_controller/virtual_path_service_server.cpp
     src/navigation_controller/navigation_action_server.cpp
     src/navigation_controller/exception_subscriber.cpp
     src/dwa/alignment_cost_function.cpp
@@ -251,7 +251,7 @@ if(BUILD_TESTING)
     src/narrow_controller/laser_feature_ros.cpp
     src/narrow_controller/extract_line_feature.cpp
     src/narrow_controller/narrow_drawer.cpp
-    src/narrow_controller/robot_controller.cpp
+    src/narrow_controller/pid_controller.cpp
     src/narrow_controller/pid.cpp
   )
 

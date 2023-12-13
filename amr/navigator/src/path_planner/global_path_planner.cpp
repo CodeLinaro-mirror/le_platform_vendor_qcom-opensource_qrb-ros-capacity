@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -11,14 +12,13 @@ namespace navigator
 {
 GlobalPathPlanner* GlobalPathPlanner::m_GlobalPathPlanner;
 
-GlobalPathPlanner::GlobalPathPlanner(
-    std::shared_ptr<NarrowPathPlanner>& narrow_path_planner,
-    std::shared_ptr<LocalPathPlanner>& local_path_planner,
-    std::shared_ptr<MannualMarker>& mannual_marker,
-    std::shared_ptr<NavPlanner> & algorithm,
-    std::shared_ptr<CostMap2DROS>& cost_map_generator,
-    std::shared_ptr<PathPublisher>& pub,
-    std::shared_ptr<PositionModeServiceServer>& position_mode_server)
+GlobalPathPlanner::GlobalPathPlanner(std::shared_ptr<NarrowPathPlanner>& narrow_path_planner,
+                                     std::shared_ptr<LocalPathPlanner>& local_path_planner,
+                                     std::shared_ptr<MannualMarker>& mannual_marker,
+                                     std::shared_ptr<NavPlanner> & algorithm,
+                                     std::shared_ptr<CostMap2DROS>& cost_map_generator,
+                                     std::shared_ptr<PathPublisher>& pub,
+                                     std::shared_ptr<PositionModeServiceServer>& position_mode_server)
   : PathPlanner((char*)"global_path",
                 narrow_path_planner,
                 local_path_planner,
@@ -390,6 +390,7 @@ void GlobalPathPlanner::timer_update()
 void GlobalPathPlanner::ondemand_update(std::vector<point_2d> executing_path, int index)
 {
   acquire_ondemand_lock();
+  RCLCPP_DEBUG(logger_, "index=%d", index);
   local_path_planner_->pause_move();
   point_2d correction_path_end_point;
 
@@ -524,8 +525,7 @@ void GlobalPathPlanner::get_current_executing_path(std::vector<point_2d>& path)
   }
 }
 
-void GlobalPathPlanner::create_path_planner_thread(
-  const std::vector<std::vector<point_2d>>& path_list)
+void GlobalPathPlanner::create_path_planner_thread(const std::vector<std::vector<point_2d>>& path_list)
 {
   path_execute_index_ = -1;
   thread_running_ = true;
@@ -651,7 +651,7 @@ void GlobalPathPlanner::draw_global_path(std::vector<point_2d>& path)
   Scalar green = Scalar(0,255,0);//BGR
   uint32_t size = path.size();
   RCLCPP_DEBUG(logger_, "Draw global path(size = %d)", size);
-  for (int i = 0; i < (size - 1); i++) {
+  for (uint32_t i = 0; i < (size - 1); i++) {
     double start_x = path[i].x * magnification_;
     double start_y = path[i].y * magnification_;
     double end_x = path[i + 1].x * magnification_;

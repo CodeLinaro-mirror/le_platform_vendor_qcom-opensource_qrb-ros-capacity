@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -180,7 +181,7 @@ protected:
   point_2d path_end_point_;
 
   // record executing path index when passing through narrow areas
-  int path_execute_index_;
+  uint32_t path_execute_index_;
 
   virtual void create_path_planner_thread(const std::vector<std::vector<point_2d>>& path_list){};
   virtual void timer_update() = 0;

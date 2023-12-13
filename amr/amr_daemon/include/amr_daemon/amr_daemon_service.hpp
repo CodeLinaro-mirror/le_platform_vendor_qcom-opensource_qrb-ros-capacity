@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -20,7 +21,8 @@
 #include "amr_daemon/sub_cmd_service_client_node.hpp"
 #include "amr_daemon/marking_system_service_client.hpp"
 #include "amr_daemon/position_mode_service_client.hpp"
-#include "amr_daemon/follow_path_service_client.hpp"
+#include "amr_daemon/virtual_path_service_client.hpp"
+#include "amr_daemon/arm_service_client.hpp"
 
 #define CLIENT_SOCKET_PATH "/tmp/client.sock"
 #define SERVER_SOCKET_PATH "/tmp/server.sock"
@@ -118,9 +120,18 @@ private:
 
   void check_anchor_point(uint64_t request_id);
 
-  void generate_follow_path(uint64_t request_id, vector<point_2d>& path);
-
-  void remove_follow_path(uint64_t request_id, uint32_t id);
+  void add_waypoint(uint64_t request_id, point_2d& point);
+  void remove_waypoint(uint64_t request_id, uint32_t id);
+  void get_waypoint_id_list(uint64_t request_id);
+  void get_waypoint(uint64_t request_id, uint32_t id);
+  void add_virtual_path(
+       uint64_t request_id, uint32_t id, vector<uint32_t>& waypoints);
+  void remove_virtual_path(
+       uint64_t request_id, uint32_t id, vector<uint32_t>& waypoints);
+  void get_virtual_path(uint64_t request_id, uint32_t id);
+  void add_target_waypoint(uint64_t request_id, point_2d& point);
+  void record_compensated_position(uint64_t request_id, uint32_t id);
+  void compensate_position(uint64_t request_id, uint32_t id);
 
   /**
    * @desc Send command to AMR controller
@@ -231,17 +242,27 @@ private:
    */
   void send_api_result(uint64_t request_id, APIID api_id, bool result);
 
-  void send_api_result(uint64_t request_id, APIID api_id, uint8_t result);
+  void send_api_result(uint64_t request_id, APIID api_id, uint32_t result);
 
   void send_marked_info_result(uint64_t request_id, APIID api_id, int8_t result);
 
-  void send_amr_status_info(uint64_t request_id, const amr_interfaces::msg::AMRStatus & info);
+  void send_waypoint_id_list_result(
+       uint64_t request_id, APIID api_id, bool result, vector<uint32_t>& list);
+
+  void send_waypoint_result(
+       uint64_t request_id, APIID api_id, bool result, point_2d& point);
+
+  void send_virtual_path_result(
+       uint64_t request_id, APIID api_id, bool result, vector<uint32_t>& adjacent_waypoints);
+
+  void send_amr_status_info(
+       uint64_t request_id, const amr_interfaces::msg::AMRStatus & info);
 
   void send_narrow_area_result(
-     uint64_t request_id, APIID api_id, bool result, vector<double>& area);
+       uint64_t request_id, APIID api_id, bool result, vector<double>& area);
 
   void send_marked_point_result(
-     uint64_t request_id, APIID api_id, bool result, vector<point_2d>& points);
+       uint64_t request_id, APIID api_id, bool result, vector<point_2d>& points);
 
   /**
    * @desc Send message to client
@@ -269,12 +290,14 @@ private:
   void get_pose(string& msg, geometry_msgs::msg::PoseStamped& pose);
   uint8_t get_narrow_area_id(string& msg);
   void get_marked_narrow_area(string& msg, narrow_area& area);
-  void get_marked_point(string& msg, point_2d& point);
-  void generate_pose(double& x, double& y, double& z, geometry_msgs::msg::PoseStamped& pose);
+  void get_point(string& msg, point_2d& point);
+  void generate_pose(
+       double& x, double& y, double& z, geometry_msgs::msg::PoseStamped& pose);
   uint8_t get_mode(string& msg);
   double get_angle_or_linear_odom(string& msg);
-  void get_follow_path(string& msg, vector<point_2d>& path);
-  uint8_t get_follow_path_id(string& msg);
+  void get_virtual_path_info(
+       string& msg, uint32_t& waypoint_id, vector<uint32_t>& adjacent_waypoints);
+  uint8_t get_id(string& msg);
 
   void release_socket();
   void reinitialize_socket();
@@ -300,7 +323,8 @@ private:
   std::shared_ptr<SubCmdServiceClientNode> sub_cmd_service_client_node_;
   std::shared_ptr<MarkingSystemServiceClient> marking_system_service_client_;
   std::shared_ptr<PositionModeServiceClient> position_mode_service_client_;
-  std::shared_ptr<FollowPathServiceClient> follow_path_service_client_;
+  std::shared_ptr<VirtualPathServiceClient> virtual_path_service_client_;
+  std::shared_ptr<ArmServiceClient> arm_service_client_;
 
   const uint64_t bool_size_ = 1;
   const uint64_t request_id_size_ = sizeof(uint64_t);

@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -31,7 +32,7 @@ class SubCmdServiceClientNode : public rclcpp::Node
     bool response_result_;
 
     bool wait_for_service();
-    bool send_and_wait_for_request(auto request);
+    bool send_and_wait_for_request(SubCmd::Request::SharedPtr request);
     void init_client();
 };
 

@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -30,14 +31,17 @@ AMRDaemonService::AMRDaemonService()
   sub_cmd_service_client_node_ = std::shared_ptr<SubCmdServiceClientNode>(new SubCmdServiceClientNode());
   marking_system_service_client_ = std::shared_ptr<MarkingSystemServiceClient>(new MarkingSystemServiceClient());
   position_mode_service_client_ = std::shared_ptr<PositionModeServiceClient>(new PositionModeServiceClient());
-  follow_path_service_client_ = std::shared_ptr<FollowPathServiceClient>(new FollowPathServiceClient());
+  virtual_path_service_client_ = std::shared_ptr<VirtualPathServiceClient>(new VirtualPathServiceClient());
+  arm_service_client_ = std::shared_ptr<ArmServiceClient>(new ArmServiceClient());
   executor_->add_node(api_service_client_node_);
   executor_->add_node(amr_status_subscribe_node_);
   executor_->add_node(cmd_action_client_node_);
   executor_->add_node(sub_cmd_service_client_node_);
   executor_->add_node(marking_system_service_client_);
   executor_->add_node(position_mode_service_client_);
-  executor_->add_node(follow_path_service_client_);
+  executor_->add_node(virtual_path_service_client_);
+  executor_->add_node(arm_service_client_);
+
   register_send_cmd_result_cb();
 }
 
@@ -128,22 +132,75 @@ void AMRDaemonService::adjust_linear_odom(uint64_t request_id, double odom)
   send_api_result(request_id, APIID::AdjustLinearOdom, result);
 }
 
-void AMRDaemonService::generate_follow_path(uint64_t request_id, vector<point_2d>& path)
-{
-  uint8_t id = follow_path_service_client_->generate_follow_path(path);
-  send_api_result(request_id, APIID::GenerateFollowPath, id);
-}
-
-void AMRDaemonService::remove_follow_path(uint64_t request_id, uint32_t id)
-{
-  bool result = follow_path_service_client_->remove_follow_path(id);
-  send_api_result(request_id, APIID::RemoveFollowPath, result);
-}
-
 void AMRDaemonService::check_anchor_point(uint64_t request_id)
 {
   bool result = marking_system_service_client_->check_anchor_point();
   send_api_result(request_id, APIID::CheckAnchorPoint, result);
+}
+
+void AMRDaemonService::add_waypoint(uint64_t request_id, point_2d& point)
+{
+  uint32_t id = virtual_path_service_client_->add_waypoint(point);
+  send_api_result(request_id, APIID::AddWaypoint, id);
+}
+
+void AMRDaemonService::remove_waypoint(uint64_t request_id, uint32_t id)
+{
+  bool result = virtual_path_service_client_->remove_waypoint(id);
+  send_api_result(request_id, APIID::RemoveWaypoint, result);
+}
+
+void AMRDaemonService::get_waypoint_id_list(uint64_t request_id)
+{
+  vector<uint32_t> list;
+  bool result = virtual_path_service_client_->get_waypoint_id_list(list);
+  send_waypoint_id_list_result(request_id, APIID::GetWaypointIDList, result, list);
+}
+
+void AMRDaemonService::get_waypoint(uint64_t request_id, uint32_t id)
+{
+  point_2d point;
+  bool result = virtual_path_service_client_->get_waypoint(id, point);
+  send_waypoint_result(request_id, APIID::GetWaypoint, result, point);
+}
+
+void AMRDaemonService::add_virtual_path(
+  uint64_t request_id, uint32_t id, vector<uint32_t>& waypoints)
+{
+  bool result = virtual_path_service_client_->add_virtual_path(id, waypoints);
+  send_api_result(request_id, APIID::AddVirtualPath, result);
+}
+
+void AMRDaemonService::remove_virtual_path(
+  uint64_t request_id, uint32_t id, vector<uint32_t>& waypoints)
+{
+  bool result = virtual_path_service_client_->remove_virtual_path(id, waypoints);
+  send_api_result(request_id, APIID::RemoveVirtualPath, result);
+}
+
+void AMRDaemonService::get_virtual_path(uint64_t request_id, uint32_t id)
+{
+  vector<uint32_t> adjacent_waypoints;
+  bool result = virtual_path_service_client_->get_virtual_path(id, adjacent_waypoints);
+  send_virtual_path_result(request_id, APIID::GetVirtualPath, result, adjacent_waypoints);
+}
+
+void AMRDaemonService::add_target_waypoint(uint64_t request_id, point_2d& point)
+{
+  uint32_t id = virtual_path_service_client_->add_target_waypoint(point);
+  send_api_result(request_id, APIID::AddTargetWaypoint, id);
+}
+
+void AMRDaemonService::record_compensated_position(uint64_t request_id, uint32_t id)
+{
+  bool result = arm_service_client_->record_compensated_position(id);
+  send_api_result(request_id, APIID::RecordCompensatedPosition, result);
+}
+
+void AMRDaemonService::compensate_position(uint64_t request_id, uint32_t id)
+{
+  bool result = arm_service_client_->compensate_position(id);
+  send_api_result(request_id, APIID::CompensatePosition, result);
 }
 
 void AMRDaemonService::handle_sub_cmd(uint64_t request_id, uint8_t sub_cmd_id)
@@ -209,6 +266,7 @@ void AMRDaemonService::register_amr_motion_pose_cb()
 void AMRDaemonService::register_send_cmd_result_cb()
 {
   send_cmd_result_callback_ = [&](uint64_t request_id, uint8_t cmd_id, bool result) {
+    RCLCPP_DEBUG(logger_, "register_send_cmd_result_cb, cmd+id=%d", cmd_id);
     send_cmd_result(request_id, (uint8_t)APIID::SendCmd, result);
   };
   cmd_action_client_node_->register_send_cmd_result_callback(send_cmd_result_callback_);
@@ -227,7 +285,7 @@ void AMRDaemonService::send_api_result(uint64_t request_id, APIID api_id, bool r
   send_socket_msg(request_id, msg.c_str());
 }
 
-void AMRDaemonService::send_api_result(uint64_t request_id, APIID api_id, uint8_t result)
+void AMRDaemonService::send_api_result(uint64_t request_id, APIID api_id, uint32_t result)
 {
   string msg = "";
   msg.append(to_string((uint8_t)api_id));
@@ -242,6 +300,70 @@ void AMRDaemonService::send_marked_info_result(uint64_t request_id, APIID api_id
   msg.append(to_string((uint8_t)api_id));
   msg.append(SOCKET_MSG_BODY_SEPARATOR);
   msg.append(to_string(result));
+  send_socket_msg(request_id, msg.c_str());
+}
+
+void AMRDaemonService::send_waypoint_id_list_result(
+  uint64_t request_id, APIID api_id, bool result, vector<uint32_t>& list)
+{
+  string msg = "";
+  msg.append(to_string((uint8_t)api_id));
+  msg.append(SOCKET_MSG_BODY_SEPARATOR);
+  CmdStatus tmp = CmdStatus::FAILED;
+  if (result) {
+    tmp = CmdStatus::SUCCEEDED;
+  }
+  msg.append(to_string((uint8_t)tmp));
+
+  uint32_t len = list.size();
+  for(uint32_t i = 0; i < len; i++) {
+    msg.append(SOCKET_MSG_BODY_SEPARATOR);
+    msg.append(to_string(list[i]));
+  }
+
+  send_socket_msg(request_id, msg.c_str());
+}
+
+void AMRDaemonService::send_waypoint_result(
+  uint64_t request_id, APIID api_id, bool result, point_2d& point)
+{
+  string msg = "";
+  msg.append(to_string((uint8_t)api_id));
+  msg.append(SOCKET_MSG_BODY_SEPARATOR);
+  CmdStatus tmp = CmdStatus::FAILED;
+  if (result) {
+    tmp = CmdStatus::SUCCEEDED;
+  }
+  msg.append(to_string((uint8_t)tmp));
+
+  msg.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg.append(to_string(point.x));
+  msg.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg.append(to_string(point.y));
+  msg.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg.append(to_string(point.angle));
+
+  send_socket_msg(request_id, msg.c_str());
+}
+
+void AMRDaemonService::send_virtual_path_result(
+  uint64_t request_id, APIID api_id, bool result, vector<uint32_t>& adjacent_waypoints)
+{
+  string msg = "";
+  msg.append(to_string((uint8_t)api_id));
+  msg.append(SOCKET_MSG_BODY_SEPARATOR);
+  CmdStatus tmp = CmdStatus::FAILED;
+  if (result) {
+    tmp = CmdStatus::SUCCEEDED;
+  }
+  msg.append(to_string((uint8_t)tmp));
+
+  uint32_t len = adjacent_waypoints.size();
+  for(uint32_t i = 0; i < len; i++) {
+    msg.append(SOCKET_MSG_BODY_SEPARATOR);
+    msg.append(to_string(adjacent_waypoints[i]));
+  }
+
   send_socket_msg(request_id, msg.c_str());
 }
 
@@ -501,7 +623,7 @@ void AMRDaemonService::send_status_info(
         break;
       }
     default:
-        RCLCPP_DEBUG(logger_,"Ingore all status info updating");
+        RCLCPP_DEBUG(logger_, "Ingore all status info updating");
         return;
   }
   send_socket_msg(request_id, msg.c_str());
@@ -913,7 +1035,7 @@ void AMRDaemonService::parse_socket_msg_to_api(uint64_t api_request_id, string& 
     case APIID::AddMarkedPoint:
     {
       point_2d point;
-      get_marked_point(msg, point);
+      get_point(msg, point);
       add_marked_point(api_request_id, point);
       break;
     }
@@ -935,7 +1057,7 @@ void AMRDaemonService::parse_socket_msg_to_api(uint64_t api_request_id, string& 
     case APIID::DeleteMarkedPoint:
     {
       point_2d point;
-      get_marked_point(msg, point);
+      get_point(msg, point);
       delete_marked_point(api_request_id, point);
       break;
     }
@@ -962,19 +1084,75 @@ void AMRDaemonService::parse_socket_msg_to_api(uint64_t api_request_id, string& 
       check_anchor_point(api_request_id);
       break;
     }
-    case APIID::GenerateFollowPath:
+    case APIID::AddWaypoint:
     {
-      vector<point_2d> path;
-      get_follow_path(msg, path);
-      generate_follow_path(api_request_id, path);
+      point_2d point;
+      get_point(msg, point);
+      add_waypoint(api_request_id, point);
       break;
     }
-    case APIID::RemoveFollowPath:
+    case APIID::RemoveWaypoint:
     {
-      uint32_t id = get_follow_path_id(msg);
-      remove_follow_path(api_request_id, id);
+      uint32_t id = get_id(msg);
+      remove_waypoint(api_request_id, id);
       break;
     }
+    case APIID::GetWaypointIDList:
+    {
+      get_waypoint_id_list(api_request_id);
+      break;
+    }
+    case APIID::GetWaypoint:
+    {
+      uint32_t id = get_id(msg);
+      get_waypoint(api_request_id, id);
+      break;
+    }
+    case APIID::AddVirtualPath:
+    {
+      uint32_t waypoint_id;
+      vector<uint32_t> adjacent_waypoints;
+      get_virtual_path_info(msg, waypoint_id, adjacent_waypoints);
+      add_virtual_path(api_request_id, waypoint_id, adjacent_waypoints);
+      break;
+    }
+    case APIID::RemoveVirtualPath:
+    {
+      uint32_t waypoint_id;
+      vector<uint32_t> adjacent_waypoints;
+      get_virtual_path_info(msg, waypoint_id, adjacent_waypoints);
+      remove_virtual_path(api_request_id, waypoint_id, adjacent_waypoints);
+      break;
+    }
+    case APIID::GetVirtualPath:
+    {
+      uint32_t id = get_id(msg);
+      get_virtual_path(api_request_id, id);
+      break;
+    }
+    case APIID::AddTargetWaypoint:
+    {
+      point_2d point;
+      get_point(msg, point);
+      add_target_waypoint(api_request_id, point);
+      break;
+    }
+    case APIID::RecordCompensatedPosition:
+    {
+      uint32_t id = get_id(msg);
+      record_compensated_position(api_request_id, id);
+      break;
+    }
+    case APIID::CompensatePosition:
+    {
+      uint32_t id = get_id(msg);
+      compensate_position(api_request_id, id);
+      break;
+    }
+    default:
+      RCLCPP_ERROR(logger_, "request id:%lu, API id:%d",
+                  api_request_id, api_id);
+      break;
   }
 }
 
@@ -1173,7 +1351,7 @@ uint8_t AMRDaemonService::get_narrow_area_id(string& msg)
   return result;
 }
 
-void AMRDaemonService::get_marked_point(string& msg, point_2d& point)
+void AMRDaemonService::get_point(string& msg, point_2d& point)
 {
   //msg = api_id + "," + point.x + "," + point.y + "," + point.angle
   std::string tmp;
@@ -1201,8 +1379,7 @@ void AMRDaemonService::get_marked_point(string& msg, point_2d& point)
   point.x = info[0];
   point.y = info[1];
   point.angle = info[2];
-  RCLCPP_INFO(logger_, "point(%f,%f,%f) in narrow area",
-      point.x, point.y, point.angle);
+  RCLCPP_INFO(logger_, "get point(%f,%f,%f)", point.x, point.y, point.angle);
 }
 
 void AMRDaemonService::generate_pose(double& x, double& y, double& z, geometry_msgs::msg::PoseStamped& pose)
@@ -1246,21 +1423,29 @@ double AMRDaemonService::get_angle_or_linear_odom(string& msg)
   return val;
 }
 
-void AMRDaemonService::get_follow_path(string& msg, vector<point_2d>& path)
+void AMRDaemonService::get_virtual_path_info(
+  string& msg, uint32_t& waypoint_id, vector<uint32_t>& adjacent_waypoints)
 {
-  //msg = api_id + "," + "pose1.x" + "," + "pose1.y" + "," + "pose1.z" + ...
+  //msg = api_id + "," + "waypoint_id" + "," + "adjacent_waypoint1" + "," + "adjacent_waypoint2" + ...
   std::string tmp;
   size_t start_index = 0;
   size_t current_index = msg.find(SOCKET_MSG_BODY_SEPARATOR);
-  vector<double> pose_info;
   uint8_t separator_count = 0;
   while (current_index != string::npos) {
     separator_count++;
-    if (separator_count > 1) {
+    if (separator_count == 2) {
       if (current_index > start_index) {
         uint16_t len = current_index - start_index;
         tmp = msg.substr(start_index, len);
-        pose_info.push_back(stof(tmp));
+        waypoint_id = stoi(tmp);
+      }
+
+    }
+    if (separator_count > 2) {
+      if (current_index > start_index) {
+        uint16_t len = current_index - start_index;
+        tmp = msg.substr(start_index, len);
+        adjacent_waypoints.push_back(stoi(tmp));
       }
     }
     start_index = current_index + 1;
@@ -1268,39 +1453,26 @@ void AMRDaemonService::get_follow_path(string& msg, vector<point_2d>& path)
   }
   if (start_index != msg.size()) {
     tmp = msg.substr(start_index);
-    pose_info.push_back(stof(tmp));
+    adjacent_waypoints.push_back(stoi(tmp));
   }
-  uint32_t info_len = pose_info.size();
-  RCLCPP_INFO(logger_, "info_len=%d", info_len);
-  uint32_t pose_index = 0;
-  string print_pose_str = "";
 
-  for (uint32_t i = 0; i < info_len; i += 3) {
-    point_2d pose;
-    pose.x = pose_info[i];
-    pose.y = pose_info[i + 1];
-    pose.angle = pose_info[i + 2];
-    path.push_back(pose);
-    pose_index++;
-    print_pose_str.append("(");
-    print_pose_str.append(to_string(pose.x));
+  string print_pose_str = "";
+  uint32_t info_len = adjacent_waypoints.size();
+  for (uint32_t i = 0; i < info_len; i++) {
+    print_pose_str.append(to_string(adjacent_waypoints[i]));
     print_pose_str.append(SOCKET_MSG_BODY_SEPARATOR);
-    print_pose_str.append(to_string(pose.y));
-    print_pose_str.append(SOCKET_MSG_BODY_SEPARATOR);
-    print_pose_str.append(to_string(pose.angle));
-    print_pose_str.append(")");
   }
-  RCLCPP_INFO(logger_, "follow path = %s, len = %d", print_pose_str.c_str(), pose_index);
+  RCLCPP_INFO(logger_, "virtual path = %s", print_pose_str.c_str());
 }
 
-uint8_t AMRDaemonService::get_follow_path_id(string& msg)
+uint8_t AMRDaemonService::get_id(string& msg)
 {
-  //msg = api_id + "," + follow_path_id
+  //msg = api_id + "," + *_id
   size_t api_id_index = msg.find(SOCKET_MSG_BODY_SEPARATOR);
   size_t start_index = api_id_index + 1;
   string tmp = msg.substr(start_index);
   uint8_t result = stoi(tmp);
-  RCLCPP_INFO(logger_, "follow_path_id = %d", result);
+  RCLCPP_INFO(logger_, "id = %d", result);
   return result;
 }
 

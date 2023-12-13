@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -37,7 +38,8 @@ private:
   rclcpp::Clock steady_clock_{RCL_STEADY_TIME};
   rclcpp::Logger logger_{ rclcpp::get_logger("reduced_twist_service_client") };
 
-  void send_request(auto request);
+  void send_request(
+    navigator_interfaces::srv::ReducedTwist::Request::SharedPtr request);
   bool adjust_angle_for_position_mode(double adjusted_angle);
   bool adjust_angle_for_speed_mode(double adjusted_angle, double target_angle);
   bool change_mode_for_position_mode(int mode);

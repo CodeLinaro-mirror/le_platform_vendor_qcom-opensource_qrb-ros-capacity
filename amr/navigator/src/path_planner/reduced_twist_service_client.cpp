@@ -1,4 +1,5 @@
 /*
+ * ​​​​​Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -28,7 +29,8 @@ ReducedTwistServiceClient::~ReducedTwistServiceClient()
 {
 }
 
-void ReducedTwistServiceClient::send_request(auto request)
+void ReducedTwistServiceClient::send_request(
+  navigator_interfaces::srv::ReducedTwist::Request::SharedPtr request)
 {
   uint16_t wait_count = 0;
   while (!client_->wait_for_service(1s)) {
@@ -127,7 +129,7 @@ bool ReducedTwistServiceClient::adjust_angle(double adjusted_angle)
 
 bool ReducedTwistServiceClient::adjust_angle_for_position_mode(double adjusted_angle)
 {
-  RCLCPP_INFO(logger_, "adjust angle: %f", adjusted_angle);
+  RCLCPP_INFO(logger_, "adjust angle %f on position mode", adjusted_angle);
   auto request = std::make_shared<navigator_interfaces::srv::ReducedTwist::Request>();
   request->header.stamp = get_clock()->now();
   request->request_type = 1;
@@ -139,7 +141,7 @@ bool ReducedTwistServiceClient::adjust_angle_for_position_mode(double adjusted_a
 bool ReducedTwistServiceClient::adjust_angle_for_speed_mode(
   double adjusted_angle, double target_angle)
 {
-  RCLCPP_INFO(logger_, "adjust angle: %f", adjusted_angle);
+  RCLCPP_INFO(logger_, "adjust angle %f on speed mode", adjusted_angle);
   point_2d start_point;
   get_current_point(start_point);
 
@@ -355,14 +357,15 @@ bool ReducedTwistServiceClient::arrive_target_linear_odom_scope(point_2d& curren
 
 bool ReducedTwistServiceClient::convert_min_rotation_angle(double& adjusted_angle)
 {
-  /*double tmp = adjusted_angle;
-  if (tmp > M_PI) {
+  double tmp = adjusted_angle;
+  /*if (tmp > M_PI) {
     adjusted_angle = tmp - 2 * M_PI;
   } else if (tmp < -M_PI) {
     adjusted_angle = 2 * M_PI + tmp;
-  }
+  }*/
 
-  RCLCPP_INFO(logger_, "convert angle(%f) to the minimum rotation angle(%f)",
-              tmp, adjusted_angle);*/
+  RCLCPP_DEBUG(logger_, "convert angle(%f) to the minimum rotation angle(%f)",
+              tmp, adjusted_angle);
+  return true;
 }
 }//namespace navigator

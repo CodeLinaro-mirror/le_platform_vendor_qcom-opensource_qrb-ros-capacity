@@ -1,0 +1,6 @@
+uint8 api_id
+uint8 mode
+float64 angle
+float64 linear_odom
+---
+bool result

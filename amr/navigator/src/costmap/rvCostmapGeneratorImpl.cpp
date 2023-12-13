@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -148,6 +149,31 @@ MapInfo rvCostmapGeneratorImpl::costmapGenerator(Pose2D& curRobotPose, MapInfo& 
     objObstacle->buildObstacleMap(pointCloud, tmp, obstacleMap);
     //printf("after buildObstacleMap, %d, %d\n", tmp.mapWidth, tmp.mapHeight);
     obstacleMap.copyTo(objObstacle->obstacleMap);
+    /*
+      sprintf(cnts, "%d", cnt);
+      printf("%s\n", cnts);
+
+      std::string str1 = "/home/robot/Desktop/work/girdMap";
+      std::string str2 = "/home/robot/Desktop/work/obsMap";
+      std::string str3 = "/home/robot/Desktop/work/tmp";
+
+      str1.append(cnts);
+      str2.append(cnts);
+      str3.append(cnts);
+
+      str1.append(".png");
+      str2.append(".png");
+      str3.append(".png");
+
+      printf("%s\n", str1.c_str());
+      printf("%s\n", str2.c_str());
+      printf("%s\n", str3.c_str());
+
+      cv::imwrite(str1.c_str(), gridMap.map);
+      cv::imwrite(str2.c_str(), obstacleMap);
+      cv::imwrite(str3.c_str(), tmp.map);
+      //cv::waitKey();
+    */
 
     // update costmap from obstacle map, this is error for simulation ,but it is ok for rb5
     objObstacle->updateCostFromObstacle(tmp,  obstacleMap);

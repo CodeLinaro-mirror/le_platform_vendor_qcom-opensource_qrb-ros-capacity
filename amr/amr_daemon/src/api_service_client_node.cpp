@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -60,7 +61,7 @@ bool ApiServiceClientNode::me_completed()
   return send_api_request(request);
 }
 
-bool ApiServiceClientNode::send_api_request(auto request)
+bool ApiServiceClientNode::send_api_request(API::Request::SharedPtr request)
 {
   if (!wait_for_service()) {
     return false;
@@ -82,7 +83,7 @@ bool ApiServiceClientNode::wait_for_service()
   return true;
 }
 
-bool ApiServiceClientNode::send_and_wait_for_request(auto request)
+bool ApiServiceClientNode::send_and_wait_for_request(API::Request::SharedPtr request)
 {
   using ServiceResponseFuture =
       rclcpp::Client<amr_interfaces::srv::API>::SharedFuture;

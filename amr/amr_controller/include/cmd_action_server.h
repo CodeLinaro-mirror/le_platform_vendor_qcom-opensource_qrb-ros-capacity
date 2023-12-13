@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -76,7 +77,7 @@ private:
 public:
   explicit CmdActionServer(
       std::shared_ptr<AMRStateMachine> & state_machine,
-	  const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
+      const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
   ~CmdActionServer();
   bool is_waiting_command_feedback();
   static void command_status_completed(bool cmd_status);

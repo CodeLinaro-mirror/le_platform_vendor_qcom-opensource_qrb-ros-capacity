@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -40,7 +41,11 @@ public:
   void wait(Message& msg)
   {
     std::unique_lock<std::mutex>lck(mtx_);
-    while (!queue_.size() && !is_error_ && !is_low_power_ && !is_init_ && !is_release_) cv_.wait(lck);
+    while (!queue_.size() &&
+           !is_error_ &&
+           !is_low_power_ &&
+           !is_init_ &&
+           !is_release_) cv_.wait(lck);
     if (is_init_) {
       msg.type = Message::INIT_AMR;
       is_init_ = false;

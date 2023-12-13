@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -128,6 +129,17 @@ static void activate(GtkApplication *app, gpointer user_data)
 
 void loadlib()
 {
+  void* lib_handle = dlopen("out/libamr_api.so", RTLD_LAZY);
+
+  if(!lib_handle) {
+    g_print("error=%s\n",dlerror());
+  }
+  if(lib_handle == NULL) {
+    g_print("Lib handle is null\n");
+    return;
+  } else {
+    g_print("Open amr api so\n");
+  }
 }
 
 int main(int argc, char **argv)
