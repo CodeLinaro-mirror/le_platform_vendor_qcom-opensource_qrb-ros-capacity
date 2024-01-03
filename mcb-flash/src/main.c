@@ -21,6 +21,8 @@
 #include "xmodem.h"
 
 
+
+int fd_qrc_g;
 /* pthread solve timeout issue */
 static  int pthread_count=0;
 static  pthread_t flash_id;
@@ -28,8 +30,8 @@ static  pthread_t flash_id;
 #define  MCB_FLASH_RETRY   (3)
 
 static void* thread_callback_flash(void* arg){
-   int* p=(int*)arg;
-   do_flash(p, &pthread_count);
+   int* p_fd=(int*)arg;
+   do_flash(p_fd, &pthread_count);
 }
 
 static int do_flash_pthread(void *p)
@@ -38,9 +40,18 @@ static int do_flash_pthread(void *p)
    int chunk_count = 0;
    int kill_rc;
 
+	//check if qrc is running.
+	fd_qrc_g = open(QRC_DEV, O_RDWR);
 
-   if (pthread_create(&flash_id,NULL,thread_callback_flash,p)) {
+	if (fd_qrc_g <= 0){
+		printf("open qrc device falied %s\n",QRC_DEV);
+		close(fd_qrc_g);
+		return -1;
+	}
+
+   if (pthread_create(&flash_id,NULL,thread_callback_flash,(void *)&fd_qrc_g)) {
       printf("create flash thread error\n");
+	  close(fd_qrc_g);
       return -1;
    }
    printf("created flash thread\n");
@@ -58,6 +69,7 @@ while ( retry > 0) {
    // check flash status
    if (kill_rc == ESRCH) {
       printf("thread already quit\n\n");
+	  close(fd_qrc_g);
       return 0;
    }
    else if (kill_rc == EINVAL)
@@ -73,8 +85,9 @@ while ( retry > 0) {
       // exit present thread.
       pthread_cancel(flash_id);
       pthread_count = 0;
-      if (pthread_create(&flash_id,NULL,thread_callback_flash,p)) {
+      if (pthread_create(&flash_id,NULL,thread_callback_flash,(void *)&fd_qrc_g)) {
          printf("create flash thread error\n");
+		 close(fd_qrc_g);
          return -1;
       }
       printf(" recreate flash thread done \n\n");
@@ -84,7 +97,8 @@ while ( retry > 0) {
 
   }
 
-
+   close(fd_qrc_g);
+   return 0;
 }
 
 

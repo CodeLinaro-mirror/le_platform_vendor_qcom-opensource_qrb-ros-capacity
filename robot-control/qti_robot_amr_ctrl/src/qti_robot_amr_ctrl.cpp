@@ -261,7 +261,7 @@ void turn_on_robot::publish_odom_velocity_mode_(float vx, float vz, double times
        memcpy(&odom.twist.covariance, odom_twist_covariance, sizeof(odom_twist_covariance));
     }
 
-    //RCLCPP_INFO(this->get_logger(), "Publish odom");
+    RCLCPP_INFO(this->get_logger(), "Publish odom");
     odom_publisher->publish(odom); //Pub odometer topic
     tf_odom_broadcaster_->sendTransform(*tf_odom_update);
 }
@@ -351,7 +351,7 @@ void turn_on_robot::publish_odom_position_mode_(float px, float pz, double times
        memcpy(&odom.twist.covariance, odom_twist_covariance, sizeof(odom_twist_covariance));
     }
 
-    //RCLCPP_INFO(this->get_logger(), "Publish odom");
+    RCLCPP_INFO(this->get_logger(), "Publish odom");
     odom_publisher->publish(odom); //Pub odometer topic
     tf_odom_broadcaster_->sendTransform(*tf_odom_update);
 }
@@ -411,7 +411,35 @@ turn_on_robot::turn_on_robot()
     Cmd_Pos_Sub     = create_subscription<geometry_msgs::msg::Point>(
     cmd_pos, 100, std::bind(&turn_on_robot::cmd_pos_callback_, this, std::placeholders::_1));
 
-    //RCLCPP_INFO(this->get_logger(), "Node ready"); //Prompt message
+    srv_ptr_        = create_service<navigator_interfaces::srv::ReducedTwist>("reduce_twist", std::bind(&      turn_on_robot::handle_twist, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3));
+
+    RCLCPP_INFO(this->get_logger(), "Node ready"); //Prompt message
+}
+
+void turn_on_robot::handle_twist(const std::shared_ptr<rmw_request_id_t> request_header,
+                                 const std::shared_ptr<navigator_interfaces::srv::ReducedTwist::Request> request,
+                                 std::shared_ptr<navigator_interfaces::srv::ReducedTwist::Response> response)
+{
+    int type = request->request_type;
+    bool success;
+    if (type == 0)
+    {
+        //change mode
+        success = this->send_mode_switch_to_mcb_(request->change_mode);
+    }
+    else if (type == 1)
+    {
+        success = this->send_pos_angle_to_mcb_(request->rotation_angle);
+    }
+    else if (type == 2)
+    {
+        success = this->send_pos_distance_to_mcb_(request->forward_mileage);
+    }
+
+    RCLCPP_INFO(this->get_logger(), "Incoming request type: %d", type);
+    response->result = success;
+
+    return;
 }
 
 /**************************************
@@ -436,7 +464,7 @@ turn_on_robot::~turn_on_robot()
     //pthread_cancel(thread_mc_ipc_->get_id());
     qrc_.close(); //Close the qrc port
 
-    //RCLCPP_INFO(this->get_logger(),"Shutting down  id = %d ",thread_mc_ipc_->get_id()); //Prompt message
+    RCLCPP_INFO(this->get_logger(),"Shutting down  id = %d ",thread_mc_ipc_->get_id()); //Prompt message
 }
 
 /**************************************

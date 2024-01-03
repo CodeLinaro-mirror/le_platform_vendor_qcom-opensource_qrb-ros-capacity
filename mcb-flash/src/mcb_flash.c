@@ -64,7 +64,7 @@ static int mcb_reboot(int fd)
 /* check if MCB in bootloader mode with char 'a', try 3 times */
 static bool mcb_check_bootloader_mode(int fd)
 {
-   int try = 3;
+   int try = 10;
    bool ret =false;
    char rec_data[2];
    ssize_t rec_bytes;
@@ -72,13 +72,17 @@ static bool mcb_check_bootloader_mode(int fd)
    //read 字符。
    while (try --)
    {
-      sleep(2);
+      sleep(3);
       rec_bytes = read(fd, rec_data, sizeof(rec_data));
       if (rec_bytes == 2) {
          if (rec_data[0]==X_a && rec_data[1]==X_a) {
             return true;
          }
       }
+	  if (try <6) {
+		  mcb_reboot(fd);
+	  }
+		  
    }
    
    printf("\ncheck bootloader mode failed\n");
@@ -86,11 +90,39 @@ static bool mcb_check_bootloader_mode(int fd)
    return false;
 }
 
+static bool clean_qrc_buff(int fd)
+{
+   int try = 10;
+   bool ret =false;
+   char rec_data[20001];
+   ssize_t rec_bytes;
+
+   //read 字符。
+   while (try --)
+   {
+      rec_bytes = read(fd, rec_data, 20000);
+	  if (rec_bytes < 0) {
+		  return false;
+	  }
+      if (rec_bytes < 20000) {
+          return true;
+      }
+	  if (try <6) {
+		  mcb_reboot(fd);
+	  }
+   }
+
+   printf("\n clean qrc failed\n");
+   return false;
+}
+
+
 static bool bootloader_flash(int fd, char *bin_arr, size_t bin_size,int * p_count)
 {
    char cmd;
    int retry =5;
    char rec_data;
+
    //send '1' cmd
    cmd = CMD_FLASH;
    write(fd,&cmd,sizeof(cmd));
@@ -101,9 +133,9 @@ static bool bootloader_flash(int fd, char *bin_arr, size_t bin_size,int * p_coun
 			if (read(fd,&rec_data,1)) {
 				printf("receive handshake =%d\n",rec_data);
 				if (rec_data == X_C) {
-               printf("Xmodem protocol begin\n");
-               return xmodem_send(fd, bin_arr ,bin_size,p_count);
-            }
+					printf("Xmodem protocol begin\n");
+					return xmodem_send(fd, bin_arr ,bin_size,p_count);
+				}
 			}
    }
 
@@ -145,17 +177,18 @@ int do_reboot(void *p)
    if (fd < 0)
    {
       printf("Open Dev QRC Error!\n");
+	  close(fd);
       return -1;
    }
    mcb_reboot(fd);
    close(fd);
+
    return 0;
 }
 
-
 int do_flash(void *p, int* p_count)
 {
-   int fd = open(QRC_DEV, O_RDWR);
+   int fd = *(int*)p;
    FILE *bin_file;
    int bin_size = 0;
    char *bin_arr;
@@ -166,17 +199,15 @@ int do_flash(void *p, int* p_count)
    if (fd < 0)
    {
       printf("Open Dev QRC Error!\n");
-      close(fd);
       return -1;
    }
 
    //reboot mcb
    mcb_reboot(fd);
-   //clean  serial buffer. (need todo)
 
    //clean qrc
    qrc_clean_rx_buff(fd);
-
+   clean_qrc_buff(fd);
    //check nuttx.bin file
    bin_file = fopen(NUTTX_BIN, "r");  //open the file
    if (bin_file == NULL) {
@@ -210,7 +241,13 @@ int do_flash(void *p, int* p_count)
 
       if (!bootloader_flash(fd, bin_arr, bin_size, p_count)) {
           printf(" failed flash  nuttx.bin \n");
-          goto err_return;
+		  free(bin_arr);
+		  fclose(bin_file);
+		  //waiting for reset
+		  printf("failed: bootloader error\n");
+          while(true) {
+			  sleep(1);
+		  }
       }
       printf(" flash nuttx.bin successed !\n");
    }
@@ -219,6 +256,7 @@ int do_flash(void *p, int* p_count)
    }
  
 	printf(" Reboot MCB  !\n");
+	usleep(300000);
 	mcb_reboot(fd);
 	usleep(300000);
 	cmd = CMD_BOOT;
@@ -227,6 +265,5 @@ int do_flash(void *p, int* p_count)
 err_return:
    free(bin_arr);
    fclose(bin_file);
-   close(fd);
    return ret;
 }

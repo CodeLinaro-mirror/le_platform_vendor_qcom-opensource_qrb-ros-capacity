@@ -46,6 +46,7 @@
 #include <sys/stat.h>
 
 #include <fcntl.h>
+#include "navigator_interfaces/srv/reduced_twist.hpp"
 #include <stdbool.h>
 #include <std_msgs/msg/string.hpp>
 #include <std_msgs/msg/float32.hpp>
@@ -150,6 +151,7 @@ class turn_on_robot : public rclcpp::Node
         rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr Cmd_Vel_Sub;
         rclcpp::Subscription<geometry_msgs::msg::Point>::SharedPtr Cmd_Pos_Sub;
 
+        rclcpp::Service<navigator_interfaces::srv::ReducedTwist>::SharedPtr srv_ptr_;
         rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_publisher;
         rclcpp::Publisher<std_msgs::msg::Float32>::SharedPtr voltage_publisher;
         rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_publisher;
@@ -167,6 +169,10 @@ class turn_on_robot : public rclcpp::Node
         void declare_parameters();
         void get_parameters();
         void reset_mcb();
+
+        void handle_twist(const std::shared_ptr<rmw_request_id_t> request_header,
+                          const std::shared_ptr<navigator_interfaces::srv::ReducedTwist::Request> request,
+                          std::shared_ptr<navigator_interfaces::srv::ReducedTwist::Response> response);
 
         void Publish_ImuSensor(); //Pub the IMU sensor topic
         void Publish_Voltage();   //Pub the power supply voltage topic
@@ -293,5 +299,8 @@ class turn_on_robot : public rclcpp::Node
         bool send_mode_switch_to_mcb_(int mode);
         bool send_pos_distance_to_mcb_(float pos_x);
         bool send_pos_angle_to_mcb_(float pos_z);
+
+        /* quick stop */
+        bool send_quick_stop_enable_to_mcb_(int enable);
 };
 #endif

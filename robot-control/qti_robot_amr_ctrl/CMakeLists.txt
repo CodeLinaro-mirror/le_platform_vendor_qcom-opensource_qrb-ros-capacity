@@ -28,6 +28,7 @@ find_package(tf2_geometry_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
+find_package(navigator_interfaces REQUIRED)
 
 if(BUILD_TESTING)
     find_package(ament_lint_auto REQUIRED)
@@ -40,7 +41,7 @@ include_directories(
 )
 
 add_executable(qti_amr_node src/qti_robot_amr_ctrl.cpp src/qti_robot_amr_util.cpp src/qti_qrc.cpp src/qti_mc_ipc.cpp)
-ament_target_dependencies(qti_amr_node tf2_ros tf2 tf2_geometry_msgs rclcpp std_msgs nav_msgs std_srvs sensor_msgs)
+ament_target_dependencies(qti_amr_node tf2_ros tf2 tf2_geometry_msgs rclcpp std_msgs nav_msgs std_srvs sensor_msgs navigator_interfaces)
 
 install(TARGETS
 qti_amr_node
