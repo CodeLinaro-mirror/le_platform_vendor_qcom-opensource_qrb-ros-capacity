@@ -27,6 +27,8 @@ if (NOT GNU)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-c99-designator")
 endif ()
 
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-c99-designator")
+
 if (ENABLE_LIBLOG)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DENABLE_LIBLOG")
 endif ()
@@ -44,6 +46,7 @@ include_directories (${SYSROOT_INCDIR}/glib-2.0 PRIVATE)
 include_directories (${KERNEL_INCDIR}/usr/include PRIVATE)
 include_directories (${ROS_DIR}/include PRIVATE)
 include_directories (${SYSROOT_INCDIR}/Poco PRIVATE)
+include_directories (${SYSROOT_INCDIR}/linux-msm/usr/include/ PRIVATE)
 link_directories(${SYSROOT_LIBDIR})
 link_directories(${ROS_DIR}/lib)
 link_directories(${ROS_DIR}/lib/aarch64-linux-gnu)
@@ -60,9 +63,9 @@ include_directories (/usr/include/qrb5165 PRIVATE)
 include_directories (/usr/include/gstreamer-1.0 PRIVATE)
 include_directories (/usr/include/glib-2.0 PRIVATE)
 include_directories (/usr/lib/aarch64-linux-gnu/glib-2.0/include PRIVATE)
+endif ()
 link_directories(/usr/lib)
 link_directories(/usr/lib/aarch64-linux-gnu)
-endif ()
 
 set(GSTREAMER
   gstreamer-1.0
@@ -92,21 +95,24 @@ endif ()
 set(ROS-COMMON-LIBS
   rclcpp
   rcutils
+  rcpputils
   yaml
   rcl
   rcl_interfaces__rosidl_generator_c
   rcl_interfaces__rosidl_typesupport_c
   rcl_interfaces__rosidl_typesupport_cpp
-  rcl_logging_noop
   rcl_yaml_param_parser
   rosgraph_msgs__rosidl_typesupport_cpp
+  nav_msgs__rosidl_typesupport_cpp
   message_filters
   ament_index_cpp
   class_loader
   rmw
   rmw_implementation
+  rosidl_runtime_c
   rosidl_typesupport_c
   rosidl_typesupport_cpp
+  rcl_logging_spdlog
   std_msgs__rosidl_generator_c
   std_msgs__rosidl_typesupport_c
   std_msgs__rosidl_typesupport_cpp
@@ -114,6 +120,10 @@ set(ROS-COMMON-LIBS
   console_bridge
   builtin_interfaces__rosidl_generator_c
   image_transport
+  cv_bridge
+  libstatistics_collector
+  statistics_msgs__rosidl_typesupport_cpp
+  tracetools
 )
 endif ()
 
