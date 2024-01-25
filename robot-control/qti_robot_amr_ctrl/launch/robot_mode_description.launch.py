@@ -25,7 +25,21 @@ def generate_launch_description():
             arguments=['0', '0', '0.2','0', '0','0','base_link','laser'],),
     ])
 
+    senior_diff = GroupAction([
+        launch_ros.actions.Node(
+            package='robot_state_publisher',
+            executable='robot_state_publisher',
+            name='robot_state_publisher',
+            arguments=[os.path.join(get_package_share_directory('qti_robot_urdf'),'urdf','senior_diff_amr.urdf')],),
+        launch_ros.actions.Node(
+            package='tf2_ros',
+            executable='static_transform_publisher',
+            name='link_to_laser',
+            arguments=['0.23', '0', '0.2','3.1416', '0','0','base_link','laser'],),
+    ])
+
     # Create the launch description and populate
     ld = LaunchDescription()
     ld.add_action(mini_diff)
+    #ld.add_action(senior_diff)
     return ld

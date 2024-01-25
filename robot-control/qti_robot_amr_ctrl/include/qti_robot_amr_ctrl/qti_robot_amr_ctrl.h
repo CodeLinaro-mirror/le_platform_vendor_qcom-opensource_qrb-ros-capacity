@@ -204,24 +204,23 @@ class turn_on_robot : public rclcpp::Node
         ifstream ifs_config_f_;
         void send_parameter_to_mcb_(int subcmd, int16_t data);
 
-        struct car_parameter_data
-        {
-            char name[CAR_CHAR_LEN];
-            int data;
-            bool update;
-            int cnt;
-        };
-
-        struct car_parameter_data car_config[CAR_PARAMETER_NUM] =
-        {
-            {"car_type",  0, false, 0, },
-            {"vx_max",    0, false, 0, },
-            {"vz_max",    0, false, 0, },
-            {"vx_pos_max",0, false, 0, },
-            {"vz_pos_max",0, false, 0, },
-            {"rc_enable", 0, false, 0, },
-            {"param_done",0, true,  0, },
-        };
+	struct car_parameter_data
+	{
+		char name[CAR_CHAR_LEN];
+		int data;
+		bool update;
+		int cnt;
+	};
+		
+	struct car_parameter_data car_config[CAR_PARAMETER_NUM]={
+		{"car_type",  0, false, 0, },
+		{"vx_max",	  0, false, 0, },
+		{"vz_max",	  0, false, 0, },
+		{"vx_pos_max",0, false, 0, },
+		{"vz_pos_max",0, false, 0, },
+		{"rc_enable", 0, false, 0, },
+		{"param_done",0, true,	0, },
+	};
 
         void update_param_state_(uint8_t subcmd);
         enum ROS_PARA_DOWNLOAD_STATE parameter_download_stat = STATE_WAIT;
@@ -239,28 +238,23 @@ class turn_on_robot : public rclcpp::Node
         void get_ipc_frame_(void);
         int8_t ipc_read_(uint8_t *buffer, size_t size)
         {
-            if (thread_running_)
-            {
+	    if (thread_running_) {
                 return qrc_.read(buffer,size);
             }
-
-            return 0;
-        }
-
+	    return 0;
+	}
         int8_t ipc_write_(const uint8_t *data, size_t size)
         {
-            if (thread_running_)
-            {
+	    if (thread_running_) {
                 return qrc_.write(data,size);
             }
 
             return 0;
         }
 
-        int8_t ipc_ioctl_(int cmd)
+	int8_t ipc_ioctl_(int cmd)
         {
-            if (thread_running_)
-            {
+	    if (thread_running_) {
                 return qrc_.ioctl(cmd);
             }
 

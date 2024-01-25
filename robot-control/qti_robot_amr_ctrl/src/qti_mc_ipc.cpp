@@ -374,12 +374,12 @@ void turn_on_robot::parse_odom_frame_(uint8_t *buff)
     robot_vx = (float)vx/1000;
     robot_vz = (float)vz/1000;
 
-    //RCLCPP_INFO(this->get_logger(), "@@@@@@@@@@@@Debug Get vx ='%d' vz = '%d' data11 %d data12 %d\n",vx,vz,odom_frame->data11,odom_frame->data12);
-    //RCLCPP_INFO(this->get_logger(), "@@@@@@@@@@@@Debug Get speedx ='%f' speedz = '%f' ,timestamp =%f\n",robot_vx,robot_vz,frame_timestamp);
-    if(i++ % 20 == 0)
-    {
-        //RCLCPP_INFO(this->get_logger(), "timestamp:%f vx=%f vz=%f\n",frame_timestamp, robot_vx,robot_vz);
-    }
+  //RCLCPP_INFO(this->get_logger(), "@@@@@@@@@@@@Debug Get vx ='%d' vz = '%d' data11 %d data12 %d\n",vx,vz,odom_frame->data11,odom_frame->data12);
+  //RCLCPP_INFO(this->get_logger(), "@@@@@@@@@@@@Debug Get speedx ='%f' speedz = '%f' ,timestamp =%f\n",robot_vx,robot_vz,frame_timestamp);
+  if(i++ % 20 == 0)
+  {
+  	RCLCPP_INFO(this->get_logger(), "timestamp:%f vx=%f vz=%f\n",frame_timestamp, robot_vx,robot_vz);
+  }
 
     //publish odom
     this->publish_odom_velocity_mode_(robot_vx,robot_vz,frame_timestamp);
@@ -670,7 +670,7 @@ void turn_on_robot::get_ipc_frame_(void)
                         case CMD_RESET_STATUS:
                             parameter_download_stat = STATE_CAR_TYPE;
                             init_stat = true;
-                            //RCLCPP_INFO(this->get_logger(), "receive mcb reset!\n");
+			                RCLCPP_INFO(this->get_logger(), "receive mcb reset!\n");
                             break;
 
                         case CMD_PARAMETER_DOWNLOAD:
@@ -706,10 +706,10 @@ void turn_on_robot::reset_mcb(void)
     int cmd;
     int ret;
 
-    cmd = MCB_RESET_MAGIC_CMD;
-    ret = this->ipc_ioctl_(cmd);
-    //RCLCPP_INFO(this->get_logger(),"qti_robot_amr reset mcb %d", ret);
-    std::this_thread::sleep_for(std::chrono::seconds(18));  // MCU loader wait 15s + delta 3s
+	cmd = MCB_RESET_MAGIC_CMD;
+	ret = this->ipc_ioctl_(cmd);
+	RCLCPP_INFO(this->get_logger(),"qti_robot_amr reset mcb %d", ret);
+	std::this_thread::sleep_for(std::chrono::seconds(18));  // MCU loader wait 15s + delta 3s
 }
 
 /* create ipc thread and time sync timer */
