@@ -1,176 +1,101 @@
-/* Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
- * SPDX-License-Identifier: BSD-3-Clause-Clear
- */
+// Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+// SPDX-License-Identifier: BSD-3-Clause-Clear
 
-/** qrc interface **/
+#include "qti_amr_ros2_control/robot_base/parameter_controller.hpp"
 
-#include "qti_qrc.h"
-#include <unistd.h>
+#include <bits/stdint-uintn.h>
 
-using std::invalid_argument;
-using std::min;
-using std::numeric_limits;
-using std::vector;
-using std::size_t;
-using std::string;
-using std::cout;
-using std::fstream;
-using std::ostream;
-using std::ios;
+#include <algorithm>
+#include <array>
+#include <iterator>
+#include <utility>
 
-int qrc_open(void)
+#include "qti_amr_robot_base/parameter_manager.hpp"
+
+namespace qti_amr_robot_control
 {
-   int fileDescriptor = open( "/dev/qrc", O_RDWR|O_NONBLOCK);
+namespace ros2_control
+{
+using ParameterManager = robot_base::ParameterManager;
 
-    if(fileDescriptor<0)
-    {
-        cout << "Error open qrc file desc\n";
-    }
+ParameterController::ParameterController(rclcpp::Node::SharedPtr node) : node_(std::move(node)) {}
 
-    //icntl(fileDescriptor, F_SETFL, ( fcntl( fileDescriptor, F_GETFL, 0 ) | O_NONBLOCK ) );
+void ParameterController::load_parameters()
+{
+  RCLCPP_INFO(node_->get_logger(), "ParameterController: load parameters start...");
+  // load car parameters
+  car_param_.model = robot_base::CarModel(node_->declare_parameter<uint8_t>("car_model", 0));
+  car_param_.kinematic =
+      robot_base::KinematicModel(node_->declare_parameter<uint8_t>("car_kinematic_model", 0));
+  car_param_.wheel_perimeter = node_->declare_parameter<float>("car_wheel_perimeter", 0.334);
+  car_param_.wheel_space = node_->declare_parameter<float>("car_wheel_space", 0.250);
 
-    return fileDescriptor;
+  // load motion parameters
+  motion_param_.max_speed = node_->declare_parameter<float>("motion_max_speed", 1.0);
+  motion_param_.max_angle_speed = node_->declare_parameter<float>("motion_max_angle_speed", 1.5);
+  motion_param_.max_position_dist = node_->declare_parameter<float>("motion_max_position_dist", 60);
+  motion_param_.max_position_angle =
+      node_->declare_parameter<float>("motion_max_position_angle", 11);
+  motion_param_.odom_frequency = node_->declare_parameter<int>("motion_odom_frequency", 50);
+
+  node_->declare_parameter(
+      "motion_pid_speed", rclcpp::ParameterValue(std::vector<float>{ 400, 200, 0 }));
+  auto pid = node_->get_parameter("motion_pid_speed").as_double_array();
+  std::copy(std::begin(pid), std::end(pid), motion_param_.pid_speed);
+
+  node_->declare_parameter(
+      "motion_pid_position", rclcpp::ParameterValue(std::vector<float>{ 400, 200, 0 }));
+  pid = node_->get_parameter("motion_pid_position").as_double_array();
+  std::copy(std::begin(pid), std::end(pid), motion_param_.pid_position);
+
+  // load sensors parameters
+  sensor_param_.imu_enable = node_->declare_parameter<uint8_t>("imu_enable", 0);
+  sensor_param_.ultra_enable = node_->declare_parameter<uint8_t>("ultra_enable", 0);
+  sensor_param_.ultra_quantity = node_->declare_parameter<uint8_t>("ultra_quantity", 5);
+
+  // load remote controller parameters
+  rc_param_.rc_enable = node_->declare_parameter<uint8_t>("rc_enable", 1);
+  rc_param_.max_speed = node_->declare_parameter<float>("rc_max_speed", 0.8);
+  rc_param_.max_angle_speed = node_->declare_parameter<float>("rc_max_angle_speed", 2.0);
+
+  // load scale parameters
+  node_->declare_parameter("scale_speed", rclcpp::ParameterValue(std::vector<float>{ 1, 1 }));
+  node_->declare_parameter("scale_position", rclcpp::ParameterValue(std::vector<float>{ 1, 1 }));
+  node_->declare_parameter("scale_speed_odom", rclcpp::ParameterValue(std::vector<float>{ 1, 1 }));
+  node_->declare_parameter(
+      "scale_position_odom", rclcpp::ParameterValue(std::vector<float>{ 1, 1 }));
+  auto scale_speed = node_->get_parameter("scale_speed").as_double_array();
+  auto scale_position = node_->get_parameter("scale_position").as_double_array();
+  auto scale_speed_odom = node_->get_parameter("scale_speed_odom").as_double_array();
+  auto scale_position_odom = node_->get_parameter("scale_position_odom").as_double_array();
+
+  std::copy(std::begin(scale_speed), std::end(scale_speed), scale_param_.speed);
+  std::copy(std::begin(scale_position), std::end(scale_position), scale_param_.position);
+  std::copy(std::begin(scale_speed_odom), std::end(scale_speed_odom), scale_param_.speed_odom);
+  std::copy(
+      std::begin(scale_position_odom), std::end(scale_position_odom), scale_param_.position_odom);
+
+  // load obstacle avoidance parameters
+  oba_param_.bottom_dist = node_->declare_parameter<float>("oba_bottom_distance", 0.05);
+  oba_param_.side_dist = node_->declare_parameter<float>("oba_side_distance", 0.1);
+  oba_param_.front_dist = node_->declare_parameter<float>("oba_front_distance", 0.1);
+
+  RCLCPP_INFO(node_->get_logger(), "ParameterController: load parameters end");
 }
 
-size_t qrc_write (int fd, const uint8_t *data, size_t size)
+bool ParameterController::download_parameters()
 {
-    return write(fd,data, size);
+  if (!ParameterManager::get_instance().set_car_parameter(car_param_) ||
+      !ParameterManager::get_instance().set_motion_parameter(motion_param_) ||
+      !ParameterManager::get_instance().set_sensor_parameter(sensor_param_) ||
+      !ParameterManager::get_instance().set_remote_controller_parameter(rc_param_) ||
+      !ParameterManager::get_instance().set_scale_parameter(scale_param_) ||
+      !ParameterManager::get_instance().set_obstacle_avoidance_parameter(oba_param_) ||
+      !ParameterManager::get_instance().apply_parameters()) {
+    return false;
+  }
+  return true;
 }
 
-size_t qrc_read (int fd, char *data, size_t size)
-{
-    return read(fd, data, size);
-}
-
-size_t qrc_ioctl (int fd, int cmd)
-{
-    return ioctl(fd, cmd);
-}
-
-void qrc_close(int fd)
-{
-    close(fd);
-}
-
-Qrc::Qrc ()
-{
-
-}
-
-Qrc::~Qrc ()
-{
-
-}
-
-void Qrc::open ()
-{
-    fileDescriptor = qrc_open();
-    initialized = true;
-}
-
-void Qrc::close ()
-{
-    qrc_close(fileDescriptor);
-    initialized = false;
-}
-
-bool Qrc::isOpen () const
-{
-    return fd_.is_open();
-}
-
-size_t Qrc::read_ (uint8_t *buffer, size_t size)
-{
-    return qrc_read(fileDescriptor,(char *)buffer,size);
-}
-
-size_t Qrc::read (uint8_t *buffer, size_t size)
-{
-    return this->read_(buffer, size);
-}
-
-size_t Qrc::read (std::vector<uint8_t> &buffer, size_t size)
-{
-    uint8_t *buffer_ = new uint8_t[size];
-    size_t bytes_read = 0;
-
-    try
-    {
-        bytes_read = this->read_(buffer_, size);
-    }
-
-    catch (const std::exception &e)
-    {
-        delete[] buffer_;
-        throw;
-    }
-
-    buffer.insert (buffer.end (), buffer_, buffer_+bytes_read);
-    delete[] buffer_;
-
-    return bytes_read;
-}
-
-size_t Qrc::read (std::string &buffer, size_t size)
-{
-    uint8_t *buffer_ = new uint8_t[size];
-    size_t bytes_read = 0;
-
-    try
-    {
-        bytes_read = this->read_(buffer_, size);
-    }
-
-    catch (const std::exception &e)
-    {
-        delete[] buffer_;
-        throw;
-    }
-
-    buffer.append (reinterpret_cast<const char*>(buffer_), bytes_read);
-    delete[] buffer_;
-
-    return bytes_read;
-}
-
-string Qrc::read (size_t size)
-{
-    std::string buffer;
-    this->read(buffer, size);
-
-    return buffer;
-}
-
-size_t Qrc::write (const string &data)
-{
-    return this->write_ (reinterpret_cast<const uint8_t*>(data.c_str()),
-                       data.length());
-}
-
-size_t Qrc::write (const std::vector<uint8_t> &data)
-{
-    return this->write_ (&data[0], data.size());
-}
-
-size_t Qrc::write (const uint8_t *data, size_t size)
-{
-    return this->write_(data, size);
-}
-
-size_t Qrc::write_ (const uint8_t *data, size_t length)
-{
-    //write(fileDescriptor,(const void*)data, length);
-    qrc_write(fileDescriptor,data,length);
-
-    return length;
-}
-
-size_t Qrc::ioctl_ (int cmd)
-{
-    return qrc_ioctl(fileDescriptor, cmd);
-}
-
-size_t Qrc::ioctl (int cmd)
-{
-    return this->ioctl_(cmd);
-}
+}  // namespace ros2_control
+}  // namespace qti_amr_robot_control

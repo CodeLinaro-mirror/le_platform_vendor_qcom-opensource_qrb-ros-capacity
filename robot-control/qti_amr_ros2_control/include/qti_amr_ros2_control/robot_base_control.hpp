@@ -1,38 +1,29 @@
-/* Copyright (c) 2022-2023 Qualcomm Innovation Center, Inc. All rights reserved.
- * SPDX-License-Identifier: BSD-3-Clause-Clear
- */
+// Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
+// SPDX-License-Identifier: BSD-3-Clause-Clear
 
-/* Copyright (c) 2022, WheelBoard
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions are met:
- *
- * 1. Redistributions of source code must retain the above copyright notice, this
- * list of conditions and the following disclaimer.
- *
- * 2. Redistributions in binary form must reproduce the above copyright notice,
- * this list of conditions and the following disclaimer in the documentation
- * and/or other materials provided with the distribution.
- *
- * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
- * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
- * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
- * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
- * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
- * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
- * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
- * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
- * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
- * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- */
+#ifndef ROS2_CONTROL__ROBOT_BASE_CONTROL_HPP_
+#define ROS2_CONTROL__ROBOT_BASE_CONTROL_HPP_
 
-#ifndef __QTI_ROBOT_AMR_UTIL_
-#define __QTI_ROBOT_AMR_UTIL_
+#include "qti_amr_ros2_control/robot_base/parameter_controller.hpp"
+#include "qti_amr_ros2_control/robot_base/time_controller.hpp"
+#include "qti_amr_ros2_control/robot_base/watchdog.hpp"
 
-#include "qti_robot_amr_ctrl.h"
+namespace qti_amr_robot_control
+{
+namespace ros2_control
+{
+class RobotBaseControlComponent : public rclcpp::Node
+{
+public:
+  explicit RobotBaseControlComponent(const rclcpp::NodeOptions& options);
 
-float InvSqrt(float number);
-void Quaternion_Solution(float gx, float gy, float gz, float ax, float ay, float az);
+private:
+  std::shared_ptr<ParameterController> parameter_ctl_;
+  std::shared_ptr<TimeController> time_ctl_;
+  std::shared_ptr<Watchdog> watchdog_;
+};
 
-#endif
+}  // namespace ros2_control
+}  // namespace qti_amr_robot_control
+
+#endif  // ROS2_CONTROL__ROBOT_BASE_CONTROL_HPP_
