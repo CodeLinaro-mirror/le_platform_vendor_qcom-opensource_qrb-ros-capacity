@@ -28,6 +28,7 @@ add_library(${PROJECT_NAME} SHARED
   src/watchdog.cpp
   src/parameter_manager.cpp
   src/time_manager.cpp
+  src/sensor_manager.cpp
 )
 
 ament_target_dependencies(${PROJECT_NAME}
