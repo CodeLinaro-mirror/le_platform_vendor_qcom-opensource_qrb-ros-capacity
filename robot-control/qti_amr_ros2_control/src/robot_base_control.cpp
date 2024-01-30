@@ -32,6 +32,9 @@ RobotBaseControlComponent::RobotBaseControlComponent(const rclcpp::NodeOptions& 
   time_ctl_ = std::make_shared<TimeController>(node_ptr);
   time_ctl_->keep_time_sync();
 
+  sensor_ctl_ = std::make_shared<SensorController>(node_ptr);
+  sensor_ctl_->run();
+
   watchdog_->start_watch();
 }
 
