@@ -30,6 +30,8 @@ add_library(${PROJECT_NAME} SHARED
   src/time_manager.cpp
   src/sensor_manager.cpp
   src/client_manager.cpp
+  src/motion_manager.cpp
+  src/odom_manager.cpp
 )
 
 ament_target_dependencies(${PROJECT_NAME}
