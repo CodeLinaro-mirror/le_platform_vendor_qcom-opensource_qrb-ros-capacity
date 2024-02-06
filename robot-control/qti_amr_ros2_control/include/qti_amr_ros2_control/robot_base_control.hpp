@@ -5,6 +5,8 @@
 #define ROS2_CONTROL__ROBOT_BASE_CONTROL_HPP_
 
 #include "qti_amr_ros2_control/robot_base/client_controller.hpp"
+#include "qti_amr_ros2_control/robot_base/motion_controller.hpp"
+#include "qti_amr_ros2_control/robot_base/odom_controller.hpp"
 #include "qti_amr_ros2_control/robot_base/parameter_controller.hpp"
 #include "qti_amr_ros2_control/robot_base/sensor_controller.hpp"
 #include "qti_amr_ros2_control/robot_base/time_controller.hpp"
@@ -23,6 +25,8 @@ private:
   std::shared_ptr<ParameterController> parameter_ctl_;
   std::shared_ptr<TimeController> time_ctl_;
   std::shared_ptr<ClientController> client_ctl_;
+  std::shared_ptr<MotionController> motion_ctl_;
+  std::shared_ptr<OdomController> odom_ctl_;
   std::shared_ptr<SensorController> sensor_ctl_;
   std::shared_ptr<Watchdog> watchdog_;
 };

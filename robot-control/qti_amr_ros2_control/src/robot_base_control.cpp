@@ -38,6 +38,12 @@ RobotBaseControlComponent::RobotBaseControlComponent(const rclcpp::NodeOptions& 
   client_ctl_ = std::make_shared<ClientController>(node_ptr);
   client_ctl_->run();
 
+  motion_ctl_ = std::make_shared<MotionController>(node_ptr);
+  motion_ctl_->run();
+
+  odom_ctl_ = std::make_shared<OdomController>(node_ptr);
+  odom_ctl_->run();
+
   watchdog_->start_watch();
 }
 
