@@ -40,6 +40,7 @@ add_executable(base_control
   src/robot_base/parameter_controller.cpp
   src/robot_base/time_controller.cpp
   src/robot_base/sensor_controller.cpp
+  src/robot_base/client_controller.cpp
 )
 
 ament_target_dependencies(base_control

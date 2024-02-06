@@ -35,6 +35,9 @@ RobotBaseControlComponent::RobotBaseControlComponent(const rclcpp::NodeOptions& 
   sensor_ctl_ = std::make_shared<SensorController>(node_ptr);
   sensor_ctl_->run();
 
+  client_ctl_ = std::make_shared<ClientController>(node_ptr);
+  client_ctl_->run();
+
   watchdog_->start_watch();
 }
 
