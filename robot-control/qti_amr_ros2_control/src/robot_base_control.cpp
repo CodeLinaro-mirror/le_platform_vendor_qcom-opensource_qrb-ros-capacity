@@ -44,6 +44,9 @@ RobotBaseControlComponent::RobotBaseControlComponent(const rclcpp::NodeOptions& 
   odom_ctl_ = std::make_shared<OdomController>(node_ptr);
   odom_ctl_->run();
 
+  emergency_ctl_ = std::make_shared<EmergencyController>(node_ptr);
+  emergency_ctl_->run();
+
   watchdog_->start_watch();
 }
 
