@@ -44,6 +44,7 @@ add_executable(base_control
   src/robot_base/motion_controller.cpp
   src/robot_base/odom_controller.cpp
   src/robot_base/emergency_controller.cpp
+  src/robot_base/charger_controller.cpp
 )
 
 ament_target_dependencies(base_control
