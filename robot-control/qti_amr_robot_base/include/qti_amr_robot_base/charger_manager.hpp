@@ -10,6 +10,7 @@
 #include <mutex>
 
 #include "qrc_msg_management.h"
+#include "qti_amr_robot_base/exception.hpp"
 
 namespace qti_amr_robot_control
 {
@@ -36,7 +37,6 @@ struct PowerState
   uint32_t is_charging;
 };
 
-// TODO(impl) ?
 enum class ChargerExceptionType
 {
   VOLTAGE_ERROR = 1,
@@ -49,9 +49,11 @@ enum class ChargerExceptionType
   ENTER_EXCEPTION,
   GET_ALL_ERROR
 };
-struct ChargerException
+
+class ChargerException : public Exception
 {
-  ChargerExceptionType type;
+public:
+  ChargerException() : Exception(ExceptionType::charger) {}
 };
 
 class ChargerManager

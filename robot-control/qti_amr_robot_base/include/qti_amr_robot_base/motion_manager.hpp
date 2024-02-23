@@ -10,6 +10,7 @@
 #include <mutex>
 
 #include "qrc_msg_management.h"
+#include "qti_amr_robot_base/exception.hpp"
 
 namespace qti_amr_robot_control
 {
@@ -24,8 +25,10 @@ enum class MotionMode
   driver_error,  // TODO(remove) only for test
 };
 
-class MotionException
+class MotionException : public Exception
 {
+public:
+  MotionException() : Exception(ExceptionType::motion) {}
 };
 
 class MotionManager

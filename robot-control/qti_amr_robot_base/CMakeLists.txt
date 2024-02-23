@@ -34,6 +34,7 @@ add_library(${PROJECT_NAME} SHARED
   src/odom_manager.cpp
   src/emergency_manager.cpp
   src/charger_manager.cpp
+  src/exception.cpp
 )
 
 ament_target_dependencies(${PROJECT_NAME}
