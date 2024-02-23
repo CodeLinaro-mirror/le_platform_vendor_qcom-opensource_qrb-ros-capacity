@@ -50,6 +50,9 @@ RobotBaseControlComponent::RobotBaseControlComponent(const rclcpp::NodeOptions& 
   charger_ctl_ = std::make_shared<ChargerController>(node_ptr);
   charger_ctl_->run();
 
+  exception_ctl_ = std::make_shared<ExceptionController>(node_ptr);
+  exception_ctl_->run();
+
   watchdog_->start_watch();
 }
 
