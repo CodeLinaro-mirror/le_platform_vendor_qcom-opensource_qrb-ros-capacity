@@ -17,6 +17,11 @@ endif()
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+option(ENABLE_TEST "Enable test specific functions" OFF)
+if(ENABLE_TEST)
+  add_definitions(-DENABLE_TEST)
+endif()
+
 include_directories(include)
 
 # find dependencies

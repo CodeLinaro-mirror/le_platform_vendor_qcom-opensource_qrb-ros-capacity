@@ -98,9 +98,9 @@ bool TimeManager::test_transport_latency()
   struct time_sync_msg_s msg = {};
   msg.type = time_sync_msg_type_e::TIME_LOOP;
 
-  auto start = get_rb5_time();
-
   qrc_require_pipe(pipe_);
+
+  auto start = get_rb5_time();
   while (count++ < time_loop_max) {
     qrc_write_fast(pipe_, &msg, sizeof(msg));
     {
@@ -143,11 +143,17 @@ bool TimeManager::trigger_time_sync()
 {
   struct time_sync_msg_s msg;
   msg.type = time_sync_msg_type_e::SET_TIME;
+
+#ifdef ENABLE_TEST
+  test_transport_latency();
+#endif
+
+  qrc_require_pipe(pipe_);
+
   struct timespec ts = get_rb5_time() + transport_latency_;
   msg.sec = ts.tv_sec;
   msg.ns = ts.tv_nsec;
 
-  qrc_require_pipe(pipe_);
   qrc_write_fast(pipe_, &msg, sizeof(msg));
   {
     std::unique_lock<std::mutex> lock(time_sync_mtx_);

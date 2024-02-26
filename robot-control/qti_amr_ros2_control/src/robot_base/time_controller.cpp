@@ -31,7 +31,7 @@ void TimeController::keep_time_sync()
   RCLCPP_INFO(node_->get_logger(), "TimeController: time test done");
   sync_time_if_need();
   time_sync_timer_ = node_->create_wall_timer(
-      std::chrono::minutes(30), [this] { sync_time_if_need(); }, callback_group_);
+      std::chrono::minutes(5), [this] { sync_time_if_need(); }, callback_group_);
 }
 
 void TimeController::sync_time_if_need()
