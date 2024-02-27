@@ -37,6 +37,7 @@ add_library(${PROJECT_NAME} SHARED
   src/client_manager.cpp
   src/motion_manager.cpp
   src/odom_manager.cpp
+  src/emergency_manager.cpp
 )
 
 ament_target_dependencies(${PROJECT_NAME}
