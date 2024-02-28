@@ -3,6 +3,7 @@
 
 #include "qti_amr_ros2_control/robot_base/odom_controller.hpp"
 
+#include <fstream>
 #include <utility>
 
 #include "qti_amr_robot_base/odom_manager.hpp"
@@ -20,6 +21,10 @@ using OdomManager = robot_base::OdomManager;
 
 OdomController::OdomController(rclcpp::Node::SharedPtr node) : node_(std::move(node)) {}
 
+#ifdef ODOM_DATA_TEST
+static std::ofstream ofs_odom_f_;
+#endif
+
 void OdomController::run()
 {
   RCLCPP_INFO(node_->get_logger(), "OdomController: start running...");
@@ -31,6 +36,10 @@ void OdomController::run()
       std::bind(&OdomController::publish_odom_velocity, this, _1, _2, _3));
   OdomManager::get_instance().register_position_callback(
       std::bind(&OdomController::publish_odom_position, this, _1, _2, _3));
+
+#ifdef ODOM_DATA_TEST
+  ofs_odom_f_.open("odom.txt", std::ios::out);
+#endif
 }
 
 void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
@@ -101,6 +110,13 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
   last_ts_ = ts;
   last_pos_ = odom.pose.pose;
   last_angle_ += angle;
+
+  /* print odom for mopcap test */
+#ifdef ODOM_DATA_TEST
+  ofs_odom_f_.precision(14);
+  ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << tf.translation.x << '\t'
+              << tf.translation.y << '\t' << last_angle_ << std::endl;
+#endif
 }
 
 void OdomController::publish_odom_position(float px, float pz, timespec ts)

@@ -33,9 +33,14 @@ void ParameterController::load_parameters()
   // load motion parameters
   motion_param_.max_speed = node_->declare_parameter<float>("motion_max_speed", 1.0);
   motion_param_.max_angle_speed = node_->declare_parameter<float>("motion_max_angle_speed", 1.5);
-  motion_param_.max_position_dist = node_->declare_parameter<float>("motion_max_position_dist", 60);
+  motion_param_.max_position_dist =
+      node_->declare_parameter<float>("motion_max_position_distance", 0.5);
   motion_param_.max_position_angle =
-      node_->declare_parameter<float>("motion_max_position_angle", 11);
+      node_->declare_parameter<float>("motion_max_position_angle", 0.5);
+  motion_param_.max_position_line_speed =
+      node_->declare_parameter<float>("motion_max_position_line_speed", 60);
+  motion_param_.max_position_angle_speed =
+      node_->declare_parameter<float>("motion_max_position_angle_speed", 11);
   motion_param_.odom_frequency = node_->declare_parameter<int>("motion_odom_frequency", 50);
 
   node_->declare_parameter(
@@ -50,7 +55,7 @@ void ParameterController::load_parameters()
 
   // load sensors parameters
   sensor_param_.imu_enable = node_->declare_parameter<uint8_t>("imu_enable", 0);
-  sensor_param_.ultra_enable = node_->declare_parameter<uint8_t>("ultra_enable", 0);
+  sensor_param_.ultra_enable = node_->declare_parameter<uint8_t>("ultra_enable", 1);
   sensor_param_.ultra_quantity = node_->declare_parameter<uint8_t>("ultra_quantity", 5);
 
   // load remote controller parameters
