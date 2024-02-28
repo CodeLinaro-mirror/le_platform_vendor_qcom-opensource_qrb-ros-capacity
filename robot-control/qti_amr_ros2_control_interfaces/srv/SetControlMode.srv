@@ -1,8 +1,11 @@
-std_msgs/Header header
-# 0: change mode, 1: moving, 2: rotating
-uint8 request_type
-float64 rotation_angle
-float64 forward_mileage
-uint8 change_mode
+# Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+# Control mode constants
+uint8 APPLICATION = 0
+uint8 CHARGER = 1
+uint8 REMOTE_CONTROLLER = 2
+
+uint8 mode
 ---
 bool result
