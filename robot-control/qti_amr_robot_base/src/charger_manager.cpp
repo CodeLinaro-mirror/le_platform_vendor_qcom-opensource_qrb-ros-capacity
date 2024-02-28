@@ -4,6 +4,7 @@
 #include "qti_amr_robot_base/charger_manager.hpp"
 
 #include <iostream>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <utility>
@@ -15,6 +16,18 @@ namespace qti_amr_robot_control
 {
 namespace robot_base
 {
+std::map<int, std::string> exception_messages{
+  { static_cast<int>(ChargerExceptionType::VOLTAGE_ERROR), "VOLTAGE_ERROR" },
+  { static_cast<int>(ChargerExceptionType::CHARGING_CURRENT_ERROR), "CHARGING_CURRENT_ERROR" },
+  { static_cast<int>(ChargerExceptionType::PILE_STAT_ERROR), "PILE_STAT_ERROR" },
+  { static_cast<int>(ChargerExceptionType::IS_CHARGING_ERROR), "IS_CHARGING_ERROR" },
+  { static_cast<int>(ChargerExceptionType::GET_SPEED_ERROR), "GET_SPEED_ERROR" },
+  { static_cast<int>(ChargerExceptionType::SM_STATE_ERROR), "SM_STATE_ERROR" },
+  { static_cast<int>(ChargerExceptionType::DEV_NOT_READY_ERROR), "DEV_NOT_READY_ERROR" },
+  { static_cast<int>(ChargerExceptionType::ENTER_EXCEPTION), "ENTER_EXCEPTION" },
+  { static_cast<int>(ChargerExceptionType::GET_ALL_ERROR), "GET_ALL_ERROR" },
+};
+
 ChargerManager::ChargerManager()
 {
   pipe_ = qrc_get_pipe(CHARGER_PIPE);
@@ -67,7 +80,13 @@ void ChargerManager::qrc_message_handle(void* data)
 
     case charger_ctl_cmd_e::GET_CTL_EXCEPTION:
       std::cout << "ChargerManager: got exception: " << msg->cmd_data.exception_value << std::endl;
-      exception.type = ChargerExceptionType(msg->cmd_data.exception_value);
+      exception.set_id(msg->cmd_data.exception_value);
+      if (exception_messages.find(msg->cmd_data.exception_value) != exception_messages.end()) {
+        exception.set_message(exception_messages.at(msg->cmd_data.exception_value));
+      } else {
+        exception.set_message(
+            "unknown exception id: " + std::to_string(msg->cmd_data.exception_value));
+      }
       get_instance().exception_cb_(exception);
       break;
     case charger_ctl_cmd_e::GET_CTL_IS_CHARGING:  // TODO(impl) not need? sm state has included this
