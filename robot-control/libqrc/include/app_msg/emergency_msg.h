@@ -4,15 +4,18 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  *
  ****************************************************************************/
-#ifndef _LIBQRC_EMERGENCY_MSG_H
-#define _LIBQRC_EMERGENCY_MSG_H
+#ifndef _EMERGENCY_MSG_H
+#define _EMERGENCY_MSG_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /****************************************************************************
  * Included Files
  ****************************************************************************/
 
 #include <stdint.h>
-
 
 /****************************************************************************
  * Pre-processor Definitions
@@ -22,18 +25,37 @@
 /****************************************************************************
  * Public types
  ****************************************************************************/
-enum emerg_msg_type
+enum emerg_msg_type_e
 {
-	ENABLEMENT,
-	T_SENSOR,
+  ENABLEMENT,
+  EVENT,
+};
+
+enum emerg_msg_event_type_e
+{
+  ENTER,
+  EXIT,
+};
+
+struct emerg_msg_event_s
+{
+  enum emerg_msg_event_type_e type;
+  int trigger_sensor;
 };
 
 struct emerg_msg_s
 {
-	enum emerg_msg_type msg_type;
-	int value;
+  enum emerg_msg_type_e msg_type;
+  union
+  {
+    int value;
+    struct emerg_msg_event_s event;
+  } data;
+
 } __attribute__((aligned(4)));
 
-
+#ifdef __cplusplus
+}
 #endif
 
+#endif  // _EMERGENCY_MSG_H

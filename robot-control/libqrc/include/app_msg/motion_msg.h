@@ -8,8 +8,8 @@
 #ifndef __MOTION_MSG_H
 #define __MOTION_MSG_H
 
-#include <stdio.h>
 #include <stdint.h>
+#include <stdio.h>
 
 /* Robot motion pipe name */
 #define MOTION_PIPE "motion"
@@ -22,7 +22,8 @@ enum control_mode_e
   INACTIVE = 0,
   SPEED,
   POSITION,
-  TORQUE
+  TORQUE,
+  SET_DRV_ERR /* Just for test */
 };
 
 enum odom_msg_type_e
@@ -52,8 +53,8 @@ enum motor_err_e
 
 struct speed_cmd_s
 {
-	  float vx;
-	  float vz;
+  float vx;
+  float vz;
 };
 
 struct position_cmd_s
@@ -82,8 +83,8 @@ struct motion_odom_s
   enum odom_msg_type_e type;
   long long sec;
   long long ns;
-	float x;
-	float z;
+  float x;
+  float z;
 } __attribute__((aligned(4)));
 
 #endif
