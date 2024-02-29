@@ -53,7 +53,7 @@ RobotBaseControlComponent::RobotBaseControlComponent(const rclcpp::NodeOptions& 
   exception_ctl_ = std::make_shared<ExceptionController>(node_ptr);
   exception_ctl_->run();
 
-  watchdog_->start_watch();
+  // watchdog_->start_watch();
 }
 
 }  // namespace ros2_control

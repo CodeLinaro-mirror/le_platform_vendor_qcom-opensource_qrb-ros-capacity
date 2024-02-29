@@ -1,4 +1,26 @@
 /qti_amr_ros2_control/base_control:
   ros__parameters:
-    car_model: 0
+    ultra_enable: 1
     rc_enable: 1
+
+    # AMR
+    wheel_space: 0.3302
+    wheel_perimeter: 0.4115
+    ultra_quantity: 7
+    scale_speed:
+    - -1.0
+    - -1.0
+    scale_speed_odom:
+    - -1.0
+    - -1.0
+
+    # Circle Car
+    # wheel_space: 0.250
+    # wheel_perimeter: 0.334
+    # ultra_quantity: 5
+    # scale_speed:
+    # - 1.0
+    # - 1.0
+    # scale_speed_odom:
+    # - 1.0
+    # - 1.0
