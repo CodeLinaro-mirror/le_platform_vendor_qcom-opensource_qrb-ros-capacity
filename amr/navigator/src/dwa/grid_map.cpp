@@ -40,7 +40,7 @@ void GridMap::init_grid_map()
     return;
   }
 
-  RCLCPP_INFO(logger_, "Init grid map,size_x_=%u, size_y_=%u", size_x_, size_y_);
+  RCLCPP_DEBUG(logger_, "Init grid map,size_x_=%u, size_y_=%u", size_x_, size_y_);
   cells_.resize(size_y_ * size_x_);
 
   // make each cell aware of its location in the grid

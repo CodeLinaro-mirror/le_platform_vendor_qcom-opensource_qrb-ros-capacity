@@ -15,8 +15,8 @@
 #include "path_planner/virtual_path_helper.hpp"
 #include "common/common.hpp"
 
-#define NARROW_FILE_PATH "/home/penwang/Code/ros/amr_controller/amr_controller/trajectory/virtual_path.xml"
-#define NARROW_BAKEUP_FILE_PATH "/home/penwang/Code/ros/amr_controller/amr_controller/trajectory/virtual_path_backup.xml"
+#define NARROW_FILE_PATH "navigator/virtual_path.xml"
+#define NARROW_BAKEUP_FILE_PATH "navigator/virtual_path_backup.xml"
 //#define NARROW_FILE_PATH "/etc/amr/navigator/virtual_path.xml"
 //#define NARROW_BAKEUP_FILE_PATH "/etc/amr/navigator/virtual_path_backup.xml"
 

@@ -260,7 +260,7 @@ bool VirtualPathManager::is_same_position(point_2d& p1, point_2d& p2)
 bool VirtualPathManager::within_range(point_2d& p1, point_2d& p2)
 {
   double dist = compute_dist(p1, p2);
-  if (dist < POSITION_MAX_RANGE) {
+  if (dist < 0.2) {
     return true;
   }
   RCLCPP_WARN(logger_, "p(%.2f,%.2f,%.2f) is not within the range of p(%.2f,%.2f,%.2f), dist=%.2f",
@@ -556,7 +556,7 @@ void VirtualPathManager::find_waypoint(point_2d& point, waypoint& wp)
   uint32_t real_closest_end_wp_id = 0;
   for (auto& info : virtual_path_) {
     point_2d p = info.second.point;
-    if (is_same_position(point, p)) {
+    if (is_same_position(point, p) || within_range(point, p)) {
       copy_waypoint(info.second, wp);
       RCLCPP_INFO(logger_, "Current position is a waypoint(id=%d,is_target=%d,point=%.2f,%.2f,%.2f)",
            wp.id, wp.is_target, wp.point.x, wp.point.y, wp.point.angle);

@@ -79,9 +79,6 @@ void AMRStatusTransporter::battery_status_callback(
   message_.header = msg->header;
   RCLCPP_INFO(this->get_logger(), "battery level: %d",msg->battery_level);
   lowpower_manager_->notify_battery_changed(msg->battery_level);
-  if (msg->receive_infrared_signal) {
-    lowpower_manager_->notify_receive_infrared_signal();
-  }
   send_amr_status(message_);
 }
 

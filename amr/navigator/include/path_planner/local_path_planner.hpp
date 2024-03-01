@@ -26,7 +26,8 @@ namespace navigator
 enum class Navigation_Type
 {
   P2P_ANGLE_ASTAR = 1, //global path from angle a star algorithm
-  P2P = 2              //global path from a star algorithm or follow path
+  P2P = 2,             //global path from a star algorithm or follow path
+  AE = 3,
 };
 
 /**

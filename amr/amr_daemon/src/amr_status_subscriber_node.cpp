@@ -139,7 +139,7 @@ void AMRStatusSubscriberNode::update_amr_status_info(const amr_interfaces::msg::
             status_info_->error_code = msg->error_code;
             status_info_->battery_level = msg->battery_level;
             status_info_->map = msg->map;
-            status_info_->current_pose = msg->current_pose;
+            //status_info_->current_pose = msg->current_pose;
             status_info_->header.stamp = msg->header.stamp;
             status_info_->current_state = msg->current_state;
             status_info_->header.stamp = msg->header.stamp;

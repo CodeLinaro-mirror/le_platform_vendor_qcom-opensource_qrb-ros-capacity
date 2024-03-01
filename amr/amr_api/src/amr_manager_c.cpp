@@ -157,4 +157,84 @@ bool delete_marked_point(amr_pose& point)
   }
   return amr_manager->get_instance()->delete_marked_point(point);
 }
+
+uint32_t add_waypoint(amr_pose& point)
+{
+  if (amr_manager == nullptr) {
+    return false;
+  }
+  return amr_manager->get_instance()->add_waypoint(point);
+}
+
+bool remove_waypoint(uint32_t id)
+{
+  if (amr_manager == nullptr) {
+    return false;
+  }
+  return amr_manager->get_instance()->remove_waypoint(id);
+}
+
+uint32_t get_waypoint_id_list(uint32_t* list)
+{
+  if (amr_manager == nullptr) {
+    return false;
+  }
+  return amr_manager->get_instance()->get_waypoint_id_list(list);
+}
+
+bool get_waypoint(uint32_t id, amr_pose& point)
+{
+  if (amr_manager == nullptr) {
+    return false;
+  }
+  return amr_manager->get_instance()->get_waypoint(id, point);
+}
+
+bool add_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t len)
+{
+  if (amr_manager == nullptr) {
+    return false;
+  }
+  return amr_manager->get_instance()->add_virtual_path(waypoint_id, buf, len);
+}
+
+bool remove_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t len)
+{
+  if (amr_manager == nullptr) {
+    return false;
+  }
+  return amr_manager->get_instance()->remove_virtual_path(waypoint_id, buf, len);
+}
+
+uint32_t get_virtual_path(uint32_t waypoint_id, uint32_t* buf)
+{
+  if (amr_manager == nullptr) {
+    return false;
+  }
+  return amr_manager->get_instance()->get_virtual_path(waypoint_id, buf);
+}
+
+uint32_t add_target_waypoint(amr_pose& point)
+{
+  if (amr_manager == nullptr) {
+    return false;
+  }
+  return amr_manager->get_instance()->add_target_waypoint(point);
+}
+
+bool record_compensated_position(uint32_t id)
+{
+  if (amr_manager == nullptr) {
+    return false;
+  }
+  return amr_manager->get_instance()->record_compensated_position(id);
+}
+
+bool compensate_position(uint32_t id)
+{
+  if (amr_manager == nullptr) {
+    return false;
+  }
+  return amr_manager->get_instance()->compensate_position(id);
+}
 }//namespace amr_api_c

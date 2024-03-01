@@ -39,6 +39,8 @@ private:
   rclcpp_action::GoalUUID follow_uuid_;
   bool is_pausing_ = false;
   bool is_return_charging_ = false;
+  std::mutex mtx_;
+  std::condition_variable cv_;
 
   void create_client();
   void p2p_send_goal(void* buffer = NULL);
@@ -51,6 +53,12 @@ private:
     const std::shared_ptr<const FollowPath::Feedback> feedback);
   void p2p_result_callback(const GoalHandleP2P::WrappedResult & result);
   void follow_result_callback(const GoalHandleFollow::WrappedResult & result);
+
+  void charging_station_goal_response_callback(
+    std::shared_future<GoalHandleP2P::SharedPtr> future);
+  void charging_station_feedback_callback(GoalHandleP2P::SharedPtr,
+    const std::shared_ptr<const P2P::Feedback> feedback);
+  void charging_station_result_callback(const GoalHandleP2P::WrappedResult & result);
 
 public:
   NavigatorActionClient(

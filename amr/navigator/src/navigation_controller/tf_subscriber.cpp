@@ -15,7 +15,9 @@ using namespace std::chrono_literals;
 
 TFSubscriber::TFSubscriber(std::shared_ptr<FollowPathActionServer>& follow_path,
                            std::shared_ptr<NavigationActionServer>& navigation)
-  : Node(node_name), follow_path_server_(follow_path), navigation_server_(navigation)
+  : Node(node_name),
+    follow_path_server_(follow_path),
+    navigation_server_(navigation)
 {
   RCLCPP_INFO(this->get_logger(), "Creating");
   init_subscriber();
@@ -63,7 +65,7 @@ void TFSubscriber::init_subscriber()
   target_pose_.header.stamp = this->now();
   target_pose_.header.frame_id = target_frame_;
 
-  std::chrono::milliseconds duration(500);
+  std::chrono::milliseconds duration(200);
   timer_ = this->create_wall_timer(duration, std::bind(&TFSubscriber::convert_tf_to_pose, this));
 }
 
@@ -79,6 +81,7 @@ void TFSubscriber::convert_tf_to_pose()
     Pose pose = tf_buffer_->transform(source_pose_, target_frame_, std::chrono::seconds(10));
 
     if (target_pose_.header.stamp == pose.header.stamp) {
+      RCLCPP_DEBUG(this->get_logger(), "Stamp of pose is not changed");
       return;
     }
 
@@ -93,6 +96,7 @@ void TFSubscriber::convert_tf_to_pose()
     target_pose_.header.frame_id = pose.header.frame_id;
 
     if (!is_pose_change()) {
+      RCLCPP_DEBUG(this->get_logger(), "Pose is not changed");
       return;
     }
 

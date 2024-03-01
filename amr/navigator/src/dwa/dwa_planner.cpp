@@ -33,7 +33,7 @@ DWAPlanner::DWAPlanner(DWAUtil* dwa_util)
 
   scorers_ = navigator::TrajectoryScorer(&generator_, scorers, dwa_util_);
 
-  enable_trajectory_drawer_ = true;
+  enable_trajectory_drawer_ = false;
 }
 
 DWAPlanner::DWAPlanner()
@@ -119,7 +119,7 @@ void DWAPlanner::initialize(std::shared_ptr<BinaryCostMap> costmap)
 Trajectory DWAPlanner::find_best_path(point_2d current_point, const Eigen::Vector3f robot_vel,
                                       geometry_msgs::msg::Twist& twist)
 {
-  RCLCPP_INFO(logger_, "Compute the velocity space before finding the best path");
+  RCLCPP_DEBUG(logger_, "Compute the velocity space before finding the best path");
   generator_.initialize(current_point, robot_vel, local_path_);
 
   // find best trajectory by scoring the samples
@@ -197,7 +197,7 @@ void DWAPlanner::get_local_plan_path(point_2d current_point,
     RCLCPP_ERROR(logger_, "no global path");
     return;
   }
-  RCLCPP_INFO(logger_, "global_path_size:%d, cell_count_x=%d, cell_count_y=%d, resolution=%lf,"
+  RCLCPP_DEBUG(logger_, "global_path_size:%d, cell_count_x=%d, cell_count_y=%d, resolution=%lf,"
                        "window_center(%.2f, %.2f), window(%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f)",
                        global_path_size, cell_count_x, cell_count_y,
                        resolution, window_center_x, window_center_y,
@@ -278,7 +278,7 @@ void DWAPlanner::prune_local_plan_path(point_2d current_point, std::vector<point
     local_path.erase(local_path.begin());
   }
 
-  RCLCPP_INFO(logger_, "Delete %d waypoints from local path(%d), the prune path size is %d",
+  RCLCPP_DEBUG(logger_, "Delete %d waypoints from local path(%d), the prune path size is %d",
           shortest_distance_index, local_path_size, local_path.size());
 }
 

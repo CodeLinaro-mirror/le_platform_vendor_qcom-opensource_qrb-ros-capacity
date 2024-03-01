@@ -13,7 +13,7 @@
 
 using OccupancyGrid = nav_msgs::msg::OccupancyGrid;
 
-#define MAP_PATH "/home/penwang/Code/ros/navigator/navigator/trajectory/map.txt"
+#define MAP_PATH "map.txt"
 
 namespace amr_controller
 {
@@ -82,6 +82,7 @@ void MapSubscriber::save_map(OccupancyGrid map)
   os.open(MAP_PATH, std::ios::out);
   if (!os.is_open()) {
     RCLCPP_ERROR(this->get_logger(), "open file failed");
+    return;
   }
   std::string out = root.toStyledString();
   os << out << std::endl;
@@ -95,6 +96,7 @@ bool MapSubscriber::read_map()
   std::ifstream fin;
   fin.open(MAP_PATH, std::ios::in);
   if (!fin.is_open()) {
+    RCLCPP_ERROR(this->get_logger(), "open file failed and read map failed");
     return false;
   }
   Json::Reader reader;

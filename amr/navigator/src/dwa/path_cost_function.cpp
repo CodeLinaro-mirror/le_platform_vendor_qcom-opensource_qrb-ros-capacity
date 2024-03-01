@@ -13,7 +13,7 @@ PathCostFunction::PathCostFunction(DWAUtil* dwa_util)
 {
   uint32_t x = dwa_util_->get_cost_map()->get_cell_x_size();
   uint32_t y = dwa_util_->get_cost_map()->get_cell_y_size();
-  RCLCPP_INFO(logger_, "PathCostFunction, init cells x=%d, y=%d", x, y);
+  RCLCPP_DEBUG(logger_, "init cells x=%d, y=%d", x, y);
 }
 
 PathCostFunction::PathCostFunction()

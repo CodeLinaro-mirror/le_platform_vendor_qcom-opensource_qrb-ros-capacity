@@ -12,6 +12,7 @@ find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(nav2_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_action REQUIRED)
 find_package(rcutils REQUIRED)
@@ -54,6 +55,7 @@ ament_target_dependencies(demo
   "tf2"
   "tf2_ros"
   "tf2_geometry_msgs"
+  "sensor_msgs"
 )
 
 target_link_libraries(demo
@@ -73,6 +75,7 @@ ament_target_dependencies(amr-test
   "rclcpp_action"
   "std_msgs"
   "rcutils"
+  "sensor_msgs"
 )
 
 install(TARGETS amr-test

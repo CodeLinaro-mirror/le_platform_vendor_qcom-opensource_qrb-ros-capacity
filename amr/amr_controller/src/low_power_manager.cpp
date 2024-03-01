@@ -6,8 +6,7 @@
 #include "low_power_manager.h"
 #include "amr_state_machine.h"
 
-#define LOW_POWER_LEVEL 20
-#define NORMAL_POWER_LEVEL 80
+#define LOW_POWER_VOLTAGE_LEVEL 20
 
 namespace amr_controller{
 
@@ -18,32 +17,38 @@ LowPowerManager::LowPowerManager(std::shared_ptr<AMRStateMachine> & state_machin
 
 LowPowerManager::~LowPowerManager()
 {
-
 }
 
-void LowPowerManager::check_low_power()
+void LowPowerManager::notify_battery_changed(float battery_vol)
 {
-
-}
-
-void LowPowerManager::send_low_power_event()
-{
-  state_machine_->process_event(Message::LOW_POWER);
-}
-
-void LowPowerManager::notify_battery_changed(int level)
-{
-  if (level <= LOW_POWER_LEVEL) {
-    send_low_power_event();
-  } else if(level >= NORMAL_POWER_LEVEL) {
-    state_machine_->process_event(Message::NORMAL_POWER);
+  if (battery_vol <= LOW_POWER_VOLTAGE_LEVEL) {
+    send_event(Message::LOW_POWER);
   }
-  current_battery_level_ = level;
+  current_battery_voltage_level_ = battery_vol;
 }
 
-void LowPowerManager::notify_receive_infrared_signal()
+void LowPowerManager::notify_charging_state_changed(uint8_t state)
 {
-  state_machine_->process_event(Message::RETURN_CHARGING_FINISH);
+  charging_station_ = state;
+  switch((ChargerState)state) {
+    case ChargerState::SEARCHING:
+    case ChargerState::CONTROLLING:
+    case ChargerState::FORCE_CHARGING:
+      send_event(Message::RETURN_CHARGING_FINISH);
+      break;
+    case ChargerState::CHARGING:
+      send_event(Message::NORMAL_POWER);
+      break;
+    case ChargerState::ERROR:
+      RCLCPP_ERROR(logger_, "Charging station is error");
+      break;
+    default:
+      break;
+  }
 }
 
+void LowPowerManager::send_event(const int event)
+{
+  state_machine_->process_event(event);
+}
 }

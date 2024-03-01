@@ -383,8 +383,9 @@ bool Astar::get_astar_path(std::vector<float> &path_height, std::vector<float> &
   init_costmap();
   init_priority_buff(true);
 
-  calculate_potential_map(cycle);
-  printf("cycle = %d\n",cycle);
+  bool res = calculate_potential_map(cycle);
+  RCLCPP_INFO(rclcpp::get_logger("nav_planner"),
+      "calculate_potential_map result= %d ,cycle = %d.",res,cycle);
   calc_path(cycle);
   get_pot_path(path_height, path_width);
 
@@ -542,12 +543,15 @@ inline void Astar::push_priority(int **pbuff, int *point_index, int h, int w)
     std::cout << "push_priority address error" << std::endl;
     return;
   }
+
+  RCLCPP_DEBUG(rclcpp::get_logger("nav_planner"),"h=%d,w=%d,map_height_max_=%d,pending_[h][w]=%d,grid_map_[h][w]=%d,index=%d",
+                       h,w,map_height_max_,pending_[h][w],grid_map_[h][w],index);
   if (h >= 0 && w >= 0 && h < map_height_max_ &&
       w < map_width_max_ && !pending_[h][w] &&
-      grid_map_[h][w] < COST_OBS && index < PRIORITYBUFSIZE) {
+      costarr_[h][w] < COST_OBS && index < PRIORITYBUFSIZE) {
 
 //std::cout << "push_priority:h: " <<h<<"w:"<<w<<"index"<<index << std::endl;
-
+    RCLCPP_DEBUG(rclcpp::get_logger("nav_planner"),"push_priority.......");
     pbuff[index][0] = h;
     pbuff[index][1] = w;
     pending_[h][w] = true;
@@ -563,6 +567,8 @@ void Astar::init_cost(int h, int w, float v)
   push_cur(h, w-1);
   push_cur(h-1, w);
   push_cur(h+1, w);
+  RCLCPP_INFO(rclcpp::get_logger("nav_planner"),"init_cost done.");
+
 }
 
 // Set up navigation potential arrays for new propagation
@@ -720,6 +726,7 @@ bool Astar::calculate_potential_map(int cycles)
   // do main cycle
   for (; cycle < cycles; cycle++) {  // go for this many cycles, unless interrupted
     if (curpe_ == 0 && nextpe_ == 0) {  // priority blocks empty
+      RCLCPP_INFO(rclcpp::get_logger("nav_planner"),"priority blocks empty");
       break;
     }
     // stats
@@ -761,7 +768,8 @@ bool Astar::calculate_potential_map(int cycles)
 
     // check if we've hit the Start cell
     if (potarr_[start_index_[0]][start_index_[1]] < POT_HIGH) {
-      printf("update pot map done, got start & goal point in pot map\n");
+      RCLCPP_INFO(rclcpp::get_logger("nav_planner"),
+      "update pot map done, got start & goal point in pot map.");
       break;
     }
   }
@@ -1146,7 +1154,7 @@ void Astar::debug_narrow_area(cv::Mat* image, int pixel, std::vector<narrow_info
   Scalar red = Scalar(0,0,255);//BGR
   Scalar blue = Scalar(255,0,0);//BGR
   uint32_t len = narrow_list.size();
-  RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "------Draw narrow area(%d)", len);
+  RCLCPP_DEBUG(rclcpp::get_logger("nav_planner"), "Draw narrow area(%d)", len);
   for(uint32_t i = 0; i < len; i++) {
     narrow_info info = narrow_list[i];
     point_2d marked_point1 = *(info.marked_point1);

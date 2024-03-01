@@ -2,7 +2,7 @@
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
- 
+
 #include "amr_state_machine.h"
 #include "auto_mapper_action_client.h"
 #include "navigator_action_client.h"
@@ -193,39 +193,30 @@ bool AMRStateMachine::update_state(const Message& msg)
       }
       break;
     case Message::LOW_POWER:
-      if (current_state_ == AMRStateMachine::ON_ERROR) {
-        enter_on_low_power_error_state();
-        current_state_ = AMRStateMachine::ON_LOW_POWER_ERROR;
-      } else if (current_state_ == AMRStateMachine::ON_AE) {
+      if (current_state_ == AMRStateMachine::ON_AE ||
+                 current_state_ == AMRStateMachine::ON_ME) {
         current_state_ = AMRStateMachine::IDLE;
         enter_idle_state();
       } else if (current_state_ != AMRStateMachine::IN_ACTIVE &&
-                 current_state_ != AMRStateMachine::ON_LOW_POWER &&
+                 current_state_ != AMRStateMachine::ON_RETURN_CHARGING &&
                  current_state_ != AMRStateMachine::LOW_POWER_CHARGING &&
-                 current_state_ != AMRStateMachine::ON_LOW_POWER_ERROR) {
-        current_state_ = AMRStateMachine::ON_LOW_POWER;
-        enter_on_low_power_state();
+                 current_state_ != AMRStateMachine::ON_ERROR) {
+        current_state_ = AMRStateMachine::READY;
+        enter_ready_state();
+        current_state_ = AMRStateMachine::ON_RETURN_CHARGING;
+        enter_on_return_charging_state();
       }
       break;
     case Message::NORMAL_POWER:
-      if (current_state_ == AMRStateMachine::ON_LOW_POWER_ERROR) {
-        enter_on_error_state();
-        current_state_ = AMRStateMachine::ON_ERROR;
-      } else if (current_state_ == AMRStateMachine::LOW_POWER_CHARGING) {
+      if (current_state_ == AMRStateMachine::LOW_POWER_CHARGING) {
         current_state_ = AMRStateMachine::READY;
+        enter_ready_state();
       }
       break;
     case Message::AMR_EXCEPTION:
       {
-        if (current_state_ != AMRStateMachine::ON_LOW_POWER &&
-            current_state_ != AMRStateMachine::LOW_POWER_CHARGING &&
-            current_state_ != AMRStateMachine::ON_LOW_POWER_ERROR) {
-           enter_on_error_state();
-           current_state_ = AMRStateMachine::ON_ERROR;
-        } else {
-          enter_on_low_power_error_state();
-          current_state_ = AMRStateMachine::ON_LOW_POWER_ERROR;
-        }
+        current_state_ = AMRStateMachine::ON_ERROR;
+        enter_on_error_state();
         int error_code = *reinterpret_cast<const int *>(msg.param);
         amr_status_transporter_->notify_exception_event(true, error_code);
       }
@@ -234,28 +225,26 @@ bool AMRStateMachine::update_state(const Message& msg)
       {
         if (current_state_ == AMRStateMachine::ON_ERROR) {
           current_state_ = AMRStateMachine::READY;
-        } else if (current_state_ == AMRStateMachine::ON_LOW_POWER_ERROR) {
-          current_state_ = AMRStateMachine::ON_LOW_POWER;
-          enter_on_low_power_state();
+          enter_ready_state();
         }
-      amr_status_transporter_->notify_exception_event(false);
+        amr_status_transporter_->notify_exception_event(false);
       }
       break;
     case Message::CANCEL:
       if (current_state_ == AMRStateMachine::ON_AE) {
         if (!has_map_) {
-          enter_idle_state();
           current_state_ = AMRStateMachine::IDLE;
+          enter_idle_state();
         } else {
-          enter_ready_state();
           current_state_ = AMRStateMachine::READY;
+          enter_ready_state();
         }
       } else if (current_state_ == AMRStateMachine::ON_FOLLOW_PATH ||
                  current_state_ == AMRStateMachine::ON_P2PNAV ||
                  current_state_ == AMRStateMachine::P2PNAV_WAIT ||
                  current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT) {
-        enter_ready_state();
         current_state_ = AMRStateMachine::READY;
+        enter_ready_state();
       } else {
         return false;
       }
@@ -286,16 +275,15 @@ bool AMRStateMachine::update_state(const Message& msg)
       sub_cmd_callback(true);
       break;
     case Message::RETURN_CHARGING_FINISH:
-      if (current_state_ == AMRStateMachine::ON_LOW_POWER) {
+      if (current_state_ == AMRStateMachine::ON_RETURN_CHARGING) {
         current_state_ = AMRStateMachine::LOW_POWER_CHARGING;
-        navigator_client_->cancel_goal(true);
-        amr_status_transporter_->notify_chassis_work();
+        enter_low_power_charging_state();
       }
       break;
     default:
       break;
   }
-  RCLCPP_INFO(logger_,"====current state:%d,last state:%d",current_state_, last_state);
+  RCLCPP_INFO(logger_,"current state:%d,last state:%d",current_state_, last_state);
   if (last_state != current_state_) {
     notify_state_machine_changed();
   }
@@ -358,11 +346,11 @@ void AMRStateMachine::enter_ready_state()
     } else if (current_state_ == AMRStateMachine::ON_P2PNAV ||
                current_state_ == AMRStateMachine::P2PNAV_WAIT) {
           navigator_client_->cancel_goal(true);
-      }
-      send_navigator_cmd_ = false;
+    }
+    send_navigator_cmd_ = false;
   } else if (send_mapper_cmd_) {
-      auto_mapper_client_->cancel_goal();
-      send_mapper_cmd_ = false;
+    auto_mapper_client_->cancel_goal();
+    send_mapper_cmd_ = false;
   }
 }
 
@@ -404,20 +392,18 @@ void AMRStateMachine::enter_on_follow_path_state(const Message& msg)
 
 void AMRStateMachine::enter_on_error_state()
 {
-  if (current_state_ != AMRStateMachine::ON_LOW_POWER_ERROR) {
-    if (send_navigator_cmd_) {
-      if (current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT ||
-          current_state_ == AMRStateMachine::ON_FOLLOW_PATH) {
-        navigator_client_->cancel_goal(false);
-      } else if (current_state_ == AMRStateMachine::ON_P2PNAV ||
-        current_state_ == AMRStateMachine::P2PNAV_WAIT) {
-        navigator_client_->cancel_goal(true);
-      }
-      send_navigator_cmd_ = false;
-    } else if (send_mapper_cmd_) {
-      auto_mapper_client_->cancel_goal();
-      send_mapper_cmd_ = false;
+  if (send_navigator_cmd_) {
+    if (current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT ||
+        current_state_ == AMRStateMachine::ON_FOLLOW_PATH) {
+      navigator_client_->cancel_goal(false);
+    } else if (current_state_ == AMRStateMachine::ON_P2PNAV ||
+      current_state_ == AMRStateMachine::P2PNAV_WAIT) {
+      navigator_client_->cancel_goal(true);
     }
+    send_navigator_cmd_ = false;
+  } else if (send_mapper_cmd_) {
+    auto_mapper_client_->cancel_goal();
+    send_mapper_cmd_ = false;
   }
 }
 
@@ -426,36 +412,20 @@ void AMRStateMachine::enter_follow_path_wait_state()
   navigator_client_->cancel_goal(false, true);//cancel goal 待讨论 下次resume时
 }
 
-void AMRStateMachine::enter_on_low_power_error_state()
+void AMRStateMachine::enter_on_return_charging_state()
 {
-  if (current_state_ == AMRStateMachine::ON_LOW_POWER) {
-    navigator_client_->cancel_goal(true);
-    return;
-  }
-}
-
-void AMRStateMachine::enter_on_low_power_state()
-{
-  //cancel all goal
-  if (send_navigator_cmd_) {
-    if (current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT ||
-        current_state_ == AMRStateMachine::ON_FOLLOW_PATH) {
-        navigator_client_->cancel_goal(false);
-    } else if (current_state_ == AMRStateMachine::ON_P2PNAV ||
-        current_state_ == AMRStateMachine::P2PNAV_WAIT) {
-        navigator_client_->cancel_goal(true);
-    }
-    send_navigator_cmd_ = false;
-  } else if (send_mapper_cmd_) {
-    auto_mapper_client_->cancel_goal();
-    send_mapper_cmd_ = false;
-  }
   return_charging_station();
 }
 
 void AMRStateMachine::enter_p2p_wait_state()
 {
   navigator_client_->cancel_goal(true, true);//cancel goal 待讨论 下次resume时
+}
+
+void AMRStateMachine::enter_low_power_charging_state()
+{
+  navigator_client_->cancel_goal(true);
+  amr_status_transporter_->notify_chassis_work();
 }
 
 void* AMRStateMachine::get_current_path()
@@ -497,7 +467,8 @@ bool AMRStateMachine::check_potential_state(int cmd)
   return false;
 }
 
-void AMRStateMachine::set_nav_client(std::shared_ptr<NavigatorActionClient>& nav_client)
+void AMRStateMachine::set_nav_client(
+      std::shared_ptr<NavigatorActionClient>& nav_client)
 {
   navigator_client_ = nav_client;
 }
@@ -557,5 +528,4 @@ void AMRStateMachine::send_me_finish_message()
   msg.type = Message::ME_FINISH;
   queue_.push(msg);
 }
-
 }
