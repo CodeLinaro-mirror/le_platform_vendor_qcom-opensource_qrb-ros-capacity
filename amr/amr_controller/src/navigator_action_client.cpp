@@ -112,25 +112,6 @@ void NavigatorActionClient::cancel_goal(bool is_p2p, bool is_pause)
   }
 }
 
-void NavigatorActionClient::navigate_to_charging()
-{
-  using namespace std::placeholders;
-  //需要让test app知道当前robot位置到哪了不 todo is_pausing_ = true;
-  auto goal_msg = P2P::Goal();
-  charging_station_.pose.position.x = 0;
-  charging_station_.pose.position.y = 0;
-  charging_station_.pose.position.z = 0;
-  goal_msg.pose = charging_station_;
-  auto send_goal_options = rclcpp_action::Client<P2P>::SendGoalOptions();
-  send_goal_options.goal_response_callback =
-    std::bind(&NavigatorActionClient::p2p_goal_response_callback, this, _1);
-  send_goal_options.feedback_callback =
-      std::bind(&NavigatorActionClient::p2p_feedback_callback, this, _1, _2);
-  send_goal_options.result_callback =
-      std::bind(&NavigatorActionClient::p2p_result_callback, this, _1);
-  this->p2p_client_ptr_->async_send_goal(goal_msg, send_goal_options);
-}
-
 void NavigatorActionClient::resume_goal(bool is_p2p)
 {
   is_pausing_ = false;
@@ -254,4 +235,64 @@ void NavigatorActionClient::p2p_goal_response_callback(
   }
 }
 
+void NavigatorActionClient::navigate_to_charging()
+{
+  using namespace std::placeholders;
+
+  auto goal = P2P::Goal();
+  charging_station_.pose.position.x = 0;
+  charging_station_.pose.position.y = 0;
+  charging_station_.pose.position.z = 0;
+  goal.pose = charging_station_;
+  auto send_goal_options = rclcpp_action::Client<P2P>::SendGoalOptions();
+  send_goal_options.goal_response_callback =
+    std::bind(&NavigatorActionClient::charging_station_goal_response_callback, this, _1);
+  send_goal_options.feedback_callback =
+      std::bind(&NavigatorActionClient::charging_station_feedback_callback, this, _1, _2);
+  send_goal_options.result_callback =
+      std::bind(&NavigatorActionClient::charging_station_result_callback, this, _1);
+  this->p2p_client_ptr_->async_send_goal(goal, send_goal_options);
+
+  std::unique_lock<std::mutex> lck(mtx_);
+  cv_.wait(lck);
+}
+
+void NavigatorActionClient::charging_station_goal_response_callback(
+    std::shared_future<GoalHandleP2P::SharedPtr> future)
+{
+  auto goal_handle = future.get();
+  if (!goal_handle) {
+    RCLCPP_ERROR(this->get_logger(), "Goal of going charging station was rejected by server");
+    cv_.notify_one();
+  } else {
+    RCLCPP_INFO(this->get_logger(), "Goal of going charging station accepted by server, waiting for result");
+  }
+}
+
+void NavigatorActionClient::charging_station_feedback_callback(
+  GoalHandleP2P::SharedPtr,
+  const std::shared_ptr<const P2P::Feedback> feedback)
+{
+  RCLCPP_INFO(this->get_logger(), "[Charging station] Publish feedback");
+}
+
+void NavigatorActionClient::charging_station_result_callback(const GoalHandleP2P::WrappedResult & result)
+{
+  switch (result.code) {
+    case rclcpp_action::ResultCode::SUCCEEDED:
+      break;
+    case rclcpp_action::ResultCode::ABORTED:
+      RCLCPP_ERROR(this->get_logger(), "Goal was aborted");
+      break;
+    case rclcpp_action::ResultCode::CANCELED:
+      RCLCPP_ERROR(this->get_logger(), "Goal was canceled");
+      break;
+    default:
+      RCLCPP_ERROR(this->get_logger(), "Unknown result code");
+      break;
+  }
+  RCLCPP_INFO(this->get_logger(), "[Charging station] Goal finished!");
+  cv_.notify_one();
+  return;
+}
 }

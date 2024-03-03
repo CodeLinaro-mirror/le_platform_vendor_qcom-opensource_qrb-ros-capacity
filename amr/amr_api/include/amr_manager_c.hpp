@@ -106,6 +106,17 @@ namespace amr_api_c
 
   bool delete_marked_point(amr_pose& point);
 
+  uint32_t add_waypoint(amr_pose& point);
+  bool remove_waypoint(uint32_t id);
+  uint32_t get_waypoint_id_list(uint32_t* list);
+  bool get_waypoint(uint32_t id, amr_pose& point);
+  bool add_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t len);
+  bool remove_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t len);
+  uint32_t get_virtual_path(uint32_t waypoint_id, uint32_t* buf);
+  uint32_t add_target_waypoint(amr_pose& point);
+  bool record_compensated_position(uint32_t id);
+  bool compensate_position(uint32_t id);
+
 }//namespace amr_api_c
 #ifdef __cplusplus
 }

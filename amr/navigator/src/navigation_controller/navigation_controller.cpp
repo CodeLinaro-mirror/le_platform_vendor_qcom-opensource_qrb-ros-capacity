@@ -21,10 +21,10 @@ NavigationController::NavigationController()
 : Node("NavigationController"),
   local_conf_path_(declare_parameter<std::string>(
     "local_costmap_conf",
-    "/home/penwang/Code/ros/navigator/navigator/config/local_costmap.yaml")),
+    "navigator/config/local_costmap.yaml")),
   global_conf_path_(declare_parameter<std::string>(
     "global_costmap_conf",
-    "/home/penwang/Code/ros/navigator/navigator/config/global_costmap.yaml"))
+    "navigator/config/global_costmap.yaml"))
 {
   std::unique_lock<std::mutex> lk(request_mutex_);
   init_nodes();

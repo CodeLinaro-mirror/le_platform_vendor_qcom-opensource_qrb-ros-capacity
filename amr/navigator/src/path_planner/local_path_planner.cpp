@@ -113,8 +113,7 @@ void LocalPathPlanner::create_path_planner_thread()
 void LocalPathPlanner::local_path_planner_function(void* arg)
 {
   LocalPathPlanner* p = (LocalPathPlanner*)arg;
-  RCLCPP_INFO(p->logger_,
-    "============================START P2P PATH NAVIGATION=============================");
+  RCLCPP_INFO(p->logger_, "local_path_planner_function");
   p->map_ = std::make_shared<nav_msgs::msg::OccupancyGrid>();
   p->binary_costmap_ = std::make_shared<BinaryCostMap>();
 
@@ -160,7 +159,7 @@ void LocalPathPlanner::convert_world_map_path_to_cost_map_path(
     return;
   }
 
-  RCLCPP_INFO(logger_, "local cost map origin_x=%lf, origin_y=%lf, global_path_size=%d",
+  RCLCPP_DEBUG(logger_, "local cost map origin_x=%lf, origin_y=%lf, global_path_size=%d",
             origin_x, origin_y, global_path_size);
   cost_map_global_path_.clear();
   for (uint32_t i = 0; i < global_path_size; i++) {
@@ -287,8 +286,7 @@ void LocalPathPlanner::print_cost_map(nav_msgs::msg::OccupancyGrid map)
 
 void LocalPathPlanner::destory_path_planner_thread()
 {
-  RCLCPP_INFO(logger_,
-    "============================STOP P2P PATH NAVIGATION=============================");
+  RCLCPP_INFO(logger_,"destory_path_planner_thread");
   running_ = false;
   if (local_path_planner_thread_ && local_path_planner_thread_->joinable()) {
     local_path_planner_thread_->join();
@@ -323,7 +321,7 @@ void LocalPathPlanner::create_pause_twist_object(geometry_msgs::msg::Twist& twis
 
 void LocalPathPlanner::publish_twist(LocalPathPlanner* p, geometry_msgs::msg::Twist& twist)
 {
-  RCLCPP_INFO(p->logger_, "==============Publish velocity_x:%f,velocity_y:%f,velocity_theta:%f",
+  RCLCPP_DEBUG(p->logger_, "Publish velocity_x:%f,velocity_y:%f,velocity_theta:%f",
                twist.linear.x,
                twist.linear.y,
                twist.angular.z);
@@ -333,7 +331,7 @@ void LocalPathPlanner::publish_twist(LocalPathPlanner* p, geometry_msgs::msg::Tw
 
 void LocalPathPlanner::publish_twist(geometry_msgs::msg::Twist& twist)
 {
-  RCLCPP_INFO(logger_, "=Publish velocity_x:%f,velocity_y:%f,velocity_theta:%f",
+  RCLCPP_DEBUG(logger_, "Publish velocity_x:%f,velocity_y:%f,velocity_theta:%f",
                twist.linear.x,
                twist.linear.y,
                twist.angular.z);
@@ -374,7 +372,7 @@ void LocalPathPlanner::compute_velocity(
   point_2d current_point;
   Trajectory best_traj;
   get_current_point(current_point);
-  RCLCPP_INFO(p->logger_, "current point x:%lf,current point y:%lf,current point theta:%lf",
+  RCLCPP_DEBUG(p->logger_, "current point x:%lf,current point y:%lf,current point theta:%lf",
                current_point.x,
                current_point.y,
                current_point.angle);

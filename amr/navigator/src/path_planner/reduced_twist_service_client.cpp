@@ -155,9 +155,9 @@ bool ReducedTwistServiceClient::adjust_angle_for_speed_mode(
   twist.angular.x = 0;
   twist.angular.y = 0;
   if (adjusted_angle > 0) {
-    twist.angular.z = 0.1;
+    twist.angular.z = ANGULAR_VELOCITY;
   } else if (adjusted_angle < 0) {
-    twist.angular.z = -0.1;
+    twist.angular.z = -ANGULAR_VELOCITY;
   } else {
     RCLCPP_WARN(logger_, "Ignore angle adjustment due to adjusted_angle is zero");
     return false;
@@ -168,7 +168,8 @@ bool ReducedTwistServiceClient::adjust_angle_for_speed_mode(
   target_angle_ = target_angle;
 
   auto start_time = steady_clock_.now();
-  uint32_t adjustment_duration = uint32_t(fabs(adjusted_angle / 0.1) * 1000);
+  //real velocity is smaller, so add the adjustment duration
+  uint32_t adjustment_duration = uint32_t(fabs(adjusted_angle / ANGULAR_VELOCITY) * 1000) * 5;
 
   std::unique_lock<std::mutex> lck(mtx_);
   std::cv_status timeout = cv_.wait_for(lck, std::chrono::milliseconds(adjustment_duration));
@@ -186,7 +187,7 @@ bool ReducedTwistServiceClient::adjust_angle_for_speed_mode(
     get_current_point(end_point);
     double real_adjust_angle = end_point.angle - start_point.angle;
     convert_min_rotation_angle(real_adjust_angle);
-    RCLCPP_INFO(logger_, "=======Complete angle adjustment after arriving scope, "
+    RCLCPP_INFO(logger_, "Complete angle adjustment after arriving scope, "
       "duration=%f s,adjustment duration=%f s,set adjustment angle=%f,real adjustment angle=%f",
       duration.seconds(), fabs(adjusted_angle / 0.1), adjusted_angle, real_adjust_angle);
   }
@@ -206,7 +207,7 @@ bool ReducedTwistServiceClient::adjust_angle_for_speed_mode(
   return execute_resulte_;
 }
 
-bool ReducedTwistServiceClient::change_mode(int mode)  // 1: 位置, 0: 速度
+bool ReducedTwistServiceClient::change_mode(int mode)  // 1: position, 2: velocity
 {
   if (ENABLE_POSITION_MODE) {
     return change_mode_for_position_mode(mode);
@@ -270,9 +271,9 @@ bool ReducedTwistServiceClient::adjust_linear_odom_for_speed_mode(
 
   geometry_msgs::msg::Twist twist;
   if (adjusted_linear_odom > 0) {
-    twist.linear.x = 0.1;
+    twist.linear.x = LINEAR_VELOCITY;
   } else if (adjusted_linear_odom < 0) {
-    twist.linear.x = -0.1;
+    twist.linear.x = -LINEAR_VELOCITY;
   } else {
     RCLCPP_WARN(logger_, "Ignore linear odom adjustment due to adjusted_angle is zero");
     return false;

@@ -17,6 +17,7 @@ find_package(geometry_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(amr_interfaces REQUIRED)
 find_package(navigator_interfaces REQUIRED)
+find_package(arm_interfaces REQUIRED)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -49,6 +50,7 @@ ament_target_dependencies(
   nav_msgs
   amr_interfaces
   navigator_interfaces
+  arm_interfaces
   rclcpp_action)
 
 install(TARGETS

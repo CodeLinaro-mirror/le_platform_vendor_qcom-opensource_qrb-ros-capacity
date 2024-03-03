@@ -45,12 +45,19 @@ void NavigationActionServer::init_server()
 rclcpp_action::GoalResponse NavigationActionServer::handle_goal(
     const rclcpp_action::GoalUUID& uuid, std::shared_ptr<const Navigate::Goal> goal)
 {
-  RCLCPP_INFO(this->get_logger(), "Received goal request");
-
   Pose goal_pose = goal->pose;
+  uint8_t type = (uint8_t)Navigation_Type::P2P;
+  char nav_type =  goal->behavior_tree.c_str()[0];
+  RCLCPP_INFO(this->get_logger(), "nav_type: %d", nav_type);
+  if ('A' == nav_type) {
+    type = (uint8_t)Navigation_Type::AE;
+    RCLCPP_INFO(this->get_logger(), "Start P2P navigation from auto mapping2");
+  } else {
+    RCLCPP_INFO(this->get_logger(), "Start P2P navigation from amr controller");
+  }
 
   if (global_path_planner_ !=  nullptr) {
-    uint64_t request_id = global_path_planner_->request_navigation(current_pose_, goal_pose);
+    uint64_t request_id = global_path_planner_->request_navigation(current_pose_, goal_pose, type);
     if (request_id != 0) {
       RCLCPP_INFO(this->get_logger(), "request_navigation, request_id: %ld", request_id);
       request_id_map_.insert(std::pair<rclcpp_action::GoalUUID, uint64_t>(uuid, request_id));
@@ -108,7 +115,7 @@ void NavigationActionServer::update_current_pose(Pose pose)
     handle = it.second;
     if (handle != nullptr && !(handle->is_canceling())) {
       handle->publish_feedback(feedback);
-      RCLCPP_INFO(this->get_logger(), "feedback x:%f, y:%f", pose.pose.position.x, pose.pose.position.y);
+      RCLCPP_DEBUG(this->get_logger(), "feedback x:%f, y:%f", pose.pose.position.x, pose.pose.position.y);
     }
   }
 
@@ -144,7 +151,7 @@ bool NavigationActionServer::is_pose_changed(Pose pose)
 
 void NavigationActionServer::receive_navigation_callback(uint64_t request_id, bool result)
 {
-  RCLCPP_INFO(this->get_logger(), "receive_navigation_callback request_id:%ld, %d", request_id, result);
+  RCLCPP_INFO(this->get_logger(), "receive_navigation_callback request_id:%ld, result:%d", request_id, result);
   if (!rclcpp::ok()) {
     return;
   }
@@ -178,13 +185,12 @@ void NavigationActionServer::receive_navigation_callback(uint64_t request_id, bo
 
 void NavigationActionServer::receive_rviz_goal(const Pose::SharedPtr pose)
 {
-  RCLCPP_INFO(this->get_logger(), "receive_rviz_goal");
+  RCLCPP_INFO(this->get_logger(), "Start P2P navigation from rviz");
 
   RCLCPP_INFO(this->get_logger(), "goal pose:(%f, %f, %f), orientation:(%f, %f, %f, %f)",
               pose->pose.position.x, pose->pose.position.y, pose->pose.position.z,
               pose->pose.orientation.x, pose->pose.orientation.y,
               pose->pose.orientation.z, pose->pose.orientation.w);
-  RCLCPP_INFO(this->get_logger(), "Received goal request");
 
   Pose goal_pose;
   goal_pose.pose.position.x = pose->pose.position.x;
@@ -197,7 +203,7 @@ void NavigationActionServer::receive_rviz_goal(const Pose::SharedPtr pose)
 
 
   if (global_path_planner_ !=  nullptr) {
-    uint64_t request_id = global_path_planner_->request_navigation(current_pose_, goal_pose);
+    uint64_t request_id = global_path_planner_->request_navigation(current_pose_, goal_pose, (uint8_t)Navigation_Type::P2P);
     if (request_id != 0) {
       RCLCPP_INFO(this->get_logger(), "request_navigation, request_id: %ld", request_id);
     } else {

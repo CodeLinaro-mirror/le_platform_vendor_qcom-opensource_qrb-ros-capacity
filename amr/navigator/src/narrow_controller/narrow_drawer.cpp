@@ -161,7 +161,7 @@ void NarrowDrawer::draw_line(Point start, Point end, Scalar color)
 
 bool NarrowDrawer::get_file_name(string& file_name)
 {
-  string file_header = "/etc/amr/navigator/narrow/";
+  string file_header = "navigator/narrow/";
   double current_time_stampe = rclcpp::Clock().now().seconds();
   string name;
   RCLCPP_DEBUG(logger_, "last_time_stampe_(%s)", to_string((int)last_time_stampe_).c_str());

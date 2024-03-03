@@ -57,8 +57,7 @@ public:
 
   void adjust_angle(point_2d& first_point, point_2d& second_point);
 
-  void adjust_odom_after_navigation(
-        point_2d& current_point, point_2d& final_point);
+  void adjust_odom_after_navigation(point_2d& final_point);
 
   bool change_mode(uint8_t mode);
 
@@ -86,6 +85,18 @@ public:
   const static int VELOCITY_MODE = 0;
 
 private:
+
+  void init_tf();
+  void get_current_pose(Pose& current_pose);
+  void get_lastest_point(point_2d& current_point);
+  std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
+  std::string target_frame_ = "map";
+  std::string source_frame_ = "base_link";
+  Pose source_pose_;
+  Pose target_pose_;
+
+  const double MAX_DISTANCE_TO_TARGET = 0.02;
 
   // record executing path is in narrow areas
   bool executing_path_is_p2p_;

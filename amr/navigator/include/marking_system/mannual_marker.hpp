@@ -18,8 +18,8 @@
 #include "rclcpp/rclcpp.hpp"
 #include "laser_feature_ros.h"
 
-#define SAVE_FILE_PATH "/home/penwang/Code/ros/amr_controller/amr_controller/trajectory/narrow_path.xml"
-#define BAKEUP_FILE_PATH "/home/penwang/Code/ros/amr_controller/amr_controller/trajectory/narrow_path_backup.xml"
+#define SAVE_FILE_PATH "navigator/narrow_path.xml"
+#define BAKEUP_FILE_PATH "navigator/narrow_path_backup.xml"
 //#define SAVE_FILE_PATH "/etc/amr/navigator/narrow_path.xml"
 //#define BAKEUP_FILE_PATH "/etc/amr/navigator/narrow_path_backup.xml"
 

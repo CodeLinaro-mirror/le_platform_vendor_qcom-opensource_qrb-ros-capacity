@@ -8,10 +8,10 @@
 #define AMR_DAEMON_ARM_SERVICE_CLIENT_HPP_
 
 #include "rclcpp/rclcpp.hpp"
-#include "navigator_interfaces/srv/arm_cmd.hpp"
+#include "arm_interfaces/srv/arm_cmd.hpp"
 #include "amr_daemon/amr_daemon_params.hpp"
 
-using ArmCmd = navigator_interfaces::srv::ArmCmd;
+using ArmCmd = arm_interfaces::srv::ArmCmd;
 using namespace std;
 
 namespace amr_daemon
@@ -22,8 +22,8 @@ namespace amr_daemon
  */
 enum class CmdType
 {
-  Record = 1, //record the information of robot & arm
-  Compensate = 2, //compensate arm position
+  Record = 0, //record the information of robot & arm
+  Compensate = 1, //compensate arm position
 };
 
 /**

@@ -11,6 +11,7 @@
 #include "amr_status_transporter.h"
 #include "cartographer_service_client.h"
 #include "amr_mode_service_client.h"
+
 #include <thread>
 #include <message_queue.h>
 #include <vector>
@@ -62,8 +63,8 @@ private:
   void enter_on_error_state();
   void enter_p2p_wait_state();
   void enter_follow_path_wait_state();
-  void enter_on_low_power_error_state();
-  void enter_on_low_power_state();
+  void enter_low_power_charging_state();
+  void enter_on_return_charging_state();
 
   void* get_current_path();
   void return_charging_station();
@@ -91,12 +92,11 @@ public:
   const static int FOLLOW_PATH_WAIT = 6;
   const static int ON_P2PNAV = 7;
   const static int P2PNAV_WAIT = 8;
-  const static int ON_LOW_POWER = 9;
+  const static int ON_RETURN_CHARGING = 9;
   const static int LOW_POWER_CHARGING = 10;
   const static int ON_ERROR = 11;
-  const static int ON_LOW_POWER_ERROR = 12;
-  const static int ON_ME = 13;
-  const static int ME_DONE = 14;
+  const static int ON_ME = 12;
+  const static int ME_DONE = 13;
 
   void set_nav_client(std::shared_ptr<NavigatorActionClient>& nav_client);
   void set_auto_mapper_client(std::shared_ptr<AutoMapperActionClient>& auto_mapper_client);
@@ -151,8 +151,8 @@ public:
       case P2PNAV_WAIT:
         message = "P2PNAV_WAIT";
         break;
-      case ON_LOW_POWER:
-        message = "ON_LOW_POWER";
+      case ON_RETURN_CHARGING:
+        message = "ON_RETURN_CHARGING";
         break;
       case LOW_POWER_CHARGING:
         message = "LOW_POWER_CHARGING";
@@ -160,8 +160,8 @@ public:
       case ON_ERROR:
         message = "ON_ERROR";
         break;
-      case ON_LOW_POWER_ERROR:
-        message = "ON_LOW_POWER_ERROR";
+      default:
+        message = "INVALID_STATE";
         break;
     }
     return message;

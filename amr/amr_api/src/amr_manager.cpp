@@ -1251,11 +1251,13 @@ void AMRManager::receive_socket_msg()
         received_long_msg_body_total_len = 0;
         long_msg_id = 0;
         long_msg_body_str = "";
+        notify(msg_id);
+        continue;
       }
     }
 
     parse_socket_msg_to_api(msg_id, msg_body_str);
-    printf("[amr_manager]:Receive msg id(%ld), len(%d)\n", msg_id, msg_body_len);
+    printf("[amr_manager]:Receive request id(%ld), len(%d)\n", msg_id, msg_body_len);
     notify(msg_id);
   }
   printf("[amr_manager]:Receive socket msg thread end...\n");
@@ -1274,8 +1276,10 @@ void AMRManager::wait(uint64_t id)
 void AMRManager::notify(uint64_t id)
 {
   std::unique_lock<std::mutex> lck(mtx_);
-  printf("[amr_manager]:notify, request id = %ld\n", id);
-  cv_.notify_all();
+  if (id == api_wait_id_) {
+    printf("[amr_manager]:notify, request id = %ld\n", id);
+    cv_.notify_all();
+  }
 }
 
 void AMRManager::parse_socket_msg_to_api(uint64_t api_request_id, string msg_body)
