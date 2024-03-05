@@ -54,12 +54,12 @@ void ParameterController::load_parameters()
   std::copy(std::begin(pid), std::end(pid), motion_param_.pid_position);
 
   // load sensors parameters
-  sensor_param_.imu_enable = node_->declare_parameter<uint8_t>("imu_enable", 0);
-  sensor_param_.ultra_enable = node_->declare_parameter<uint8_t>("ultra_enable", 1);
+  sensor_param_.imu_enable = node_->declare_parameter<bool>("imu_enable", false) ? 1 : 0;
+  sensor_param_.ultra_enable = node_->declare_parameter<bool>("ultra_enable", true) ? 1 : 0;
   sensor_param_.ultra_quantity = node_->declare_parameter<uint8_t>("ultra_quantity", 5);
 
   // load remote controller parameters
-  rc_param_.rc_enable = node_->declare_parameter<uint8_t>("rc_enable", 1);
+  rc_param_.rc_enable = node_->declare_parameter<bool>("rc_enable", true) ? 1 : 0;
   rc_param_.max_speed = node_->declare_parameter<float>("rc_max_speed", 0.8);
   rc_param_.max_angle_speed = node_->declare_parameter<float>("rc_max_angle_speed", 2.0);
 
