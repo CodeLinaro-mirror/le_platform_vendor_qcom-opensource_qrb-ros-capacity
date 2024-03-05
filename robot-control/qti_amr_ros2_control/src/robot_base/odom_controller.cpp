@@ -29,8 +29,11 @@ void OdomController::run()
 {
   RCLCPP_INFO(node_->get_logger(), "OdomController: start running...");
 
+  tf_enable_ = node_->declare_parameter<bool>("motion_tf_enable", true);
   odom_pub_ = node_->create_publisher<nav_msgs::msg::Odometry>("odom", 30);
-  tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(node_);
+  if (tf_enable_) {
+    tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(node_);
+  }
 
   OdomManager::get_instance().register_speed_callback(
       std::bind(&OdomController::publish_odom_velocity, this, _1, _2, _3));
@@ -56,8 +59,14 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
     return;
   }
 
-  // calculate odom twist
   double delta_ts = (ts.tv_sec - last_ts_.tv_sec) + (ts.tv_nsec - last_ts_.tv_nsec) / 1e9;
+  if (delta_ts < 0) {
+    RCLCPP_WARN(node_->get_logger(),
+        "OdomController: timestamp less than last timestamp, will ignore this frame");
+    return;
+  }
+
+  // calculate odom twist
   double angle = vz * delta_ts;
   double odom_vx = vx * std::cos(angle);
   double odom_vy = vx * std::sin(angle);
@@ -94,16 +103,18 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
     memcpy(&odom.twist.covariance, DEFAULT_TWIST_COVARIANCE, sizeof(DEFAULT_TWIST_COVARIANCE));
   }
 
-  // calculate transform
-  geometry_msgs::msg::Transform tf{};
-  tf.translation.x = odom.pose.pose.position.x;
-  tf.translation.y = odom.pose.pose.position.y;
-  tf.translation.z = odom.pose.pose.position.z;
-  tf.rotation.x = q.x();
-  tf.rotation.y = q.y();
-  tf.rotation.z = q.z();
-  tf.rotation.w = q.w();
-  publish_tf(tf, ts);
+  if (tf_enable_) {
+    // calculate transform
+    geometry_msgs::msg::Transform tf{};
+    tf.translation.x = odom.pose.pose.position.x;
+    tf.translation.y = odom.pose.pose.position.y;
+    tf.translation.z = odom.pose.pose.position.z;
+    tf.rotation.x = q.x();
+    tf.rotation.y = q.y();
+    tf.rotation.z = q.z();
+    tf.rotation.w = q.w();
+    publish_tf(tf, ts);
+  }
 
   odom_pub_->publish(odom);
 
@@ -111,8 +122,8 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
   last_pos_ = odom.pose.pose;
   last_angle_ += angle;
 
-  /* print odom for mopcap test */
 #ifdef ODOM_DATA_TEST
+  // print odom for mopcap test
   ofs_odom_f_.precision(14);
   ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << tf.translation.x << '\t'
               << tf.translation.y << '\t' << last_angle_ << std::endl;
