@@ -62,13 +62,10 @@ as Twist/TwistStamped messages. It works best with a US keyboard layout.
 Moving around:      Control mode:        Charger command:
    u    i    o       1   2   3   ?       8   9   0
    j    k    l      Motion mode:         Emergency command:
-   m    ,    .       4   5               [   ]
+   m    ,    .       5                   [   ]
 ---------------------------------------------------------------
 
-t : up (+z)
-b : down (-z)
-
-anything else : stop
+k : stop
 
 q/z : increase/decrease max speeds by 10%
 w/x : increase/decrease only linear speed by 10%
@@ -79,7 +76,6 @@ e/c : increase/decrease only angular speed by 10%
 3 : remote controller
 ? : query current mode
 
-4 : speed mode
 5 : driver error (for test only)
 
 8 : start charging
@@ -101,8 +97,6 @@ moveBindings = {
     ',': (-1, 0, 0, 0),
     '.': (-1, 0, 0, 1),
     'm': (-1, 0, 0, -1),
-    't': (0, 0, 1, 0),
-    'b': (0, 0, -1, 0),
 }
 
 speedBindings = {
@@ -122,7 +116,6 @@ controlModeBindings = {
 }
 
 motionModeBindings = {
-    '4': (1, 'speed mode'),
     '5': (4, 'driver error'),
 }
 
@@ -224,7 +217,11 @@ def main():
                       print('service not available, waiting again...')
                   req = GetControlMode.Request()
                   resp = get_control_mode_client.call(req)
-                  print('success, mode: {}'.format(controlModeBindings[str(resp.mode)][1]))
+                  mode_str = 'unknown'
+                  for v in controlModeBindings.values():
+                      if v[0] == resp.mode:
+                          mode_str = v[1]
+                  print('success, mode: {}'.format(mode_str))
                   continue
                 # set control mode
                 mode = controlModeBindings[key]
