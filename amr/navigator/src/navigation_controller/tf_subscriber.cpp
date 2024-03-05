@@ -15,24 +15,141 @@ using namespace std::chrono_literals;
 
 TFSubscriber::TFSubscriber(std::shared_ptr<FollowPathActionServer>& follow_path,
                            std::shared_ptr<NavigationActionServer>& navigation)
-  : follow_path_server_(follow_path), navigation_server_(navigation)
+  : Node(node_name), follow_path_server_(follow_path), navigation_server_(navigation)
 {
+  RCLCPP_INFO(this->get_logger(), "Creating");
+  init_subscriber();
 }
 
 TFSubscriber::~TFSubscriber()
 {
+  RCLCPP_INFO(this->get_logger(), "Destroying");
+}
+
+Pose TFSubscriber::get_current_pose()
+{
+  std::unique_lock<std::mutex> lck(mtx_);
+  return target_pose_;
 }
 
 void TFSubscriber::init_subscriber()
 {
+  std::unique_lock<std::mutex> lck(mtx_);
+  tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+
+  tf2::Quaternion q;
+  q.setRPY(0.0f, 0.0f, 0.0f); // yaw, pitch, roll
+
+  // The center pose of the robot in the radar coordinate system.
+  // if source_pose set header.stamp, the tf transform will error.
+  source_pose_.pose.position.x = 0.0;
+  source_pose_.pose.position.y = 0.0;
+  source_pose_.pose.position.z = 0.0;
+  source_pose_.pose.orientation.x = q.x();
+  source_pose_.pose.orientation.y = q.y();
+  source_pose_.pose.orientation.z = q.z();
+  source_pose_.pose.orientation.w = q.w();
+  source_pose_.header.frame_id = source_frame_;
+
+  // the center pose of robot in the map corrdinate system.
+  target_pose_.pose.position.x = 0.0;
+  target_pose_.pose.position.y = 0.0;
+  target_pose_.pose.position.z = 0.0;
+  target_pose_.pose.orientation.x = q.w();
+  target_pose_.pose.orientation.y = q.y();
+  target_pose_.pose.orientation.z = q.z();
+  target_pose_.pose.orientation.w = q.w();
+  target_pose_.header.stamp = this->now();
+  target_pose_.header.frame_id = target_frame_;
+
+  std::chrono::milliseconds duration(500);
+  timer_ = this->create_wall_timer(duration, std::bind(&TFSubscriber::convert_tf_to_pose, this));
 }
 
 void TFSubscriber::convert_tf_to_pose()
 {
+  std::unique_lock<std::mutex> lck(mtx_);
+  try {
+    // get the transforstamped that pose change from radar coordinate to map coordinate.
+    geometry_msgs::msg::TransformStamped t =
+        tf_buffer_->lookupTransform(target_frame_, source_frame_, tf2::TimePointZero);
+
+    // transform the robot center pose from radar coordinate to map coordinate.
+    Pose pose = tf_buffer_->transform(source_pose_, target_frame_, std::chrono::seconds(10));
+
+    if (target_pose_.header.stamp == pose.header.stamp) {
+      return;
+    }
+
+    target_pose_.pose.position.x = pose.pose.position.x;
+    target_pose_.pose.position.y = pose.pose.position.y;
+    target_pose_.pose.position.z = pose.pose.position.z;
+    target_pose_.pose.orientation.x = pose.pose.orientation.x;
+    target_pose_.pose.orientation.y = pose.pose.orientation.y;
+    target_pose_.pose.orientation.z = pose.pose.orientation.z;
+    target_pose_.pose.orientation.w = pose.pose.orientation.w;
+    target_pose_.header.stamp = pose.header.stamp;
+    target_pose_.header.frame_id = pose.header.frame_id;
+
+    if (!is_pose_change()) {
+      return;
+    }
+
+    RCLCPP_DEBUG(this->get_logger(), "transform pose(%f, %f, %f, %f, %f, %f, %f)",
+                target_pose_.pose.position.x,
+                target_pose_.pose.position.y,
+                target_pose_.pose.position.z,
+                target_pose_.pose.orientation.x,
+                target_pose_.pose.orientation.y,
+                target_pose_.pose.orientation.z,
+                target_pose_.pose.orientation.w);
+
+    RCLCPP_DEBUG(this->get_logger(), "transform pose: header:(%d, %s)",
+                target_pose_.header.stamp, target_pose_.header.frame_id.c_str());
+
+    update_amr_pose(target_pose_);
+    last_pose_ = target_pose_;
+  } catch (const tf2::TransformException& ex) {
+     RCLCPP_ERROR(this->get_logger(), "Could not transform %s to %s: %s",
+         source_frame_.c_str(), target_frame_.c_str(), ex.what());
+    return;
+  }
 }
 
-void TFSubscriber::update_amr_pose()
+void TFSubscriber::update_amr_pose(Pose& pose)
 {
+  RCLCPP_DEBUG(this->get_logger(), "update_amr_pose");
+
+  if (follow_path_server_ != nullptr) {
+    follow_path_server_->update_current_pose(pose);
+  }
+
+  if (navigation_server_ != nullptr) {
+    navigation_server_->update_current_pose(pose);
+  }
 }
 
+bool TFSubscriber::is_pose_change()
+{
+  if (is_equal(target_pose_.pose.position.x, last_pose_.pose.position.x) &&
+      is_equal(target_pose_.pose.position.y, last_pose_.pose.position.y) &&
+      is_equal(target_pose_.pose.position.z, last_pose_.pose.position.z) &&
+      is_equal(target_pose_.pose.orientation.x, last_pose_.pose.orientation.x) &&
+      is_equal(target_pose_.pose.orientation.y, last_pose_.pose.orientation.y) &&
+      is_equal(target_pose_.pose.orientation.z, last_pose_.pose.orientation.z) &&
+      is_equal(target_pose_.pose.orientation.w, last_pose_.pose.orientation.w)) {
+        return false;
+  }
+  return true;
+}
+
+bool TFSubscriber::is_equal(double a, double b)
+{
+  double delta = fabs(a - b);
+  if (delta < 0.01) {
+    return true;
+  }
+  return false;
+}
 }  // namespace navigator

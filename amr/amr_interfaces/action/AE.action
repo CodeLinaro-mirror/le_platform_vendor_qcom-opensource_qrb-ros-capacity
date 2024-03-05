@@ -1,5 +1,5 @@
-uint8 goal
+std_msgs/Empty goal
 ---
-uint8 result
+std_msgs/Empty result
 ---
-uint8 current_pose
+geometry_msgs/PoseStamped current_pose

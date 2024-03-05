@@ -5,21 +5,25 @@
 
 #include "map_subscriber.h"
 #include "amr_status_transporter.h"
+#include "nav_msgs/msg/occupancy_grid.hpp"
 #include <jsoncpp/json/json.h>
 #include <iostream>
 #include <fstream>
 #include <string>
 
+using OccupancyGrid = nav_msgs::msg::OccupancyGrid;
 
-#define MAP_PATH "/local/mnt2/workspace2/zhanlin/work/map.txt"
+#define MAP_PATH "/home/penwang/Code/ros/navigator/navigator/trajectory/map.txt"
 
 namespace amr_controller
 {
 
 MapSubscriber::MapSubscriber(
-    std::shared_ptr<AMRStateMachine> & state_machine,
-    std::shared_ptr<AMRStatusTransporter> & amr_status_transporter)
-: amr_status_transporter_(amr_status_transporter),
+  std::shared_ptr<AMRStateMachine> & state_machine,
+  std::shared_ptr<AMRStatusTransporter> & amr_status_transporter,
+  const rclcpp::NodeOptions & options)
+  : Node("map_sub",options),
+  amr_status_transporter_(amr_status_transporter),
   state_machine_(state_machine)
 {
   init_subscription();
@@ -33,6 +37,9 @@ MapSubscriber::~MapSubscriber()
 
 void MapSubscriber::init_subscription()
 {
+  using namespace std::placeholders;
+  sub_ = create_subscription<OccupancyGrid>(
+    "map", 10, std::bind(&MapSubscriber::subscriber_callback, this, _1));
 }
 
 void MapSubscriber::subscriber_callback(const OccupancyGrid::SharedPtr map)
@@ -113,5 +120,4 @@ bool MapSubscriber::read_map()
   }
   return false;
 }
-
 }

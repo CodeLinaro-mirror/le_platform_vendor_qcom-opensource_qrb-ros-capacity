@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -94,6 +95,20 @@ enum class APIID
   GetMarkedPointList = 16,
   DeleteMarkedNarrowArea = 17,
   DeleteMarkedPoint = 18,
+  ChangeMode = 19,
+  AdjustAngle = 20,
+  AdjustLinearOdom = 21,
+  CheckAnchorPoint = 22,
+  AddWaypoint = 23,
+  RemoveWaypoint = 24,
+  GetWaypointIDList = 25,
+  GetWaypoint = 26,
+  AddVirtualPath = 27,
+  RemoveVirtualPath = 28,
+  GetVirtualPath = 29,
+  AddTargetWaypoint = 30,
+  RecordCompensatedPosition = 31,
+  CompensatePosition = 32,
 };
 
 /**
@@ -155,7 +170,30 @@ enum class BoolValue
 class StringUtil
 {
 public:
-  static std::string cmd_to_string(int cmd)
+  static std::string cmd_status_to_string(uint8_t status)
+  {
+    std::string str;
+    switch ((CmdStatus)status) {
+      case CmdStatus::SUCCEEDED:
+        str = "SUCCEEDED";
+        break;
+      case CmdStatus::FAILED:
+        str = "FAILED";
+        break;
+      case CmdStatus::CMD_INVALID:
+        str = "CMD_INVALID";
+        break;
+      case CmdStatus::STATE_INVALID:
+        str = "STATE_INVALID";
+        break;
+      default:
+        str = "Invalid status";
+        break;
+    }
+    return str;
+  }
+
+  static std::string cmd_to_string(uint8_t cmd)
   {
     std::string str;
     switch ((Command)cmd) {
@@ -178,10 +216,10 @@ public:
     return str;
   }
 
-  static std::string subcmd_to_string(int cmd)
+  static std::string subcmd_to_string(uint8_t sub_cmd)
   {
     std::string str;
-    switch ((SubCommand)cmd) {
+    switch ((SubCommand)sub_cmd) {
       case SubCommand::Cancel:
         str = "Cancel";
         break;
@@ -198,7 +236,7 @@ public:
     return str;
   }
 
-  static std::string api_id_to_string(int id)
+  static std::string api_id_to_string(uint8_t id)
   {
     std::string str;
     switch ((APIID)id) {
@@ -256,6 +294,42 @@ public:
       case APIID::DeleteMarkedPoint:
         str = "DeleteMarkedPoint";
         break;
+      case APIID::ChangeMode:
+        str = "ChangeMode";
+        break;
+      case APIID::AdjustAngle:
+        str = "AdjustAngle";
+        break;
+      case APIID::AdjustLinearOdom:
+        str = "AdjustLinearOdom";
+        break;
+      case APIID::CheckAnchorPoint:
+        str = "CheckAnchorPoint";
+        break;
+      case APIID::AddWaypoint:
+        str = "AddWaypoint";
+        break;
+      case APIID::RemoveWaypoint:
+        str = "RemoveWaypoint";
+        break;
+      case APIID::GetWaypointIDList:
+        str = "GetWaypointIDList";
+        break;
+      case APIID::GetWaypoint:
+        str = "GetWaypoint";
+        break;
+      case APIID::AddVirtualPath:
+        str = "AddVirtualPath";
+        break;
+      case APIID::RemoveVirtualPath:
+        str = "RemoveVirtualPath";
+        break;
+      case APIID::GetVirtualPath:
+        str = "GetVirtualPath";
+        break;
+      case APIID::AddTargetWaypoint:
+        str = "AddTargetWaypoint";
+        break;
       default:
         str = "INVAILD";
         break;
@@ -263,7 +337,7 @@ public:
     return str;
   }
 
-  static std::string status_id_to_string(int id)
+  static std::string status_id_to_string(uint8_t id)
   {
     std::string str;
     switch ((StatusID)id) {
@@ -292,10 +366,10 @@ public:
     return str;
   }
 
-  static std::string state_to_string(int id)
+  static std::string state_to_string(uint8_t state)
   {
     std::string str;
-    switch ((AMRState)id) {
+    switch ((AMRState)state) {
       case AMRState::Inactive:
         str = "Inactive";
         break;
@@ -459,6 +533,8 @@ public:
    */
   bool get_map(grid_map& map);
 
+  void save_map(grid_map& map);
+
   /**
    * @desc Send command to AMR controller
    * @param cmd Reference to amr_api::Command
@@ -528,6 +604,24 @@ public:
 
   bool delete_marked_point(amr_pose& point);
 
+  bool change_mode(uint8_t mode);
+
+  bool adjust_angle(double angle);
+
+  bool adjust_linear_odom(double odom);
+
+  uint32_t add_waypoint(amr_pose& point);
+  bool remove_waypoint(amr_pose& waypoint);
+  bool remove_waypoint(uint32_t id);
+  uint32_t get_waypoint_id_list(uint32_t* list);
+  bool get_waypoint(uint32_t id, amr_pose& point);
+  bool add_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t len);
+  bool remove_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t len);
+  uint32_t get_virtual_path(uint32_t waypoint_id, uint32_t* buf);
+  uint32_t add_target_waypoint(amr_pose& point);
+  bool record_compensated_position(uint32_t id);
+  bool compensate_position(uint32_t id);
+
 private:
 
   AMRManager(const AMRManager &signal);
@@ -537,7 +631,7 @@ private:
   /**
    * @desc Initialize to create & bind & connect a local socket
    */
-  void init_socket();
+  bool init_socket();
 
   void release_socket();
 
@@ -621,6 +715,35 @@ private:
   void call_delete_marked_point_api(
         uint64_t api_request_id, uint8_t api_id, amr_pose& point);
 
+  void call_change_mode_api(
+        uint64_t api_request_id, uint8_t api_id, uint8_t mode);
+
+  void call_adjust_angle_api(
+        uint64_t api_request_id, uint8_t api_id, double angle);
+
+  void call_adjust_linear_odom_api(
+        uint64_t api_request_id, uint8_t api_id, double odom);
+
+  void call_add_waypoint_api(
+        uint64_t api_request_id, uint8_t api_id, amr_pose& point);
+  void call_remove_waypoint_api(
+        uint64_t api_request_id, uint8_t api_id, uint32_t waypoint_id);
+  void call_get_waypoint_id_list_api(
+        uint64_t api_request_id, uint8_t api_id);
+  void call_get_waypoint_api(
+        uint64_t api_request_id, uint8_t api_id, uint32_t waypoint_id);
+  void call_add_virtual_path_api(
+        uint64_t api_request_id, uint8_t api_id, vector<uint32_t>& path);
+  void call_remove_virtual_path_api(
+        uint64_t api_request_id, uint8_t api_id, vector<uint32_t>& path);
+  void call_get_virtual_path_api(
+        uint64_t api_request_id, uint8_t api_id, uint32_t waypoint_id);
+  void call_record_compensated_position_api(
+        uint64_t api_request_id, uint8_t api_id, uint32_t id);
+
+  void call_compensate_position_api(
+        uint64_t api_request_id, uint8_t api_id, uint32_t id);
+
   bool get_string_return_value(uint64_t request_id, string& buf);
 
   /**
@@ -631,7 +754,7 @@ private:
 
   uint8_t parse_api_id(string msg);
 
-  bool parse_api_return_value(string msg, string& val);
+  bool parse_api_return_value(string& msg, string& val);
 
   string parse_first_sub_string(
           string& str, size_t start_index, size_t& next_start_index);
@@ -650,13 +773,24 @@ private:
 
   bool set_marked_point_list(string& str, amr_pose* list);
 
+  bool set_waypoint_id_list(string& str, uint32_t* list, uint32_t& count);
+  bool set_waypoint(string& str, amr_pose& point);
+  bool set_virtual_path(string& str, uint32_t* buf, uint32_t& count);
+
   void convert_str_to_status_info(string& str, uint8_t index, status_info& info);
 
   bool convert_str_to_vector(string& str, vector<double>& info);
 
   bool convert_str_to_integer(string& str, int8_t& val);
 
+  bool convert_str_to_integer32(string& str, uint32_t& val);
+
   bool confirm_separator(string& str, size_t start_index);
+
+  void init_socket_daemon();
+  void reinitialize_socket();
+  void wait();
+  void notify_socket_reinitialize();
 
   static AMRManager* m_AMRManager;
   int socket_client_fd_;
@@ -665,8 +799,14 @@ private:
   uint64_t api_wait_id_;
   std::shared_ptr<std::thread> thread_;
 
+  std::mutex socket_mtx_;
   std::condition_variable cv_;
   bool socket_ready_ = false;
+
+  std::mutex mtx_;
+  std::condition_variable socket_cv_;
+  std::shared_ptr<std::thread> daemon_thread_;
+  bool socket_disconnection_;
 
 };
 

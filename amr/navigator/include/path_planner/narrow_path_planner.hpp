@@ -14,6 +14,7 @@
 
 #include "common/common.hpp"
 #include "reduced_twist_service_client.hpp"
+#include "laser_feature_ros.h"
 
 namespace navigator
 {
@@ -28,13 +29,15 @@ private:
   std::mutex phase_mtx_;
   std::condition_variable phase_cv_;
   std::mutex point_mtx_;
-  std::condition_variable point_cv_;
   bool send_goal_;
 
   std::shared_ptr<ReducedTwistServiceClient> twist_client_;
+  std::shared_ptr<navigator::LaserFeatureROS> narrow_nav_;
   bool running_;
+  bool local_narrow_running_;
   std::shared_ptr<std::thread> thread_path_planner_;
   std::shared_ptr<std::thread> thread_path_confirmer_;
+  std::shared_ptr<std::thread> thread_local_narrow_confirmer_;
 
   volatile point_2d current_point_;
   // point_2d current_point_;
@@ -44,7 +47,6 @@ private:
 
   uint8_t current_phase_;
 
-  bool is_point_update_;
   int current_type_;
 
   const static uint8_t PHASE_INVALID = 99;
@@ -57,12 +59,17 @@ private:
   void create_path_confirmer_thread();
   void destroy_path_planner_thread();
   void destroy_path_confirmer_thread();
+  void create_local_narrow_confirmer_thread();
+  void destroy_local_narrow_confirmer_thread();
 
-  double get_adjusted_angle(point_2d end_point);
+  double get_adjusted_angle(point_2d& end_point);
+  double get_adjusted_angle_of_two_points(
+    point_2d& first_point, point_2d& second_point);
   void get_adjusted_point(double adjusted_angle, point_2d& adjusted_angle_point);
   void get_current_point(point_2d& current_point);
   double get_adjusted_linear_odom(point_2d end_point);
-  void get_adjusted_point_vector(point_2d end_point, int division, std::vector<point_2d>& vector);
+  void get_adjusted_point_vector(
+    point_2d end_point, int division, std::vector<point_2d>& vector);
 
   bool is_angle_equal(point_2d end_point);
   bool is_equal(point_2d end_point);
@@ -72,6 +79,14 @@ private:
   void notify_phase_completed(uint8_t phase);
   void set_current_phase(uint8_t phase);
   void wait_for_phase(uint8_t phase);
+
+  void reinitialize_narrow_navigation_points(point_2d& start_point, point_2d& end_point);
+  void create_stop_twist_object(geometry_msgs::msg::Twist& twist);
+  void acquire_point_lock();
+  void release_point_lock();
+  bool check_narrow_nav();
+
+  rclcpp::Logger logger_{ rclcpp::get_logger("narrow_path_planner") };
 
 public:
   static std::string phase_to_string(int phase)
@@ -102,10 +117,18 @@ public:
 
   void set_current_type(int type);
   int get_current_type();
-  void start_narrow_path_navigation(point_2d start_point, point_2d end_point);
+  void start_narrow_path_navigation(point_2d& start_point, point_2d& end_point);
   void stop_navigation();
-  void update_current_point(point_2d current_point);
-  explicit NarrowPathPlanner(std::shared_ptr<ReducedTwistServiceClient>& twist_client);
+  void update_current_point(point_2d& current_point);
+  bool change_mode(uint8_t mode);
+  void adjust_angle(double angle, double target_angle);
+  void adjust_linear_odom(double odom, point_2d& target_point);
+  void notify_amr_exception(bool exception);
+
+  NarrowPathPlanner(
+    std::shared_ptr<ReducedTwistServiceClient>& twist_client,
+    std::shared_ptr<navigator::LaserFeatureROS>& narrow_nav);
+  NarrowPathPlanner(std::shared_ptr<ReducedTwistServiceClient>& twist_client);
   ~NarrowPathPlanner();
 };
 

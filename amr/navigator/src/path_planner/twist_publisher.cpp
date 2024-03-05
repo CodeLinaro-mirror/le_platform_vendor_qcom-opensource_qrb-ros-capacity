@@ -7,20 +7,27 @@
 
 namespace navigator
 {
-TwistPublisher::TwistPublisher()
+TwistPublisher::TwistPublisher(const rclcpp::NodeOptions& options) : Node("twist_pub", options)
 {
+  init_publisher();
 }
 
 TwistPublisher::~TwistPublisher()
 {
+  RCLCPP_DEBUG(logger_, "Destructor TwistPublisher object");
 }
 
 void TwistPublisher::init_publisher()
 {
+  RCLCPP_DEBUG(logger_, "init twist publisher");
+  pub_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
 }
 
-void TwistPublisher::send_velocity()
+void TwistPublisher::send_velocity(geometry_msgs::msg::Twist& velocity)
 {
+  RCLCPP_INFO(logger_, "send velocity(%.2f, %.2f, %.2f) to robot", velocity.linear.x,
+               velocity.linear.y, velocity.angular.z);
+  pub_->publish(velocity);
 }
 
 }  // namespace navigator

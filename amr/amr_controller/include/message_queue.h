@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -22,20 +23,60 @@ public:
 
   void push(const Message& msg)
   {
+    std::unique_lock<std::mutex>lck(mtx_);
+    if (msg.type == Message::AMR_EXCEPTION) {
+      is_error_ = true;
+    } else if (msg.type == Message::LOW_POWER) {
+      is_low_power_ = true;
+    } else if (msg.type == Message::INIT_AMR) {
+      is_init_ = true;
+    } else if (msg.type == Message::RELEASE_AMR) {
+      is_release_ = true;
+    } else {
+      queue_.push(msg);
+    }
+    cv_.notify_one();
   }
 
   void wait(Message& msg)
   {
-
+    std::unique_lock<std::mutex>lck(mtx_);
+    while (!queue_.size() &&
+           !is_error_ &&
+           !is_low_power_ &&
+           !is_init_ &&
+           !is_release_) cv_.wait(lck);
+    if (is_init_) {
+      msg.type = Message::INIT_AMR;
+      is_init_ = false;
+    } else if (is_release_) {
+      msg.type = Message::RELEASE_AMR;
+      is_release_ = false;
+    } else if (is_error_) {
+      msg.type = Message::AMR_EXCEPTION;
+      is_error_ = false;
+    } else if (is_low_power_) {
+      msg.type = Message::LOW_POWER;
+      is_low_power_ = false;
+    } else {
+      msg = queue_.front();
+      queue_.pop();
+    }
   }
 
   size_t size()
   {
+    std::unique_lock<std::mutex>lck(mtx_);
     return queue_.size();
   }
 
   void notify()
   {
+    std::unique_lock<std::mutex>lck(mtx_);
+    Message msg;
+    msg.type = 0;
+    queue_.push(msg);
+    cv_.notify_one();
   }
 
 private:
@@ -46,8 +87,6 @@ private:
   bool is_low_power_ = false;
   bool is_init_ = false;
   bool is_release_ = false;
-
 };
-
 }
 #endif

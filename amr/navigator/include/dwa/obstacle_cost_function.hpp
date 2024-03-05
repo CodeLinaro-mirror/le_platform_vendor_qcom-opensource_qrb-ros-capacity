@@ -55,6 +55,7 @@ private:
 
   std::vector<point_2d> target_points_;
   DWAUtil* dwa_util_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("obstacle_cost_function") };
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_OBSTACLE_COST_FUNCTION_HPP_

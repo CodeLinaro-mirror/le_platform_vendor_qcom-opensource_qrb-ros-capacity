@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -10,21 +11,21 @@ constexpr char const * service_name = "marking_system";
 
 namespace amr_daemon
 {
-MarkingSystemServiceClient::MarkingSystemServiceClient()
+MarkingSystemServiceClient::MarkingSystemServiceClient() : Node(node_name)
 {
-  RCLCPP_INFO(logger_, "Creating\n");
+  RCLCPP_INFO(logger_, "Creating");
   init_client();
 }
 
 MarkingSystemServiceClient::~MarkingSystemServiceClient()
 {
-  RCLCPP_INFO(logger_, "Destroying\n");
+  RCLCPP_INFO(logger_, "Destroying");
 }
 
 int8_t MarkingSystemServiceClient::add_marked_narrow_area(
       narrow_area& area)
 {
-  RCLCPP_INFO(logger_, "add_marked_narrow_area\n");
+  RCLCPP_INFO(logger_, "add_marked_narrow_area");
   auto request = std::make_shared<NarrowArea::Request>();
   request->api_id = (uint8_t)APIID::AddMarkedNarrowArea;
   request->narrow_area[0] = area.x1;
@@ -41,7 +42,7 @@ int8_t MarkingSystemServiceClient::add_marked_narrow_area(
 
 int8_t MarkingSystemServiceClient::add_marked_point(point_2d& point)
 {
-  RCLCPP_INFO(logger_, "add_marked_point\n");
+  RCLCPP_INFO(logger_, "add_marked_point");
   auto request = std::make_shared<NarrowArea::Request>();
   request->api_id = (uint8_t)APIID::AddMarkedPoint;
   request->point.x = point.x;
@@ -53,7 +54,7 @@ int8_t MarkingSystemServiceClient::add_marked_point(point_2d& point)
 
 bool MarkingSystemServiceClient::get_marked_narrow_area_list(vector<double>& narrow_area)
 {
-  RCLCPP_INFO(logger_, "get_marked_narrow_area_list\n");
+  RCLCPP_INFO(logger_, "get_marked_narrow_area_list");
   auto request = std::make_shared<NarrowArea::Request>();
   request->api_id = (uint8_t)APIID::GetMarkedNarrowAreaList;
 
@@ -65,7 +66,7 @@ bool MarkingSystemServiceClient::get_marked_narrow_area_list(vector<double>& nar
 
 bool MarkingSystemServiceClient::get_marked_point_list(uint32_t id, vector<point_2d>& points)
 {
-  RCLCPP_INFO(logger_, "get_marked_point_list: %d\n", id);
+  RCLCPP_INFO(logger_, "get_marked_point_list: %d", id);
   auto request = std::make_shared<NarrowArea::Request>();
   request->api_id = (uint8_t)APIID::GetMarkedPointList;
   request->narrow_area_id = id;
@@ -78,7 +79,7 @@ bool MarkingSystemServiceClient::get_marked_point_list(uint32_t id, vector<point
 
 bool MarkingSystemServiceClient::delete_marked_narrow_area(uint32_t id)
 {
-  RCLCPP_INFO(logger_, "delete_marked_narrow_area:%d\n", id);
+  RCLCPP_INFO(logger_, "delete_marked_narrow_area:%d", id);
   auto request = std::make_shared<NarrowArea::Request>();
   request->api_id = (uint8_t)APIID::DeleteMarkedNarrowArea;
   request->narrow_area_id = id;
@@ -91,7 +92,7 @@ bool MarkingSystemServiceClient::delete_marked_narrow_area(uint32_t id)
 
 bool MarkingSystemServiceClient::delete_marked_point(point_2d& point)
 {
-  RCLCPP_INFO(logger_, "delete_marked_point\n");
+  RCLCPP_INFO(logger_, "delete_marked_point");
   auto request = std::make_shared<NarrowArea::Request>();
   request->api_id = (uint8_t)APIID::DeleteMarkedPoint;
   request->point.x = point.x;
@@ -104,7 +105,20 @@ bool MarkingSystemServiceClient::delete_marked_point(point_2d& point)
   return false;
 }
 
-int8_t MarkingSystemServiceClient::send_api_request(auto request)
+bool MarkingSystemServiceClient::check_anchor_point()
+{
+  RCLCPP_INFO(logger_, "check_anchor_point");
+  auto request = std::make_shared<NarrowArea::Request>();
+  request->api_id = (uint8_t)APIID::CheckAnchorPoint;
+
+  if(send_api_request(request) > 0) {
+    return true;
+  }
+  return false;
+}
+
+int8_t MarkingSystemServiceClient::send_api_request(
+  NarrowArea::Request::SharedPtr request)
 {
   if (!wait_for_service()) {
     return false;
@@ -116,7 +130,8 @@ int8_t MarkingSystemServiceClient::send_api_request(auto request)
   return send_and_wait_for_request(request, narrow_area, points);
 }
 
-int8_t MarkingSystemServiceClient::send_api_request(auto request, vector<double>& narrow_area)
+int8_t MarkingSystemServiceClient::send_api_request(
+  NarrowArea::Request::SharedPtr request, vector<double>& narrow_area)
 {
   if (!wait_for_service()) {
     return false;
@@ -127,7 +142,8 @@ int8_t MarkingSystemServiceClient::send_api_request(auto request, vector<double>
   return send_and_wait_for_request(request, narrow_area, points);
 }
 
-int8_t MarkingSystemServiceClient::send_api_request(auto request, vector<point_2d>& points)
+int8_t MarkingSystemServiceClient::send_api_request(
+  NarrowArea::Request::SharedPtr request, vector<point_2d>& points)
 {
   if (!wait_for_service()) {
     return false;
@@ -143,16 +159,16 @@ bool MarkingSystemServiceClient::wait_for_service()
   // wait for connectting service
   while (!client_->wait_for_service(std::chrono::seconds(1))) {
     if (!rclcpp::ok()) {
-      RCLCPP_ERROR(logger_, "Interrupted while waiting for the service. Exiting.\n");
+      RCLCPP_ERROR(logger_, "Interrupted while waiting for the service. Exiting.");
       return false;
     }
-    RCLCPP_INFO(logger_, "service not available, waiting again...\n");
+    RCLCPP_INFO(logger_, "service not available, waiting again...");
   }
   return true;
 }
 
 int8_t MarkingSystemServiceClient::send_and_wait_for_request(
-      auto request, vector<double>& narrow_area, vector<point_2d>& points)
+      NarrowArea::Request::SharedPtr request, vector<double>& narrow_area, vector<point_2d>& points)
 {
   using ServiceResponseFuture =
       rclcpp::Client<NarrowArea>::SharedFuture;
@@ -174,7 +190,7 @@ int8_t MarkingSystemServiceClient::send_and_wait_for_request(
     p2.y = result->point2.y;
     p2.angle = result->point2.z;
     points_.push_back(p2);
-    RCLCPP_INFO(logger_, "----result=%d\n",result->result);
+    RCLCPP_INFO(logger_, "----result=%d",result->result);
     response_result_ = result->result;
     cv_.notify_one();
   };
@@ -183,9 +199,9 @@ int8_t MarkingSystemServiceClient::send_and_wait_for_request(
   cv_.wait(lck);
 
   if (response_result_ > 0) {
-    RCLCPP_INFO(logger_, "api is excuted successful\n");
+    RCLCPP_INFO(logger_, "api is excuted successful");
   } else {
-    RCLCPP_ERROR(logger_, "api is excuted failed\n");
+    RCLCPP_ERROR(logger_, "api is excuted failed");
   }
   narrow_area.assign(narrow_area_.begin(), narrow_area_.end());
   points.assign(points_.begin(), points_.end());
@@ -194,7 +210,7 @@ int8_t MarkingSystemServiceClient::send_and_wait_for_request(
 
 void MarkingSystemServiceClient::init_client()
 {
-  RCLCPP_INFO(logger_, "init_client\n");
+  RCLCPP_INFO(logger_, "init_client");
   client_ = this->create_client<NarrowArea>(service_name);
 }
 }

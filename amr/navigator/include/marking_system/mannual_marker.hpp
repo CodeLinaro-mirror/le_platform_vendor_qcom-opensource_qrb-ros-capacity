@@ -11,19 +11,29 @@
 #include <utility>
 #include <vector>
 
+#include "geometry_msgs/msg/pose.hpp"
 #include "marking_system/narrow_info.hpp"
 #include "marking_system/storage_helper.hpp"
+#include "path_publisher.hpp"
+#include "rclcpp/rclcpp.hpp"
+#include "laser_feature_ros.h"
 
-#define SAVE_FILE_PATH "/home/penwang/Code/ros/navigator/navigator/trajectory/narrow_path.xml"
-#define BAKEUP_FILE_PATH "/home/penwang/Code/ros/navigator/navigator/trajectory/narrow_path_backup.xml"
+#define SAVE_FILE_PATH "/home/penwang/Code/ros/amr_controller/amr_controller/trajectory/narrow_path.xml"
+#define BAKEUP_FILE_PATH "/home/penwang/Code/ros/amr_controller/amr_controller/trajectory/narrow_path_backup.xml"
 //#define SAVE_FILE_PATH "/etc/amr/navigator/narrow_path.xml"
 //#define BAKEUP_FILE_PATH "/etc/amr/navigator/narrow_path_backup.xml"
+
+#define NARROW_AREA_ID_START_INDEX 1
+#define NARROW_AREA_ID_MAX_INDEX 255
 
 namespace navigator
 {
 class MannualMarker
 {
 public:
+  MannualMarker(std::shared_ptr<PathPublisher>& pub,
+                std::shared_ptr<navigator::LaserFeatureROS>& nav);
+  MannualMarker(std::shared_ptr<PathPublisher>& pub);
   MannualMarker();
   ~MannualMarker();
 
@@ -65,6 +75,10 @@ public:
   bool delete_marked_point(point_2d point);
   bool delete_all_marked_point(uint8_t id);
 
+  bool is_marked_point(point_2d& point);
+
+  bool check_anchor_point();
+
 private:
 
   uint8_t get_new_narrow_area_index();
@@ -81,9 +95,23 @@ private:
 
   narrow_info* get_marked_narrow_info(uint8_t id);
 
+  void publish_marked_narrow_info();
+
+  void publish_narrow_info();
+
+  void publish_info(
+    std::shared_ptr<point_2d> p1, std::shared_ptr<point_2d> p2, narrow_area& area);
+
+  std::vector<point_2d> get_linear_points(double x1, double y1, double x2, double y2);
+
   std::map<uint8_t, narrow_info> narrow_info_list_;
-  std::bitset<255> id_pool_{ 0 };
   std::shared_ptr<StorageHelper> storage_helper_{ nullptr };
+  std::shared_ptr<PathPublisher> narrow_path_pub_;
+  std::shared_ptr<navigator::LaserFeatureROS> narrow_nav_;
+  std::shared_ptr<std::thread> thread_timer_;
+  std::mutex timer_mtx_;
+  std::condition_variable timer_cv_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("mannual_marker") };
 };
 
 }  // namespace navigator

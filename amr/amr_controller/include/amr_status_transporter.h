@@ -6,15 +6,23 @@
 #ifndef AMR_CONTROLLER_AMR_STATUS_TRANSPORTER
 #define AMR_CONTROLLER_AMR_STATUS_TRANSPORTER
 
-
+#include "rclcpp/rclcpp.hpp"
 #include "amr_interfaces/msg/amr_status.hpp"
-
+#include "nav_msgs/msg/occupancy_grid.hpp"
 #include "amr_interfaces/msg/wheel_status.hpp"
 #include "amr_interfaces/msg/battery_info.hpp"
 
+#include "geometry_msgs/msg/pose_stamped.hpp"
+#include "geometry_msgs/msg/transform_stamped.hpp"
+#include "tf2_geometry_msgs/tf2_geometry_msgs.h"
+#include "tf2_ros/buffer.h"
+#include "tf2_ros/transform_listener.h"
+#include "tf2/LinearMath/Quaternion.h"
 #include "low_power_manager.h"
 #include <memory>
 
+using OccupancyGrid = nav_msgs::msg::OccupancyGrid;
+using Pose = geometry_msgs::msg::PoseStamped;
 
 namespace amr_controller
 {
@@ -35,13 +43,24 @@ enum class StatusID
   Wheel = 6 //The linear or angular velocities of wheels is changed
 };
 
-class AMRStatusTransporter
+class AMRStatusTransporter : public rclcpp::Node
 {
 private:
+  rclcpp::Publisher<amr_interfaces::msg::AMRStatus>::SharedPtr pub_;
+  rclcpp::Subscription<amr_interfaces::msg::WheelStatus>::SharedPtr wheel_sub_;
+  rclcpp::Subscription<amr_interfaces::msg::BatteryInfo>::SharedPtr battery_sub_;
   std::shared_ptr<LowPowerManager> lowpower_manager_;
+
+  std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
   std::string target_frame_ = "map";
   std::string source_frame_ = "base_link";
+  Pose source_pose_;
+  Pose target_pose_;
+  Pose last_pose_;
+  rclcpp::TimerBase::SharedPtr timer_{ nullptr };
+  rclcpp::TimerBase::SharedPtr pub_timer_{ nullptr };
   std::mutex mtx_;
 
   void wheel_status_callback(const amr_interfaces::msg::WheelStatus::SharedPtr msg);
@@ -52,7 +71,7 @@ private:
 
   void init_tf_subscriber();
   void convert_tf_to_pose();
-  void update_amr_pose();
+  void update_amr_pose(Pose& pose);
   bool is_pose_change();
   bool is_equal(double a, double b);
   void publish_amr_status();
@@ -61,8 +80,9 @@ public:
   void notify_exception_event(bool exception, int error_code = 0);
   void send_amr_state_changed(int state);
   void notify_chassis_work();
-  void update_map();
-  AMRStatusTransporter();
+  void update_map(OccupancyGrid map);
+  AMRStatusTransporter(std::shared_ptr<LowPowerManager> & lowpower_manager,
+           const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
   ~AMRStatusTransporter();
   amr_interfaces::msg::AMRStatus message_;
 };

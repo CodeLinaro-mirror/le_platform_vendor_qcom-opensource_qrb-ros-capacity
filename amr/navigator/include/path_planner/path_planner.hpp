@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -14,13 +15,14 @@
 #include "common/common.hpp"
 #include "costmap/CostMap2DROS.h"
 #include "dwa/binary_cost_map.hpp"
+#include "geometry_msgs/msg/pose_stamped.hpp"
 #include "marking_system/mannual_marker.hpp"
 #include "path_planner/local_path_planner.hpp"
 #include "path_planner/narrow_path_planner.hpp"
 #include "navigation_algorithm/nav_planner.hpp"
 #include "path_planner/path_publisher.hpp"
 
-
+using Pose = geometry_msgs::msg::PoseStamped;
 
 namespace navigator
 {
@@ -31,7 +33,7 @@ public:
   /**
    * @desc Handle amr exception when it happened
    */
-  virtual void handle_amr_exception() = 0;
+  virtual void handle_amr_exception(bool exception) = 0;
 
   /**
    * @desc Check whether arrive to the final target point
@@ -42,19 +44,32 @@ public:
 
   const static int UPDATE_TYPE_TIMER = 102;
   const static int UPDATE_TYPE_DEMAND = 103;
-  const double PI = 3.14;
+  const double PI = M_PI;
 
   /**
    * @desc Update the current point when pose change
+   * @param pose This is the input of the pose to change the point
    */
-  bool update_current_pose();
+  bool update_current_pose(Pose& pose);
   void set_update_type(int type);
+
+  void adjust_angle_before_navigation(std::vector<std::vector<point_2d>>& path_list);
+
+  void adjust_angle(point_2d& first_point, point_2d& second_point);
+
+  void adjust_odom_after_navigation(
+        point_2d& current_point, point_2d& final_point);
+
+  bool change_mode(uint8_t mode);
+
+  std::string mode_to_string(uint8_t mode);
 
   /**
    * @desc Constructor
    * @param thread_name The thread name, notice this length needs to be less than 15 bytes
    */
-  PathPlanner(char* thread_name, std::shared_ptr<NarrowPathPlanner>& narrow_path_planner,
+  PathPlanner(char* thread_name,
+              std::shared_ptr<NarrowPathPlanner>& narrow_path_planner,
               std::shared_ptr<LocalPathPlanner>& local_path_planner,
               std::shared_ptr<MannualMarker>& manual_marker,
               std::shared_ptr<NavPlanner>& algorithm,
@@ -67,6 +82,9 @@ public:
 
   virtual ~PathPlanner();
 
+  const static int POSITION_MODE = 1;
+  const static int VELOCITY_MODE = 0;
+
 private:
 
   // record executing path is in narrow areas
@@ -76,7 +94,7 @@ private:
 
   std::mutex timer_mtx_;
   std::condition_variable timer_cv_;
-
+  rclcpp::Logger logger_{ rclcpp::get_logger("path_planner") };
 
 protected:
 
@@ -163,7 +181,7 @@ protected:
   point_2d path_end_point_;
 
   // record executing path index when passing through narrow areas
-  int path_execute_index_;
+  uint32_t path_execute_index_;
 
   virtual void create_path_planner_thread(const std::vector<std::vector<point_2d>>& path_list){};
   virtual void timer_update() = 0;
@@ -175,11 +193,14 @@ protected:
    * @param path_list This is the list which need to be executed
    */
   virtual void
-  start_path_navigation_include_narrow_area(const std::vector<std::vector<point_2d>>& path_list){};
+  start_path_navigation_include_narrow_area(std::vector<std::vector<point_2d>>& path_list){};
+
+  virtual void finish_narrow_navigation() = 0;
 
   void destroy_path_planner_thread();
 
-  void execute_segement_navigation(std::vector<point_2d> path, bool & execution_is_p2p);
+  void execute_segement_navigation(
+    std::vector<point_2d> path, bool& p2p_navigating, bool& narrow_navigating);
 
   /**
    * @desc stop local_path_planner / narrow_path_planner 's navigation
@@ -191,6 +212,7 @@ protected:
   void acquire_ondemand_lock();
   void release_ondemand_lock();
   void set_executing_path_is_p2p();
+  void set_executing_path_is_narrow();
 
   void map_update_to_algorithm();
 
@@ -219,6 +241,10 @@ protected:
 
   void convert_2d_point_from_world_map_to_cost_map(point_2d& point);
 
+  void convert_2d_point_from_world_map_to_cost_map(narrow_info& info);
+
+  void deep_copy(narrow_info& src, narrow_info& des);
+
   /**
    * @desc Get a navigation path list after claasification
    * @param point_list This is the input of the point list which need path classification
@@ -236,12 +262,12 @@ protected:
   bool is_out_of_path_range(point_2d& current_point, std::vector<point_2d>& current_path,
                             int& next_point_index);
 
-  void convert_constmap_to_binary_map(
+  void convert_constmap_to_binary_map(nav_msgs::msg::OccupancyGrid& global_map,
                                       std::shared_ptr<BinaryCostMap> costmap);
   uint8_t binarization(const int8_t value);
 
   //test code
-  void save_global_map();
+  void save_global_map(nav_msgs::msg::OccupancyGrid& global_map);
 
 };
 

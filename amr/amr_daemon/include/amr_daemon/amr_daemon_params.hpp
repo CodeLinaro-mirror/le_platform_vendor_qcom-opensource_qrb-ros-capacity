@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -6,7 +7,11 @@
 #ifndef AMR_DAEMON_AMR_DAEMON_PARAMS_HPP_
 #define AMR_DAEMON_AMR_DAEMON_PARAMS_HPP_
 
+#include "geometry_msgs/msg/pose_stamped.hpp"
 
+#include "nav_msgs/msg/path.hpp"
+#include "nav_msgs/msg/occupancy_grid.hpp"
+#include "geometry_msgs/msg/vector3.hpp"
 #include "amr_interfaces/msg/amr_status.hpp"
 
 namespace amr_daemon
@@ -72,6 +77,20 @@ enum class APIID
   GetMarkedPointList = 16,
   DeleteMarkedNarrowArea = 17,
   DeleteMarkedPoint = 18,
+  ChangeMode = 19,
+  AdjustAngle = 20,
+  AdjustLinearOdom = 21,
+  CheckAnchorPoint = 22,
+  AddWaypoint = 23,
+  RemoveWaypoint = 24,
+  GetWaypointIDList = 25,
+  GetWaypoint = 26,
+  AddVirtualPath = 27,
+  RemoveVirtualPath = 28,
+  GetVirtualPath = 29,
+  AddTargetWaypoint = 30,
+  RecordCompensatedPosition = 31,
+  CompensatePosition = 32,
 };
 
 /**
@@ -225,6 +244,42 @@ public:
       case APIID::DeleteMarkedPoint:
         message = "DeleteMarkedPoint";
         break;
+      case APIID::ChangeMode:
+        message = "ChangeMode";
+        break;
+      case APIID::AdjustAngle:
+        message = "AdjustAngle";
+        break;
+      case APIID::AdjustLinearOdom:
+        message = "AdjustLinearOdom";
+        break;
+      case APIID::CheckAnchorPoint:
+        message = "CheckAnchorPoint";
+        break;
+      case APIID::AddWaypoint:
+        message = "AddWaypoint";
+        break;
+      case APIID::RemoveWaypoint:
+        message = "RemoveWaypoint";
+        break;
+      case APIID::GetWaypointIDList:
+        message = "GetWaypointIDList";
+        break;
+      case APIID::GetWaypoint:
+        message = "GetWaypoint";
+        break;
+      case APIID::AddVirtualPath:
+        message = "AddVirtualPath";
+        break;
+      case APIID::RemoveVirtualPath:
+        message = "RemoveVirtualPath";
+        break;
+      case APIID::GetVirtualPath:
+        message = "GetVirtualPath";
+        break;
+      case APIID::AddTargetWaypoint:
+        message = "AddTargetWaypoint";
+        break;
       default:
         message = "INVAILD";
         break;
@@ -267,7 +322,7 @@ public:
 
 // CALLBACK
 // =============================================================================================
-typedef std::function<void()> motion_pose_changed_func_t;
+typedef std::function<void(const geometry_msgs::msg::PoseStamped & pose)> motion_pose_changed_func_t;
 typedef std::function<void(uint64_t request_id, uint8_t cmd_id, bool result)> command_status_completed_func_t;
 typedef std::function<void(const amr_interfaces::msg::AMRStatus & msg)> amr_status_changed_func_t;
 }

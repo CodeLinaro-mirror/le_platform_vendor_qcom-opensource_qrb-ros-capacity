@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -10,20 +11,21 @@ constexpr char const * service_name = "api";
 
 namespace amr_daemon
 {
-ApiServiceClientNode::ApiServiceClientNode()
+
+ApiServiceClientNode::ApiServiceClientNode() : Node(node_name)
 {
-  RCLCPP_INFO(logger_, "Creating\n");
+  RCLCPP_INFO(logger_, "Creating");
   init_client();
 }
 
 ApiServiceClientNode::~ApiServiceClientNode()
 {
-  RCLCPP_INFO(logger_, "Destroying\n");
+  RCLCPP_INFO(logger_, "Destroying");
 }
 
 bool ApiServiceClientNode::init_amr()
 {
-  RCLCPP_INFO(logger_, "init_amr\n");
+  RCLCPP_INFO(logger_, "init_amr");
   auto request = std::make_shared<API::Request>();
   request->api_id = (uint8_t)amr_daemon::APIID::InitAMR;
 
@@ -33,7 +35,7 @@ bool ApiServiceClientNode::init_amr()
 
 bool ApiServiceClientNode::release_amr()
 {
-  RCLCPP_INFO(logger_, "release_amr\n");
+  RCLCPP_INFO(logger_, "release_amr");
   auto request = std::make_shared<API::Request>();
   request->api_id = (uint8_t)amr_daemon::APIID::ReleaseAMR;
 
@@ -42,7 +44,7 @@ bool ApiServiceClientNode::release_amr()
 
 bool ApiServiceClientNode::set_developer_mode(bool enable_flag)
 {
-  RCLCPP_INFO(logger_, "set_developer_mode: %d\n", enable_flag);
+  RCLCPP_INFO(logger_, "set_developer_mode: %d", enable_flag);
   auto request = std::make_shared<API::Request>();
   request->api_id = (uint8_t)amr_daemon::APIID::EnableDeveloperMode;
   request->developer_mode = enable_flag;
@@ -52,14 +54,14 @@ bool ApiServiceClientNode::set_developer_mode(bool enable_flag)
 
 bool ApiServiceClientNode::me_completed()
 {
-  RCLCPP_INFO(logger_, "me_completed\n");
+  RCLCPP_INFO(logger_, "me_completed");
   auto request = std::make_shared<API::Request>();
   request->api_id = (uint8_t)amr_daemon::APIID::ME_Completed;
 
   return send_api_request(request);
 }
 
-bool ApiServiceClientNode::send_api_request(auto request)
+bool ApiServiceClientNode::send_api_request(API::Request::SharedPtr request)
 {
   if (!wait_for_service()) {
     return false;
@@ -73,15 +75,15 @@ bool ApiServiceClientNode::wait_for_service()
   // wait for connectting service
   while (!client_->wait_for_service(std::chrono::seconds(1))) {
     if (!rclcpp::ok()) {
-      RCLCPP_ERROR(logger_, "Interrupted while waiting for the service. Exiting.\n");
+      RCLCPP_ERROR(logger_, "Interrupted while waiting for the service. Exiting.");
       return false;
     }
-    RCLCPP_INFO(logger_, "service not available, waiting again...\n");
+    RCLCPP_INFO(logger_, "service not available, waiting again...");
   }
   return true;
 }
 
-bool ApiServiceClientNode::send_and_wait_for_request(auto request)
+bool ApiServiceClientNode::send_and_wait_for_request(API::Request::SharedPtr request)
 {
   using ServiceResponseFuture =
       rclcpp::Client<amr_interfaces::srv::API>::SharedFuture;
@@ -96,16 +98,16 @@ bool ApiServiceClientNode::send_and_wait_for_request(auto request)
   cv_.wait(lck);
 
   if (response_result_) {
-    RCLCPP_INFO(logger_, "api is excuted successful\n");
+    RCLCPP_INFO(logger_, "api is excuted successful");
   } else {
-    RCLCPP_ERROR(logger_, "api is excuted failed\n");
+    RCLCPP_ERROR(logger_, "api is excuted failed");
   }
   return response_result_;
 }
 
 void ApiServiceClientNode::init_client()
 {
-  RCLCPP_INFO(logger_, "init_client\n");
+  RCLCPP_INFO(logger_, "init_client");
   client_ = this->create_client<API>(service_name);
 }
 }

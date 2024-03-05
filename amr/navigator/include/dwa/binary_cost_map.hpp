@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -9,6 +10,7 @@
 #include <stdint.h>
 
 #include <vector>
+#include "rclcpp/rclcpp.hpp"
 
 
 using namespace std;
@@ -76,15 +78,15 @@ public:
    */
   float get_resolution();
 
-  float resolution;           // the map resolution, it is the side length of cell, uint:m/cell
-  uint32_t width;             // Map width, it is also the nubmer of cell in x direction
-  uint32_t height;            // Map height, it is also the nubmer of cell in y direction
+  float resolution = 0;           // the map resolution, it is the side length of cell, uint:m/cell
+  uint32_t width = 0;             // Map width, it is also the nubmer of cell in x direction
+  uint32_t height = 0;            // Map height, it is also the nubmer of cell in y direction
   std::vector<uint8_t> data;  // data is 1 or 0, 1 means obstacle, 0 means free
   double origin_x;
   double origin_y;
 
 private:
-
+  rclcpp::Logger logger_{ rclcpp::get_logger("binary_cost_map") };
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_BINARY_COST_MAP_HPP_

@@ -19,6 +19,6 @@ TwirlingCostFunction::~TwirlingCostFunction()
 
 double TwirlingCostFunction::score_trajectory(Trajectory& traj)
 {
-  return 0;
+  return fabs(traj.get_angular_velocity());
 }
 }  // namespace navigator

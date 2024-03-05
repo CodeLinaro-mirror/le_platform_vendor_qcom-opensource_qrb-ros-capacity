@@ -1,4 +1,5 @@
 /*
+ * Changes from Qualcomm Innovation Center are provided under the following license:
  * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
@@ -6,7 +7,10 @@
 #ifndef AMR_CONTROLLER_CARTOGRAPHER_SERVICE_CLIENT_HPP_
 #define AMR_CONTROLLER_CARTOGRAPHER_SERVICE_CLIENT_HPP_
 
+#include "rclcpp/rclcpp.hpp"
 #include "amr_interfaces/srv/me.hpp"
+#include "cartographer_ros_msgs/msg/status_response.hpp"
+#include "cartographer_ros_msgs/msg/status_code.hpp"
 
 using ME = amr_interfaces::srv::ME;
 namespace amr_controller
@@ -26,7 +30,7 @@ enum class MEAction
  * @desc The CartographerServiceClientNode create service client to send requests to
  * notify cartographer.
  */
-class CartographerServiceClient
+class CartographerServiceClient:public rclcpp::Node
 {
 public:
 
@@ -37,14 +41,16 @@ public:
   bool launch_cartographer_and_clear_map();
 
 private:
-  bool send_me_request(auto request);
+  bool send_me_request(ME::Request::SharedPtr request);
   bool wait_for_service();
-  bool send_and_wait_for_request(auto request);
+  bool send_and_wait_for_request(ME::Request::SharedPtr request);
   void init_client();
 
+  std::shared_ptr<rclcpp::Client<ME>> client_;
   std::mutex mtx_;
   std::condition_variable cv_;
-  bool response_result_;
+  cartographer_ros_msgs::msg::StatusResponse response_result_;
+  rclcpp::Logger logger_{rclcpp::get_logger("cartographer_service_client")};
 };
 
 }

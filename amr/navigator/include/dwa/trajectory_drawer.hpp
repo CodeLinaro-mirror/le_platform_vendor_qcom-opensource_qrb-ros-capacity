@@ -6,10 +6,10 @@
 #ifndef NAVIGATOR_TRAJECTORY_DRAWER_HPP_
 #define NAVIGATOR_TRAJECTORY_DRAWER_HPP_
 
-
+#include <opencv2/opencv.hpp>
 #include "trajectory.hpp"
 #include "common/common.hpp"
-
+#include "rclcpp/rclcpp.hpp"
 
 namespace navigator
 {
@@ -38,14 +38,16 @@ public:
 private:
   void draw_global_path(vector<point_2d> path);
   void draw_simulation_trajectories(vector<Trajectory> trajs);
-  void draw_trajectory(Trajectory traj,);
-  void draw_line();
-  void draw_arc();
+  void draw_trajectory(Trajectory traj, cv::Scalar color);
+  void draw_line(cv::Point start, cv::Point end, cv::Scalar color);
+  void draw_arc(cv::Point center, int radius, cv::Point start, cv::Point end, cv::Scalar color);
   bool get_file_name(string& file_name);
   void convert_to_image_point(double& x, double& y);
   void magnification(double& x, double& y);
   void draw_amr_angle(Trajectory traj);
 
+  rclcpp::Logger logger_{ rclcpp::get_logger("trajectory_drawer") };
+  cv::Mat src_;
   uint32_t magnification_;
   double last_time_stampe_;
   int nav_duration_;
