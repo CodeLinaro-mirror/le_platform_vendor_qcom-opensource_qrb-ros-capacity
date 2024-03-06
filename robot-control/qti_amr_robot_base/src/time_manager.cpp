@@ -82,7 +82,8 @@ void TimeManager::qrc_message_handle(qrc_pipe_s*, void* data, std::size_t, bool)
       get_instance().set_time_received_ = true;
       break;
     default:
-      std::cerr << "qrc message not valid" << std::endl;
+      std::cerr << "TimeManager: qrc message not valid, type: " << message->type << std::endl;
+      QrcUtils::dump_message(data, sizeof(time_sync_msg_s));
       break;
   }
   lock.unlock();

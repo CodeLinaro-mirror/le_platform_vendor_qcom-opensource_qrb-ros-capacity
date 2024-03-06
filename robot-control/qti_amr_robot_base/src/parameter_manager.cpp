@@ -66,7 +66,8 @@ void ParameterManager::qrc_message_handle(struct qrc_pipe_s*, void* data, std::s
       std::cout << "ParameterManager: obstacle avoidance params send success" << std::endl;
       break;
     default:
-      std::cerr << "qrc message not valid, type: " << message->type << std::endl;
+      std::cerr << "ParameterManager: qrc message not valid, type: " << message->type << std::endl;
+      QrcUtils::dump_message(data, sizeof(config_msg_s));
       break;
   }
   lock.unlock();

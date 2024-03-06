@@ -53,7 +53,8 @@ void OdomManager::qrc_message_handle(void* data)
       }
       break;
     default:
-      std::cerr << "qrc message not valid, type: " << msg->type << std::endl;
+      std::cerr << "OdomManager: qrc message not valid, type: " << msg->type << std::endl;
+      QrcUtils::dump_message(data, sizeof(motion_odom_s));
       break;
   }
 }

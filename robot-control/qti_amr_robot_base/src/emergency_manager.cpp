@@ -55,7 +55,8 @@ void EmergencyManager::qrc_message_handle(void* data)
       get_instance().event_cb_(event);
       break;
     default:
-      std::cerr << "qrc message not valid, type: " << msg->msg_type << std::endl;
+      std::cerr << "EmergencyManager: qrc message not valid, type: " << msg->msg_type << std::endl;
+      QrcUtils::dump_message(data, sizeof(emerg_msg_s));
       break;
   }
   lock.unlock();

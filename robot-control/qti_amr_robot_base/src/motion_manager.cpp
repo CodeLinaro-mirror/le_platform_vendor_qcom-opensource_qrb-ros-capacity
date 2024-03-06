@@ -59,7 +59,8 @@ void MotionManager::qrc_message_handle(void* data)
       std::cout << "MotionManager: set emergency result: " << msg->data.emergency << std::endl;
       break;
     default:
-      std::cerr << "qrc message not valid, type: " << msg->msg_type << std::endl;
+      std::cerr << "MotionManager: qrc message not valid, type: " << msg->msg_type << std::endl;
+      QrcUtils::dump_message(data, sizeof(motion_control_msg_s));
       break;
   }
   lock.unlock();
