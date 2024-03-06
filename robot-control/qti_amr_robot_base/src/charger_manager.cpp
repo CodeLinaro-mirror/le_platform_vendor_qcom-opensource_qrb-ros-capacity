@@ -102,7 +102,8 @@ void ChargerManager::qrc_message_handle(void* data)
       std::cout << "ChargerManager: stop charging success " << std::endl;
       break;
     default:
-      std::cerr << "qrc message not valid, type: " << msg->cmd_type << std::endl;
+      std::cerr << "ChargerManager: qrc message not valid, type: " << msg->cmd_type << std::endl;
+      QrcUtils::dump_message(data, sizeof(charger_ctl_msg_s));
       break;
   }
   lock.unlock();
