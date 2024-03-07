@@ -27,6 +27,7 @@ public:
   static Watchdog& get_instance();
 
   bool reset_robot_base();
+  bool shutdown_robot_base();
   bool alive();
 
 private:

@@ -19,6 +19,7 @@ typedef struct g_vars
   qrc_thread_pool g_qrc_threadpool;
   uint8_t pipe_cnt;
   bool peer_pipe_list_ready;
+  pthread_t read_thread;
 } g_vars;
 
 static g_vars g_data;
@@ -39,11 +40,6 @@ static g_vars g_data;
 #define QRC_FIONREAD _IO(QRC_IOC_MAGIC, 5)
 #define QRC_RESET_MCB _IO(QRC_IOC_MAGIC, 2)
 #define QRC_FD ("/dev/qrc")
-static void sig_handler(int sig)
-{
-  close(g_data.fd);
-  printf("actually close..........\n");
-}
 #define QRC_BOOT_APP  '2'
 #endif
 
@@ -619,7 +615,7 @@ static int qrc_hardware_sync(int qrc_fd)
       printf("DEBUG: qrc bus write SYNC try = %d \n",try);
       try --;
       sleep(1);
-      
+
     }
 
 #endif
@@ -669,11 +665,7 @@ bool qrc_init(void)
   g_data.tf = TF_Init(TF_MASTER);
   TF_AddGenericListener(g_data.tf, read_response_listener);
 
-  #ifdef QRC_RB5
-  signal(SIGINT, sig_handler);
-  #endif
-  pthread_t t;
-  pthread_create(&t, NULL, read_response, NULL);
+  pthread_create(&g_data.read_thread, NULL, read_response, NULL);
 
   return qrc_pipe_list_init();
 }
@@ -681,4 +673,12 @@ bool qrc_init(void)
 void qrc_pipe_threads_join(void)
 {
   qrc_threads_join(g_data.g_qrc_threadpool);
+}
+
+bool qrc_destroy(void)
+{
+  printf("INFO: qrc destroy\n");
+  qrc_threadpool_destroy(g_data.g_qrc_threadpool);
+  pthread_cancel(g_data.read_thread);
+  return close(g_data.fd) == 0;
 }

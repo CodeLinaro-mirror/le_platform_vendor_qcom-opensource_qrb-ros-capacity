@@ -19,6 +19,11 @@ bool Watchdog::reset_robot_base()
   return robot_base::Watchdog::get_instance().reset_robot_base();
 }
 
+bool Watchdog::shutdown_robot_base()
+{
+  return robot_base::Watchdog::get_instance().shutdown_robot_base();
+}
+
 void Watchdog::start_watch()
 {
   callback_group_ = node_->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);

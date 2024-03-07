@@ -57,5 +57,10 @@ bool Watchdog::alive()
 
 void Watchdog::watch() {}
 
+bool Watchdog::shutdown_robot_base()
+{
+  return deinit_qrc_management();
+}
+
 }  // namespace robot_base
 }  // namespace qti_amr_robot_control

@@ -17,6 +17,7 @@ public:
   explicit Watchdog(rclcpp::Node::SharedPtr node);
 
   bool reset_robot_base();
+  bool shutdown_robot_base();
   void start_watch();
 
 private:
