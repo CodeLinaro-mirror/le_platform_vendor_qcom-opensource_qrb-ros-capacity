@@ -139,6 +139,8 @@ void VirtualPathHelper::createXMLDocument(tinyxml2::XMLDocument& doc,
     virtual_path_info_e->InsertEndChild(make_double_element("y", info.second.point.y));
     virtual_path_info_e->InsertEndChild(make_double_element("angle", info.second.point.angle));
     virtual_path_info_e->InsertEndChild(make_bool_element("is_target", info.second.is_target));
+    RCLCPP_ERROR(logger_, "----save p(%f,%f,%f)",
+                 info.second.point.x, info.second.point.y, info.second.point.angle);
 
     vector<uint32_t> adjacent_waypoints = info.second.adjacent_waypoints;
     uint32_t len = adjacent_waypoints.size();

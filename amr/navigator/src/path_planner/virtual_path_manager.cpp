@@ -38,7 +38,7 @@ uint32_t VirtualPathManager::add_waypoint(point_2d& point)
     return 0;
   }
 
-  RCLCPP_INFO(logger_, "Create waypoint(%.2f,%.2f,%.2f) id=%d",
+  RCLCPP_INFO(logger_, "Create waypoint(%f,%f,%f) id=%d",
       point.x, point.y, point.angle, id);
 
   waypoint info;
@@ -103,12 +103,21 @@ bool VirtualPathManager::add_virtual_path(uint32_t id, vector<uint32_t>& ids)
 {
   auto info = virtual_path_.find(id);
   if (info == virtual_path_.end()) {
+    RCLCPP_INFO(logger_, "no waypoint id = %d", id);
     return false;
+  }
+
+  uint32_t add_len = ids.size();
+  for (uint32_t i = 0; i < add_len; i++) {
+    uint32_t adj_id = ids[i];
+    if (!is_waypoint_id(adj_id)) {
+      RCLCPP_INFO(logger_, "no adjacent waypoint id = %d", adj_id);
+      return false;
+    }
   }
 
   vector<uint32_t> adjacent_waypoints = info->second.adjacent_waypoints;
   uint32_t len = adjacent_waypoints.size();
-  uint32_t add_len = ids.size();
   for (uint32_t i = 0; i < add_len; i++) {
     uint32_t add_id = ids[i];
     bool add_flag = true;
@@ -132,10 +141,20 @@ bool VirtualPathManager::remove_virtual_path(uint32_t id, vector<uint32_t>& ids)
 {
   auto info = virtual_path_.find(id);
   if (info == virtual_path_.end()) {
+    RCLCPP_INFO(logger_, "no waypoint id = %d", id);
     return false;
   }
 
   uint32_t remove_len = ids.size();
+
+  for (uint32_t i = 0; i < remove_len; i++) {
+    uint32_t adj_id = ids[i];
+    if (!is_waypoint_id(adj_id)) {
+      RCLCPP_INFO(logger_, "no adjacent waypoint id = %d", adj_id);
+      return false;
+    }
+  }
+  
   for (uint32_t i = 0; i < remove_len; i++) {
     uint32_t remove_id = ids[i];
     for (auto iter = info->second.adjacent_waypoints.begin();
@@ -177,7 +196,7 @@ uint32_t VirtualPathManager::add_target_waypoint(point_2d& point)
     return 0;
   }
 
-  RCLCPP_INFO(logger_, "Create target waypoint(%.2f,%.2f,%.2f) id=%d",
+  RCLCPP_INFO(logger_, "Create target waypoint(%f,%f,%f) id=%d",
       point.x, point.y, point.angle, id);
 
   waypoint info;
@@ -195,7 +214,8 @@ void VirtualPathManager::find_follow_path(
   point_2d& start_point, point_2d& end_point, vector<sub_path_info>& path)
 {
   if (!is_waypoint(end_point)) {
-    RCLCPP_ERROR(logger_, "Target is not waypoint and find the follow path failed");
+    RCLCPP_ERROR(logger_, "Target(%f,%f,%f) is not waypoint and find the follow path failed",
+                 end_point.x, end_point.y, end_point.angle);
     return;
   }
   waypoint end_waypoint;
@@ -251,6 +271,8 @@ uint32_t VirtualPathManager::get_waypoint_id(point_2d& point)
 
 bool VirtualPathManager::is_same_position(point_2d& p1, point_2d& p2)
 {
+  RCLCPP_ERROR(logger_, "p1(%f,%f,%f), p2(%f,%f,%f)",
+                 p1.x, p1.y, p1.angle, p2.x, p2.y, p2.angle);
   if ((p1.x == p2.x) && (p1.y == p2.y)) {
     return true;
   }
@@ -263,7 +285,7 @@ bool VirtualPathManager::within_range(point_2d& p1, point_2d& p2)
   if (dist < 0.2) {
     return true;
   }
-  RCLCPP_WARN(logger_, "p(%.2f,%.2f,%.2f) is not within the range of p(%.2f,%.2f,%.2f), dist=%.2f",
+  RCLCPP_WARN(logger_, "p(%f,%f,%f) is not within the range of p(%f,%f,%f), dist=%f",
               p1.x, p1.y, p1.angle, p2.x, p2.y, p2.angle, dist);
   return false;
 }
@@ -397,14 +419,14 @@ void VirtualPathManager::compute_and_insert_point(
   //continue compute if the distance of two points is less than the value
   double dist = compute_dist(points[0], points[1]);
   if (compute_count_ > 100) {
-    RCLCPP_INFO(logger_, "dist=%.2f, complete follow path calculation(%d)", dist, compute_count_);
+    RCLCPP_INFO(logger_, "dist=%f, complete follow path calculation(%d)", dist, compute_count_);
     return;
   }
   if (dist >= max_dist) {
-    RCLCPP_DEBUG(logger_, "dist=%.2f, continue...", dist);
+    RCLCPP_DEBUG(logger_, "dist=%f, continue...", dist);
     compute_and_insert_point(points, max_dist);
   } else {
-    RCLCPP_INFO(logger_, "dist=%.2f, complete follow path calculation", dist);
+    RCLCPP_INFO(logger_, "dist=%f, complete follow path calculation", dist);
   }
 }
 
@@ -467,8 +489,8 @@ double VirtualPathManager::get_angle_of_two_points(
     //Quadrant 1&4
     target_angle = val;
   }
-  RCLCPP_DEBUG(logger_, "first_point(%.2f,%.2f), second_point(%.2f,%.2f),"
-      " delta_x=%.2f, delta_y=%.2f, delta_xy=%.2f, angle=%f",
+  RCLCPP_DEBUG(logger_, "first_point(%f,%f), second_point(%f,%f),"
+      " delta_x=%f, delta_y=%f, delta_xy=%f, angle=%f",
       first_point.x, first_point.y, second_point.x, second_point.y,
       delta_x, delta_y, delta_xy, target_angle);
   return target_angle;
@@ -513,7 +535,7 @@ void VirtualPathManager::print_path(vector<sub_path_info>& path, bool print)
     uint32_t sub_len = sub_path.size();
     RCLCPP_INFO(logger_, "===sub path%d===", i);
     for(uint32_t j = 0; j < sub_len; j++) {
-      RCLCPP_INFO(logger_, "p%d=(%.2f, %.2f, %.2f)",
+      RCLCPP_INFO(logger_, "p%d=(%f, %f, %f)",
           j, sub_path[j].x, sub_path[j].y, sub_path[j].angle);
     }
   }
@@ -527,7 +549,7 @@ void VirtualPathManager::print_path(vector<point_2d>& path, bool print)
   RCLCPP_INFO(logger_, "point_2d===%d===", compute_count_);
   uint32_t len = path.size();
   for(uint32_t i = 0; i < len; i++) {
-    RCLCPP_INFO(logger_, "p%d=(%.2f, %.2f, %.2f)",
+    RCLCPP_INFO(logger_, "p%d=(%f, %f, %f)",
           i, path[i].x, path[i].y, path[i].angle);
   }
 }
@@ -558,7 +580,7 @@ void VirtualPathManager::find_waypoint(point_2d& point, waypoint& wp)
     point_2d p = info.second.point;
     if (is_same_position(point, p) || within_range(point, p)) {
       copy_waypoint(info.second, wp);
-      RCLCPP_INFO(logger_, "Current position is a waypoint(id=%d,is_target=%d,point=%.2f,%.2f,%.2f)",
+      RCLCPP_INFO(logger_, "Current position is a waypoint(id=%d,is_target=%d,point=%f,%f,%f)",
            wp.id, wp.is_target, wp.point.x, wp.point.y, wp.point.angle);
       return;
     }
@@ -725,7 +747,7 @@ void VirtualPathManager::get_closest_point(
   closest_point.x = tmp.x;
   closest_point.y = tmp.y;
   closest_point.angle = tmp.angle;
-  RCLCPP_INFO(logger_, "The shortest point is (%.2f, %.2f), dist=%.2f",
+  RCLCPP_INFO(logger_, "The shortest point is (%f, %f), dist=%f",
     closest_point.x, closest_point.y, shortest_dist);
 }
 
@@ -755,7 +777,7 @@ uint32_t VirtualPathManager::get_waypoint_id(
 void VirtualPathManager::deep_first_search(
   uint32_t current_id, double dist, vector<uint32_t>& path)
 {
-  RCLCPP_INFO(logger_, "deep_first_search, id=%d, dist=%.2f, shortest_dist=%.2f",
+  RCLCPP_INFO(logger_, "deep_first_search, id=%d, dist=%f, shortest_dist=%f",
       current_id, dist, shortest_dist_);
   print_virtual_navigation_path(path, false);
   //current distance is larger than the previous shortest path
@@ -808,7 +830,7 @@ void VirtualPathManager::print_virtual_path()
       str.append(to_string(id));
       str.append(",");
     }
-    RCLCPP_INFO(logger_, "Virtual path,id=%d,target=%d,waypoint(%.2f,%.2f,%.2f),len=%d,adjacent_id(%s)",
+    RCLCPP_INFO(logger_, "Virtual path,id=%d,target=%d,waypoint(%f,%f,%f),len=%d,adjacent_id(%s)",
         id,target,waypoint.x,waypoint.y,waypoint.angle,len,str.c_str());
   }
 }
@@ -821,6 +843,16 @@ void VirtualPathManager::print_array()
       RCLCPP_INFO(logger_, "%d-->%d, dist=%lf",i,j,val);
     }
   }
+}
+
+bool VirtualPathManager::is_waypoint_id(uint32_t id)
+{
+  for (auto& info : virtual_path_) {
+    if (info.second.id == id) {
+      return true;
+    }
+  }
+  return false;
 }
 
 }  // namespace navigator

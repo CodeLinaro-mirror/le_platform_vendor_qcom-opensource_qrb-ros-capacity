@@ -174,6 +174,8 @@ static void amr_status_changed(status_info info)
       return;
   }
 
+  async_show_text(amr_status_cb_text_view, msg);
+
   g_free(msg);
 }
 
@@ -520,14 +522,14 @@ static void async_show_text(GtkTextBuffer *buffer, gchar* msg)
 static gchar* get_amr_state(status_info& info)
 {
   gchar* result;
-  /*result = g_strdup_printf("amr status:%d,%d,%d,%f,%f,%f,%d,%d,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%d,%d,%lf",
+  result = g_strdup_printf("AMR status:id=%d,e=%d,code=%d,pose(%f,%f,%f),state=%s,battery=%d,lvel(%f,%f,%f),lacc(%f,%f,%f),avel(%f,%f,%f),aacc(%f,%f,%f),r=%f,w=%d,h=%d,m=%lf",
            info.status_id,
            info.amr_exception,
            info.error_code,
            info.pose_point_x,
            info.pose_point_y,
            info.pose_point_z,
-           info.current_state,
+           StringUtil::state_to_string(info.current_state),
            info.battery_level,
            info.linear_vel_x,
            info.linear_vel_y,
@@ -544,8 +546,7 @@ static gchar* get_amr_state(status_info& info)
            info.map_resolution,
            info.map_width,
            info.map_height,
-           info.mileage);*/
-  result = g_strdup_printf("state:%s", StringUtil::state_to_string(info.current_state));
+           info.mileage);
   return result;
 }
 

@@ -18,7 +18,6 @@ DeveloperModeSubscriber::DeveloperModeSubscriber(
 
 DeveloperModeSubscriber::~DeveloperModeSubscriber()
 {
-
 }
 
 void DeveloperModeSubscriber::init_subscription()
@@ -34,48 +33,75 @@ void DeveloperModeSubscriber::sub_callback(const std_msgs::msg::Int16::ConstShar
   if (!enable_developer_mode_) {
      return;
   }
-  RCLCPP_INFO(this->get_logger(),"subscribe callback");
+  RCLCPP_INFO(logger_,"subscribe callback");
   int16_t debug_msg = msg->data;
   send_debug_message(debug_msg);
 }
 
 void DeveloperModeSubscriber::send_debug_message(int msg)
 {
-  RCLCPP_INFO(this->get_logger(),"send_debug_message = %d", msg);
+  RCLCPP_INFO(logger_,"send_debug_message = %s", StringUtil::msg_to_string(msg).c_str());
   switch((DEBUG_MSG)msg) {
-    case DEBUG_MSG::InitAMR:
+    case DEBUG_MSG::Init_AMR:
       state_machine_->init_amr();
       break;
-    case DEBUG_MSG::ReleaseAMR:
+    case DEBUG_MSG::Release_AMR:
       state_machine_->release_amr();
       break;
-    case DEBUG_MSG::MECompleted:
+    case DEBUG_MSG::ME:
+      state_machine_->process_cmd(Message::ME, nullptr, 0);
+      break;
+    case DEBUG_MSG::AE:
+      state_machine_->process_cmd(Message::AE, nullptr, 0);
+      break;
+    case DEBUG_MSG::ME_Finish:
+      state_machine_->process_event(Message::ME_FINISH);
+      break;
+    case DEBUG_MSG::AE_Finish:
+      state_machine_->process_event(Message::AE_FINISH);
+      break;
+    case DEBUG_MSG::ME_Completed:
       state_machine_->me_completed();
       break;
-    case DEBUG_MSG::ProcessCmd:
-    {
-      //TODO:
-      int cmd = 1;
-      size_t len = 0;
-      state_machine_->process_cmd(cmd, nullptr, len);
+    case DEBUG_MSG::Pause:
+      state_machine_->process_event(Message::PAUSE);
       break;
-    }
-    case DEBUG_MSG::ProcessSubCmd:
-    {
-      //TODO:
-      int sub_cmd = 1;
-      state_machine_->process_sub_cmd(sub_cmd);
+    case DEBUG_MSG::Resume:
+      state_machine_->process_event(Message::RESUME);
       break;
-    }
-    case DEBUG_MSG::ProcessEvent:
-    {//TODO:
-      int event = 1;
-      int error_code = 1;
-      state_machine_->process_event(event, error_code);
+    case DEBUG_MSG::Cancel:
+      state_machine_->process_event(Message::CANCEL);
+      break;
+    case DEBUG_MSG::P2PNav_Finish:
+      state_machine_->process_event(Message::P2PNAV_FINISH);
+      break;
+     case DEBUG_MSG::FollowPath_Finish:
+      state_machine_->process_event(Message::FOLLOW_PATH_FINISH);
+      break;
+     case DEBUG_MSG::Low_Power:
+      state_machine_->process_event(Message::LOW_POWER);
+      break;
+     case DEBUG_MSG::Normal_Power:
+      state_machine_->process_event(Message::NORMAL_POWER);
+      break;
+     case DEBUG_MSG::Return_Charging:
+      //TODO
+      RCLCPP_INFO(logger_,"TODO:no this event");
+      break;
+     case DEBUG_MSG::Return_Charging_Finish:
+      state_machine_->process_event(Message::RETURN_CHARGING_FINISH);
+      break;
+     case DEBUG_MSG::AMR_Exception:
+     {
+      int error_code = 1;//this is test error code
+      state_machine_->process_event(Message::AMR_EXCEPTION, error_code);
       break;
      }
+     case DEBUG_MSG::AMR_Normal:
+      state_machine_->process_event(Message::AMR_NORMAL);
+      break;
     default:
-      RCLCPP_INFO(this->get_logger(),"Invalid debug message = %d", msg);
+      RCLCPP_ERROR(logger_,"Not support debug message = %d", msg);
       break;
   }
 }
@@ -83,5 +109,10 @@ void DeveloperModeSubscriber::send_debug_message(int msg)
 void DeveloperModeSubscriber::set_developer_mode(bool val)
 {
   enable_developer_mode_ = val;
+  if (enable_developer_mode_) {
+    RCLCPP_INFO(logger_,"Enable developer mode");
+  } else {
+    RCLCPP_INFO(logger_,"Disable developer mode");
+  }
 }
 } // namespace amr_controller

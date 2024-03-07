@@ -19,7 +19,7 @@ ReducedTwistServiceClient::ReducedTwistServiceClient(const rclcpp::NodeOptions& 
   : Node("reduce_twist_client", options)
 {
   client_ = this->create_client<navigator_interfaces::srv::ReducedTwist>("reduce_twist");
-  pub_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
+  pub_ = create_publisher<geometry_msgs::msg::Twist>("/qti_amr_ros2_control/cmd_vel", 10);
   execute_resulte_ = false;
   adjust_angle_flag_ = false;
   adjust_linear_odom_flag_ = false;
