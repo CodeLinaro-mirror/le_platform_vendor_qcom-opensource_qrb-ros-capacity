@@ -39,19 +39,18 @@ enum emerg_msg_event_type_e
 
 struct emerg_msg_event_s
 {
-  enum emerg_msg_event_type_e type;
+  int type;  // enum emerg_msg_event_type_e
   int trigger_sensor;
 };
 
 struct emerg_msg_s
 {
-  enum emerg_msg_type_e msg_type;
+  int msg_type;  // enum emerg_msg_type_e
   union
   {
     int value;
     struct emerg_msg_event_s event;
   } data;
-
 } __attribute__((aligned(4)));
 
 #ifdef __cplusplus

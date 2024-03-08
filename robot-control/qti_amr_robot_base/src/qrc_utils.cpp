@@ -19,7 +19,7 @@ bool QrcUtils::send_message(struct qrc_pipe_s* pipe, void* data, size_t len, boo
   std::cout << "QrcUtils send message, pipe id: " << (int)pipe->pipe_id
             << ", message type: " << *(int*)data << ", len: " << len << std::endl;
 
-  auto status = qrc_write(pipe, (uint8_t*)data, len, false);
+  auto status = qrc_write(pipe, (uint8_t*)data, len, ack);
   if (status == qrc_write_status_e::SUCCESS) {
     return true;
   }
