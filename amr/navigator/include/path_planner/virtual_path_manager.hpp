@@ -138,6 +138,8 @@ private:
   void deep_first_search(
        uint32_t current_id, double dist, std::vector<uint32_t>& path);
 
+  bool is_waypoint_id(uint32_t id);
+
   uint32_t compute_count_;
   std::map<uint32_t, waypoint> virtual_path_;
   std::shared_ptr<VirtualPathHelper> virtual_path_helper_{ nullptr };

@@ -62,6 +62,7 @@ private:
   rclcpp::TimerBase::SharedPtr timer_{ nullptr };
   rclcpp::TimerBase::SharedPtr pub_timer_{ nullptr };
   std::mutex mtx_;
+  bool active_ = false;
 
   void wheel_status_callback(const amr_interfaces::msg::WheelStatus::SharedPtr msg);
   void battery_status_callback(const amr_interfaces::msg::BatteryInfo::SharedPtr msg);

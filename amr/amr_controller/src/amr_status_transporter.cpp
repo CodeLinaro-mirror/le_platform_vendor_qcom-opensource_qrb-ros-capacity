@@ -54,7 +54,9 @@ void AMRStatusTransporter::notify_exception_event(bool exception, int error_code
 
 void AMRStatusTransporter::send_amr_status(const amr_interfaces::msg::AMRStatus msg)
 {
-  pub_->publish(msg);
+  if (active_) {
+    pub_->publish(msg);
+  }
 }
 
 void AMRStatusTransporter::publish_amr_status()
@@ -93,6 +95,12 @@ void AMRStatusTransporter::send_amr_state_changed(int state)
 {
   message_.status_change_id = (int)StatusID::State_Machine;
   message_.current_state = state;
+  if (state == AMRStateMachine::IN_ACTIVE) {
+    active_ = false;
+  } else if (state == AMRStateMachine::IDLE) {
+    active_ = true;
+  }
+
   send_amr_status(message_);
 }
 
