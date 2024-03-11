@@ -61,6 +61,13 @@ void MotionController::set_mode_callback(const std::shared_ptr<rmw_request_id_t>
     std::shared_ptr<SetMotionMode::Response> response)
 {
   RCLCPP_INFO(node_->get_logger(), "MotionController: set motion mode, mode: %d", request->mode);
+
+  // TODO(remove) for test only
+  if (request->mode == 5 || request->mode == 6) {
+    response->result = MotionManager::get_instance().set_emergency(request->mode == 5);
+    return;
+  }
+
   auto ret = MotionManager::get_instance().set_control_mode(robot_base::MotionMode(request->mode));
   response->result = ret;
 }
