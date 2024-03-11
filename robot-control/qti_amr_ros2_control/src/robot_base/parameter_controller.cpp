@@ -82,8 +82,8 @@ void ParameterController::load_parameters()
 
   // load obstacle avoidance parameters
   oba_param_.bottom_dist = node_->declare_parameter<float>("oba_bottom_distance", 0.05);
-  oba_param_.side_dist = node_->declare_parameter<float>("oba_side_distance", 0.1);
-  oba_param_.front_dist = node_->declare_parameter<float>("oba_front_distance", 0.1);
+  oba_param_.side_dist = node_->declare_parameter<float>("oba_side_distance", 0.15);
+  oba_param_.front_dist = node_->declare_parameter<float>("oba_front_distance", 0.15);
 
   RCLCPP_INFO(node_->get_logger(), "ParameterController: load parameters end");
 }
