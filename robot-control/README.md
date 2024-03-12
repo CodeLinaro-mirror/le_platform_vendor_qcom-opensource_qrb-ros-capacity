@@ -16,6 +16,7 @@ Run robot control
 
 ```bash
 apt install ros-foxy-nav2-msgs
+apt install ros-foxy-xacro ros-foxy-robot-state-publisher
 
 cd qti_amr_robot_control
 source /opt/ros/foxy/setup.bash
@@ -41,7 +42,7 @@ Use keyboard to control
 Moving around:      Control mode:        Charger command:
    u    i    o       1   2   3   ?       8   9   0
    j    k    l      Motion mode:         Emergency command:
-   m    ,    .       5                   [   ]
+   m    ,    .       4   5   6   7       [   ]
 ---------------------------------------------------------------
 
 k : stop
@@ -49,6 +50,25 @@ k : stop
 q/z : increase/decrease max speeds by 10%
 w/x : increase/decrease only linear speed by 10%
 e/c : increase/decrease only angular speed by 10%
+
+1 : application control
+2 : charger control
+3 : remote controller
+? : query current mode
+
+4 : speed mode (for test only)
+5 : driver error (for test only)
+6 : motion emergency enable (for test only)
+7 : motion emergency disable (for test only)
+
+8 : start charging
+9 : stop charging
+0 : get battery state
+
+[ : emergency enable
+] : emergency disable
+
+CTRL-C to quit
 ```
 
 ## Parameters
