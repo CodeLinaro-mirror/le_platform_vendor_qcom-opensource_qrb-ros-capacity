@@ -73,8 +73,13 @@ e/c : increase/decrease only angular speed by 10%
 | ultra_enable           | bool              | true                |
 | ultra_quantity         | uint              | 7                   |
 | oba_bottom_distance    | float (m)         | 0.05                |
-| oba_front_distance     | float (m)         | 0.1                 |
-| oba_side_distance      | float (m)         | 0.1                 |
+| oba_front_distance     | float (m)         | 0.15                |
+| oba_side_distance      | float (m)         | 0.15                |
+
+**❗ Attention**
+
+- rc_max_speed need <= motion_max_speed
+- rc_max_angle_speed need <= motion_max_angle_speed
 
 ### Parameters configuration
 
@@ -85,6 +90,7 @@ Change qti_amr_ros2_control/config/amr_default.yaml
   ros__parameters:
     ultra_enable: true
     rc_enable: true
+    motion_tf_enable: false
     # other parameters
 ```
 Relaunch ROS node
