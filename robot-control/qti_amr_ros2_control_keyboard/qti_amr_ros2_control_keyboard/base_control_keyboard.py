@@ -62,7 +62,7 @@ as Twist/TwistStamped messages. It works best with a US keyboard layout.
 Moving around:      Control mode:        Charger command:
    u    i    o       1   2   3   ?       8   9   0
    j    k    l      Motion mode:         Emergency command:
-   m    ,    .       5                   [   ]
+   m    ,    .       4   5   6   7       [   ]
 ---------------------------------------------------------------
 
 k : stop
@@ -76,7 +76,10 @@ e/c : increase/decrease only angular speed by 10%
 3 : remote controller
 ? : query current mode
 
+4 : speed mode (for test only)
 5 : driver error (for test only)
+6 : motion emergency enable (for test only)
+7 : motion emergency disable (for test only)
 
 8 : start charging
 9 : stop charging
@@ -116,7 +119,10 @@ controlModeBindings = {
 }
 
 motionModeBindings = {
+    '4': (1, 'speed mode'),
     '5': (4, 'driver error'),
+    '6': (5, 'emergency enable'),
+    '7': (6, 'emergency disable'),
 }
 
 emergencyModeBindings = {
@@ -176,13 +182,15 @@ def main():
     else:
         TwistMsg = geometry_msgs.msg.Twist
 
-    speed_pub = node.create_publisher(TwistMsg, '/qti_amr_ros2_control/cmd_vel', 10)
-    set_control_mode_client = node.create_client(SetControlMode, '/qti_amr_ros2_control/set_control_mode')
-    get_control_mode_client = node.create_client(GetControlMode, '/qti_amr_ros2_control/get_control_mode')
-    set_motion_mode_client = node.create_client(SetMotionMode, '/qti_amr_ros2_control/set_motion_mode')
-    emergency_cmd_client = node.create_client(EmergencyCmd, '/qti_amr_ros2_control/emergency_cmd')
-    charger_cmd_pub = node.create_publisher(ChargerCmd, '/qti_amr_ros2_control/charger_cmd', 10)
-    get_battery_state_pub = node.create_publisher(GetBatteryState, '/qti_amr_ros2_control/get_battery_state', 10)
+    namespace = '/qti_amr_ros2_control/'
+
+    speed_pub = node.create_publisher(TwistMsg, '{}cmd_vel'.format(namespace), 10)
+    set_control_mode_client = node.create_client(SetControlMode, '{}set_control_mode'.format(namespace))
+    get_control_mode_client = node.create_client(GetControlMode, '{}get_control_mode'.format(namespace))
+    set_motion_mode_client = node.create_client(SetMotionMode, '{}set_motion_mode'.format(namespace))
+    emergency_cmd_client = node.create_client(EmergencyCmd, '{}emergency_cmd'.format(namespace))
+    charger_cmd_pub = node.create_publisher(ChargerCmd, '{}charger_cmd'.format(namespace), 10)
+    get_battery_state_pub = node.create_publisher(GetBatteryState, '{}get_battery_state'.format(namespace), 10)
 
     spinner = threading.Thread(target=rclpy.spin, args=(node,))
     spinner.start()
