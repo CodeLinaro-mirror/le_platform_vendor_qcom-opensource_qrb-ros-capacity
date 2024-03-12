@@ -182,7 +182,7 @@ def main():
     else:
         TwistMsg = geometry_msgs.msg.Twist
 
-    namespace = '/qti_amr_ros2_control/'
+    namespace = ''
 
     speed_pub = node.create_publisher(TwistMsg, '{}cmd_vel'.format(namespace), 10)
     set_control_mode_client = node.create_client(SetControlMode, '{}set_control_mode'.format(namespace))
