@@ -23,6 +23,8 @@ class RobotBaseControlComponent : public rclcpp::Node
 {
 public:
   explicit RobotBaseControlComponent(const rclcpp::NodeOptions& options);
+  void run();
+  void shutdown();
 
 private:
   std::shared_ptr<ParameterController> parameter_ctl_;

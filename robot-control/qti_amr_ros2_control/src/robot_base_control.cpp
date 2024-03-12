@@ -14,7 +14,11 @@ namespace ros2_control
 RobotBaseControlComponent::RobotBaseControlComponent(const rclcpp::NodeOptions& options)
   : rclcpp::Node("qti_amr_robot_base", options)
 {
-  auto node_ptr = std::shared_ptr<RobotBaseControlComponent>(this);
+}
+
+void RobotBaseControlComponent::run()
+{
+  auto node_ptr = shared_from_this();
 
   watchdog_ = std::make_shared<Watchdog>(node_ptr);
   if (!watchdog_->reset_robot_base()) {
@@ -56,6 +60,11 @@ RobotBaseControlComponent::RobotBaseControlComponent(const rclcpp::NodeOptions& 
   // watchdog_->start_watch();
 }
 
+void RobotBaseControlComponent::shutdown()
+{
+  watchdog_->shutdown_robot_base();
+}
+
 }  // namespace ros2_control
 }  // namespace qti_amr_robot_control
 
@@ -70,9 +79,11 @@ int main(int argc, char* argv[])
   auto robot_base_node =
       std::make_shared<qti_amr_robot_control::ros2_control::RobotBaseControlComponent>(options);
   exec.add_node(robot_base_node);
+  robot_base_node->run();
 
   exec.spin();
 
+  robot_base_node->shutdown();
   rclcpp::shutdown();
 
   return 0;

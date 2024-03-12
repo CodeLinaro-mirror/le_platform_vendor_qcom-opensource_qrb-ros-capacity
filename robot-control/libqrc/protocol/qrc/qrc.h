@@ -98,5 +98,6 @@ bool start_timeout(const uint8_t pipe_id);
 void qrc_bus_unlock(void);
 void qrc_bus_lock(void);
 bool qrc_cmd_timeout(void);
+bool qrc_destroy(void);
 
 #endif
