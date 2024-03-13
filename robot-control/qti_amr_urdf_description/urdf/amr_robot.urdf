@@ -12,8 +12,8 @@
   <xacro:property name="wheel_radius" value="0.0655" />
   <xacro:property name="wheel_space" value="0.3302" />
   <xacro:property name="wheel_thickness" value="0.05" />
-  <xacro:property name="lidar_radius" value="0.08" />
-  <xacro:property name="lidar_height" value="0.06" />
+  <xacro:property name="laser_radius" value="0.08" />
+  <xacro:property name="laser_height" value="0.06" />
 
   <material name="white">
     <color rgba="1 1 1 1"/>
@@ -23,14 +23,6 @@
     <color rgba="0 0 0 1"/>
   </material>
 
-  <link name="base_footprint">
-    <visual>
-      <geometry>
-        <sphere radius="0.001"/>
-      </geometry>
-    </visual>
-  </link>
-
   <link name="base_link">
     <visual>
       <geometry>
@@ -39,54 +31,19 @@
       <material name="white"/>
     </visual>
   </link>
-  <joint name="base_link_joint" type="fixed">
-    <parent link="base_link"/>
-    <child link="base_footprint"/>
-    <origin xyz="0 0 -${chassis_height+box_height/2}"/>
-  </joint>
 
-  <link name="left_wheel">
+  <link name="laser">
     <visual>
       <geometry>
-        <cylinder radius="${wheel_radius}" length="${wheel_thickness}" />
-      </geometry>
-      <origin xyz="0 0 0" rpy="${pi/2} 0 0" />
-      <material name="black"/>
-    </visual>
-  </link>
-  <joint name="left_wheel_joint" type="fixed">
-    <parent link="base_link"/>
-    <child link="left_wheel"/>
-    <origin xyz="0 ${wheel_space/2} -${box_height/2}"/>
-  </joint>
-
-  <link name="right_wheel">
-    <visual>
-      <geometry>
-        <cylinder radius="${wheel_radius}" length="${wheel_thickness}" />
-      </geometry>
-      <origin xyz="0 0 0" rpy="${pi/2} 0 0" />
-      <material name="black"/>
-    </visual>
-  </link>
-  <joint name="right_wheel_joint" type="fixed">
-    <parent link="base_link"/>
-    <child link="right_wheel"/>
-    <origin xyz="0 -${wheel_space/2} -${box_height/2}"/>
-  </joint>
-
-  <link name="lidar">
-    <visual>
-      <geometry>
-        <cylinder radius="${lidar_radius}" length="${lidar_height}" />
+        <cylinder radius="${laser_radius}" length="${laser_height}" />
       </geometry>
       <material name="black"/>
     </visual>
   </link>
-  <joint name="lidar_joint" type="fixed">
+  <joint name="laser_joint" type="fixed">
     <parent link="base_link"/>
-    <child link="lidar"/>
-    <origin xyz="${box_length/2-lidar_radius} 0 ${0.186-chassis_height-(box_height/2)}" rpy="0 0 ${pi}" />
+    <child link="laser"/>
+    <origin xyz="${box_length/2-laser_radius} 0 ${0.186-chassis_height-(box_height/2)}" rpy="0 0 ${pi}" />
   </joint>
 
 </robot>
