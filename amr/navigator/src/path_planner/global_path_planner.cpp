@@ -128,6 +128,7 @@ bool GlobalPathPlanner::start_path_navigation_without_narrow_area(
   path_execute_index_ = 0;
   set_executing_path_is_p2p();
   local_path_planner_->stop_p2p_path_navigation();
+  usleep(2 * 1000 * 1000);//sleep 2s
   local_path_planner_->start_p2p_path_navigation(path_list.at(0));
   return true;
 }
@@ -341,10 +342,12 @@ void GlobalPathPlanner::planning_path()
   if (len == 1) {
     enter_state(NavigationState::NAVIGATING);
     is_doing_path_planner = true;
+    arrived_goal = false;
     start_path_navigation_without_narrow_area(execute_path_list_);
   } else if (len > 1) {
     enter_state(NavigationState::NAVIGATING);
     is_doing_path_planner = true;
+    arrived_goal = false;
     start_path_navigation_include_narrow_area(execute_path_list_);
   } else {
     RCLCPP_ERROR(logger_,
@@ -415,10 +418,14 @@ void GlobalPathPlanner::timer_update()
     } else {  // global path without narrow path case
       get_final_point(correction_path_end_point);
     }
+
+    RCLCPP_INFO(logger_, "timer_update");
+
     std::vector<point_2d> correction_path =
         get_navigation_global_path(current_point, correction_path_end_point);
 
     local_path_planner_->stop_p2p_path_navigation();
+    usleep(2 * 1000 * 1000);//sleep 2s
     local_path_planner_->start_p2p_path_navigation(correction_path);
     release_ondemand_lock();
   }
@@ -427,7 +434,7 @@ void GlobalPathPlanner::timer_update()
 void GlobalPathPlanner::ondemand_update(std::vector<point_2d> executing_path, int index)
 {
   acquire_ondemand_lock();
-  RCLCPP_DEBUG(logger_, "index=%d", index);
+  RCLCPP_INFO(logger_, "ondemand_update, index=%d", index);
   local_path_planner_->pause_move();
   point_2d correction_path_end_point;
 
@@ -436,6 +443,7 @@ void GlobalPathPlanner::ondemand_update(std::vector<point_2d> executing_path, in
       get_navigation_global_path(current_point_, correction_path_end_point);
 
   local_path_planner_->stop_p2p_path_navigation();
+  usleep(2 * 1000 * 1000);//sleep 2s
   local_path_planner_->start_p2p_path_navigation(correction_point_list);
   last_demand_update_time_ = rclcpp::Clock().now().seconds();
   release_ondemand_lock();
@@ -451,7 +459,7 @@ bool GlobalPathPlanner::arrive_final_target_point_scope(point_2d& current_point,
   int index;
   // arrive final target point of navigation
   double distance = point_distance(current_point, final_point);
-  RCLCPP_DEBUG(logger_,
+  RCLCPP_INFO(logger_,
       "There is %f meter from current point(%.2f,%.2f,%.2f) to the target point(%.2f,%.2f,%.2f)",
       distance, current_point.x, current_point.y, current_point.angle,
       final_point.x, final_point.y, final_point.angle);
@@ -461,7 +469,13 @@ bool GlobalPathPlanner::arrive_final_target_point_scope(point_2d& current_point,
     } else {
       RCLCPP_INFO(logger_, "path include narrow navigation all finished!");
     }
-    local_path_planner_->stop_p2p_path_navigation();
+    
+    if (!arrived_goal) {
+      arrived_goal = true;
+      local_path_planner_->stop_p2p_path_navigation();
+      RCLCPP_INFO(logger_, "Arrived final goal and stop navigation");
+    }
+    
     return true;
   }
 

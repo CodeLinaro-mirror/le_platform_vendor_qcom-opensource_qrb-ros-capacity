@@ -19,7 +19,7 @@ ReducedTwistServiceClient::ReducedTwistServiceClient(const rclcpp::NodeOptions& 
   : Node("reduce_twist_client", options)
 {
   client_ = this->create_client<navigator_interfaces::srv::ReducedTwist>("reduce_twist");
-  pub_ = create_publisher<geometry_msgs::msg::Twist>("/qti_amr_ros2_control/cmd_vel", 10);
+  pub_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
   execute_resulte_ = false;
   adjust_angle_flag_ = false;
   adjust_linear_odom_flag_ = false;
@@ -84,6 +84,12 @@ void ReducedTwistServiceClient::update_current_point(point_2d& current_point)
     cv_.notify_one();
   }
 
+  if (exceed_target_angle(current_point)) {
+    RCLCPP_INFO(logger_, "Exceed angle adjustment");
+    execute_resulte_ = true;
+    cv_.notify_one();
+  }
+
   if (arrive_target_linear_odom_scope(current_point)) {
     RCLCPP_INFO(logger_, "Arrive linear odom adjustment");
     execute_resulte_ = true;
@@ -142,11 +148,9 @@ bool ReducedTwistServiceClient::adjust_angle_for_speed_mode(
   double adjusted_angle, double target_angle)
 {
   RCLCPP_INFO(logger_, "adjust angle %f on speed mode", adjusted_angle);
+  last_delta_ = 0;
   point_2d start_point;
   get_current_point(start_point);
-
-  //convert to min rotation angle
-  convert_min_rotation_angle(adjusted_angle);
 
   geometry_msgs::msg::Twist twist;
   twist.linear.x = 0;
@@ -177,8 +181,7 @@ bool ReducedTwistServiceClient::adjust_angle_for_speed_mode(
     point_2d end_point;
     get_current_point(end_point);
     double real_adjust_angle = end_point.angle - start_point.angle;
-    convert_min_rotation_angle(real_adjust_angle);
-    RCLCPP_INFO(logger_,
+    RCLCPP_ERROR(logger_,
       "Complete angle adjustment after %d ms, set adjustment angle=%f, real adjustment angle=%f",
      adjustment_duration, adjusted_angle, real_adjust_angle);
   } else {
@@ -186,7 +189,6 @@ bool ReducedTwistServiceClient::adjust_angle_for_speed_mode(
     point_2d end_point;
     get_current_point(end_point);
     double real_adjust_angle = end_point.angle - start_point.angle;
-    convert_min_rotation_angle(real_adjust_angle);
     RCLCPP_INFO(logger_, "Complete angle adjustment after arriving scope, "
       "duration=%f s,adjustment duration=%f s,set adjustment angle=%f,real adjustment angle=%f",
       duration.seconds(), fabs(adjusted_angle / 0.1), adjusted_angle, real_adjust_angle);
@@ -293,7 +295,7 @@ bool ReducedTwistServiceClient::adjust_linear_odom_for_speed_mode(
   std::unique_lock<std::mutex> lck(mtx_);
   std::cv_status timeout = cv_.wait_for(lck, std::chrono::milliseconds(adjustment_duration));
   if (timeout == std::cv_status::timeout) {
-    RCLCPP_INFO(logger_, "Complete linear odom adjustment after %d ms", adjustment_duration);
+    RCLCPP_ERROR(logger_, "Complete linear odom adjustment after %d ms", adjustment_duration);
   } else {
     auto duration = steady_clock_.now() - start_time;
     RCLCPP_INFO(logger_,
@@ -338,6 +340,26 @@ bool ReducedTwistServiceClient::arrive_target_angle_scope(point_2d& current_poin
   return false;
 }
 
+bool ReducedTwistServiceClient::exceed_target_angle(point_2d& current_point)
+{
+  if (!adjust_angle_flag_) {
+    return false;
+  }
+
+  double angle = current_point.angle;
+  double delta = fabs(angle - target_angle_);
+  if ((last_delta_ != 0) && (last_delta_ < delta) && (last_delta_ < 0.1)) {
+    RCLCPP_INFO(logger_, "---Exceed target angle,last delta angele(%f) < current delta ngle(%f)---",
+              last_delta_, delta);
+    return true;
+  }
+
+  RCLCPP_INFO(logger_, "Adjust angle, last delta angele(%f) > current delta ngle(%f)",
+              last_delta_, delta);
+  last_delta_ = delta;
+  return false;
+}
+
 bool ReducedTwistServiceClient::arrive_target_linear_odom_scope(point_2d& current_point)
 {
   if (!adjust_linear_odom_flag_) {
@@ -354,19 +376,5 @@ bool ReducedTwistServiceClient::arrive_target_linear_odom_scope(point_2d& curren
     return true;
   }
   return false;
-}
-
-bool ReducedTwistServiceClient::convert_min_rotation_angle(double& adjusted_angle)
-{
-  double tmp = adjusted_angle;
-  /*if (tmp > M_PI) {
-    adjusted_angle = tmp - 2 * M_PI;
-  } else if (tmp < -M_PI) {
-    adjusted_angle = 2 * M_PI + tmp;
-  }*/
-
-  RCLCPP_DEBUG(logger_, "convert angle(%f) to the minimum rotation angle(%f)",
-              tmp, adjusted_angle);
-  return true;
 }
 }//namespace navigator

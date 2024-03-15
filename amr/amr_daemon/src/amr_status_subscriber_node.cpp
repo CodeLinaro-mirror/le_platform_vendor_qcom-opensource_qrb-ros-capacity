@@ -11,16 +11,17 @@
 
 constexpr char const * node_name = "amr_status_subscribe";
 constexpr char const * topic_name = "amr_status";
+using namespace std::chrono_literals;
+using namespace std::placeholders;
 
 namespace amr_daemon
 {
-
-using namespace std::placeholders;
-
 AMRStatusSubscriberNode::AMRStatusSubscriberNode() : Node(node_name)
 {
   RCLCPP_INFO(this->get_logger(), "Creating");
   init_subscriber();
+  init_tf_subscriber();
+  init_publisher();
 }
 
 AMRStatusSubscriberNode::~AMRStatusSubscriberNode()
@@ -229,5 +230,124 @@ void AMRStatusSubscriberNode::print_amr_status_changed(uint8_t change_id)
                        status_info_->angular_vel.x, status_info_->angular_vel.y, status_info_->angular_vel.z,
                        status_info_->angular_acc.x, status_info_->angular_acc.y, status_info_->angular_acc.z,
                        status_info_->mileage);
+}
+
+void AMRStatusSubscriberNode::init_tf_subscriber()
+{
+  std::unique_lock<std::mutex> lck(mtx_);
+  tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+
+  tf2::Quaternion q;
+  q.setRPY(0.0f, 0.0f, 0.0f); // yaw, pitch, roll
+
+  // The center pose of the robot in the radar coordinate system.
+  // if source_pose set header.stamp, the tf transform will error.
+  source_pose_.pose.position.x = 0.0;
+  source_pose_.pose.position.y = 0.0;
+  source_pose_.pose.position.z = 0.0;
+  source_pose_.pose.orientation.x = q.x();
+  source_pose_.pose.orientation.y = q.y();
+  source_pose_.pose.orientation.z = q.z();
+  source_pose_.pose.orientation.w = q.w();
+  source_pose_.header.frame_id = source_frame_;
+
+  // the center pose of robot in the map corrdinate system.
+  target_pose_.pose.position.x = 0.0;
+  target_pose_.pose.position.y = 0.0;
+  target_pose_.pose.position.z = 0.0;
+  target_pose_.pose.orientation.x = q.w();
+  target_pose_.pose.orientation.y = q.y();
+  target_pose_.pose.orientation.z = q.z();
+  target_pose_.pose.orientation.w = q.w();
+  target_pose_.header.stamp = this->now();
+  target_pose_.header.frame_id = target_frame_;
+
+  timer_ = this->create_wall_timer(
+     1s, std::bind(&AMRStatusSubscriberNode::convert_tf_to_pose, this));
+}
+
+void AMRStatusSubscriberNode::convert_tf_to_pose()
+{
+  std::unique_lock<std::mutex> lck(mtx_);
+  try {
+    // get the transforstamped that pose change from radar coordinate to map coordinate.
+    geometry_msgs::msg::TransformStamped t =
+        tf_buffer_->lookupTransform(target_frame_, source_frame_, tf2::TimePointZero);
+
+    // transform the robot center pose from radar coordinate to map coordinate.
+    geometry_msgs::msg::PoseStamped pose =
+        tf_buffer_->transform(source_pose_, target_frame_, std::chrono::seconds(10));
+
+    if (target_pose_.header.stamp == pose.header.stamp) {
+      return;
+    }
+
+    target_pose_.pose.position.x = pose.pose.position.x;
+    target_pose_.pose.position.y = pose.pose.position.y;
+    target_pose_.pose.position.z = pose.pose.position.z;
+    target_pose_.pose.orientation.x = pose.pose.orientation.x;
+    target_pose_.pose.orientation.y = pose.pose.orientation.y;
+    target_pose_.pose.orientation.z = pose.pose.orientation.z;
+    target_pose_.pose.orientation.w = pose.pose.orientation.w;
+    target_pose_.header.stamp = pose.header.stamp;
+    target_pose_.header.frame_id = pose.header.frame_id;
+    if (!is_pose_change()) {
+      return;
+    }
+
+    RCLCPP_INFO(this->get_logger(), "transform pose(%f, %f, %f, %f, %f, %f, %f)",
+                target_pose_.pose.position.x,
+                target_pose_.pose.position.y,
+                target_pose_.pose.position.z,
+                target_pose_.pose.orientation.x,
+                target_pose_.pose.orientation.y,
+                target_pose_.pose.orientation.z,
+                target_pose_.pose.orientation.w);
+
+    RCLCPP_DEBUG(this->get_logger(), "transform pose: header:(%d, %s)",
+                target_pose_.header.stamp, target_pose_.header.frame_id.c_str());
+
+    update_amr_pose(target_pose_);
+    last_pose_ = target_pose_;
+  } catch (const tf2::TransformException& ex) {
+     RCLCPP_ERROR(this->get_logger(), "Could not transform %s to %s: %s",
+         source_frame_.c_str(), target_frame_.c_str(), ex.what());
+    return;
+  }
+}
+
+void AMRStatusSubscriberNode::update_amr_pose(const geometry_msgs::msg::PoseStamped pose)
+{
+  RCLCPP_DEBUG(this->get_logger(), "update_amr_pose");
+  pub_->publish(pose);
+}
+
+bool AMRStatusSubscriberNode::is_pose_change()
+{
+  if (is_equal(target_pose_.pose.position.x, last_pose_.pose.position.x) &&
+      is_equal(target_pose_.pose.position.y, last_pose_.pose.position.y) &&
+      is_equal(target_pose_.pose.position.z, last_pose_.pose.position.z) &&
+      is_equal(target_pose_.pose.orientation.x, last_pose_.pose.orientation.x) &&
+      is_equal(target_pose_.pose.orientation.y, last_pose_.pose.orientation.y) &&
+      is_equal(target_pose_.pose.orientation.z, last_pose_.pose.orientation.z) &&
+      is_equal(target_pose_.pose.orientation.w, last_pose_.pose.orientation.w)) {
+        return false;
+  }
+  return true;
+}
+
+bool AMRStatusSubscriberNode::is_equal(double a, double b)
+{
+  double delta = fabs(a - b);
+  if (delta < 0.01) {
+    return true;
+  }
+  return false;
+}
+
+void AMRStatusSubscriberNode::init_publisher()
+{
+  pub_ = create_publisher<geometry_msgs::msg::PoseStamped>("amr_pose", 10);
 }
 }

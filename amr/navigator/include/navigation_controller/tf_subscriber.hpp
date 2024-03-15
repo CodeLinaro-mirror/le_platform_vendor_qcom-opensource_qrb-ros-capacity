@@ -19,7 +19,7 @@
 #include "navigation_controller/follow_path_action_server.hpp"
 #include "navigation_controller/navigation_action_server.hpp"
 
-using Pose = geometry_msgs::msg::PoseStamped;
+using PoseStamped = geometry_msgs::msg::PoseStamped;
 
 namespace navigator
 {
@@ -34,31 +34,38 @@ public:
 
   ~TFSubscriber();
 
-  Pose get_current_pose();
+  PoseStamped get_current_pose();
 
 private:
   void init_subscriber();
 
   void convert_tf_to_pose();
 
-  void update_amr_pose(Pose& pose);
+  void update_amr_pose(PoseStamped& pose);
 
   bool is_pose_change();
 
   bool is_equal(double a, double b);
 
+  void pose_changed_callback(const PoseStamped::SharedPtr pose);
+
   std::shared_ptr<FollowPathActionServer> follow_path_server_;
   std::shared_ptr<NavigationActionServer> navigation_server_;
+  rclcpp::Subscription<PoseStamped>::SharedPtr pose_sub_;
   std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
   std::string target_frame_ = "map";
   std::string source_frame_ = "base_link";
-  Pose source_pose_;
-  Pose target_pose_;
-  Pose last_pose_;
+  PoseStamped source_pose_;
+  PoseStamped target_pose_;
+  PoseStamped last_pose_;
   rclcpp::TimerBase::SharedPtr timer_{ nullptr };
   std::mutex mtx_;
+  bool tf_working_;
+  uint64_t count_;
+
+  rclcpp::Logger logger_{ rclcpp::get_logger("tf_subscriber") };
 };
 
 }  // namespace navigator

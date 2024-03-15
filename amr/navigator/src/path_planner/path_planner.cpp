@@ -659,10 +659,26 @@ void PathPlanner::adjust_angle(point_2d& first_point, point_2d& second_point)
   }
 
   double delta_angle = target_angle - current_angle;
+  uint32_t count = delta_angle / (M_PI * 2);
+  val = delta_angle - (M_PI * 2) * count;
+
+  double adjust_angle;
+  if ((val - M_PI) > 0) {
+    adjust_angle = val - 2 * M_PI;
+  } else if ((val + M_PI) < 0) {
+    adjust_angle = val + 2 * M_PI;
+  } else {
+    adjust_angle = val;
+  }
+
   if (delta_angle != 0) {
-    narrow_path_planner_->adjust_angle(delta_angle, target_angle);
-    RCLCPP_INFO(logger_, "Adjust angle from %f to %f(delta=%f)",
-        current_angle, target_angle, delta_angle);
+    if (fabs(adjust_angle) <= M_PI) {
+      RCLCPP_INFO(logger_, "Adjust angle from %f to %f(delta=%f)", current_angle, target_angle, adjust_angle);
+    } else {
+      RCLCPP_ERROR(logger_, "======Adjust angle from %f to %f(delta=%f) is mistake!!!======",
+        current_angle, target_angle, adjust_angle);
+    }
+    narrow_path_planner_->adjust_angle(adjust_angle, target_angle);
   }
 }
 

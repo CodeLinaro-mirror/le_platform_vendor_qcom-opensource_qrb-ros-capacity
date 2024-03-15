@@ -37,10 +37,12 @@ void AMRStatusTransporter::init_publisher()
 void AMRStatusTransporter::init_subscription()
 {
   using namespace std::placeholders;
-  wheel_sub_ = create_subscription<amr_interfaces::msg::WheelStatus >(
+  wheel_sub_ = create_subscription<amr_interfaces::msg::WheelStatus>(
     "wheel_status", 10, std::bind(&AMRStatusTransporter::wheel_status_callback, this, _1));
-  battery_sub_ = create_subscription<amr_interfaces::msg::BatteryInfo >(
+  battery_sub_ = create_subscription<amr_interfaces::msg::BatteryInfo>(
     "battery_status", 10, std::bind(&AMRStatusTransporter::battery_status_callback, this, _1));
+  pose_sub_ = create_subscription<PoseStamped>(
+    "amr_pose", 10, std::bind(&AMRStatusTransporter::pose_changed_callback, this, _1));
 }
 
 void AMRStatusTransporter::notify_exception_event(bool exception, int error_code)
@@ -79,7 +81,7 @@ void AMRStatusTransporter::battery_status_callback(
   message_.status_change_id = (int)StatusID::Battery_Level;
   message_.battery_level = msg->battery_level;
   message_.header = msg->header;
-  RCLCPP_INFO(this->get_logger(), "battery level: %d",msg->battery_level);
+  RCLCPP_INFO(logger_, "battery level: %d",msg->battery_level);
   lowpower_manager_->notify_battery_changed(msg->battery_level);
   send_amr_status(message_);
 }
@@ -153,7 +155,7 @@ void AMRStatusTransporter::convert_tf_to_pose()
         tf_buffer_->lookupTransform(target_frame_, source_frame_, tf2::TimePointZero);
 
     // transform the robot center pose from radar coordinate to map coordinate.
-    Pose pose = tf_buffer_->transform(source_pose_, target_frame_, std::chrono::seconds(10));
+    PoseStamped pose = tf_buffer_->transform(source_pose_, target_frame_, std::chrono::seconds(10));
 
     if (target_pose_.header.stamp == pose.header.stamp) {
       return;
@@ -172,7 +174,7 @@ void AMRStatusTransporter::convert_tf_to_pose()
       return;
     }
 
-    RCLCPP_INFO(this->get_logger(), "transform pose(%f, %f, %f, %f, %f, %f, %f)",
+    RCLCPP_INFO(logger_, "transform pose(%f, %f, %f, %f, %f, %f, %f)",
                 target_pose_.pose.position.x,
                 target_pose_.pose.position.y,
                 target_pose_.pose.position.z,
@@ -181,21 +183,26 @@ void AMRStatusTransporter::convert_tf_to_pose()
                 target_pose_.pose.orientation.z,
                 target_pose_.pose.orientation.w);
 
-    RCLCPP_DEBUG(this->get_logger(), "transform pose: header:(%d, %s)",
+    RCLCPP_DEBUG(logger_, "transform pose: header:(%d, %s)",
                 target_pose_.header.stamp, target_pose_.header.frame_id.c_str());
 
+    tf_working_ = true;
     update_amr_pose(target_pose_);
     last_pose_ = target_pose_;
   } catch (const tf2::TransformException& ex) {
-     RCLCPP_ERROR(this->get_logger(), "Could not transform %s to %s: %s",
+    if ((count_ % 60) == 0) {
+      RCLCPP_ERROR(logger_, "Could not transform %s to %s: %s",
          source_frame_.c_str(), target_frame_.c_str(), ex.what());
+    }
+    tf_working_ = false;
+    count_++;
     return;
   }
 }
 
-void AMRStatusTransporter::update_amr_pose(Pose& pose)
+void AMRStatusTransporter::update_amr_pose(PoseStamped& pose)
 {
-  RCLCPP_DEBUG(this->get_logger(), "update_amr_pose");
+  RCLCPP_DEBUG(logger_, "update_amr_pose");
   message_.status_change_id = (int)StatusID::Pose;
   message_.current_pose = pose;
   send_amr_status(message_);
@@ -222,5 +229,31 @@ bool AMRStatusTransporter::is_equal(double a, double b)
     return true;
   }
   return false;
+}
+
+void AMRStatusTransporter::pose_changed_callback(
+      const PoseStamped::SharedPtr pose)
+{
+  std::unique_lock<std::mutex> lck(mtx_);
+  target_pose_.pose.position.x = pose->pose.position.x;
+  target_pose_.pose.position.y = pose->pose.position.y;
+  target_pose_.pose.position.z = pose->pose.position.z;
+  target_pose_.pose.orientation.x = pose->pose.orientation.x;
+  target_pose_.pose.orientation.y = pose->pose.orientation.y;
+  target_pose_.pose.orientation.z = pose->pose.orientation.z;
+  target_pose_.pose.orientation.w = pose->pose.orientation.w;
+  target_pose_.header.stamp = pose->header.stamp;
+  target_pose_.header.frame_id = pose->header.frame_id;
+  if (!tf_working_) {
+    RCLCPP_INFO(logger_, "Update AMR pose(%f, %f, %f, %f, %f, %f, %f)",
+                target_pose_.pose.position.x,
+                target_pose_.pose.position.y,
+                target_pose_.pose.position.z,
+                target_pose_.pose.orientation.x,
+                target_pose_.pose.orientation.y,
+                target_pose_.pose.orientation.z,
+                target_pose_.pose.orientation.w);
+    update_amr_pose(target_pose_);
+  }
 }
 }
