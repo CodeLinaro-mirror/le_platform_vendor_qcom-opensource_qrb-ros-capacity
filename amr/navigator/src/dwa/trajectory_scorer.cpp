@@ -43,7 +43,7 @@ bool TrajectoryScorer::find_best_trajectory(
   for (std::vector<TrajectoryCostFunction*>::iterator cost_function = scorers_.begin();
        cost_function != scorers_.end(); ++cost_function) {
     TrajectoryCostFunction* cost_function_p = *cost_function;
-    RCLCPP_DEBUG(logger_, "cost_function_id:%s", function_id_to_string(cost_function_id).c_str());
+    RCLCPP_DEBUG(logger_, "cost_function_id:%s", cost_function_p->get_function_name().c_str());
     if (cost_function_p->prepare() == false) {
       RCLCPP_ERROR(logger_, "Prepare a cost function(%s) failed",
                    function_id_to_string(cost_function_id).c_str());
@@ -133,7 +133,7 @@ double TrajectoryScorer::score_trajectory(Trajectory& traj, double& best_traj_co
   for (std::vector<TrajectoryCostFunction*>::iterator cost_function = scorers_.begin();
        cost_function != scorers_.end(); ++cost_function) {
     TrajectoryCostFunction* cost_function_p = *cost_function;
-    std::string func_str = function_id_to_string(cost_function_id);
+    std::string func_str = cost_function_p->get_function_name();
     if (cost_function_p->get_scale() == 0) {
       RCLCPP_ERROR(logger_,
          "Ignore this cost function(%s) because scale is zero", func_str.c_str());
@@ -144,7 +144,7 @@ double TrajectoryScorer::score_trajectory(Trajectory& traj, double& best_traj_co
     RCLCPP_DEBUG(logger_, "cost(%s) = %lf", func_str.c_str(), cost);
 
     if (cost < 0) {
-      RCLCPP_DEBUG(
+      RCLCPP_WARN(
           logger_, "Velocity %.3lf, %.3lf, %.3lf discarded by cost function(%s) with cost: %f",
           traj.get_x_velocity(),
           traj.get_y_velocity(),

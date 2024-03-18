@@ -14,7 +14,7 @@ namespace navigator
 {
 TrajectoryDrawer::TrajectoryDrawer()
 {
-  magnification_ = 100;  // magnification_ > 0
+  magnification_ = 150;  // magnification_ > 0
   last_time_stampe_ = 0;
 }
 
@@ -40,7 +40,7 @@ void TrajectoryDrawer::draw_trajectories(
   src_.setTo(255);
 
   draw_global_path(global_path);
-  //draw_simulation_trajectories(sim_trajs);
+  draw_simulation_trajectories(sim_trajs);
 
   RCLCPP_DEBUG(logger_, "Draw best trajectory, vel(%lf, %lf, %lf)",
           best_traj.get_x_velocity(),
@@ -112,7 +112,7 @@ void TrajectoryDrawer::draw_trajectory(Trajectory traj, Scalar color)
   if (size <= 1) {
     return;
   }
-  RCLCPP_INFO(logger_, "Point size = %d of trajectory", size);
+  RCLCPP_DEBUG(logger_, "Point size = %d of trajectory", size);
   for (int i = 0; i < (size - 1); i++) {
     double start_x, start_y, start_theta;
     double end_x, end_y, end_theta;

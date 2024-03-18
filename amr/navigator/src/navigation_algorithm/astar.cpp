@@ -656,7 +656,7 @@ inline void Astar::update_cell_astar(int h,int w)
   if (u < d) {ta = u;} else {ta = d;}
 //获取最小cost 的 tc 和ta。
   // do planar wave update
-  if (costarr_[h][w] < COST_OBS) {  // don't propagate into obstacles
+  if (costarr_[h][w] < COST_OBS -1) {  // don't propagate into obstacles
     float hf = static_cast<float>(costarr_[h][w]);  // traversability factor
     float dc = tc - ta;  // relative cost between ta,tc
     if (dc < 0) {  // ta is lowest
@@ -697,10 +697,10 @@ inline void Astar::update_cell_astar(int h,int w)
 
       pot += dist;
       if (pot < curT) {  // low-cost buffer block
-        if (l > pot + le) {push_next(h,w - 1);}
-        if (r > pot + re) {push_next(h,w + 1);}
-        if (u > pot + ue) {push_next(h + 1,w);}
-        if (d > pot + de) {push_next(h - 1,w);}
+        if ((l > pot + le) && (costarr_[h][w-1] < COST_OBS-1)) {push_next(h,w - 1);}
+        if ((r > pot + re) && (costarr_[h][w+1] < COST_OBS-1)) {push_next(h,w + 1);}
+        if ((u > pot + ue) && (costarr_[h+1][w] < COST_OBS-1)) {push_next(h + 1,w);}
+        if ((d > pot + de) && (costarr_[h-1][w] < COST_OBS-1)) {push_next(h - 1,w);}
       } else {
         if (l > pot + le) {push_over(h,w - 1);}
         if (r > pot + re) {push_over(h,w + 1);}

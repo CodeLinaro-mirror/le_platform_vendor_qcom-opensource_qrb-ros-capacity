@@ -24,4 +24,14 @@ void TrajectoryCostFunction::set_scale(double scale)
 {
   scale_ = scale;
 }
+
+std::string TrajectoryCostFunction::get_function_name()
+{
+  return name_;
+}
+
+void TrajectoryCostFunction::set_function_name(std::string name)
+{
+  name_ = name;
+}
 }  // namespace navigator
