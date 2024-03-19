@@ -10,15 +10,17 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description():
 
+    AMR_ROBOT_MODEL = os.getenv('AMR_ROBOT_MODEL', 'amr_robot')
+
     config = os.path.join(
         get_package_share_directory('qti_amr_ros2_control'),
         'config',
-        'amr_default.yaml'
+        AMR_ROBOT_MODEL + '.yaml'
     )
     model = os.path.join(
         get_package_share_directory('qti_amr_urdf_description'),
         'urdf',
-        'amr_robot.urdf'
+        AMR_ROBOT_MODEL + '.urdf'
     )
     robot_description = ParameterValue(Command(['xacro ', model]), value_type=str)
 

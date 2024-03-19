@@ -101,12 +101,12 @@ CTRL-C to quit
 - rc_max_speed need <= motion_max_speed
 - rc_max_angle_speed need <= motion_max_angle_speed
 
-### Parameters configuration
+### Parameters Configuration
 
-Change qti_amr_ros2_control/config/amr_default.yaml
+Change qti_amr_ros2_control/config/amr_robot.yaml
 
 ```bash
-/qti_amr_ros2_control/base_control:
+/qti_amr_robot_base:
   ros__parameters:
     ultra_enable: true
     rc_enable: true
@@ -118,3 +118,14 @@ Relaunch ROS node
 ```bash
 ros2 launch qti_amr_ros2_control base_control.launch.py
 ```
+
+### Robot Models
+
+Change robot model with environment variable:
+
+```bash
+export AMR_ROBOT_MODEL=amr_robot_mini
+```
+Current support robot models:
+- Standard AMR robot: `amr_robot` (default)
+- Circle AMR robot: `amr_robot_mini`
