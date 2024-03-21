@@ -15,8 +15,8 @@
 #include "path_planner/virtual_path_helper.hpp"
 #include "common/common.hpp"
 
-#define NARROW_FILE_PATH "/home/penwang/Code/ros/amr_controller/amr_controller/trajectory/virtual_path.xml"
-#define NARROW_BAKEUP_FILE_PATH "/home/penwang/Code/ros/amr_controller/amr_controller/trajectory/virtual_path_backup.xml"
+#define NARROW_FILE_PATH "navigator/virtual_path.xml"
+#define NARROW_BAKEUP_FILE_PATH "navigator/virtual_path_backup.xml"
 //#define NARROW_FILE_PATH "/etc/amr/navigator/virtual_path.xml"
 //#define NARROW_BAKEUP_FILE_PATH "/etc/amr/navigator/virtual_path_backup.xml"
 
@@ -137,6 +137,8 @@ private:
 
   void deep_first_search(
        uint32_t current_id, double dist, std::vector<uint32_t>& path);
+
+  bool is_waypoint_id(uint32_t id);
 
   uint32_t compute_count_;
   std::map<uint32_t, waypoint> virtual_path_;

@@ -28,6 +28,8 @@ private:
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
 
+  bool tf_enable_ = true;
+
   timespec last_ts_{};
   geometry_msgs::msg::Pose last_pos_{};
   double last_angle_ = 0;

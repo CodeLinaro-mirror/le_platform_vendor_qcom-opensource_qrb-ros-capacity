@@ -5,8 +5,10 @@
 
 #include <chrono>
 
+#include "charger_control_msg.h"
 #include "client_control_msg.h"
 #include "config_msg.h"
+#include "emergency_msg.h"
 #include "imu_msg.h"
 #include "motion_msg.h"
 #include "time_sync_msg.h"
@@ -37,6 +39,8 @@ bool Watchdog::reset_robot_base()
   qrc_get_pipe(ODOM_PIPE);
   qrc_get_pipe(MOTION_PIPE);
   qrc_get_pipe(CLIENT_PIPE);
+  qrc_get_pipe(EMERG_PIPE);
+  qrc_get_pipe(CHARGER_PIPE);
   return true;
 }
 
@@ -52,6 +56,11 @@ bool Watchdog::alive()
 }
 
 void Watchdog::watch() {}
+
+bool Watchdog::shutdown_robot_base()
+{
+  return deinit_qrc_management();
+}
 
 }  // namespace robot_base
 }  // namespace qti_amr_robot_control

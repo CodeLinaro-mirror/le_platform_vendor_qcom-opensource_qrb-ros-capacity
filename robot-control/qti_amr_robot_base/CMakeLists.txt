@@ -17,6 +17,11 @@ endif()
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+option(ENABLE_TEST "Enable test specific functions" OFF)
+if(ENABLE_TEST)
+  add_definitions(-DENABLE_TEST)
+endif()
+
 include_directories(include)
 
 # find dependencies
@@ -32,6 +37,9 @@ add_library(${PROJECT_NAME} SHARED
   src/client_manager.cpp
   src/motion_manager.cpp
   src/odom_manager.cpp
+  src/emergency_manager.cpp
+  src/charger_manager.cpp
+  src/exception.cpp
 )
 
 ament_target_dependencies(${PROJECT_NAME}

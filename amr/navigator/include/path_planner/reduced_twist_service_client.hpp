@@ -17,6 +17,8 @@
 
 #define SERVICE_RESPONSE_TIMEOUT 10
 #define ENABLE_POSITION_MODE false
+#define ANGULAR_VELOCITY 0.17   //the min angular velocity for arm
+#define LINEAR_VELOCITY 0.1   //the min linear velocity
 
 namespace navigator
 {

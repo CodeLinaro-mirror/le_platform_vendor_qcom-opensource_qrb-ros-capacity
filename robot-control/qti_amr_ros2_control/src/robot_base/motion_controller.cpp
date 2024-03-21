@@ -51,6 +51,9 @@ void MotionController::run()
       rmw_qos_profile_services_default, callback_group_);
   stop_sub_ = node_->create_subscription<Stop>(
       "stop", 100, std::bind(&MotionController::stop_callback, this, _1), options);
+
+  RCLCPP_INFO(node_->get_logger(), "MotionController: auto set speed motion mode");
+  MotionManager::get_instance().set_control_mode(robot_base::MotionMode::speed);
 }
 
 void MotionController::set_mode_callback(const std::shared_ptr<rmw_request_id_t> request_header,
@@ -58,6 +61,13 @@ void MotionController::set_mode_callback(const std::shared_ptr<rmw_request_id_t>
     std::shared_ptr<SetMotionMode::Response> response)
 {
   RCLCPP_INFO(node_->get_logger(), "MotionController: set motion mode, mode: %d", request->mode);
+
+  // TODO(remove) for test only
+  if (request->mode == 5 || request->mode == 6) {
+    response->result = MotionManager::get_instance().set_emergency(request->mode == 5);
+    return;
+  }
+
   auto ret = MotionManager::get_instance().set_control_mode(robot_base::MotionMode(request->mode));
   response->result = ret;
 }

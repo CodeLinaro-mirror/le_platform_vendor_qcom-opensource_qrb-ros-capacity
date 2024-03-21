@@ -252,7 +252,7 @@ void NavPlanner::parse_plan_from_grid(std::vector<uint16_t> path_height,
         pose.y = world_y;
         pose.angle = 0;
         path.push_back(pose);
-        RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "parse_plan x=%f,y=%f",world_x,world_y);
+        RCLCPP_DEBUG(rclcpp::get_logger("nav_planner"), "parse_plan x=%f,y=%f",world_x,world_y);
     }
     RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "parse_plan_from_grid finish.");
 }
@@ -276,7 +276,7 @@ void NavPlanner::parse_plan_from_grid(std::vector<float> path_height,
         pose.y = world_y;
         pose.angle = 0;
         path.push_back(pose);
-        RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "parse_plan x=%f,y=%f",world_x,world_y);
+        RCLCPP_DEBUG(rclcpp::get_logger("nav_planner"), "parse_plan x=%f,y=%f",world_x,world_y);
     }
     RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "parse_plan_from_grid finish.");
 }

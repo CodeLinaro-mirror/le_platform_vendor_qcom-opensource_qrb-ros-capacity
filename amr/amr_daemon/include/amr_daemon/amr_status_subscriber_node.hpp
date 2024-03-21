@@ -35,10 +35,14 @@ class AMRStatusSubscriberNode : public rclcpp::Node
     amr_status_changed_func_t amr_status_cb_ = nullptr;
     motion_pose_changed_func_t amr_pose_cb_ = nullptr;
     AMRStatus* status_info_;
+    rclcpp::Logger logger_{ rclcpp::get_logger("amr_status_subscriber_node") };
 
     void init_subscriber();
     void topic_callback(const amr_interfaces::msg::AMRStatus::SharedPtr);
     void update_amr_status_info(const amr_interfaces::msg::AMRStatus::SharedPtr);
+    void convert_pose_to_2d_point(geometry_msgs::msg::PoseStamped& pose, point_2d& point);
+    void print_amr_status();
+    void print_amr_status_changed(uint8_t change_id);
 };
 
 }

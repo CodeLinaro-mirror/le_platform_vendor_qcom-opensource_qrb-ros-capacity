@@ -38,7 +38,7 @@ namespace navigator
 #ifdef USE_POTENTIAL
 
 // potential defs
-#define POT_HIGH 1.0e8  // unassigned cell potential
+#define POT_HIGH 1.0e10  // unassigned cell potential
 // priority buffers
 #define PRIORITYBUFSIZE 10000
 

@@ -60,6 +60,7 @@ public:
     // s0: load parameters for initialization
     RCLCPP_INFO(this->get_logger(), "root configuration path is : %s\n", confPath.c_str());
     isStaticMapReceived = false;
+    name_ = name;
     bool initFlag = initParameter(confPath);
     rvCostMapObj = rvCOSTMAP_Initialize(confPath.c_str());
     if (rvCostMapObj == NULL || !initFlag) {
@@ -174,6 +175,7 @@ private:
   char costmapConversionTable[256];
   uint64_t print_map_count_;
   uint64_t print_laser_count_;
+  std::string name_;
 };
 #endif  // NAVIGATOR_COST_MAP_2D_ROS_H_
 

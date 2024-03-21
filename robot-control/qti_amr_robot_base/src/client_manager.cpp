@@ -52,7 +52,8 @@ void ClientManager::qrc_message_handle(void* data)
                 << ", client: " << message->client << std::endl;
       break;
     default:
-      std::cerr << "qrc message not valid, type: " << message->msg_type << std::endl;
+      std::cerr << "ClientManager: qrc message not valid, type: " << message->msg_type << std::endl;
+      QrcUtils::dump_message(data, sizeof(client_msg_s));
       break;
   }
   lock.unlock();

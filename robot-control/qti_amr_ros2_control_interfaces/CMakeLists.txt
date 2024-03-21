@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5)
-project(navigator_interfaces)
+project(qti_amr_ros2_control_interfaces)
 
 # Default to C99
 if(NOT CMAKE_C_STANDARD)
@@ -21,8 +21,19 @@ find_package(rosidl_default_generators REQUIRED)
 find_package(std_msgs REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
-  "srv/ReducedTwist.srv"
-  DEPENDENCIES std_msgs)
+  "srv/GetControlMode.srv"
+  "srv/SetControlMode.srv"
+  "srv/Forward.srv"
+  "srv/Rotate.srv"
+  "srv/SetMotionMode.srv"
+  "srv/EmergencyCmd.srv"
+  "msg/Stop.msg"
+  "msg/GetBatteryState.msg"
+  "msg/ChargerCmd.msg"
+  "msg/Exception.msg"
+  "msg/EmergencyEvent.msg"
+  DEPENDENCIES std_msgs
+)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

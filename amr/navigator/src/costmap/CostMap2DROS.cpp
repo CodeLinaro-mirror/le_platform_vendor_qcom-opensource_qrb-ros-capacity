@@ -44,7 +44,8 @@ bool CostMap2DROS::initParameter(std::string path)
       } else if (itemName.compare("costmapGenerationFrequency:") == 0) {
         int freq;
         iss >> freq;
-        timeDuration1 = 1.0 / freq * 1000;
+        //timeDuration1 = 1.0 / freq * 1000;
+        timeDuration1 = 100;
         printf("timeDuration1: %d\n", timeDuration1);
       } else if (itemName.compare("costmapPublishrequency:") == 0) {
         iss >> costmapPublishFreq;
@@ -222,11 +223,19 @@ void CostMap2DROS::costmapGenerationCallback()
   while (obstacleData.size()) {
     ObstacleData storedData = obstacleData.back();
     obstacleData.pop_back();
-    if ((curTime - storedData.time) < (1.0 / costmapGenerationFrequency) *
-                                          1e6)  // TODO: check if the timer unit is correct or not
+
+    //if ((curTime - storedData.time) < (1.0 / costmapGenerationFrequency) *
+    //                                      1e6)  // TODO: check if the timer unit is correct or not
+    uint32_t t1 = (curTime - storedData.time) * 1000;
+    uint32_t t2 = 100;
+    RCLCPP_DEBUG(this->get_logger(), "t1= %d, t2 = %d, costmapGenerationFrequency=%f", t1, t2,costmapGenerationFrequency);
+    if (t1 < t2) {
       tmpObstacleData.push_back(storedData);
-    else
+      RCLCPP_DEBUG(this->get_logger(),"======PUSH back laser data");
+    }
+    else {
       obstacleData.clear();
+    }
   }
   obstacleDataMutex.unlock();
 

@@ -33,9 +33,14 @@ void ParameterController::load_parameters()
   // load motion parameters
   motion_param_.max_speed = node_->declare_parameter<float>("motion_max_speed", 1.0);
   motion_param_.max_angle_speed = node_->declare_parameter<float>("motion_max_angle_speed", 1.5);
-  motion_param_.max_position_dist = node_->declare_parameter<float>("motion_max_position_dist", 60);
+  motion_param_.max_position_dist =
+      node_->declare_parameter<float>("motion_max_position_distance", 0.5);
   motion_param_.max_position_angle =
-      node_->declare_parameter<float>("motion_max_position_angle", 11);
+      node_->declare_parameter<float>("motion_max_position_angle", 0.5);
+  motion_param_.max_position_line_speed =
+      node_->declare_parameter<float>("motion_max_position_line_speed", 60);
+  motion_param_.max_position_angle_speed =
+      node_->declare_parameter<float>("motion_max_position_angle_speed", 11);
   motion_param_.odom_frequency = node_->declare_parameter<int>("motion_odom_frequency", 50);
 
   node_->declare_parameter(
@@ -49,12 +54,12 @@ void ParameterController::load_parameters()
   std::copy(std::begin(pid), std::end(pid), motion_param_.pid_position);
 
   // load sensors parameters
-  sensor_param_.imu_enable = node_->declare_parameter<uint8_t>("imu_enable", 0);
-  sensor_param_.ultra_enable = node_->declare_parameter<uint8_t>("ultra_enable", 0);
+  sensor_param_.imu_enable = node_->declare_parameter<bool>("imu_enable", false) ? 1 : 0;
+  sensor_param_.ultra_enable = node_->declare_parameter<bool>("ultra_enable", true) ? 1 : 0;
   sensor_param_.ultra_quantity = node_->declare_parameter<uint8_t>("ultra_quantity", 5);
 
   // load remote controller parameters
-  rc_param_.rc_enable = node_->declare_parameter<uint8_t>("rc_enable", 1);
+  rc_param_.rc_enable = node_->declare_parameter<bool>("rc_enable", true) ? 1 : 0;
   rc_param_.max_speed = node_->declare_parameter<float>("rc_max_speed", 0.8);
   rc_param_.max_angle_speed = node_->declare_parameter<float>("rc_max_angle_speed", 2.0);
 
@@ -77,8 +82,8 @@ void ParameterController::load_parameters()
 
   // load obstacle avoidance parameters
   oba_param_.bottom_dist = node_->declare_parameter<float>("oba_bottom_distance", 0.05);
-  oba_param_.side_dist = node_->declare_parameter<float>("oba_side_distance", 0.1);
-  oba_param_.front_dist = node_->declare_parameter<float>("oba_front_distance", 0.1);
+  oba_param_.side_dist = node_->declare_parameter<float>("oba_side_distance", 0.15);
+  oba_param_.front_dist = node_->declare_parameter<float>("oba_front_distance", 0.15);
 
   RCLCPP_INFO(node_->get_logger(), "ParameterController: load parameters end");
 }

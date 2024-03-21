@@ -702,19 +702,21 @@ uint32_t AMRManager::add_waypoint(amr_pose& point)
 
 bool AMRManager::remove_waypoint(amr_pose& waypoint)
 {
+  printf("[amr_manager]:Remove waypoint(%f,%f,%f)\n", waypoint.x, waypoint.y, waypoint.angle);
   uint32_t list[255];
   uint32_t len = get_waypoint_id_list(list);
   amr_pose point;
-  uint32_t waypoint_id;
+  uint32_t waypoint_id = 0;
   for (uint32_t i = 0; i < len; i++) {
     bool result = get_waypoint(list[i], point);
     if (!result) {
+      printf("[amr_manager]:Get waypoint(%d) failed\n", list[i]);
       continue;
     }
-    if ((point.x = waypoint.x) &&
-        (point.y = waypoint.y) &&
-        (point.angle = waypoint.angle)) {
-        waypoint_id = i;
+    //printf("[amr_manager]:Check waypoint(%lf,%lf,%lf) id = %d\n", point.x, point.y, point.angle, list[i]);
+    if ((point.x == waypoint.x) && (point.y == waypoint.y)) {
+        waypoint_id = list[i];
+        printf("[amr_manager]:Remove waypoint id = %d\n", waypoint_id);
         break;
     }
   }
@@ -1251,11 +1253,13 @@ void AMRManager::receive_socket_msg()
         received_long_msg_body_total_len = 0;
         long_msg_id = 0;
         long_msg_body_str = "";
+        notify(msg_id);
+        continue;
       }
     }
 
     parse_socket_msg_to_api(msg_id, msg_body_str);
-    printf("[amr_manager]:Receive msg id(%ld), len(%d)\n", msg_id, msg_body_len);
+    printf("[amr_manager]:Receive request id(%ld), len(%d)\n", msg_id, msg_body_len);
     notify(msg_id);
   }
   printf("[amr_manager]:Receive socket msg thread end...\n");
@@ -1274,8 +1278,10 @@ void AMRManager::wait(uint64_t id)
 void AMRManager::notify(uint64_t id)
 {
   std::unique_lock<std::mutex> lck(mtx_);
-  printf("[amr_manager]:notify, request id = %ld\n", id);
-  cv_.notify_all();
+  if (id == api_wait_id_) {
+    printf("[amr_manager]:notify, request id = %ld\n", id);
+    cv_.notify_all();
+  }
 }
 
 void AMRManager::parse_socket_msg_to_api(uint64_t api_request_id, string msg_body)
@@ -1436,7 +1442,7 @@ bool AMRManager::convert_str_to_vector(string& str, vector<double>& info)
     if (current_index > start_index) {
       size_t len = current_index - start_index;
       tmp = str.substr(start_index, len);
-      info.push_back(stof(tmp));
+      info.push_back(stod(tmp));
     }
 
     start_index = current_index + 1;
@@ -1444,7 +1450,7 @@ bool AMRManager::convert_str_to_vector(string& str, vector<double>& info)
   }
   if (start_index != str.size()) {
     tmp = str.substr(start_index);
-    info.push_back(stof(tmp));
+    info.push_back(stod(tmp));
   }
   return true;
 }
@@ -1469,13 +1475,13 @@ void AMRManager::convert_str_to_status_info(string& str, uint8_t index, status_i
       info.error_code = stoi(str);
       break;
     case 3:
-      info.pose_point_x = stof(str);
+      info.pose_point_x = stod(str);
       break;
     case 4:
-      info.pose_point_y = stof(str);
+      info.pose_point_y = stod(str);
       break;
     case 5:
-      info.pose_point_z = stof(str);
+      info.pose_point_z = stod(str);
       break;
     case 6:
       info.current_state = stoi(str);
@@ -1484,43 +1490,43 @@ void AMRManager::convert_str_to_status_info(string& str, uint8_t index, status_i
       info.battery_level = stoi(str);
       break;
     case 8:
-      info.linear_vel_x = stof(str);
+      info.linear_vel_x = stod(str);
       break;
     case 9:
-      info.linear_vel_y = stof(str);
+      info.linear_vel_y = stod(str);
       break;
     case 10:
-      info.linear_vel_z = stof(str);
+      info.linear_vel_z = stod(str);
       break;
     case 11:
-      info.linear_acc_x = stof(str);
+      info.linear_acc_x = stod(str);
       break;
     case 12:
-      info.linear_acc_y = stof(str);
+      info.linear_acc_y = stod(str);
       break;
     case 13:
-      info.linear_acc_z = stof(str);
+      info.linear_acc_z = stod(str);
       break;
     case 14:
-      info.angular_vel_x = stof(str);
+      info.angular_vel_x = stod(str);
       break;
     case 15:
-      info.angular_vel_y = stof(str);
+      info.angular_vel_y = stod(str);
       break;
     case 16:
-      info.angular_vel_z = stof(str);
+      info.angular_vel_z = stod(str);
       break;
     case 17:
-      info.angular_acc_x = stof(str);
+      info.angular_acc_x = stod(str);
       break;
     case 18:
-      info.angular_acc_y = stof(str);
+      info.angular_acc_y = stod(str);
       break;
     case 19:
-      info.angular_acc_z = stof(str);
+      info.angular_acc_z = stod(str);
       break;
     case 20:
-      info.map_resolution = stof(str);
+      info.map_resolution = stod(str);
       break;
     case 21:
       info.map_width = stoi(str);
@@ -1550,7 +1556,7 @@ bool AMRManager::set_amr_status_info(string& str, status_info& info)
   }
   if (start_index != str.size()) {
     tmp = str.substr(start_index);
-    info.mileage = stof(tmp);
+    info.mileage = stod(tmp);
   }
   return true;
 }
@@ -1607,7 +1613,7 @@ bool AMRManager::set_amr_status_changed_info(string& str, status_info& info)
 
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.map_resolution = stof(sub_str);
+      info.map_resolution = stod(sub_str);
       break;
     case StatusID::Pose:
       //nothing to do, there is no amr status callback when pose is changed.
@@ -1615,47 +1621,47 @@ bool AMRManager::set_amr_status_changed_info(string& str, status_info& info)
     case StatusID::Wheel:
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_vel_x = stof(sub_str);
+      info.linear_vel_x = stod(sub_str);
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_vel_y = stof(sub_str);
+      info.linear_vel_y = stod(sub_str);
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_vel_z = stof(sub_str);
+      info.linear_vel_z = stod(sub_str);
 
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_acc_x = stof(sub_str);
+      info.linear_acc_x = stod(sub_str);
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_acc_y = stof(sub_str);
+      info.linear_acc_y = stod(sub_str);
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_acc_z = stof(sub_str);
+      info.linear_acc_z = stod(sub_str);
 
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_vel_x = stof(sub_str);
+      info.angular_vel_x = stod(sub_str);
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_vel_y = stof(sub_str);
+      info.angular_vel_y = stod(sub_str);
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_vel_z = stof(sub_str);
+      info.angular_vel_z = stod(sub_str);
 
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_acc_x = stof(sub_str);
+      info.angular_acc_x = stod(sub_str);
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_acc_y = stof(sub_str);
+      info.angular_acc_y = stod(sub_str);
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_acc_z = stof(sub_str);
+      info.angular_acc_z = stod(sub_str);
 
       start_index = next_start_index;
       sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.mileage = stof(sub_str);
+      info.mileage = stod(sub_str);
       break;
   }
   return true;
@@ -2246,7 +2252,7 @@ bool AMRManager::set_map(string& str, grid_map& map)
     if (current_index > start_index) {
       size_t len = current_index - start_index;
       tmp = str.substr(start_index, len);
-      resolution = stof(tmp);
+      resolution = stod(tmp);
     }
   } else {
     return false;

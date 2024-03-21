@@ -19,7 +19,7 @@ bool QrcUtils::send_message(struct qrc_pipe_s* pipe, void* data, size_t len, boo
   std::cout << "QrcUtils send message, pipe id: " << (int)pipe->pipe_id
             << ", message type: " << *(int*)data << ", len: " << len << std::endl;
 
-  auto status = qrc_write(pipe, (uint8_t*)data, len, false);
+  auto status = qrc_write(pipe, (uint8_t*)data, len, ack);
   if (status == qrc_write_status_e::SUCCESS) {
     return true;
   }
@@ -35,5 +35,21 @@ bool QrcUtils::send_message(struct qrc_pipe_s* pipe, void* data, size_t len, boo
   }
   return false;
 }
+
+void QrcUtils::dump_message(void* data, size_t len)
+{
+  if (data == nullptr) {
+    return;
+  }
+  for (size_t i = 0; i < len; i++) {
+    if (i % 16 == 0 && i > 0) {
+      std::cout << std::endl;
+    }
+    int b = static_cast<uint8_t*>(data)[i];
+    std::cout << std::hex << b << " ";
+  }
+  std::cout << std::dec << std::endl;
+}
+
 }  // namespace robot_base
 }  // namespace qti_amr_robot_control

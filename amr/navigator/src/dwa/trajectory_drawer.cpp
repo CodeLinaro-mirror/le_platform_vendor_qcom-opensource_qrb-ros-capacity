@@ -26,7 +26,7 @@ void TrajectoryDrawer::show_trajectories()
 {
   RCLCPP_DEBUG(logger_, "=======show simulation trajectories");
   cv::Mat src;
-  src = imread("/home/penwang/Code/ros/navigator/navigator/trajectory/1.png");
+  src = imread("trajectory/1.png");
   cv::imshow("simulation trajectories", src);
 }
 
@@ -109,6 +109,10 @@ void TrajectoryDrawer::draw_global_path(vector<point_2d> path)
 void TrajectoryDrawer::draw_trajectory(Trajectory traj, Scalar color)
 {
   uint32_t size = traj.get_points_size();
+  if (size <= 1) {
+    return;
+  }
+  RCLCPP_INFO(logger_, "Point size = %d of trajectory", size);
   for (int i = 0; i < (size - 1); i++) {
     double start_x, start_y, start_theta;
     double end_x, end_y, end_theta;
@@ -171,7 +175,7 @@ void TrajectoryDrawer::draw_arc(Point center, int radius, Point start, Point end
 
 bool TrajectoryDrawer::get_file_name(string& file_name)
 {
-  string file_header = "/home/penwang/Code/ros/navigator/navigator/trajectory/";
+  string file_header = "trajectory/";
   double current_time_stampe = rclcpp::Clock().now().seconds();
   string name;
   RCLCPP_DEBUG(logger_, "last_time_stampe_(%s)", to_string((int)last_time_stampe_).c_str());

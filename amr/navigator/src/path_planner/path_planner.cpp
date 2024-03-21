@@ -31,6 +31,7 @@ PathPlanner::PathPlanner(char* thread_name,
   , cost_map_generator_(cost_map_generator)
   , update_type_(UPDATE_TYPE_TIMER)
 {
+  init_tf();
 }
 
 PathPlanner::~PathPlanner()
@@ -109,6 +110,8 @@ std::vector<point_2d> PathPlanner::get_navigation_global_path(point_2d& start_po
     point.y = point.y + origin_y;
     tmp_point_list.push_back(point);
   }
+
+  RCLCPP_DEBUG(logger_, "publish global path, size=%d", tmp_point_list.size());
   //TODO: origin point may be not used, fix it later
   pub_->publish_global_path(tmp_point_list, origin_x, origin_y);
   return tmp_point_list;
@@ -128,7 +131,7 @@ void PathPlanner::map_update_to_algorithm()
   //save_global_map(global_costmap);
   origin_x = global_costmap.info.origin.position.x;
   origin_y = global_costmap.info.origin.position.y;
-  RCLCPP_INFO(logger_, "convert costmap finish\n");
+  RCLCPP_INFO(logger_, "convert costmap finish");
   algorithm_->update_global_map(global_costmap);
 
   std::vector<narrow_info> narrow_infos;
@@ -161,7 +164,7 @@ void PathPlanner::path_classification(std::vector<point_2d>& point_list,
     uint8_t area_id = manual_marker_->is_point_in_narrow_area(point);
     // add point out of narrow to p2p path
     if (area_id == 0) {
-      RCLCPP_INFO(logger_, "point(%.2f,%.2f) is added p2p path", point.x, point.y);
+      RCLCPP_DEBUG(logger_, "point(%.2f,%.2f) is added p2p path", point.x, point.y);
       p2p_path_list.push_back(point);
       already_add_narrow_path = false;
       first_narrow_point = false;
@@ -290,7 +293,7 @@ void PathPlanner::convert_2d_point_from_world_map_to_cost_map(point_2d& point)
   point.x = x - origin_x;
   point.y = y - origin_y;
 
-  RCLCPP_INFO(logger_, "Convert to position(%lf, %lf, %lf) on image map", point.x, point.y, point.angle);
+  RCLCPP_DEBUG(logger_, "Convert to position(%lf, %lf, %lf) on image map", point.x, point.y, point.angle);
 }
 
 void PathPlanner::convert_2d_point_from_world_map_to_cost_map(narrow_info& info)
@@ -362,7 +365,7 @@ void PathPlanner::deep_copy(narrow_info& src, narrow_info& des)
 bool PathPlanner::is_out_of_path_range(point_2d& current_point, std::vector<point_2d>& current_path,
                                        int& next_point_index)
 {
-  RCLCPP_INFO(logger_, "is out of path range invoke!");
+  RCLCPP_DEBUG(logger_, "is out of path range invoke!");
   RCLCPP_INFO(logger_, "current point x: %f, y: %f",
     current_point.x, current_point.y);
   double distance = -1;
@@ -375,7 +378,7 @@ bool PathPlanner::is_out_of_path_range(point_2d& current_point, std::vector<poin
          (current_point.y >= current_path.at(i).y && current_point.y < current_path.at(i + 1).y) ||
          (current_point.y < current_path.at(i).y && current_point.y >= current_path.at(i + 1).y))) {
       //当前点在这个十字范围内
-      RCLCPP_INFO(logger_, "zy temp point x: %f, y: %f",
+      RCLCPP_DEBUG(logger_, "zy temp point x: %f, y: %f",
         current_path.at(i).x, current_path.at(i).y);
       temp_distance = point_distance(current_path.at(i), current_point);
       if (distance < 0 || temp_distance < distance) {
@@ -392,7 +395,7 @@ bool PathPlanner::is_out_of_path_range(point_2d& current_point, std::vector<poin
     if (i < size - 1 && i > 0) {
       continue;
     }
-    RCLCPP_INFO(logger_, "temp point x: %f, y: %f",
+    RCLCPP_DEBUG(logger_, "temp point x: %f, y: %f",
       current_path.at(i).x, current_path.at(i).y);
     temp_distance = point_distance(current_path.at(i), current_point);
     if (distance < 0 || temp_distance < distance) {
@@ -400,7 +403,7 @@ bool PathPlanner::is_out_of_path_range(point_2d& current_point, std::vector<poin
       next_point_index = i;
     }
   }
-  RCLCPP_INFO(logger_, "path range distance: %f", distance);
+  RCLCPP_DEBUG(logger_, "path range distance: %f", distance);
   return distance >= PATH_DISTANCE_TOLERANCE;
 }
 
@@ -453,7 +456,7 @@ bool PathPlanner::arrive_path_end_point(point_2d& current_point,
 
 void PathPlanner::set_timer(long duration)
 {
-  RCLCPP_INFO(logger_, "---set timer invoke duration: %ld", duration);
+  RCLCPP_INFO(logger_, "set timer invoke duration: %ld", duration);
   timer_duration_ = duration;
   thread_running_ = true;
   auto fun = [this]() -> void {
@@ -465,7 +468,8 @@ void PathPlanner::set_timer(long duration)
     }
     RCLCPP_INFO(logger_, "timer thread exit");
   };
-  thread_timer_ = std::make_shared<std::thread>(fun);
+  //TODO: crash,why?
+  //thread_timer_ = std::make_shared<std::thread>(fun);
 }
 
 void PathPlanner::destroy_timer()
@@ -615,7 +619,7 @@ void PathPlanner::adjust_angle_before_navigation(
     RCLCPP_INFO(logger_, "First point is narrow area, ignore angle adjustment");
     return;
   }
-  RCLCPP_ERROR(logger_, "===============================change_mode");
+  RCLCPP_DEBUG(logger_, "change_mode");
   res = change_mode(POSITION_MODE);
   if (!res) {
     return;
@@ -664,28 +668,31 @@ void PathPlanner::adjust_angle(point_2d& first_point, point_2d& second_point)
 
 //Position mode
 //If the value is positive, forward moving, unit: meter
-void PathPlanner::adjust_odom_after_navigation(
-      point_2d& current_point, point_2d& final_point)
+void PathPlanner::adjust_odom_after_navigation(point_2d& final_point)
 {
   bool res = change_mode(POSITION_MODE);
   if (!res) {
     return;
   }
+
+  point_2d current_point;
+  get_lastest_point(current_point);
   adjust_angle(current_point, final_point);
 
   double distance_x = final_point.x - current_point.x;
   double distance_y = final_point.y - current_point.y;
   double distance = sqrt(distance_x * distance_x + distance_y * distance_y);
 
-  if (distance != 0) {
+  if (distance > MAX_DISTANCE_TO_TARGET) {
     narrow_path_planner_->adjust_linear_odom(distance, final_point);
     RCLCPP_INFO(logger_, "Adjust linear odom(%f) from (%f,%f) to (%f,%f)",
         distance, current_point.x, current_point.y,
         final_point.x, final_point.y);
   }
 
+  get_lastest_point(current_point);
   double target_angle = final_point.angle;
-  double current_angle = current_point_.angle;
+  double current_angle = current_point.angle;
   double delta_angle = target_angle - current_angle;
   if (delta_angle != 0) {
     narrow_path_planner_->adjust_angle(delta_angle, target_angle);
@@ -721,4 +728,98 @@ std::string PathPlanner::mode_to_string(uint8_t mode)
   }
   return str;
 }
+
+void PathPlanner::init_tf()
+{
+  tf_buffer_ = std::make_unique<tf2_ros::Buffer>(pub_->get_clock());
+  tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
+
+  tf2::Quaternion q;
+  q.setRPY(0.0f, 0.0f, 0.0f); // yaw, pitch, roll
+
+  // The center pose of the robot in the radar coordinate system.
+  // if source_pose set header.stamp, the tf transform will error.
+  source_pose_.pose.position.x = 0.0;
+  source_pose_.pose.position.y = 0.0;
+  source_pose_.pose.position.z = 0.0;
+  source_pose_.pose.orientation.x = q.x();
+  source_pose_.pose.orientation.y = q.y();
+  source_pose_.pose.orientation.z = q.z();
+  source_pose_.pose.orientation.w = q.w();
+  source_pose_.header.frame_id = source_frame_;
+
+  // the center pose of robot in the map corrdinate system.
+  target_pose_.pose.position.x = 0.0;
+  target_pose_.pose.position.y = 0.0;
+  target_pose_.pose.position.z = 0.0;
+  target_pose_.pose.orientation.x = q.w();
+  target_pose_.pose.orientation.y = q.y();
+  target_pose_.pose.orientation.z = q.z();
+  target_pose_.pose.orientation.w = q.w();
+  target_pose_.header.stamp = pub_->now();
+  target_pose_.header.frame_id = target_frame_;
+}
+
+void PathPlanner::get_current_pose(Pose& current_pose)
+{
+  try {
+    // get the transforstamped that pose change from radar coordinate to map coordinate.
+    geometry_msgs::msg::TransformStamped t =
+        tf_buffer_->lookupTransform(target_frame_, source_frame_, tf2::TimePointZero);
+
+    // transform the robot center pose from radar coordinate to map coordinate.
+    Pose pose = tf_buffer_->transform(source_pose_, target_frame_, std::chrono::seconds(10));
+
+    if (target_pose_.header.stamp == pose.header.stamp) {
+      return;
+    }
+
+    target_pose_.pose.position.x = pose.pose.position.x;
+    target_pose_.pose.position.y = pose.pose.position.y;
+    target_pose_.pose.position.z = pose.pose.position.z;
+    target_pose_.pose.orientation.x = pose.pose.orientation.x;
+    target_pose_.pose.orientation.y = pose.pose.orientation.y;
+    target_pose_.pose.orientation.z = pose.pose.orientation.z;
+    target_pose_.pose.orientation.w = pose.pose.orientation.w;
+    target_pose_.header.stamp = pose.header.stamp;
+    target_pose_.header.frame_id = pose.header.frame_id;
+
+    RCLCPP_DEBUG(logger_, "transform pose(%f, %f, %f, %f, %f, %f, %f)",
+                target_pose_.pose.position.x,
+                target_pose_.pose.position.y,
+                target_pose_.pose.position.z,
+                target_pose_.pose.orientation.x,
+                target_pose_.pose.orientation.y,
+                target_pose_.pose.orientation.z,
+                target_pose_.pose.orientation.w);
+
+    current_pose.pose.position.x = pose.pose.position.x;
+    current_pose.pose.position.y = pose.pose.position.y;
+    current_pose.pose.position.z = pose.pose.position.z;
+    current_pose.pose.orientation.x = pose.pose.orientation.x;
+    current_pose.pose.orientation.y = pose.pose.orientation.y;
+    current_pose.pose.orientation.z = pose.pose.orientation.z;
+    current_pose.pose.orientation.w = pose.pose.orientation.w;
+    current_pose.header.stamp = pose.header.stamp;
+    current_pose.header.frame_id = pose.header.frame_id;
+
+  } catch (const tf2::TransformException& ex) {
+     RCLCPP_ERROR(logger_, "Could not transform %s to %s: %s",
+         source_frame_.c_str(), target_frame_.c_str(), ex.what());
+    return;
+  }
+}
+
+void PathPlanner::get_lastest_point(point_2d& current_point)
+{
+  //wait 1s until the pose does not move
+  usleep(1000 * 1000);//sleep 1s
+
+  Pose current_pose;
+  get_current_pose(current_pose);
+  convert_pose_to_2d_point(current_pose, current_point);
+  RCLCPP_INFO(logger_, "get_lastest_point(%.2f, %.2f, %.2f)",
+      current_point.x, current_point.y, current_point.angle);
+}
+
 }  // namespace navigator

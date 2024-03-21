@@ -98,6 +98,9 @@ void CmdActionClientNode::goal_response_callback(std::shared_future<GoalHandleCm
   auto goal_handle = future.get();
   if (!goal_handle) {
     result_value = false;
+    if (send_cmd_result_cb_ != nullptr) {
+      send_cmd_result_cb_(current_request_id_, current_cmd_, result_value);
+    }
     RCLCPP_ERROR(this->get_logger(), "Goal was rejected by server");
     return;
   }
@@ -142,7 +145,6 @@ void CmdActionClientNode::result_callback(const GoalHandleCmdAction::WrappedResu
       RCLCPP_ERROR(this->get_logger(), "Unknown result code");
       break;
   }
-  // result.result->sequence
 
   rclcpp_action::GoalUUID goal_id = result.goal_id;
   uint64_t request_id = request_id_map_[goal_id];

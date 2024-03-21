@@ -16,6 +16,7 @@ class QrcUtils
 {
 public:
   static bool send_message(struct qrc_pipe_s* pipe, void* data, size_t len, bool ack = true);
+  static void dump_message(void* data, size_t len);
 };
 }  // namespace robot_base
 }  // namespace qti_amr_robot_control

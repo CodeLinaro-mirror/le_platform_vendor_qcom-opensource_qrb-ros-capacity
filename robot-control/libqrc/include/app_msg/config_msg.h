@@ -39,6 +39,7 @@ enum mcb_task_id_e
   ID_MISC,
   ID_MOTION_ODOM,
   ID_ROBOT_CONTROLLER,
+  ID_CLIENT_CONTROLLER,
   ID_CHARGER_CONTROLLER,
   ID_REMOTE_CONTROLLER,
   ID_EMERGENCY,
@@ -67,8 +68,8 @@ enum kinematic_model_e
 
 struct config_car_s
 {
-  enum car_model_e car_model;
-  enum kinematic_model_e kinematic_model;
+  int car_model;
+  int kinematic_model;
   float wheel_space;
   float wheel_perimeter;
 }__attribute__((aligned(4)));

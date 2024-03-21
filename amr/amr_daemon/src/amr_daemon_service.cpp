@@ -1238,7 +1238,7 @@ void AMRDaemonService::get_path(string& msg, nav_msgs::msg::Path& path)
       if (current_index > start_index) {
         uint16_t len = current_index - start_index;
         tmp = msg.substr(start_index, len);
-        pose_info.push_back(stof(tmp));
+        pose_info.push_back(stod(tmp));
       }
     }
     start_index = current_index + 1;
@@ -1246,7 +1246,7 @@ void AMRDaemonService::get_path(string& msg, nav_msgs::msg::Path& path)
   }
   if (start_index != msg.size()) {
     tmp = msg.substr(start_index);
-    pose_info.push_back(stof(tmp));
+    pose_info.push_back(stod(tmp));
   }
   uint32_t info_len = pose_info.size();
   RCLCPP_INFO(logger_, "info_len=%d", info_len);
@@ -1284,17 +1284,17 @@ void AMRDaemonService::get_pose(string& msg, geometry_msgs::msg::PoseStamped& po
   size_t pose_x_index = msg.find(SOCKET_MSG_BODY_SEPARATOR, start_index);
   uint16_t len = pose_x_index - start_index;
   tmp = msg.substr(start_index, len);
-  double x = stof(tmp);
+  double x = stod(tmp);
 
   start_index = pose_x_index + 1;
   size_t pose_y_index = msg.find(SOCKET_MSG_BODY_SEPARATOR, start_index);
   len = pose_y_index - start_index;
   tmp = msg.substr(start_index, len);
-  double y = stof(tmp);
+  double y = stod(tmp);
 
   start_index = pose_y_index + 1;
   tmp = msg.substr(start_index);
-  double z = stof(tmp);
+  double z = stod(tmp);
 
   RCLCPP_INFO(logger_, "pose.x = %f, pose.y = %f, pose.z = %f", x, y, z);
 
@@ -1316,7 +1316,7 @@ void AMRDaemonService::get_marked_narrow_area(string& msg, narrow_area& area)
       if (current_index > start_index) {
         uint16_t len = current_index - start_index;
         tmp = msg.substr(start_index, len);
-        info.push_back(stof(tmp));
+        info.push_back(stod(tmp));
       }
     }
     start_index = current_index + 1;
@@ -1324,7 +1324,7 @@ void AMRDaemonService::get_marked_narrow_area(string& msg, narrow_area& area)
   }
   if (start_index != msg.size()) {
     tmp = msg.substr(start_index);
-    info.push_back(stof(tmp));
+    info.push_back(stod(tmp));
   }
 
   area.x1 = info[0];
@@ -1365,7 +1365,7 @@ void AMRDaemonService::get_point(string& msg, point_2d& point)
       if (current_index > start_index) {
         uint16_t len = current_index - start_index;
         tmp = msg.substr(start_index, len);
-        info.push_back(stof(tmp));
+        info.push_back(stod(tmp));
       }
     }
     start_index = current_index + 1;
@@ -1373,7 +1373,7 @@ void AMRDaemonService::get_point(string& msg, point_2d& point)
   }
   if (start_index != msg.size()) {
     tmp = msg.substr(start_index);
-    info.push_back(stof(tmp));
+    info.push_back(stod(tmp));
   }
 
   point.x = info[0];
@@ -1418,7 +1418,7 @@ double AMRDaemonService::get_angle_or_linear_odom(string& msg)
   size_t api_id_index = msg.find(SOCKET_MSG_BODY_SEPARATOR);
   size_t start_index = api_id_index + 1;
   tmp = msg.substr(start_index);
-  double val = stof(tmp);
+  double val = stod(tmp);
   RCLCPP_INFO(logger_, "get angle or linear_odom = %f", val);
   return val;
 }

@@ -53,6 +53,7 @@ public:
   const static int NAVIGATION_BY_SUB_PATH = 5;
 
   int type;
+  uint8_t nav_type;
   uint64_t id;
   uint64_t count;
   point_2d start_point;
@@ -113,6 +114,22 @@ public:
     }
   }
 
+  void remove(NavigationMsg& msg)
+  {
+    std::unique_lock<std::mutex> lck(mtx_);
+    std::queue<NavigationMsg> tmp;
+    std::swap(tmp, queue_);
+    int type = msg.type;
+
+    while (tmp.size()) {
+      NavigationMsg tmp_msg = tmp.front();
+      tmp.pop();
+      if (type != tmp_msg.type) {
+        queue_.push(tmp_msg);
+      }
+    }
+  }
+
   size_t size()
   {
     std::unique_lock<std::mutex> lck(mtx_);
@@ -143,7 +160,8 @@ public:
   ~GlobalPathPlanner();
 
   uint64_t request_navigation(geometry_msgs::msg::PoseStamped& pose1,
-                              geometry_msgs::msg::PoseStamped& pose2);
+                              geometry_msgs::msg::PoseStamped& pose2,
+                              uint8_t type);
 
   bool request_stop_navigation();
   void register_navigation_callback(navigation_completed_func_t cb);
@@ -182,7 +200,9 @@ private:
    * @desc send msg to queue
    * @param msg the NavigationMsg object
    */
-  void send_message(NavigationMsg msg);
+  void send_message(NavigationMsg& msg);
+
+  void remove_requst_navigation_message(NavigationMsg& msg);
 
   uint64_t create_message_id();
 
@@ -234,6 +254,7 @@ private:
 
   pthread_t thread_;
   std::mutex msg_mutex_;
+  std::mutex mutex_;
   uint64_t msg_id_ = 0;
   std::shared_ptr<std::thread> thread_handle_msg_;
   std::shared_ptr<PositionModeServiceServer> position_mode_server_;
@@ -250,6 +271,7 @@ private:
   std::vector<point_2d> global_path_;
   cv::Mat src_;
   uint32_t magnification_;
+  uint8_t nav_type_;
 };
 
 }  // namespace navigator

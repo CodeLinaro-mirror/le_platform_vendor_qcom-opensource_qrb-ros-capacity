@@ -26,7 +26,6 @@ OdomManager::OdomManager()
     qrc_message_handle(data);
   };
   qrc_register_message_cb(pipe_, callback);
-  sleep(3);
 }
 
 OdomManager& OdomManager::get_instance()
@@ -43,16 +42,19 @@ void OdomManager::qrc_message_handle(void* data)
   timestamp.tv_nsec = msg->ns;
   switch (msg->type) {
     case odom_msg_type_e::ODOM_SPEED:
-      // std::cout << "OdomManager: got speed odom message x:" << msg->x << ", z: " << msg->z
-      //           << ", ts: " << msg->sec << "." << msg->ns << std::endl;
-      get_instance().speed_cb_(msg->x, msg->z, timestamp);
+      if (get_instance().speed_cb_ != nullptr) {
+        get_instance().speed_cb_(msg->x, msg->z, timestamp);
+      }
       break;
     case odom_msg_type_e::ODOM_POSITION:
       std::cout << "OdomManager: got position odom success" << std::endl;
-      get_instance().position_cb_(msg->x, msg->z, timestamp);
+      if (get_instance().position_cb_ != nullptr) {
+        get_instance().position_cb_(msg->x, msg->z, timestamp);
+      }
       break;
     default:
-      std::cerr << "qrc message not valid, type: " << msg->type << std::endl;
+      std::cerr << "OdomManager: qrc message not valid, type: " << msg->type << std::endl;
+      QrcUtils::dump_message(data, sizeof(motion_odom_s));
       break;
   }
 }

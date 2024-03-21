@@ -15,7 +15,7 @@ ObstacleCostFunction::ObstacleCostFunction(DWAUtil* dwa_util)
 {
   uint32_t x = dwa_util_->get_cost_map()->get_cell_x_size();
   uint32_t y = dwa_util_->get_cost_map()->get_cell_y_size();
-  RCLCPP_INFO(logger_, "ObstacleCostFunction, init cells x=%d, y=%d", x, y);
+  RCLCPP_DEBUG(logger_, "ObstacleCostFunction, init cells x=%d, y=%d", x, y);
 }
 
 ObstacleCostFunction::ObstacleCostFunction()
@@ -28,7 +28,7 @@ ObstacleCostFunction::~ObstacleCostFunction()
 
 bool ObstacleCostFunction::prepare()
 {
-  RCLCPP_INFO(logger_, "Reset gird map for obstacle cost");
+  RCLCPP_DEBUG(logger_, "Reset gird map for obstacle cost");
   grid_map.reset_path_distance();
   std::shared_ptr<BinaryCostMap> costmap = dwa_util_->get_cost_map();
   grid_map.set_target_cells(costmap, target_points_);
