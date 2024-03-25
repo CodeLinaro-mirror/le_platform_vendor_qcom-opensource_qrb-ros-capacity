@@ -21,6 +21,7 @@ public:
   explicit MotionController(rclcpp::Node::SharedPtr node);
 
   void run();
+  void stop();
 
 private:
   rclcpp::Node::SharedPtr node_;

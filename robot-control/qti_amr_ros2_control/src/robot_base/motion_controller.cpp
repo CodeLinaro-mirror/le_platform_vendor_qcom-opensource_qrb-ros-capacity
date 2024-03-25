@@ -56,6 +56,12 @@ void MotionController::run()
   MotionManager::get_instance().set_control_mode(robot_base::MotionMode::speed);
 }
 
+void MotionController::stop()
+{
+  RCLCPP_INFO(node_->get_logger(), "MotionController: stop");
+  MotionManager::get_instance().stop();
+}
+
 void MotionController::set_mode_callback(const std::shared_ptr<rmw_request_id_t> request_header,
     const std::shared_ptr<SetMotionMode::Request> request,
     std::shared_ptr<SetMotionMode::Response> response)

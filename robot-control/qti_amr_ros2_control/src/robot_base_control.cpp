@@ -62,6 +62,7 @@ void RobotBaseControlComponent::run()
 
 void RobotBaseControlComponent::shutdown()
 {
+  motion_ctl_->stop();
   watchdog_->shutdown_robot_base();
 }
 

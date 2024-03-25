@@ -880,5 +880,11 @@ bool qrc_destroy(void)
   qrc_threadpool_destroy(g_qrc.msg_threadpool);
   qrc_threadpool_destroy(g_qrc.control_threadpool);
   pthread_cancel(g_qrc.read_thread);
+
+#ifdef QRC_RB5
+  /* reset MCB */
+  ioctl(g_qrc.fd, QRC_RESET_MCB);
+#endif
+
   return close(g_qrc.fd) == 0;
 }
