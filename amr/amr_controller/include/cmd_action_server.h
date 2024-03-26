@@ -30,6 +30,7 @@ public:
   const static int AE = 2;
   const static int P2PNAV = 3;
   const static int FOLLOW_PATH = 4;
+  const static int CHARGING = 5;
 
   static std::string cmd_to_string(int cmd)
   {
@@ -46,6 +47,9 @@ public:
         break;
       case FOLLOW_PATH:
         message = "FOLLOW_PATH";
+        break;
+      case CHARGING:
+        message = "CHARGING";
         break;
       default:
         message = "INVAILD";

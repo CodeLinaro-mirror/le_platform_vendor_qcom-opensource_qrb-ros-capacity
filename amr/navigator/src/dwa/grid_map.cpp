@@ -306,7 +306,7 @@ void GridMap::print_target_distance(queue<Cell*>& distance_queue)
 
   for (uint32_t i = 0; i < cells_.size(); ++i) {
     dist = cells_[i].target_distance;
-	x = i % size_x_;
+    x = i % size_x_;
     y = i / size_x_ + 1;
     RCLCPP_INFO(logger_, "Cell(index:%u, %u, %u) distance=%lf", i, x, y, dist);
   }

@@ -17,6 +17,7 @@
 
   <depend>amr_interfaces</depend>
   <depend>navigator_interfaces</depend>
+  <depend>qti_amr_ros2_control_interfaces</depend>
 
   <export>
     <build_type>ament_cmake</build_type>

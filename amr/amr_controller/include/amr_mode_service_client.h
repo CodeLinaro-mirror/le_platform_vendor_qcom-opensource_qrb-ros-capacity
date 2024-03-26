@@ -9,8 +9,10 @@
 #include <condition_variable>
 #include <mutex>
 
-#include "amr_interfaces/srv/amr_mode.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "qti_amr_ros2_control_interfaces/srv/set_control_mode.hpp"
+
+using SetControlMode = qti_amr_ros2_control_interfaces::srv::SetControlMode;
 
 namespace amr_controller
 {
@@ -27,15 +29,16 @@ enum class AMRControlMode
 class AMRModeServiceClient : public rclcpp::Node
 {
 private:
-  rclcpp::Client<amr_interfaces::srv::AMRMode>::SharedPtr client_;
+  rclcpp::Client<SetControlMode>::SharedPtr client_;
   std::mutex mtx_;
   std::condition_variable cv_;
-  bool execute_resulte_;
+  bool execute_result_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("amr_mode_service_client") };
 
-  void send_request(const amr_interfaces::srv::AMRMode::Request::SharedPtr request);
+  void send_request(const SetControlMode::Request::SharedPtr request);
 
 public:
-  bool change_mode(AMRControlMode cm);
+  bool change_mode(uint8_t mode);
   bool reset_odometer();
   explicit AMRModeServiceClient(const rclcpp::NodeOptions& options = rclcpp::NodeOptions());
   ~AMRModeServiceClient();

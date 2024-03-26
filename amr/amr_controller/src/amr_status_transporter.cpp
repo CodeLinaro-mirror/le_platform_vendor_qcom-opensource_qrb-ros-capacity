@@ -28,7 +28,9 @@ AMRStatusTransporter::~AMRStatusTransporter()
 
 void AMRStatusTransporter::init_publisher()
 {
-  pub_ = create_publisher<amr_interfaces::msg::AMRStatus >("amr_status", 10);
+  pub_ = create_publisher<amr_interfaces::msg::AMRStatus>("amr_status", 10);
+
+  charger_pub_ = create_publisher<ChargerCmd>("charger_cmd", 10);
 
   pub_timer_ = this->create_wall_timer(
      3s, std::bind(&AMRStatusTransporter::publish_amr_status, this));
@@ -39,8 +41,8 @@ void AMRStatusTransporter::init_subscription()
   using namespace std::placeholders;
   wheel_sub_ = create_subscription<amr_interfaces::msg::WheelStatus>(
     "wheel_status", 10, std::bind(&AMRStatusTransporter::wheel_status_callback, this, _1));
-  battery_sub_ = create_subscription<amr_interfaces::msg::BatteryInfo>(
-    "battery_status", 10, std::bind(&AMRStatusTransporter::battery_status_callback, this, _1));
+  battery_sub_ = create_subscription<sensor_msgs::msg::BatteryState>(
+    "battery", 10, std::bind(&AMRStatusTransporter::battery_status_callback, this, _1));
   pose_sub_ = create_subscription<PoseStamped>(
     "amr_pose", 10, std::bind(&AMRStatusTransporter::pose_changed_callback, this, _1));
 }
@@ -75,17 +77,6 @@ void AMRStatusTransporter::wheel_status_callback(
   send_amr_status(message_);
 }
 
-void AMRStatusTransporter::battery_status_callback(
-      const amr_interfaces::msg::BatteryInfo::SharedPtr msg)
-{
-  message_.status_change_id = (int)StatusID::Battery_Level;
-  message_.battery_level = msg->battery_level;
-  message_.header = msg->header;
-  RCLCPP_INFO(logger_, "battery level: %d",msg->battery_level);
-  lowpower_manager_->notify_battery_changed(msg->battery_level);
-  send_amr_status(message_);
-}
-
 void AMRStatusTransporter::update_map(OccupancyGrid map)
 {
   message_.status_change_id = (int)StatusID::Map;
@@ -104,11 +95,6 @@ void AMRStatusTransporter::send_amr_state_changed(int state)
   }
 
   send_amr_status(message_);
-}
-
-void AMRStatusTransporter::notify_chassis_work()
-{
-  //todo 使用topic给robot controller 发消息通知接管底盘
 }
 
 void AMRStatusTransporter::init_tf_subscriber()
@@ -255,5 +241,41 @@ void AMRStatusTransporter::pose_changed_callback(
                 target_pose_.pose.orientation.w);
     update_amr_pose(target_pose_);
   }
+}
+
+void AMRStatusTransporter::battery_status_callback(
+      const sensor_msgs::msg::BatteryState::SharedPtr msg)
+{
+  message_.status_change_id = (int)StatusID::Battery_Level;
+  message_.header = msg->header;
+  float voltage = msg->voltage;
+  float current = msg->current;
+  uint8_t state = msg->power_supply_status;
+
+  RCLCPP_INFO(logger_, "battery changed voltage=%.2f, current=%.2f, state=%d", voltage, current, state);
+  if (voltage != 0) {
+    lowpower_manager_->notify_battery_changed(voltage);
+  }
+  if (state != 0) {
+    lowpower_manager_->notify_charging_state_changed(state);
+  }
+  //TODO
+  //send_amr_status(message_);
+}
+
+void AMRStatusTransporter::start_charging()
+{
+  RCLCPP_INFO(logger_, "Start charging");
+  ChargerCmd msg;
+  msg.cmd == ChargerCmd::START_CHARGING;
+  charger_pub_->publish(msg);
+}
+
+void AMRStatusTransporter::stop_charging()
+{
+  RCLCPP_INFO(logger_, "Stop charging");
+  ChargerCmd msg;
+  msg.cmd == ChargerCmd::STOP_CHARGING;
+  charger_pub_->publish(msg);
 }
 }

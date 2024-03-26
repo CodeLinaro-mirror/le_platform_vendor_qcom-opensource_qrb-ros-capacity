@@ -39,7 +39,8 @@ enum class Command
   ME = 1, //user manual exploration to build map
   AE = 2, //AMR autonomous exploration to build map
   P2PNav = 3, //AMR navigates from one point location to another point location
-  FollowPath = 4 //AMR navigates by path
+  FollowPath = 4, //AMR navigates by path
+  Charging = 5,   // AMR return charging station
 };
 
 /**
@@ -208,6 +209,9 @@ public:
         break;
       case Command::FollowPath:
         str = "FollowPath";
+        break;
+      case Command::Charging:
+        str = "Charging";
         break;
       default:
         str = "Invalid cmd";

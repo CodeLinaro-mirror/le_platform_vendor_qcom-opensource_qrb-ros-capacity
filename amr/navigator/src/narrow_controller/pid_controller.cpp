@@ -7,15 +7,15 @@
 #include <cmath>
 #include <memory>
 #include <iostream>
-
+#include <rclcpp/rclcpp.hpp>
 #include "../include/narrow_controller/pid_controller.hpp"
 
 namespace navigator
 {
 PidController::PidController()
 {
-  pid_v_ = std::make_shared<pidLinear>(0.2, 0.15, 0.0);
-  pid_w_ = std::make_shared<pidAngular>(0.06, 0.0, 0.00);
+  pid_v_ = std::make_shared<pidLinear>(0.15, 0.15, 0.0);
+  pid_w_ = std::make_shared<pidAngular>(0.06, 0.03, 0.00);
 //  pid_w_ = std::make_shared<pidAngular>(0.25,0.03,0.0);
 }
 
@@ -49,7 +49,7 @@ void PidController::update_state(const Eigen::Vector3d Ps, const Eigen::Vector2d
   state_.v = V_W.x();
   state_.w = V_W.y();
 //  write_states_to_file(state_);
-  std::cout << "Ps. :  " << Ps.x() << ", " << Ps.y() << ", " << Ps.z() << std::endl;
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"), "Ps. :  " << Ps.x() << ", " << Ps.y() << ", " << Ps.z());
 
   send_event(ControlEvent::START_RUN_EVENT);
   double rad_deviation = this->calculate_angle_deviation();
@@ -66,7 +66,8 @@ void PidController::update_state(const Eigen::Vector3d Ps, const Eigen::Vector2d
                          Eigen::Vector2d{narrow_path_points_[path_last_id_][0],
                                          narrow_path_points_[path_last_id_][1]}) < stabilizing_distance_)
   {
-    std::cout << " achieve stabilizing_distance_ !!! " << std::endl;
+    RCLCPP_INFO(rclcpp::get_logger("pid_controller"), "TEST");
+    //RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller") << " achieve stabilizing_distance_ !!! ");
     send_event(ControlEvent::APPROACH_DISTANCE_EVENT);
   }
 
@@ -127,7 +128,7 @@ void PidController::run(double &out_v, double &out_w)
       break;
 
     default:
-      std::cout << "CtrlStateMachine Error" << std::endl;
+      RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"), "pid_controller: " << "CtrlStateMachine Error");
       break;
   }
 
@@ -299,10 +300,10 @@ void PidController::enter_start_tracking()
   set_speed(cmd_v_, 0.0);
   this->constrain_speed(cmd_v_, cmd_w_);
 
-  std::cout << "=========================== enter_start_tracking ========================" << std::endl;
-  std::cout <<  "goal dir:  " << goal_dir.x() << ", " << goal_dir.y() << std::endl;
-  std::cout <<  "robot dir:  " << robot_dir.x() << ", " << robot_dir.y() << std::endl;
-  std::cout << "!!!!!!!! " << alpha << " !!!!!!!!  " << std::endl;
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"), "=========================== enter_start_tracking ========================");
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"), "goal dir:  " << goal_dir.x() << ", " << goal_dir.y());
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"), "robot dir:  " << robot_dir.x() << ", " << robot_dir.y());
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"), "!!!!!!!! " << alpha << " !!!!!!!!  ");
 }
 
 void PidController::enter_tracking_trajectory()
@@ -329,10 +330,10 @@ void PidController::enter_tracking_trajectory()
   // compute
 
   this->constrain_speed(cmd_v_, cmd_w_);
-  std::cout << "=========================== enter_tracking_trajectory ========================" << std::endl;
-  std::cout <<  "goal dir:  " << goal_dir.x() << ", " << goal_dir.y() << std::endl;
-  std::cout <<  "robot dir:  " << robot_dir.x() << ", " << robot_dir.y() << std::endl;
-  std::cout << "!!!!!!!! " << alpha << " !!!!!!!!  " << std::endl;
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"), "=========================== enter_tracking_trajectory ========================");
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"goal dir:  " << goal_dir.x() << ", " << goal_dir.y() );
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"robot dir:  " << robot_dir.x() << ", " << robot_dir.y() );
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"!!!!!!!! " << alpha << " !!!!!!!!  " );
 }
 
 void PidController::enter_angle_correction()
@@ -358,10 +359,10 @@ void PidController::enter_angle_correction()
   set_speed(cmd_v_, 0.0);
   this->constrain_speed(cmd_v_, cmd_w_);
 
-  std::cout << "=========================== enter_angle_correction ========================" << std::endl;
-  std::cout <<  "goal dir:  " << goal_dir.x() << ", " << goal_dir.y() << std::endl;
-  std::cout <<  "robot dir:  " << robot_dir.x() << ", " << robot_dir.y() << std::endl;
-  std::cout << "!!!!!!!! " << alpha << " !!!!!!!!  " << std::endl;
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"=========================== enter_angle_correction ========================" );
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"goal dir:  " << goal_dir.x() << ", " << goal_dir.y() );
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"robot dir:  " << robot_dir.x() << ", " << robot_dir.y() );
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"!!!!!!!! " << alpha << " !!!!!!!!  " );
 }
 
 void PidController::enter_distance_stabilization()
@@ -387,10 +388,10 @@ void PidController::enter_distance_stabilization()
   set_speed(cmd_v_, 0.0);
 
   this->constrain_speed(cmd_v_, cmd_w_);
-  std::cout << "=========================== enter_distance_stabilization ========================" << std::endl;
-  std::cout <<  "goal dir:  " << goal_dir.x() << ", " << goal_dir.y() << std::endl;
-  std::cout <<  "car dir:  " << robot_dir.x() << ", " << robot_dir.y() << std::endl;
-  std::cout << "!!!!!!!! " << alpha << " !!!!!!!!  " << std::endl;
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"=========================== enter_distance_stabilization ========================" );
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"goal dir:  " << goal_dir.x() << ", " << goal_dir.y() );
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"car dir:  " << robot_dir.x() << ", " << robot_dir.y() );
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"!!!!!!!! " << alpha << " !!!!!!!!  " );
 }
 
 void PidController::calculate_anchor_point()
@@ -400,7 +401,7 @@ void PidController::calculate_anchor_point()
 
   if (path_last_id_ < path_target_id_) {
     set_zero_speed();
-    std::cout << "error: when computing target index\n";
+    RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),"error: when computing target index");
   }
 }
 

@@ -77,7 +77,7 @@ private:
   void launch_cartographer_and_clear_map();
   void destroy_cartographer_and_save_map();
   void reset_odometer();
-  void switch_rc_mode();
+  void switch_charger_mode();
   void switch_navigation_mode();
   void send_me_finish_message();
   void notify_state_machine_changed();

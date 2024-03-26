@@ -17,8 +17,8 @@ namespace amr_controller
 AMRModeServiceClient::AMRModeServiceClient(const rclcpp::NodeOptions& options)
   : Node("amr_mode", options)
 {
-  client_ = this->create_client<amr_interfaces::srv::AMRMode>("amr_mode");
-  execute_resulte_ = false;
+  client_ = this->create_client<SetControlMode>("set_control_mode");
+  execute_result_ = false;
 }
 
 AMRModeServiceClient::~AMRModeServiceClient()
@@ -26,21 +26,21 @@ AMRModeServiceClient::~AMRModeServiceClient()
 }
 
 void AMRModeServiceClient::send_request(
-    const amr_interfaces::srv::AMRMode::Request::SharedPtr request)
+    const SetControlMode::Request::SharedPtr request)
 {
   while (!client_->wait_for_service(1s)) {
     if (!rclcpp::ok()) {
-      RCLCPP_ERROR(this->get_logger(), "Interrupted while waiting for the service. Exiting.");
+      RCLCPP_ERROR(logger_, "Interrupted while waiting for the service. Exiting.");
       return;
     }
-    RCLCPP_INFO(this->get_logger(), "service not available, waiting again...");
+    RCLCPP_INFO(logger_, "service not available, waiting again...");
   }
   using ServiceResponseFuture =
-      rclcpp::Client<amr_interfaces::srv::AMRMode>::SharedFuture;
+      rclcpp::Client<SetControlMode>::SharedFuture;
   auto response_received_callback = [this](ServiceResponseFuture future) {
     std::unique_lock<std::mutex> lck(mtx_);
     auto result = future.get();
-    execute_resulte_ = result->result;
+    execute_result_ = result->result;
     cv_.notify_one();
   };
   auto future_result = client_->async_send_request(request, response_received_callback);
@@ -48,24 +48,19 @@ void AMRModeServiceClient::send_request(
   cv_.wait(lck);
 }
 
-bool AMRModeServiceClient::change_mode(AMRControlMode cm)
+bool AMRModeServiceClient::change_mode(uint8_t mode)
 {
-  uint8_t mode = (uint8_t)cm;
-  RCLCPP_INFO(this->get_logger(), "change mode: %d", mode);
-  auto request = std::make_shared<amr_interfaces::srv::AMRMode::Request>();
-  request->header.stamp = get_clock()->now();
-  request->change_mode = mode;
+  RCLCPP_INFO(logger_, "change mode: %d", mode);
+  auto request = std::make_shared<SetControlMode::Request>();
+  request->mode = mode;
   send_request(request);
-  return execute_resulte_;
+  return execute_result_;
 }
 
 bool AMRModeServiceClient::reset_odometer()
 {
-  RCLCPP_INFO(this->get_logger(), "reset odom");
-  auto request = std::make_shared<amr_interfaces::srv::AMRMode::Request>();
-  request->header.stamp = get_clock()->now();
-  request->odometer = 0;
-  send_request(request);
-  return execute_resulte_;
+  RCLCPP_INFO(logger_, "reset odom");
+  //TODO
+  return execute_result_;
 }
 }//namespace amr_controller

@@ -20,6 +20,7 @@ find_package(jsoncpp REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
+find_package(qti_amr_ros2_control_interfaces REQUIRED)
 
 include_directories(${PROJECT_SOURCE_DIR}/include)
 include_directories(${JSON_INC_PATH})
@@ -56,6 +57,7 @@ ament_target_dependencies(demo
   "tf2_ros"
   "tf2_geometry_msgs"
   "sensor_msgs"
+  "qti_amr_ros2_control_interfaces"
 )
 
 target_link_libraries(demo
@@ -76,6 +78,7 @@ ament_target_dependencies(amr-test
   "std_msgs"
   "rcutils"
   "sensor_msgs"
+  "qti_amr_ros2_control_interfaces"
 )
 
 install(TARGETS amr-test

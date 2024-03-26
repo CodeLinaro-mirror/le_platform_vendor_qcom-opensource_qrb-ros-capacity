@@ -390,7 +390,26 @@ void CostMap2DROS::mapCallback(nav_msgs::msg::OccupancyGrid::ConstSharedPtr map)
   print_map_count_++;
 
   staticDataMutex.lock();
-  staticData.staticMap = *map;
+
+  staticData.staticMap.info.resolution = map->info.resolution;
+  staticData.staticMap.info.origin.position.x = map->info.origin.position.x;
+  staticData.staticMap.info.origin.position.y = map->info.origin.position.y;
+  staticData.staticMap.info.origin.position.z = map->info.origin.position.z;
+  staticData.staticMap.info.origin.orientation.w = map->info.origin.orientation.w;
+  staticData.staticMap.info.width = map->info.width;
+  staticData.staticMap.info.height = map->info.height;
+  uint32_t len = staticData.staticMap.info.height * staticData.staticMap.info.width;
+  staticData.staticMap.data.resize(len);
+  for (uint32_t i = 0; i < len; i++) {
+    if (map->data[i] >= 30) {
+      staticData.staticMap.data[i] = 100;
+    } else {
+      staticData.staticMap.data[i] = map->data[i];
+    }
+  }
+  staticData.staticMap.header.stamp = map->header.stamp;
+  staticData.staticMap.header.frame_id = map->header.frame_id;
+
   staticDataMutex.unlock();
 
   isStaticMapReceived = true;

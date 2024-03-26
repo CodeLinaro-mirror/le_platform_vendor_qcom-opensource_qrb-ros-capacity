@@ -14,7 +14,7 @@
 #include <memory>
 
 
-using Pose = geometry_msgs::msg::PoseStamped;
+using PoseStamped = geometry_msgs::msg::PoseStamped;
 using Path = nav_msgs::msg::Path;
 using FollowPath = nav2_msgs::action::FollowPath;
 using P2P = nav2_msgs::action::NavigateToPose;
@@ -28,19 +28,20 @@ class AMRStateMachine;
 class NavigatorActionClient : public rclcpp::Node
 {
 private:
-  Pose temp_pose_;
+  PoseStamped temp_pose_;
   Path temp_path_;
-  Pose charging_station_;
+  PoseStamped charging_station_;
   std::shared_ptr<AMRStateMachine> state_machine_;
 
-  rclcpp_action::Client<nav2_msgs::action::FollowPath>::SharedPtr follow_path_client_ptr_;
-  rclcpp_action::Client<nav2_msgs::action::NavigateToPose>::SharedPtr p2p_client_ptr_;
+  rclcpp_action::Client<FollowPath>::SharedPtr follow_path_client_ptr_;
+  rclcpp_action::Client<P2P>::SharedPtr p2p_client_ptr_;
   rclcpp_action::GoalUUID p2p_uuid_;
   rclcpp_action::GoalUUID follow_uuid_;
   bool is_pausing_ = false;
   bool is_return_charging_ = false;
   std::mutex mtx_;
   std::condition_variable cv_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("navigator_action_client") };
 
   void create_client();
   void p2p_send_goal(void* buffer = NULL);
@@ -59,6 +60,7 @@ private:
   void charging_station_feedback_callback(GoalHandleP2P::SharedPtr,
     const std::shared_ptr<const P2P::Feedback> feedback);
   void charging_station_result_callback(const GoalHandleP2P::WrappedResult & result);
+  void generate_pose(double& x, double& y, double& z, PoseStamped& pose);
 
 public:
   NavigatorActionClient(

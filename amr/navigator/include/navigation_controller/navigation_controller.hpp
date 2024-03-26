@@ -48,8 +48,8 @@ private:
 
   std::mutex request_mutex_;
 
-  std::string local_conf_path_ = "navigator/src/data/local_costmap.yaml";
-  std::string global_conf_path_ = "navigator/src/data/global_costmap.yaml";
+  std::string local_conf_path_ = "navigator/config/local_costmap.yaml";
+  std::string global_conf_path_ = "navigator/config/global_costmap.yaml";
 
   std::shared_ptr<MarkingSystemServiceServer> ms_service_server_;
   std::shared_ptr<PositionModeServiceServer> ps_service_server_;
