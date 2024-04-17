@@ -59,23 +59,31 @@ void ChargerManager::qrc_message_handle(void* data)
     case charger_ctl_cmd_e::GET_CTL_VOLTAGE:
       std::cout << "ChargerManager: got voltage: " << msg->cmd_data.voltage << std::endl;
       get_instance().current_state_.voltage = msg->cmd_data.voltage;
-      get_instance().power_state_cb_(get_instance().current_state_);
+      if (get_instance().power_state_cb_) {
+        get_instance().power_state_cb_(get_instance().current_state_);
+      }
       break;
     case charger_ctl_cmd_e::GET_CTL_CURRENT:
       std::cout << "ChargerManager: got current:" << msg->cmd_data.current << std::endl;
       get_instance().current_state_.current = msg->cmd_data.current;
-      get_instance().power_state_cb_(get_instance().current_state_);
+      if (get_instance().power_state_cb_) {
+        get_instance().power_state_cb_(get_instance().current_state_);
+      }
       break;
     case charger_ctl_cmd_e::GET_CTL_SM_STATE:
       std::cout << "ChargerManager: got state machine state: " << msg->cmd_data.sm_state
                 << std::endl;
       get_instance().current_state_.charger_state = ChargerState(msg->cmd_data.sm_state);
-      get_instance().power_state_cb_(get_instance().current_state_);
+      if (get_instance().power_state_cb_) {
+        get_instance().power_state_cb_(get_instance().current_state_);
+      }
       break;
     case charger_ctl_cmd_e::GET_CTL_PILE_STATE:
       std::cout << "ChargerManager: got pile state: " << msg->cmd_data.pile_stats << std::endl;
       get_instance().current_state_.pile_stats = msg->cmd_data.pile_stats;
-      get_instance().power_state_cb_(get_instance().current_state_);
+      if (get_instance().pile_stats_cb_) {
+        get_instance().pile_stats_cb_(msg->cmd_data.pile_stats);
+      }
       break;
 
     case charger_ctl_cmd_e::GET_CTL_EXCEPTION:
@@ -87,11 +95,15 @@ void ChargerManager::qrc_message_handle(void* data)
         exception.set_message(
             "unknown exception id: " + std::to_string(msg->cmd_data.exception_value));
       }
-      get_instance().exception_cb_(exception);
+      if (get_instance().exception_cb_) {
+        get_instance().exception_cb_(exception);
+      }
       break;
-    case charger_ctl_cmd_e::GET_CTL_IS_CHARGING:  // TODO(impl) not need? sm state has included this
-                                                  // info
+    case charger_ctl_cmd_e::GET_CTL_IS_CHARGING:
       std::cout << "ChargerManager: got is charging: " << msg->cmd_data.is_charging << std::endl;
+      if (get_instance().charging_state_cb_) {
+        get_instance().charging_state_cb_(msg->cmd_data.is_charging);
+      }
       break;
     case charger_ctl_cmd_e::START_CTL_CHARGING:
       get_instance().start_charging_ack_ = true;
@@ -113,6 +125,16 @@ void ChargerManager::qrc_message_handle(void* data)
 void ChargerManager::register_power_state_callback(std::function<void(const PowerState&)> cb)
 {
   power_state_cb_ = std::move(cb);
+}
+
+void ChargerManager::register_pile_state_callback(std::function<void(const uint32_t)> cb)
+{
+  pile_stats_cb_ = std::move(cb);
+}
+
+void ChargerManager::register_charging_state_callback(std::function<void(const uint32_t)> cb)
+{
+  charging_state_cb_ = std::move(cb);
 }
 
 bool ChargerManager::get_power_state()

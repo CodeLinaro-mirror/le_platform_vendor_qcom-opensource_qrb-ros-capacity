@@ -81,6 +81,8 @@ public:
   bool get_power_state();
 
   void register_exception_callback(std::function<void(const ChargerException&)>);
+  void register_pile_state_callback(std::function<void(const uint32_t)> cb);
+  void register_charging_state_callback(std::function<void(const uint32_t)> cb);
 
 private:
   struct qrc_pipe_s* pipe_ = nullptr;
@@ -91,8 +93,10 @@ private:
 
   PowerState current_state_{};
 
-  std::function<void(const PowerState&)> power_state_cb_;
-  std::function<void(const ChargerException&)> exception_cb_;
+  std::function<void(const PowerState&)> power_state_cb_{ nullptr };
+  std::function<void(const ChargerException&)> exception_cb_{ nullptr };
+  std::function<void(const uint32_t)> pile_stats_cb_{ nullptr };
+  std::function<void(const uint32_t)> charging_state_cb_{ nullptr };
 };
 }  // namespace robot_base
 }  // namespace qti_amr_robot_control
