@@ -26,12 +26,14 @@ find_package(PCL REQUIRED )
 find_package(Eigen3)
 find_package(OpenCV REQUIRED)
 find_package(arm_interfaces REQUIRED)
+find_package(qti_arm_interfaces REQUIRED)
 include_directories( ${PCL_INCLUDE_DIRS} )
 include_directories( ${OpenCV_INCLUDE_DIRS} )
 
 include_directories( ${PROJECT_SOURCE_DIR} )
-include_directories("/usr/local/include/lebai/") 
-include_directories("/home/mengwei/pose_compensator_ws/install/arm_interfaces/include/") 
+include_directories("/usr/include/lebai/") 
+
+
 
 add_definitions( ${PCL_DEFINITIONS} )
 
@@ -49,7 +51,7 @@ endif()
 
 
 
-add_executable(compensator_service src/final_navi_service.cpp  src/local_pose_estimator.cpp src/arm_controller.cpp src/arm_node.cpp)
+add_executable(compensator_service src/final_navi_service.cpp  src/local_pose_estimator.cpp src/arm_node.cpp src/file_manager.cpp src/arm_control_clients.cpp)
 
 add_executable(compensator_client src/final_navi_client.cpp)
 
@@ -58,7 +60,7 @@ add_executable(compensator_client src/final_navi_client.cpp)
 
 target_link_libraries(compensator_service ${PCL_LIBRARIES})
 target_link_libraries(compensator_service ${OpenCV_LIBS})
-target_link_libraries(compensator_service "/usr/local/lib/liblebai-cpp.so.1.1.7")
+target_link_libraries(compensator_service "/usr/lib/liblebai-cpp.so")
 
 
 
@@ -71,6 +73,7 @@ ament_target_dependencies(
         "sensor_msgs"
         "nav_msgs"
         "arm_interfaces"
+        "qti_arm_interfaces"
 )
 
 ament_target_dependencies(
