@@ -6,8 +6,6 @@
 #ifndef ARM_LEBAI_HPP_
 #define ARM_LEBAI_HPP_
 
-#include <condition_variable>
-#include <memory>
 #include <lebai/robot.hh>
 
 #include "arm_manager/arm_manager.hpp"
@@ -16,7 +14,6 @@ namespace arm_service
 {
 namespace arm_manager
 {
-
 class ARMLebai : public ARMManager
 {
 public:
@@ -26,15 +23,15 @@ public:
   ARMLebai(const ARMLebai&&) = delete;
   ARMLebai& operator=(const ARMLebai&&) = delete;
 
-  virtual ~ARMLebai(){}
+  virtual ~ARMLebai() {}
 
   bool arm_init(const std::string ip) override;
   bool arm_is_connected() override;
-  void arm_teach_mode(const bool enable) override;
-  bool arm_move_joint(const CartPose &pose) override;
+  bool arm_teach_mode(const bool enable) override;
+  bool arm_move_joint(const CartPose& pose) override;
   std::vector<double> arm_get_joint_positions() override;
   std::map<std::string, double> arm_get_tcp_pose() override;
-  bool arm_target_reachable(const std::map<std::string, double> & pose) override;
+  bool arm_target_reachable(const std::map<std::string, double>& pose) override;
   void arm_release() override;
 
 private:

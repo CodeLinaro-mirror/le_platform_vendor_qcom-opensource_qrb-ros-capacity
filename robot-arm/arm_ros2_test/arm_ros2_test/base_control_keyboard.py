@@ -27,8 +27,9 @@ as Twist/TwistStamped messages. It works best with a US keyboard layout.
 2 : get arm tcp pose
 3 : enable teach mode
 4 : disable teach mode
-5 : check arm target reachable (target:(0,0,0,0,0,0))
-6 : move arm joint (target:(0,0,0,0,0,0))
+5 : check arm target reachable[0.128688,-0.337827,0.764262,2.728567,1.360365,1.503259]
+6 : move arm joint[0.133768,-0.269089,0.819442,-0.746853,1.545852,-1.979675]
+7 : move arm joint[0.128688,-0.337827,0.764262,2.728567,1.360365,1.503259]
 
 CTRL-C to quit
 """
@@ -40,10 +41,14 @@ controlModeBindings = {
     '4': (3, 'disable teach mode'),
     '5': (4, 'check arm target reachable'),
     '6': (5, 'move arm joint'),
+    '7': (6, 'move arm joint'),
 }
 
-target=[1,1,1,0,0,0]
+target_reach=[0.128688,-0.337827,0.764262,2.728567,1.360365,1.503259]
 
+target_move_1=[-0.085685,-0.287539,0.819792,-0.725475,1.543431,-2.710246]
+
+target_move_2=[0.128688,-0.337827,0.764262,2.728567,1.360365,1.503259]
 def getKey(settings):
     if sys.platform == 'win32':
         # getwch() returns a string on Windows
@@ -76,10 +81,10 @@ def main():
 
     namespace = ''
 
-    move_joint_client = node.create_client(ArmMoveJ, '{}arm_move_j'.format(namespace))
+    move_joint_client = node.create_client(ArmMoveJ, '{}arm_move_joint'.format(namespace))
     get_state_client = node.create_client(ArmState, '{}arm_state'.format(namespace))
     target_reachable_client = node.create_client(ArmTargetReachable, '{}arm_target_reachable'.format(namespace))
-    get_tcp_pose_client = node.create_client(ArmTcpPose, '{}arm_tcp_pose'.format(namespace))
+    get_tcp_pose_client = node.create_client(ArmTcpPose, '{}arm_get_pose'.format(namespace))
     teach_mode_client = node.create_client(ArmTeachMode, '{}arm_teach_mode'.format(namespace))
 
 
@@ -116,7 +121,7 @@ def main():
 
                 # enable teach mode
                 if key == '3':
-                  mode = 1;
+                  mode = True;
                   print('enable teach mode ...')
                   while not teach_mode_client.wait_for_service(timeout_sec=3.0):
                     print('teach_mode service not available, waiting again...')
@@ -128,7 +133,7 @@ def main():
 
                 # disable teach mode
                 if key == '4':
-                  mode = 0;
+                  mode = False;
                   print('disable teach mode ...')
                   while not teach_mode_client.wait_for_service(timeout_sec=3.0):
                     print('teach_mode service not available, waiting again...')
@@ -143,12 +148,12 @@ def main():
                   while not target_reachable_client.wait_for_service(timeout_sec=3.0):
                     print('target_reachable service not available, waiting again...')
                   req = ArmTargetReachable.Request()
-                  req.x = target[0]
-                  req.y = target[1]
-                  req.z = target[2]
-                  req.rx = target[3]
-                  req.ry = target[4]
-                  req.ry = target[5]
+                  req.x = target_reach[0]
+                  req.y = target_reach[1]
+                  req.z = target_reach[2]
+                  req.rx = target_reach[3]
+                  req.ry = target_reach[4]
+                  req.rz = target_reach[5]
                   print("send target x=%f,y=%f,z=%f,rx=%f,ry=%f,rz=%f." % (req.x, req.y,req.z,req.rx,req.ry,req.rz))
                   resp = target_reachable_client.call(req)
                   print("success : result=%d." % (resp.result))
@@ -159,16 +164,37 @@ def main():
                   while not move_joint_client.wait_for_service(timeout_sec=3.0):
                     print('move_joint service not available, waiting again...')
                   req = ArmMoveJ.Request()
-                  req.x = target[0]
-                  req.y = target[1]
-                  req.z = target[2]
-                  req.rx = target[3]
-                  req.ry = target[4]
-                  req.ry = target[5]
+                  req.x = target_move_1[0]
+                  req.y = target_move_1[1]
+                  req.z = target_move_1[2]
+                  req.rx = target_move_1[3]
+                  req.ry = target_move_1[4]
+                  req.rz = target_move_1[5]
                   print("send target x=%f,y=%f,z=%f,rx=%f,ry=%f,rz=%f." % (req.x, req.y,req.z,req.rx,req.ry,req.rz))
                   resp = move_joint_client.call(req)
                   print("success result=%d." % (resp.result))
                   continue
+
+                # move arm joint
+                if key == '7':
+                  while not move_joint_client.wait_for_service(timeout_sec=3.0):
+                    print('move_joint service not available, waiting again...')
+                  req = ArmMoveJ.Request()
+                  req.x = target_move_2[0]
+                  req.y = target_move_2[1]
+                  req.z = target_move_2[2]
+                  req.rx = target_move_2[3]
+                  req.ry = target_move_2[4]
+                  req.rz = target_move_2[5]
+                  print("send target x=%f,y=%f,z=%f,rx=%f,ry=%f,rz=%f." % (req.x, req.y,req.z,req.rx,req.ry,req.rz))
+                  resp = move_joint_client.call(req)
+                  print("success result=%d." % (resp.result))
+                  continue
+                  
+                #exit
+            elif key == '\x03':
+                  print("exit process.")
+                  break
 
     except Exception as e:
         print(e)

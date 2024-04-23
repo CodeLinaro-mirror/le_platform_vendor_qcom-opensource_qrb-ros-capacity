@@ -4,3 +4,4 @@
 # ARM teach mode
 bool enable
 ---
+bool result

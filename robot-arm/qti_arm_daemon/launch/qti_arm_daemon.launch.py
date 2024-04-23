@@ -16,6 +16,7 @@ def generate_launch_description():
     qti_arm_daemon_node = Node(
         package='qti_arm_daemon',
         executable='qti_arm_daemon',
+        output='screen'
     )
 
     return LaunchDescription([qti_arm_daemon_node])

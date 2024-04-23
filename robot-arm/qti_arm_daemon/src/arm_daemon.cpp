@@ -3,23 +3,22 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
-#include <string>
-
-#include "arm_manager/arm_manager.hpp"
-#include "arm_daemon/arm_service_server_node.hpp"
 #include "arm_daemon/arm_daemon.hpp"
 
+#include <string>
+
+#include "arm_daemon/arm_service_server_node.hpp"
+#include "arm_manager/arm_manager.hpp"
 #include "rclcpp/executors/multi_threaded_executor.hpp"
 
-#define WIFI_IP "10.20.17.1"
+#define WIFI_IP "192.168.1.11"
 #define ARM_LEBAI_HAL
 
 namespace arm_service
 {
 namespace arm_ros2_control
 {
-ARMDaemon::ARMDaemon(const rclcpp::NodeOptions& options)
-  : rclcpp::Node("qti_arm_daemon", options)
+ARMDaemon::ARMDaemon(const rclcpp::NodeOptions& options) : rclcpp::Node("qti_arm_daemon", options)
 {
 }
 
@@ -31,20 +30,19 @@ void ARMDaemon::run()
   /* Init arm hal */
 #ifdef ARM_LEBAI_HAL
   robot_arm_ = std::make_shared<arm_manager::ARMLebai>();
-  
+
 #else
   RCLCPP_ERROR(this->get_logger(), "ARMDaemon: no arm hal defined");
   return;
 #endif
 
-  if (false == robot_arm_->arm_init((const std::string)WIFI_IP))
-  {
+  if (false == robot_arm_->arm_init((const std::string)WIFI_IP)) {
     RCLCPP_ERROR(this->get_logger(), "ARMDaemon: arm init failed");
     return;
   }
 
   /*init arm ros2 control */
-  arm_ros2_server_ = std::make_shared<ARMRosServer>(node_ptr,robot_arm_);
+  arm_ros2_server_ = std::make_shared<ARMRosServer>(node_ptr, robot_arm_);
   arm_ros2_server_->run();
 }
 
@@ -56,7 +54,6 @@ void ARMDaemon::shutdown()
 }  // namespace arm_ros2_control
 }  // namespace arm_service
 
-
 /**********************************main***************************************/
 int main(int argc, char* argv[])
 {
@@ -66,8 +63,7 @@ int main(int argc, char* argv[])
   rclcpp::NodeOptions options;
   options.use_intra_process_comms(true);
 
-  auto arm_daemon_node =
-      std::make_shared<arm_service::arm_ros2_control::ARMDaemon>(options);
+  auto arm_daemon_node = std::make_shared<arm_service::arm_ros2_control::ARMDaemon>(options);
   exec.add_node(arm_daemon_node);
   arm_daemon_node->run();
 
@@ -77,4 +73,3 @@ int main(int argc, char* argv[])
   rclcpp::shutdown();
   return 0;
 }
-

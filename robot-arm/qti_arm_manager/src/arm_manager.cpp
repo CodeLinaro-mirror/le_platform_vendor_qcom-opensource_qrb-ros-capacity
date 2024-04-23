@@ -9,9 +9,7 @@ namespace arm_service
 {
 namespace arm_manager
 {
-ARMManager::ARMManager()
-{
-}
+ARMManager::ARMManager() {}
 
 }  // namespace arm_manager
 }  // namespace arm_service

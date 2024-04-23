@@ -6,18 +6,10 @@
 #ifndef ARM_DAEMON_HPP_
 #define ARM_DAEMON_HPP_
 
-#include <mutex>
-#include <string.h>
-#include <map>
-#include <memory>
-#include <condition_variable>
-#include <pthread.h>
-
-#include "rclcpp/rclcpp.hpp"
-
+#include "arm_daemon/arm_service_server_node.hpp"
 #include "arm_manager/arm_lebai.hpp"
 #include "arm_manager/arm_manager.hpp"
-#include "arm_daemon/arm_service_server_node.hpp"
+#include "rclcpp/rclcpp.hpp"
 
 namespace arm_service
 {
@@ -35,7 +27,7 @@ private:
   std::shared_ptr<arm_ros2_control::ARMRosServer> arm_ros2_server_;
 };
 
+}  // namespace arm_ros2_control
 }  // namespace arm_service
-}  // namespace qti_amr_robot_control
 
 #endif  // ARM_DAEMON_HPP_
