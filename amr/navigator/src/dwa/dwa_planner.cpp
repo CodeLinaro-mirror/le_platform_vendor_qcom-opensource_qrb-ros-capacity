@@ -22,14 +22,27 @@ DWAPlanner::DWAPlanner(DWAUtil* dwa_util)
   // Reference to navigator::CostFunction
   std::vector<navigator::TrajectoryCostFunction*> scorers;
   //scorers.push_back(&oscillation_costs_);  // Discard oscillating motion
+  //oscillation_costs_.set_function_name("oscillation_cost_function");
+
   scorers.push_back(&obstacle_costs_);     // Discard trajectory that moves into obstacles
+  obstacle_costs_.set_function_name("obstacle_cost_function");
+
   scorers.push_back(&path_costs_);         // Priority trajectory approaching global plan path
+  path_costs_.set_function_name("path_cost_function");
+
   //path_costs_.set_scale(0.3);
   scorers.push_back(&goal_costs_);        // Priority trajectory that towards the goal of local path
+  goal_costs_.set_function_name("goal_cost_function");
+
   scorers.push_back(&goal_front_costs_);  // Priority trajectory that makes the direction towards
                                           // the goal of local path
+  goal_front_costs_.set_function_name("goal_front_cost_function");
+
   scorers.push_back(&alignment_costs_);   // Priority trajectory approaching global planning path
+  alignment_costs_.set_function_name("alignment_cost_function");
+
   scorers.push_back(&twirling_costs_);    // Priority linear trajectory
+  twirling_costs_.set_function_name("twirling_cost_function");
 
   scorers_ = navigator::TrajectoryScorer(&generator_, scorers, dwa_util_);
 
@@ -131,6 +144,8 @@ Trajectory DWAPlanner::find_best_path(point_2d current_point, const Eigen::Vecto
   result = scorers_.find_best_trajectory(robot_vel, best_trajectory_, &all_explored);
   if (result) {
     RCLCPP_DEBUG(logger_, "find the best trajectory");
+  } else {
+    RCLCPP_ERROR(logger_, "No best trajectory found");
   }
 
   // debrief stateful scoring functions

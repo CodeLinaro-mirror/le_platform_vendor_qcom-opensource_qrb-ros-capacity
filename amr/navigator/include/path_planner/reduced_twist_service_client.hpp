@@ -17,7 +17,7 @@
 
 #define SERVICE_RESPONSE_TIMEOUT 10
 #define ENABLE_POSITION_MODE false
-#define ANGULAR_VELOCITY 0.17   //the min angular velocity for arm
+#define ANGULAR_VELOCITY 0.19   //the min angular velocity for arm
 #define LINEAR_VELOCITY 0.1   //the min linear velocity
 
 namespace navigator
@@ -34,6 +34,7 @@ private:
   bool adjust_angle_flag_;
   bool adjust_linear_odom_flag_;
   double target_angle_;
+  double last_delta_;
   point_2d target_point_;
   std::mutex point_mtx_;
   point_2d current_point_;
@@ -51,7 +52,7 @@ private:
         double adjusted_linear_odom, point_2d& target_point);
   bool arrive_target_angle_scope(point_2d& current_point);
   bool arrive_target_linear_odom_scope(point_2d& current_point);
-  bool convert_min_rotation_angle(double& adjusted_angle);
+  bool exceed_target_angle(point_2d& current_point);
   void get_current_point(point_2d& current_point);
   void acquire_point_lock();
   void release_point_lock();

@@ -50,10 +50,13 @@ void LocalPathPlanner::start_p2p_path_navigation(std::vector<point_2d>& path)
 
 void LocalPathPlanner::stop_p2p_path_navigation()
 {
+  destory_path_planner_thread();
+
+  acquire_ondemand_lock();
   geometry_msgs::msg::Twist stop_twist;
   create_stop_twist_object(stop_twist);
   publish_twist(stop_twist);
-  destory_path_planner_thread();
+  release_ondemand_lock();
 }
 
 void LocalPathPlanner::update_global_path(std::vector<nav_2d_path_t>& p2p_global_path)
@@ -134,8 +137,10 @@ void LocalPathPlanner::local_path_planner_function(void* arg)
     geometry_msgs::msg::Twist twist;
     p->compute_velocity(p, p->binary_costmap_, twist);
     p->release_timer_lock();
-    p->publish_twist(p, twist);
-    usleep(200 * 1000);//sleep 200ms
+    if (running_) {
+      p->publish_twist(p, twist);
+    }
+    usleep(20 * 1000);//sleep 20ms
     p->release_ondemand_lock();
   }
 }

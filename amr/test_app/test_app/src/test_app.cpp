@@ -67,6 +67,7 @@ static GtkTextBuffer* add_virtual_path_text_view;
 static GtkTextBuffer* remove_virtual_path_text_view;
 static GtkTextBuffer* get_virtual_path_text_view;
 static GtkTextBuffer* add_target_waypoint_text_view;
+static GtkTextBuffer* send_charging_cmd_text_view;
 
 static GCond* cond_ = g_cond_new();
 static GMutex* mutex_ = g_mutex_new();
@@ -855,6 +856,23 @@ static void call_send_follow_path_cmd_api()
   }
 }
 
+static void call_send_charging_cmd_api()
+{
+  if (check_amr_manager()) {
+    Command cmd = Command::Charging;
+    CmdStatus result = amr_manager->send_cmd(cmd, NULL, 0);
+    if (result ==  CmdStatus::SUCCEEDED) {
+        g_print("Send charging cmd success\n");
+    } else {
+        g_print("Send charging cmd failed\n");
+    }
+    gchar* msg = g_strdup_printf("Send charging cmd %s",
+        (result ==  CmdStatus::SUCCEEDED) ? "success" : "failed");
+    show_text(send_charging_cmd_text_view, msg);
+    g_free(msg);
+  }
+}
+
 static void call_send_cancel_subcmd_api()
 {
   if (check_amr_manager()) {
@@ -1479,6 +1497,10 @@ static void add_all_button(GtkWidget *fixed)
   button = add_button(fixed, (gchar*)"compensate_position",
     BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16);
   g_signal_connect(button, "clicked", G_CALLBACK(call_compensate_position_api), NULL);
+
+  button = add_button(fixed, (gchar*)"send_charging_cmd",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17);
+  g_signal_connect(button, "clicked", G_CALLBACK(call_send_charging_cmd_api), NULL);
 }
 
 //TextView
@@ -1566,6 +1588,8 @@ static void add_all_text_view(GtkWidget *fixed)
     fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15 + 10);
   compensate_position_text_view = add_text_view(
     fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16 + 10);
+  send_charging_cmd_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17 + 10);
 }
 
 //Edit

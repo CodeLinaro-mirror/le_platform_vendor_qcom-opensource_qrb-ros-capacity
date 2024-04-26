@@ -126,6 +126,8 @@ void CmdActionServer::execute(const std::shared_ptr<GoalHandleCmd> goal_handle)
     ptr = (void*) &(goal->path);
     RCLCPP_INFO(this->get_logger(), "execute goal size: %d", sizeof(goal->goal));
     state_machine_->process_cmd(Message::FOLLOW_PATH, ptr, sizeof(goal->path));
+  } else if (goal->command == Command::CHARGING) {
+    state_machine_->process_cmd(Message::RETURN_CHARGING, nullptr, 0);
   }
   record_goal_ = goal_handle;
 }

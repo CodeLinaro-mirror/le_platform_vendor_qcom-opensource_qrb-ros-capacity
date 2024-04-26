@@ -54,27 +54,33 @@ void ControlCenter::init_node()
   }
   exception_sub_ = std::shared_ptr<ExceptionSubscriber>(
                new ExceptionSubscriber(state_machine_));
-  low_power_ = std::shared_ptr<LowPowerManager>(
-               new LowPowerManager(state_machine_));
+
   cmd_server_ = std::shared_ptr<CmdActionServer>(
                new CmdActionServer(state_machine_));
+
   sub_cmd_server_ = std::shared_ptr<SubCmdServer>(
                new SubCmdServer(mtx_, cv_, sub_cmd_success_, state_machine_));
+
   auto_mapper_client_ = std::shared_ptr<AutoMapperActionClient>(
                new AutoMapperActionClient(state_machine_));
+
   nav_client_ = std::shared_ptr<NavigatorActionClient>(
                new NavigatorActionClient(state_machine_));
-
-  amr_status_transporter_ = std::shared_ptr<AMRStatusTransporter>(
-               new AMRStatusTransporter(low_power_));
-  map_sub_ = std::shared_ptr<MapSubscriber>(
-               new MapSubscriber(state_machine_, amr_status_transporter_));
 
   cartographer_service_client_ = std::shared_ptr<CartographerServiceClient>(
                new CartographerServiceClient());
 
   amr_mode_client_ = std::shared_ptr<AMRModeServiceClient>(
                new AMRModeServiceClient());
+
+  low_power_ = std::shared_ptr<LowPowerManager>(
+               new LowPowerManager(state_machine_, amr_mode_client_));
+
+  amr_status_transporter_ = std::shared_ptr<AMRStatusTransporter>(
+               new AMRStatusTransporter(low_power_));
+
+  map_sub_ = std::shared_ptr<MapSubscriber>(
+               new MapSubscriber(state_machine_, amr_status_transporter_));
 
   executor_->add_node(exception_sub_);
   executor_->add_node(cmd_server_);

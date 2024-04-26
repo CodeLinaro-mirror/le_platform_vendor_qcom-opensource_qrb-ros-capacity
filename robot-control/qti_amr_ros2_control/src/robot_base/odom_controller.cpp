@@ -125,8 +125,8 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
 #ifdef ODOM_DATA_TEST
   // print odom for mopcap test
   ofs_odom_f_.precision(14);
-  ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << tf.translation.x << '\t'
-              << tf.translation.y << '\t' << last_angle_ << std::endl;
+  ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << odom.pose.pose.position.x << '\t'
+              << odom.pose.pose.position.y << '\t' << last_angle_ << std::endl;
 #endif
 }
 

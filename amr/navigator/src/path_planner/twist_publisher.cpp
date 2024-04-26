@@ -20,7 +20,7 @@ TwistPublisher::~TwistPublisher()
 void TwistPublisher::init_publisher()
 {
   RCLCPP_DEBUG(logger_, "init twist publisher");
-  pub_ = create_publisher<geometry_msgs::msg::Twist>("/qti_amr_ros2_control/cmd_vel", 10);
+  pub_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
 }
 
 void TwistPublisher::send_velocity(geometry_msgs::msg::Twist& velocity)

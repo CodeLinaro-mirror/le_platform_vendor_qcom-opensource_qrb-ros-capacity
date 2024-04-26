@@ -24,6 +24,7 @@ public:
   const static int AMR_EXCEPTION = 7;
   const static int AMR_NORMAL =8;
   const static int ME_FINISH = 9;
+  const static int RETURN_CHARGING = 10;
 
   const static int ME = 21;
   const static int AE = 22;
@@ -67,6 +68,9 @@ public:
         break;
       case RETURN_CHARGING_FINISH:
         message = "RETURN_CHARGING_FINISH";
+        break;
+      case RETURN_CHARGING:
+        message = "RETURN_CHARGING";
         break;
       case AMR_EXCEPTION:
         message = "AMR_EXCEPTION";

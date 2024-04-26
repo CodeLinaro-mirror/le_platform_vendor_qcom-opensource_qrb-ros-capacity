@@ -5,20 +5,24 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.substitutions import Command
+from launch.actions import LogInfo
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description():
 
+    AMR_ROBOT_MODEL = os.getenv('AMR_ROBOT_MODEL', 'amr_robot')
+    log_current_model = LogInfo(msg=['Using AMR model: {}'.format(AMR_ROBOT_MODEL)])
+
     config = os.path.join(
         get_package_share_directory('qti_amr_ros2_control'),
         'config',
-        'amr_default.yaml'
+        AMR_ROBOT_MODEL + '.yaml'
     )
     model = os.path.join(
         get_package_share_directory('qti_amr_urdf_description'),
         'urdf',
-        'amr_robot.urdf'
+        AMR_ROBOT_MODEL + '.urdf'
     )
     robot_description = ParameterValue(Command(['xacro ', model]), value_type=str)
 
@@ -36,5 +40,6 @@ def generate_launch_description():
 
     return LaunchDescription([
         robot_base_node,
-        robot_state_publisher_node
+        robot_state_publisher_node,
+        log_current_model,
     ])

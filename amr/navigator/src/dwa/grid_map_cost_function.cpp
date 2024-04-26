@@ -13,7 +13,7 @@ GridMapCostFunction::GridMapCostFunction(DWAUtil* dwautil, double xshift)
   : dwa_util(dwautil)
   , grid_map(dwautil->get_cost_map()->get_cell_x_size(), dwautil->get_cost_map()->get_cell_y_size())
   , xshift_(xshift)
-  , aggregation_type(Last)
+  , aggregation_type(CostAggregationType::Last)
 {
 }
 

@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<!--
+# Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+-->
+<robot name="amr_robot_mini" xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <xacro:property name="box_length" value="0.21" />
+  <xacro:property name="box_width" value="0.21" />
+  <xacro:property name="box_height" value="0.14" />
+  <xacro:property name="chassis_height" value="0.031" />
+  <xacro:property name="wheel_radius" value="0.053" />
+  <xacro:property name="wheel_space" value="0.25" />
+  <xacro:property name="wheel_thickness" value="0.031" />
+  <xacro:property name="laser_radius" value="0.06" />
+  <xacro:property name="laser_height" value="0.06" />
+
+  <material name="white">
+    <color rgba="1 1 1 1"/>
+  </material>
+
+  <material name="black">
+    <color rgba="0 0 0 1"/>
+  </material>
+
+  <link name="base_link">
+    <visual>
+      <geometry>
+        <cylinder radius="${box_width}" length="${box_height}"/>
+      </geometry>
+      <material name="white"/>
+    </visual>
+  </link>
+
+  <link name="laser">
+    <visual>
+      <geometry>
+        <cylinder radius="${laser_radius}" length="${laser_height}" />
+      </geometry>
+      <material name="black"/>
+    </visual>
+  </link>
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser"/>
+    <origin xyz="0 0 ${box_height/2+laser_height/2}" rpy="0 0 0" />
+  </joint>
+
+</robot>

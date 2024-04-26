@@ -85,8 +85,7 @@ void DeveloperModeSubscriber::send_debug_message(int msg)
       state_machine_->process_event(Message::NORMAL_POWER);
       break;
      case DEBUG_MSG::Return_Charging:
-      //TODO
-      RCLCPP_INFO(logger_,"TODO:no this event");
+      state_machine_->process_cmd(Message::RETURN_CHARGING, nullptr, 0);
       break;
      case DEBUG_MSG::Return_Charging_Finish:
       state_machine_->process_event(Message::RETURN_CHARGING_FINISH);

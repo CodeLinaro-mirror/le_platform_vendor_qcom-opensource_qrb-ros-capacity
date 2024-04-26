@@ -7,6 +7,9 @@
 #define NAVIGATOR_TRAJECTORY_COST_FUNCTION_HPP_
 
 #include "trajectory.hpp"
+#include <string>
+
+using namespace std;
 
 namespace navigator
 {
@@ -63,8 +66,13 @@ public:
    */
   void set_scale(double scale);
 
+  std::string get_function_name();
+
+  void set_function_name(std::string name);
+
 private:
   double scale_;
+  std::string name_;
 };
 }  // namespace navigator
 #endif  // NAVIGATOR_TRAJECTORY_COST_FUNCTION_HPP_

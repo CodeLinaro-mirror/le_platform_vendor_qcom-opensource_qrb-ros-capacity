@@ -28,7 +28,9 @@ AMRStatusTransporter::~AMRStatusTransporter()
 
 void AMRStatusTransporter::init_publisher()
 {
-  pub_ = create_publisher<amr_interfaces::msg::AMRStatus >("amr_status", 10);
+  pub_ = create_publisher<amr_interfaces::msg::AMRStatus>("amr_status", 10);
+
+  charger_pub_ = create_publisher<ChargerCmd>("charger_cmd", 10);
 
   pub_timer_ = this->create_wall_timer(
      3s, std::bind(&AMRStatusTransporter::publish_amr_status, this));
@@ -37,10 +39,12 @@ void AMRStatusTransporter::init_publisher()
 void AMRStatusTransporter::init_subscription()
 {
   using namespace std::placeholders;
-  wheel_sub_ = create_subscription<amr_interfaces::msg::WheelStatus >(
+  wheel_sub_ = create_subscription<amr_interfaces::msg::WheelStatus>(
     "wheel_status", 10, std::bind(&AMRStatusTransporter::wheel_status_callback, this, _1));
-  battery_sub_ = create_subscription<amr_interfaces::msg::BatteryInfo >(
-    "battery_status", 10, std::bind(&AMRStatusTransporter::battery_status_callback, this, _1));
+  battery_sub_ = create_subscription<sensor_msgs::msg::BatteryState>(
+    "battery", 10, std::bind(&AMRStatusTransporter::battery_status_callback, this, _1));
+  pose_sub_ = create_subscription<PoseStamped>(
+    "amr_pose", 10, std::bind(&AMRStatusTransporter::pose_changed_callback, this, _1));
 }
 
 void AMRStatusTransporter::notify_exception_event(bool exception, int error_code)
@@ -73,17 +77,6 @@ void AMRStatusTransporter::wheel_status_callback(
   send_amr_status(message_);
 }
 
-void AMRStatusTransporter::battery_status_callback(
-      const amr_interfaces::msg::BatteryInfo::SharedPtr msg)
-{
-  message_.status_change_id = (int)StatusID::Battery_Level;
-  message_.battery_level = msg->battery_level;
-  message_.header = msg->header;
-  RCLCPP_INFO(this->get_logger(), "battery level: %d",msg->battery_level);
-  lowpower_manager_->notify_battery_changed(msg->battery_level);
-  send_amr_status(message_);
-}
-
 void AMRStatusTransporter::update_map(OccupancyGrid map)
 {
   message_.status_change_id = (int)StatusID::Map;
@@ -102,11 +95,6 @@ void AMRStatusTransporter::send_amr_state_changed(int state)
   }
 
   send_amr_status(message_);
-}
-
-void AMRStatusTransporter::notify_chassis_work()
-{
-  //todo 使用topic给robot controller 发消息通知接管底盘
 }
 
 void AMRStatusTransporter::init_tf_subscriber()
@@ -153,7 +141,7 @@ void AMRStatusTransporter::convert_tf_to_pose()
         tf_buffer_->lookupTransform(target_frame_, source_frame_, tf2::TimePointZero);
 
     // transform the robot center pose from radar coordinate to map coordinate.
-    Pose pose = tf_buffer_->transform(source_pose_, target_frame_, std::chrono::seconds(10));
+    PoseStamped pose = tf_buffer_->transform(source_pose_, target_frame_, std::chrono::seconds(10));
 
     if (target_pose_.header.stamp == pose.header.stamp) {
       return;
@@ -172,7 +160,7 @@ void AMRStatusTransporter::convert_tf_to_pose()
       return;
     }
 
-    RCLCPP_INFO(this->get_logger(), "transform pose(%f, %f, %f, %f, %f, %f, %f)",
+    RCLCPP_INFO(logger_, "transform pose(%f, %f, %f, %f, %f, %f, %f)",
                 target_pose_.pose.position.x,
                 target_pose_.pose.position.y,
                 target_pose_.pose.position.z,
@@ -181,21 +169,26 @@ void AMRStatusTransporter::convert_tf_to_pose()
                 target_pose_.pose.orientation.z,
                 target_pose_.pose.orientation.w);
 
-    RCLCPP_DEBUG(this->get_logger(), "transform pose: header:(%d, %s)",
+    RCLCPP_DEBUG(logger_, "transform pose: header:(%d, %s)",
                 target_pose_.header.stamp, target_pose_.header.frame_id.c_str());
 
+    tf_working_ = true;
     update_amr_pose(target_pose_);
     last_pose_ = target_pose_;
   } catch (const tf2::TransformException& ex) {
-     RCLCPP_ERROR(this->get_logger(), "Could not transform %s to %s: %s",
+    if ((count_ % 60) == 0) {
+      RCLCPP_ERROR(logger_, "Could not transform %s to %s: %s",
          source_frame_.c_str(), target_frame_.c_str(), ex.what());
+    }
+    tf_working_ = false;
+    count_++;
     return;
   }
 }
 
-void AMRStatusTransporter::update_amr_pose(Pose& pose)
+void AMRStatusTransporter::update_amr_pose(PoseStamped& pose)
 {
-  RCLCPP_DEBUG(this->get_logger(), "update_amr_pose");
+  RCLCPP_DEBUG(logger_, "update_amr_pose");
   message_.status_change_id = (int)StatusID::Pose;
   message_.current_pose = pose;
   send_amr_status(message_);
@@ -222,5 +215,67 @@ bool AMRStatusTransporter::is_equal(double a, double b)
     return true;
   }
   return false;
+}
+
+void AMRStatusTransporter::pose_changed_callback(
+      const PoseStamped::SharedPtr pose)
+{
+  std::unique_lock<std::mutex> lck(mtx_);
+  target_pose_.pose.position.x = pose->pose.position.x;
+  target_pose_.pose.position.y = pose->pose.position.y;
+  target_pose_.pose.position.z = pose->pose.position.z;
+  target_pose_.pose.orientation.x = pose->pose.orientation.x;
+  target_pose_.pose.orientation.y = pose->pose.orientation.y;
+  target_pose_.pose.orientation.z = pose->pose.orientation.z;
+  target_pose_.pose.orientation.w = pose->pose.orientation.w;
+  target_pose_.header.stamp = pose->header.stamp;
+  target_pose_.header.frame_id = pose->header.frame_id;
+  if (!tf_working_) {
+    RCLCPP_INFO(logger_, "Update AMR pose(%f, %f, %f, %f, %f, %f, %f)",
+                target_pose_.pose.position.x,
+                target_pose_.pose.position.y,
+                target_pose_.pose.position.z,
+                target_pose_.pose.orientation.x,
+                target_pose_.pose.orientation.y,
+                target_pose_.pose.orientation.z,
+                target_pose_.pose.orientation.w);
+    update_amr_pose(target_pose_);
+  }
+}
+
+void AMRStatusTransporter::battery_status_callback(
+      const sensor_msgs::msg::BatteryState::SharedPtr msg)
+{
+  message_.status_change_id = (int)StatusID::Battery_Level;
+  message_.header = msg->header;
+  float voltage = msg->voltage;
+  float current = msg->current;
+  uint8_t state = msg->power_supply_status;
+
+  RCLCPP_INFO(logger_, "battery changed voltage=%.2f, current=%.2f, state=%d", voltage, current, state);
+  if (voltage != 0) {
+    lowpower_manager_->notify_battery_changed(voltage);
+  }
+  if (state != 0) {
+    lowpower_manager_->notify_charging_state_changed(state);
+  }
+  //TODO
+  //send_amr_status(message_);
+}
+
+void AMRStatusTransporter::start_charging()
+{
+  RCLCPP_INFO(logger_, "Start charging");
+  ChargerCmd msg;
+  msg.cmd == ChargerCmd::START_CHARGING;
+  charger_pub_->publish(msg);
+}
+
+void AMRStatusTransporter::stop_charging()
+{
+  RCLCPP_INFO(logger_, "Stop charging");
+  ChargerCmd msg;
+  msg.cmd == ChargerCmd::STOP_CHARGING;
+  charger_pub_->publish(msg);
 }
 }

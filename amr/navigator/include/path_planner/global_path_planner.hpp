@@ -272,6 +272,7 @@ private:
   cv::Mat src_;
   uint32_t magnification_;
   uint8_t nav_type_;
+  bool arrived_goal;
 };
 
 }  // namespace navigator
