@@ -87,7 +87,7 @@ enum class APIID
   SendSubCmd = 7,
   RegisterAMRMotionPathCB = 8,
   RegisterCommandStatusCB = 9,
-  RegisterAMRStatusCB = 10,
+  RegisterAMRStateCB = 10,
   EnableDeveloperMode = 11,
   ME_Completed = 12,
   AddMarkedNarrowAreaAndPoint = 13,
@@ -145,13 +145,25 @@ enum class ErrorCode
 };
 
 /**
- * @enum amr_api::ErrorCode
- * @desc Enum class representing causes of errors.
+ * @enum amr_api::BoolValue
+ * @desc Enum class representing bool value.
  */
 enum class BoolValue
 {
   DISABLE = 0, // disable value
   ENABLE = 1, // enable value
+};
+
+/**
+ * @enum amr_api::ARMMode
+ * @desc Enum class representing mode of arm.
+ */
+enum class ARMMode
+{
+  UNKNOWN = 0, // arm mode is unknown
+  OFF = 1, // arm is shutdown mode
+  CONTROL = 2, // arm is control mode
+  TEACH = 3, // arm is teach mode
 };
 
 class StringUtil
@@ -174,7 +186,7 @@ public:
         str = g_strdup_printf("FollowPath");
         break;
       case Command::Charging:
-        str = "Charging";
+        str = g_strdup_printf("Charging");
         break;
       default:
         str = g_strdup_printf("Invalid cmd");
@@ -234,8 +246,8 @@ public:
       case APIID::RegisterCommandStatusCB:
         str = g_strdup_printf("RegisterCommandStatusCB");
         break;
-      case APIID::RegisterAMRStatusCB:
-        str = g_strdup_printf("RegisterAMRStatusCB");
+      case APIID::RegisterAMRStateCB:
+        str = g_strdup_printf("RegisterAMRStateCB");
         break;
       case APIID::EnableDeveloperMode:
         str = g_strdup_printf("EnableDeveloperMode");
@@ -397,7 +409,7 @@ typedef struct
 
 typedef void (*motion_pose_changed_func_t)(amr_pose pose);
 typedef void (*command_status_completed_func_t)(Command cmd, CmdStatus result);
-typedef void (*amr_status_changed_func_t)(status_info info);
+typedef void (*amr_state_changed_func_t)(status_info info);
 
 
 /**
@@ -479,10 +491,10 @@ public:
   bool get_amr_status(status_info& info);
 
   /**
-   * @desc Register AMR status changed callback function
+   * @desc Register AMR state changed callback function
    * @param f Reference to amr_api::AMRCallbackBase
    */
-  void register_amr_status_cb(amr_status_changed_func_t f);
+  void register_amr_state_cb(amr_state_changed_func_t f);
 
   /**
    * @desc Set the path that is used by follow path navigation
@@ -534,7 +546,14 @@ public:
   uint32_t get_virtual_path(uint32_t waypoint_id, uint32_t* buf);
   uint32_t add_target_waypoint(amr_pose& point);
   bool record_compensated_position(uint32_t id);
+  bool remove_compensated_position(uint32_t id);
+  uint32_t get_compensated_position_list(uint32_t* list);
   bool compensate_position(uint32_t id);
+  ARMMode get_arm_mode();
+  bool set_arm_mode(ARMMode mode);
+  bool move_arm_tcp_pose(double x, double y, double z, double rx, double ry, double rz);
+  uint32_t get_arm_tcp_pose(double* pose);
+  bool arm_target_reachable(double x, double y, double z, double rx, double ry, double rz);
 
 private:
 
@@ -543,9 +562,7 @@ private:
   std::mutex request_mutex_;
   uint64_t api_requst_id_ = 0;
   std::shared_ptr<std::thread> thread_;
-
   std::condition_variable cv_;
-
 };
 }
 #endif  // AMR_API_AMR_MANAGER_HPP_

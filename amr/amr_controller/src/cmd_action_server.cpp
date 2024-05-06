@@ -42,7 +42,7 @@ void CmdActionServer::motion_pose_changed(Pose pose)
     return;
   }
   record_goal_->publish_feedback(feedback);
-  RCLCPP_INFO(rclcpp::get_logger("cmd_action_server"), "Publish feedback");
+  RCLCPP_DEBUG(rclcpp::get_logger("cmd_action_server"), "Publish feedback");
 }
 
 void CmdActionServer::command_status_completed(bool cmdStatus)
@@ -55,7 +55,7 @@ void CmdActionServer::command_status_completed(bool cmdStatus)
   }
   record_goal_->succeed(finish);
   record_goal_ = nullptr;
-  RCLCPP_INFO(rclcpp::get_logger("cmd_action_server"),"Goal finished!");
+  RCLCPP_INFO(rclcpp::get_logger("cmd_action_server"), "Goal finished!");
 }
 
 bool CmdActionServer::is_waiting_command_feedback()
@@ -87,7 +87,7 @@ rclcpp_action::GoalResponse CmdActionServer::handle_goal(
   std::shared_ptr<const Cmd::Goal> goal)
 {
   (void) uuid;
-  RCLCPP_INFO(this->get_logger(), "Received request to handle goal");
+  RCLCPP_INFO(logger_, "Received request to handle goal");
   bool succeed = state_machine_->check_potential_state(goal->command);
   if (succeed) {
     return rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE;
@@ -98,7 +98,9 @@ rclcpp_action::GoalResponse CmdActionServer::handle_goal(
 rclcpp_action::CancelResponse CmdActionServer::handle_cancel(
   const std::shared_ptr<GoalHandleCmd> goal_handle)
 {
-  RCLCPP_INFO(this->get_logger(), "Received request to cancel goal");
+  const auto goal = goal_handle->get_goal();
+  RCLCPP_INFO(logger_, "Received request to cancel goal: %s",
+             (Command::cmd_to_string(goal->command)).c_str());
   return rclcpp_action::CancelResponse::ACCEPT;
 }
 
@@ -111,8 +113,7 @@ void CmdActionServer::handle_accepted(const std::shared_ptr<GoalHandleCmd> goal_
 void CmdActionServer::execute(const std::shared_ptr<GoalHandleCmd> goal_handle)
 {
   const auto goal = goal_handle->get_goal();
-  RCLCPP_INFO(this->get_logger(),
-         "execute goal : %s", (Command::cmd_to_string(goal->command)).c_str());
+  RCLCPP_INFO(logger_, "execute goal : %s", (Command::cmd_to_string(goal->command)).c_str());
   void* ptr;
   if (goal->command == Command::AE) {
     state_machine_->process_cmd(Message::AE, nullptr, 0);
@@ -120,11 +121,11 @@ void CmdActionServer::execute(const std::shared_ptr<GoalHandleCmd> goal_handle)
     state_machine_->process_cmd(Message::ME, nullptr, 0);
   } else if (goal->command == Command::P2PNAV) {
     ptr = (void*) &(goal->goal);
-    RCLCPP_INFO(this->get_logger(), "execute goal size: %d", sizeof(goal->goal));
+    RCLCPP_INFO(logger_, "execute goal size: %d", sizeof(goal->goal));
     state_machine_->process_cmd(Message::P2PNAV, ptr, sizeof(goal->goal));
   } else if (goal->command == Command::FOLLOW_PATH) {
     ptr = (void*) &(goal->path);
-    RCLCPP_INFO(this->get_logger(), "execute goal size: %d", sizeof(goal->goal));
+    RCLCPP_INFO(logger_, "execute goal size: %d", sizeof(goal->goal));
     state_machine_->process_cmd(Message::FOLLOW_PATH, ptr, sizeof(goal->path));
   } else if (goal->command == Command::CHARGING) {
     state_machine_->process_cmd(Message::RETURN_CHARGING, nullptr, 0);

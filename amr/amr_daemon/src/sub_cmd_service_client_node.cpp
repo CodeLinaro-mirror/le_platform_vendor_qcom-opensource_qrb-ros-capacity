@@ -46,8 +46,14 @@ bool SubCmdServiceClientNode::wait_for_service()
     if (!rclcpp::ok()) {
       RCLCPP_ERROR(this->get_logger(), "Interrupted while waiting for the service. Exiting.");
         return false;
-      }
-      RCLCPP_INFO(this->get_logger(), "service not available, waiting again...");
+    }
+    RCLCPP_INFO(logger_, "service not available, waiting again...");
+
+    wait++;
+    if (wait >= SERVICE_TIMEOUT_DURATION) {
+      RCLCPP_ERROR(logger_, "Wait for service timeout, Exiting.");
+      return false;
+    }
   }
   return true;
 }

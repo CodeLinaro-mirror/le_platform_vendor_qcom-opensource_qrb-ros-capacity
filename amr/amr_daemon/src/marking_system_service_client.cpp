@@ -163,6 +163,12 @@ bool MarkingSystemServiceClient::wait_for_service()
       return false;
     }
     RCLCPP_INFO(logger_, "service not available, waiting again...");
+
+    wait++;
+    if (wait >= SERVICE_TIMEOUT_DURATION) {
+      RCLCPP_ERROR(logger_, "Wait for service timeout, Exiting.");
+      return false;
+    }
   }
   return true;
 }

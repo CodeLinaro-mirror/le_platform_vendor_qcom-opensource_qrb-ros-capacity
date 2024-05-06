@@ -125,14 +125,14 @@ void NavigatorActionClient::follow_feedback_callback(
   GoalHandleFollow::SharedPtr,
   const std::shared_ptr<const FollowPath::Feedback> feedback)
 {
-  RCLCPP_INFO(logger_, "[FOLLOW_PATH] Publish feedback");
+  RCLCPP_DEBUG(logger_, "[FOLLOW_PATH] Publish feedback");
 }
 
 void NavigatorActionClient::p2p_feedback_callback(
   GoalHandleP2P::SharedPtr,
   const std::shared_ptr<const P2P::Feedback> feedback)
 {
-  RCLCPP_INFO(logger_, "[P2P] Publish feedback");
+  RCLCPP_DEBUG(logger_, "[P2P] Publish feedback");
   CmdActionServer::motion_pose_changed(feedback->current_pose);
 }
 
@@ -278,6 +278,7 @@ void NavigatorActionClient::charging_station_feedback_callback(
   const std::shared_ptr<const P2P::Feedback> feedback)
 {
   RCLCPP_DEBUG(logger_, "[Charging station] Publish feedback");
+  CmdActionServer::motion_pose_changed(feedback->current_pose);
 }
 
 void NavigatorActionClient::charging_station_result_callback(const GoalHandleP2P::WrappedResult & result)

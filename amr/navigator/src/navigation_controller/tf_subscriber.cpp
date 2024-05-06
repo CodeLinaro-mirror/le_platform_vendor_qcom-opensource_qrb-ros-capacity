@@ -103,7 +103,7 @@ void TFSubscriber::convert_tf_to_pose()
       return;
     }
 
-    RCLCPP_INFO(logger_, "transform pose(%f, %f, %f, %f, %f, %f, %f)",
+    RCLCPP_DEBUG(logger_, "transform pose(%f, %f, %f, %f, %f, %f, %f)",
                 target_pose_.pose.position.x,
                 target_pose_.pose.position.y,
                 target_pose_.pose.position.z,

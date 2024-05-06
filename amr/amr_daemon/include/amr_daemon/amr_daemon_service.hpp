@@ -131,7 +131,14 @@ private:
   void get_virtual_path(uint64_t request_id, uint32_t id);
   void add_target_waypoint(uint64_t request_id, point_2d& point);
   void record_compensated_position(uint64_t request_id, uint32_t id);
+  void remove_compensated_position(uint64_t request_id, uint32_t id);
+  void get_compensated_position_list(uint64_t request_id);
   void compensate_position(uint64_t request_id, uint32_t id);
+  void get_arm_mode(uint64_t request_id);
+  void set_arm_mode(uint64_t request_id, uint8_t mode);
+  void move_arm_tcp_pose(uint64_t request_id, vector<double>& pose);
+  void get_arm_tcp_pose(uint64_t request_id);
+  void arm_target_reachable(uint64_t request_id, vector<double>& pose);
 
   /**
    * @desc Send command to AMR controller
@@ -246,7 +253,7 @@ private:
 
   void send_marked_info_result(uint64_t request_id, APIID api_id, int8_t result);
 
-  void send_waypoint_id_list_result(
+  void send_id_list_result(
        uint64_t request_id, APIID api_id, bool result, vector<uint32_t>& list);
 
   void send_waypoint_result(
@@ -263,6 +270,8 @@ private:
 
   void send_marked_point_result(
        uint64_t request_id, APIID api_id, bool result, vector<point_2d>& points);
+  void send_arm_pose_result(
+       uint64_t request_id, APIID api_id, bool result, vector<double>& pose);
 
   /**
    * @desc Send message to client
@@ -298,6 +307,7 @@ private:
   void get_virtual_path_info(
        string& msg, uint32_t& waypoint_id, vector<uint32_t>& adjacent_waypoints);
   uint8_t get_id(string& msg);
+  void get_arm_pose(string& msg, vector<double>& pose);
 
   void release_socket();
   void reinitialize_socket();

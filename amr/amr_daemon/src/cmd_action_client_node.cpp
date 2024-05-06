@@ -81,15 +81,22 @@ void CmdActionClientNode::init_client()
 }
 
 bool CmdActionClientNode::wait_for_service() {
-    // wait for connectting service
-    while (!client_ptr_->wait_for_action_server(std::chrono::seconds(1))) {
-        if (!rclcpp::ok()) {
-            RCLCPP_ERROR(this->get_logger(), "Interrupted while waiting for the service. Exiting");
-            return false;
-        }
-        RCLCPP_INFO(this->get_logger(), "service not available, waiting again...");
+  uint32_t wait = 0;
+  // wait for connectting service
+  while (!client_ptr_->wait_for_action_server(std::chrono::seconds(1))) {
+    if (!rclcpp::ok()) {
+      RCLCPP_ERROR(logger_, "Interrupted while waiting for the service. Exiting");
+      return false;
+      }
+      RCLCPP_INFO(logger_, "service not available, waiting again...");
+
+    wait++;
+    if (wait >= SERVICE_TIMEOUT_DURATION) {
+      RCLCPP_ERROR(logger_, "Wait for service timeout, Exiting.");
+      return false;
     }
-    return true;
+  }
+  return true;
 }
 
 void CmdActionClientNode::goal_response_callback(std::shared_future<GoalHandleCmdAction::SharedPtr> future)

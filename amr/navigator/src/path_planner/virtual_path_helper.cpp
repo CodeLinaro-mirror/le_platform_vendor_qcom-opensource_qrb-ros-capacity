@@ -139,17 +139,17 @@ void VirtualPathHelper::createXMLDocument(tinyxml2::XMLDocument& doc,
     virtual_path_info_e->InsertEndChild(make_double_element("y", info.second.point.y));
     virtual_path_info_e->InsertEndChild(make_double_element("angle", info.second.point.angle));
     virtual_path_info_e->InsertEndChild(make_bool_element("is_target", info.second.is_target));
-    RCLCPP_ERROR(logger_, "----save p(%f,%f,%f)",
+    RCLCPP_INFO(logger_, "save p(%f,%f,%f)",
                  info.second.point.x, info.second.point.y, info.second.point.angle);
 
     vector<uint32_t> adjacent_waypoints = info.second.adjacent_waypoints;
     uint32_t len = adjacent_waypoints.size();
-    RCLCPP_ERROR(logger_, "len: %d", len);
+    RCLCPP_INFO(logger_, "len: %d", len);
     for (uint32_t i = 0; i < len; i++) {
       auto adjacent_waypoint_e = doc.NewElement("adjacent_waypoint");
       virtual_path_info_e->InsertEndChild(adjacent_waypoint_e);
       adjacent_waypoint_e->InsertEndChild(make_int_element("id", adjacent_waypoints[i]));
-      RCLCPP_ERROR(logger_, "adjacent_waypoint_e: %d", adjacent_waypoints[i]);
+      RCLCPP_INFO(logger_, "adjacent_waypoint_e: %d", adjacent_waypoints[i]);
     }
     root->InsertEndChild(virtual_path_info_e);
   }
@@ -266,5 +266,4 @@ string VirtualPathHelper::get_adjacent_waypoint(vector<uint32_t> points)
   }
   return str;
 }
-
 }  // namespace navigator
