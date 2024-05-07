@@ -57,11 +57,11 @@ void ARMRosServer::arm_state_callback(const std::shared_ptr<rmw_request_id_t> /*
     const std::shared_ptr<ArmState::Request> /**request**/,
     std::shared_ptr<ArmState::Response> response)
 {
-  auto result = false;
+  arm_service::arm_manager::arm_control_mode_e mode;
 
   // check if connected
-  result = arm_manager_->arm_is_connected();
-  response->result = (uint8_t)result;
+  mode = arm_manager_->arm_get_mode();
+  response->result = (int)mode;
   RCLCPP_INFO(node_->get_logger(), "ARMRosServer: state: %u", response->result);
 }
 
@@ -69,18 +69,13 @@ void ARMRosServer::arm_teach_mode_callback(const std::shared_ptr<rmw_request_id_
     const std::shared_ptr<ArmTeachMode::Request> request,
     std::shared_ptr<ArmTeachMode::Response> response)
 {
-  bool enable = request->enable;
+  int control_mode = request->control_mode;
   bool result = false;
 
-  if (arm_manager_->arm_is_connected()) {
-    result = arm_manager_->arm_teach_mode(enable);
-
-  } else {
-    RCLCPP_INFO(node_->get_logger(), "ARMRosServer: arm connect failed");
-  }
+  result = arm_manager_->arm_set_mode((arm_service::arm_manager::arm_control_mode_e)control_mode);
 
   response->result = result;
-  RCLCPP_INFO(node_->get_logger(), "ARMRosServer: arm teach mode executed");
+  RCLCPP_INFO(node_->get_logger(), "ARMRosServer: arm set control mode executed");
 }
 
 void ARMRosServer::arm_movej_callback(const std::shared_ptr<rmw_request_id_t> /**request_header**/,
@@ -99,7 +94,7 @@ void ARMRosServer::arm_movej_callback(const std::shared_ptr<rmw_request_id_t> /*
 
   if (arm_manager_->arm_is_connected()) {
     /* arm move joint  */
-    result = arm_manager_->arm_move_joint(arm_pose);
+    result = arm_manager_->arm_move_tcp_pose(arm_pose);
   } else {
     RCLCPP_INFO(node_->get_logger(), "ARMRosServer: arm connect failed");
   }

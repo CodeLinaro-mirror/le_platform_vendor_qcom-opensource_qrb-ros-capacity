@@ -3,8 +3,9 @@
 
 # Check ARM if online
 
-uint8 ENABLE = 1
-uint8 DISABLE = 0
+int32 ARM_OFFLINE = 0
+int32 ARM_CONTROLLING = 1
+int32 ARM_TEACHNING = 2
 
 ---
-uint8 result
+int32 result

@@ -65,31 +65,75 @@ bool ARMLebai::arm_is_connected()
   return lebai_sdk_->is_network_connected();
 }
 
-bool ARMLebai::arm_teach_mode(const bool enable)
+enum arm_control_mode_e ARMLebai::arm_get_mode()
 {
+  return lebai_mode_;
+}
+
+bool ARMLebai::arm_set_mode(const enum arm_control_mode_e mode)
+{
+  bool res = false;
+
   if (lebai_sdk_.get() == nullptr) {
     std::cerr << "ERROR: lebai sdk uninitialized" << std::endl;
     return false;
   }
 
-  /* check arm mode */
-  int arm_mode = lebai_sdk_->get_robot_mode();
-  std::cout << "DEBUG: lebai mode state=" << arm_mode << std::endl;
+  if (mode == lebai_mode_)
+	return true;
 
-  if (enable) {
-    if (arm_mode == TEACHNING) {
-      return true;
-    }
-    lebai_sdk_->teach_mode();
-    std::cout << "DEBUG: lebai teach mode enabled" << std::endl;
-  } else {
-    lebai_sdk_->end_teach_mode();
-    std::cout << "DEBUG: lebai teach mode disabled" << std::endl;
+  if (!lebai_sdk_->is_network_connected()) {
+	std::cerr << "Error: lebai network connect failed"<< std::endl;
+	return false;
   }
-  return true;
+
+  switch (mode)
+  {
+    case ARM_OFFLINE:
+	{
+	  lebai_sdk_->stop_sys();
+	  std::cout << "DEBUG: lebai set offline mode" << std::endl;
+	  res = true;
+	  break;
+	}
+	case ARM_CONTROLLING:
+	{
+	  if (lebai_mode_ == ARM_TEACHNING) {
+		lebai_sdk_->end_teach_mode();
+		std::cout << "DEBUG: lebai teach mode disabled" << std::endl;
+	  }
+	  else
+		lebai_sdk_->start_sys();
+
+	  std::cout << "DEBUG: lebai set controlling mode" << std::endl;
+	  res = true;
+	  break;
+	}
+	case ARM_TEACHNING:
+	{
+	  if (lebai_mode_ == ARM_CONTROLLING) {
+		lebai_sdk_->teach_mode();
+		std::cout << "DEBUG: lebai teach mode enabled" << std::endl;
+		res = true;
+	  } else if (lebai_mode_ == ARM_OFFLINE) {
+		lebai_sdk_->start_sys();
+		lebai_sdk_->teach_mode();
+		std::cout << "DEBUG: lebai teach mode enabled" << std::endl;
+	  }
+	  else
+		std::cerr << "Error: lebai teach mode enable failed " << std::endl;
+	  break;
+	}
+	default:
+	  std::cerr << "Warning: lebai unrecognize control mode"<<mode << std::endl;
+  }
+
+  lebai_mode_ = res ? mode : lebai_mode_;
+  return res;
 }
 
-bool ARMLebai::arm_move_joint(const CartPose& pose)
+bool ARMLebai::arm_move_tcp_pose(const std::map<std::string, double>& pose)
+
 {
   if (lebai_sdk_.get() == nullptr) {
     std::cerr << "ERROR: lebai sdk uninitialized" << std::endl;
