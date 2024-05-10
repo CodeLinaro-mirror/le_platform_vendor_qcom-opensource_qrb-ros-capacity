@@ -13,8 +13,12 @@ namespace arm_service
 {
 namespace arm_manager
 {
-using CartPose = std::map<std::string, double>;
-using JointPose = std::vector<double>;
+enum arm_control_mode_e
+{
+  ARM_OFFLINE = 0,
+  ARM_CONTROLLING,
+  ARM_TEACHNING,
+};
 
 class ARMManager
 {
@@ -29,8 +33,9 @@ public:
 
   virtual bool arm_init(const std::string ip) = 0;
   virtual bool arm_is_connected() = 0;
-  virtual bool arm_teach_mode(const bool enable) = 0;
-  virtual bool arm_move_joint(const CartPose& pose) = 0;
+  virtual enum arm_control_mode_e arm_get_mode() = 0;
+  virtual bool arm_set_mode(const enum arm_control_mode_e mode) = 0;
+  virtual bool arm_move_tcp_pose(const std::map<std::string, double>& pose) = 0;
   virtual std::vector<double> arm_get_joint_positions() = 0;
   virtual std::map<std::string, double> arm_get_tcp_pose() = 0;
   virtual bool arm_target_reachable(const std::map<std::string, double>& pose) = 0;
