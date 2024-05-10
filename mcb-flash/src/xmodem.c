@@ -4,6 +4,8 @@
 *************************************************************************/
 
 #include <string.h>
+#include <stdio.h>
+#include <unistd.h>
 
 #include "xmodem.h"
 #include "mcb_flash.h"
@@ -18,7 +20,7 @@
 #define X_PACKET_128_SIZE     ((uint16_t)128u)
 #define X_PACKET_CRC_SIZE     ((uint16_t)2u)
 
-#define PADDING		(0xFF)
+#define PADDING		(0x1A)  //EOF
 
 static uint16_t xmodem_calc_crc(uint8_t *data, uint16_t length)
 {
@@ -68,9 +70,11 @@ bool xmodem_send(int fd, char *bin_arr ,size_t bin_size,int * p_count)
 			memcpy(&frame[3],&bin_arr[bin_index],bin_len);
 			padding_num = X_PACKET_128_SIZE - bin_len;
 			memset(&frame[3+bin_len], PADDING, padding_num);
-			bin_len = 0;
-			bin_index = bin_index + bin_len;
-
+			if (chunk%2 == 1) {
+				printf("send the last package \n");
+				bin_len = 0;
+				bin_index = bin_index + bin_len;
+			}
 		} else {
 		//> 128 bytes
 			memcpy(&frame[3],&bin_arr[bin_index],X_PACKET_128_SIZE);
@@ -101,6 +105,10 @@ bool xmodem_send(int fd, char *bin_arr ,size_t bin_size,int * p_count)
 				}
 				else if (rec_ack == X_CAN) {
 					printf("bootloader error\n");
+					//waiting for reset
+					while(true) {
+						sleep(1);
+					}
 					return false;
 				}
 
@@ -117,9 +125,25 @@ bool xmodem_send(int fd, char *bin_arr ,size_t bin_size,int * p_count)
 	//send EOF.
 	write(fd,&end_eot,sizeof(uint8_t));
 	usleep(50000);
+	read(fd,&rec_ack,1);
 	//check if recevice  ACK
 	if (rec_ack == X_ACK)
+		printf("bootloader send frame done\n");
+	else {
 		write(fd,&end_eot,sizeof(uint8_t));
+		printf("send again EOF\n");
+	}
+	//check if received the last package flash error
+	usleep(50000);
+	if (read(fd,&rec_ack,1)) {
+        	if (rec_ack == X_CAN) {
+			printf("failed: bootloader flash error\n");
+			//waiting for reset
+			while(true) {
+				sleep(1);
+			}
+		}
+	}
 
 	return true;
 }

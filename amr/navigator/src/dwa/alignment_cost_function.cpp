@@ -1,0 +1,39 @@
+/*
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
+ */
+
+#include "alignment_cost_function.hpp"
+
+namespace navigator
+{
+AlignmentCostFunction::AlignmentCostFunction(DWAUtil* dwa_util)
+       : dwa_util_(dwa_util),
+       GridMapCostFunction(dwa_util)
+{
+  uint32_t x = dwa_util_->get_cost_map()->get_cell_x_size();
+  uint32_t y = dwa_util_->get_cost_map()->get_cell_y_size();
+  RCLCPP_DEBUG(logger_, "AlignmentCostFunction, init cells x=%d, y=%d", x, y);
+}
+
+AlignmentCostFunction::AlignmentCostFunction()
+{
+}
+
+AlignmentCostFunction::~AlignmentCostFunction()
+{
+}
+
+bool AlignmentCostFunction::prepare()
+{
+  grid_map.reset_path_distance();
+  std::shared_ptr<BinaryCostMap> costmap = dwa_util_->get_cost_map();
+  grid_map.set_target_cells(costmap, target_points_);
+  return true;
+}
+
+void AlignmentCostFunction::set_target_points(std::vector<point_2d> target_points)
+{
+  target_points_ = target_points;
+}
+}  // namespace navigator

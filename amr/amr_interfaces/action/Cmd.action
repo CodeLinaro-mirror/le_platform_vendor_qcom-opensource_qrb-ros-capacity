@@ -1,0 +1,7 @@
+uint8 command
+geometry_msgs/PoseStamped goal
+nav_msgs/Path path
+---
+bool result
+---
+geometry_msgs/PoseStamped current_pose
