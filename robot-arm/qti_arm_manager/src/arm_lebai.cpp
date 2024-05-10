@@ -47,6 +47,7 @@ bool ARMLebai::arm_init(const std::string ip)
 
   if (lebai_sdk_->is_network_connected()) {
     lebai_sdk_->start_sys();
+    lebai_mode_ = ARM_CONTROLLING;
     std::cout << "DEBUG: lebai started" << std::endl;
     return true;
   }
