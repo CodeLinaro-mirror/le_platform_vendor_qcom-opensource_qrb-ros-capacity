@@ -7,18 +7,23 @@
 #ifndef __QTI_QRC_COMMON_H
 #define __QTI_QRC_COMMON_H
 
-#include "qti_qrc_hal.h"
+#include <stdio.h>
+#include <stdint.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
-struct qrc_hal_ops {
-	struct bus_device *(*open)(const char *qrc_dev, int baudrate);
-	void (*close)(struct bus_device *);
-	ssize_t (*read)(struct bus_device *, char *, size_t);
-	ssize_t (*write)(struct bus_device *, const char *, size_t);
-	int (*fionread)(struct bus_device *, int *arg);
-	int (*tcflsh)(struct bus_device *, unsigned long);
+struct qrc_device_ops {
+	int (*open)(const char *qrc_dev);
+	void (*close)(int);
+	ssize_t (*read)(int, char *, size_t);
+	ssize_t (*write)(int, const char *, size_t);
+	int (*fionread)(int, int *arg);
+	int (*tcflsh)(int);
 };
 
-extern struct qrc_hal_ops qrc_uart_ops;
+extern struct qrc_device_ops qrc_uart_ops;
 
 #endif
 

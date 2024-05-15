@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5)
-project(qrchal)
+project(qrc_udriver)
 
 # Default to C99
 if(NOT CMAKE_C_STANDARD)
@@ -17,17 +17,17 @@ include_directories(
   include
 )
 
-add_library(qrchal SHARED src/qti_qrc_hal.c src/qti_qrc_uart.c)
-SET_TARGET_PROPERTIES(qrchal PROPERTIES VERSION 1.0)
-target_link_libraries(qrchal gpiod)
-set_target_properties(qrchal PROPERTIES PUBLIC_HEADER include/qti_qrc_hal.h)
+add_library(qrc_udriver SHARED src/qti_qrc_udriver.c src/qti_qrc_uart.c)
+SET_TARGET_PROPERTIES(qrc_udriver PROPERTIES VERSION 1.0)
+target_link_libraries(qrc_udriver gpiod)
+set_target_properties(qrc_udriver PROPERTIES PUBLIC_HEADER include/qti_qrc_udriver.h)
 
 
-add_executable(libqrchal_test test/qti_qrc_test.c)
-target_link_libraries(libqrchal_test qrchal)
+add_executable(qrc_udriver_test test/qti_qrc_test.c)
+target_link_libraries(qrc_udriver_test qrc_udriver)
 
 install(TARGETS
-    qrchal
+    qrc_udriver
     ARCHIVE DESTINATION lib
     LIBRARY DESTINATION lib
     RUNTIME DESTINATION bin
@@ -35,7 +35,7 @@ install(TARGETS
 )
 
 install(TARGETS
-    libqrchal_test
+    qrc_udriver_test
     ARCHIVE DESTINATION lib
     LIBRARY DESTINATION lib
     RUNTIME DESTINATION bin

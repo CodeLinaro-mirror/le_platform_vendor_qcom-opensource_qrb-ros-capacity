@@ -4,29 +4,19 @@
 
 /** qrc header **/
 
-#ifndef __QTI_QRC_HAL_H
-#define __QTI_QRC_HAL_H
+#ifndef __QTI_QRC_UDRIVER_H
+#define __QTI_QRC_UDRIVER_H
 
 #include <stdio.h>
-#include <unistd.h>
-#include <fcntl.h>
-#include <sys/ioctl.h>
-#include <termios.h>
-#include "gpiod.h"
-#include <stdint.h>
 
-struct bus_device {
-	int fd;				//file descriptor
-};
+int qrc_udriver_open(const char *qrc_dev);
+void qrc_udriver_close(int fd);
+ssize_t qrc_udriver_read(int fd, char *buffer, size_t size);
+ssize_t qrc_udriver_write(int fd, const char *data, size_t length);
+int qrc_udriver_fionread(int fd, int *arg);
+int qrc_udriver_tcflsh(int fd);
 
-struct bus_device *qrc_open(const char *qrc_dev, int arg);
-void qrc_close(struct bus_device *bus_device);
-ssize_t qrc_read(struct bus_device *bus_device, char *buffer, size_t size);
-ssize_t qrc_write(struct bus_device *bus_device, const char *data, size_t length);
-int qrc_fionread(struct bus_device *bus_device, int *arg);
-int qrc_tcflsh(struct bus_device *bus_device, unsigned long arg);
-
-int qrc_hal_reset(const char *gpiochip, int reset_gpio);
+int qrc_mcb_reset(const char *gpiochip, int reset_gpio);
 
 #endif
 

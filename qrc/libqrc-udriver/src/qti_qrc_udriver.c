@@ -4,8 +4,9 @@
 
 /** qrc interface **/
 
-#include "qti_qrc_hal.h"
+#include "qti_qrc_udriver.h"
 #include "qti_qrc_common.h"
+#include "gpiod.h"
 
 static int ops_num = 0;
 enum bus_protocol_e {
@@ -15,48 +16,48 @@ enum bus_protocol_e {
     MAX
 };
 
-struct qrc_hal_struct {
+struct qrc_user_driver {
     enum bus_protocol_e protocol;
-    struct qrc_hal_ops *hal_ops;
+    struct qrc_device_ops *device_ops;
 };
 
-struct qrc_hal_struct hal_list[3] = {
+struct qrc_user_driver protocol_list[3] = {
 	{UART, &qrc_uart_ops},
 	{SPI, NULL},
 	{CAN, NULL}
 };
 
-struct bus_device *qrc_open(const char *qrc_dev, int arg)
+int qrc_udriver_open(const char *qrc_dev)
 {
-	return hal_list[ops_num].hal_ops->open(qrc_dev, arg);
+	return protocol_list[ops_num].device_ops->open(qrc_dev);
 }
 
-void qrc_close(struct bus_device *bus_device)
+void qrc_udriver_close(int fd)
 {
-	hal_list[ops_num].hal_ops->close(bus_device);
+	protocol_list[ops_num].device_ops->close(fd);
 }
 
-ssize_t qrc_read(struct bus_device *bus_device, char *buffer, size_t size)
+ssize_t qrc_udriver_read(int fd, char *buffer, size_t size)
 {
-	return hal_list[ops_num].hal_ops->read(bus_device, buffer, size);
+	return protocol_list[ops_num].device_ops->read(fd, buffer, size);
 }
 
-ssize_t qrc_write(struct bus_device *bus_device, const char *data, size_t length)
+ssize_t qrc_udriver_write(int fd, const char *data, size_t length)
 {
-	return hal_list[ops_num].hal_ops->write(bus_device, data, length);
+	return protocol_list[ops_num].device_ops->write(fd, data, length);
 }
 
-int qrc_fionread(struct bus_device *bus_device, int *arg)
+int qrc_udriver_fionread(int fd, int *arg)
 {
-	return hal_list[ops_num].hal_ops->fionread(bus_device, arg);
+	return protocol_list[ops_num].device_ops->fionread(fd, arg);
 }
 
-int qrc_tcflsh(struct bus_device *bus_device, unsigned long arg)
+int qrc_udriver_tcflsh(int fd)
 {
-	return hal_list[ops_num].hal_ops->tcflsh(bus_device, arg);
+	return protocol_list[ops_num].device_ops->tcflsh(fd);
 }
 
-int qrc_hal_reset(const char *gpiochip, int reset_gpio)
+int qrc_mcb_reset(const char *gpiochip, int reset_gpio)
 {
 	struct gpiod_chip *chip = NULL;
 	struct gpiod_line *line = NULL;

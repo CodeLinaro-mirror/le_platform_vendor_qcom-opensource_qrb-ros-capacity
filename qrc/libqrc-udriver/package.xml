@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <package format="3">
-  <name>libqrchal</name>
+  <name>qrc_udriver</name>
   <version>0.0.0</version>
-  <description>ROS2 robot hal package</description>
+  <description>ROS2 robot user driver package</description>
   <maintainer email="zhezhu@todo.todo">zhezhu</maintainer>
   <license>TODO</license>
 
