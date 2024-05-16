@@ -4,6 +4,8 @@
 *************************************************************************/
 
 #include <string.h>
+#include <stdio.h>
+#include <unistd.h>
 
 #include "xmodem.h"
 #include "mcb_flash.h"
@@ -132,19 +134,16 @@ bool xmodem_send(int fd, char *bin_arr ,size_t bin_size,int * p_count)
 		printf("send again EOF\n");
 	}
 	//check if received the last package flash error
-	try = 5;
-	while(try--) {
-		usleep(50000);
-		if (read(fd,&rec_ack,1)) {
-			if (rec_ack == X_CAN) {
-				printf("failed: bootloader flash error\n");
-				//waiting for reset
-				while(true) {
-					sleep(1);
-				}
-				return false;
+	usleep(50000);
+	if (read(fd,&rec_ack,1)) {
+        	if (rec_ack == X_CAN) {
+			printf("failed: bootloader flash error\n");
+			//waiting for reset
+			while(true) {
+				sleep(1);
 			}
 		}
 	}
+
 	return true;
 }
