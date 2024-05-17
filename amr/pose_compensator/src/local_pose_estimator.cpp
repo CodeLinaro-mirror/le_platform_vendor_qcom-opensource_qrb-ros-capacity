@@ -8,7 +8,7 @@ LocalPoseEstimator::LocalPoseEstimator(){
     init_esitmator();
 }
 LocalPoseEstimator::~LocalPoseEstimator()
-{   
+{
 }
 
 void LocalPoseEstimator::init_esitmator()
@@ -34,8 +34,8 @@ bool LocalPoseEstimator::set_target_pcd(const std::string& pcd_file_name)
     }
     last_yaw=0;
     last_xy(0)=0;
-    last_xy(1)=0;   
-    is_first_time=true; 
+    last_xy(1)=0;
+    is_first_time=true;
 }
 
 bool LocalPoseEstimator::icp_estimate(const pcl::PointCloud<pcl::PointXYZ>& source_cloud,
@@ -79,7 +79,7 @@ void LocalPoseEstimator::get_robot_local_pose(const pcl::PointCloud<pcl::PointXY
     Eigen::Vector2f translation;
     float fit_score;
     Eigen::Matrix4f guess;
-    
+
     guess<<cos(last_yaw),-sin(last_yaw),0,last_xy(0),
             sin(last_yaw),cos(last_yaw),0,last_xy(1),
             0            , 0           ,1, 0,

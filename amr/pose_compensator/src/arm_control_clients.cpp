@@ -4,13 +4,13 @@
  */
 #include"arm_control_clients.hpp"
 ArmControlClients::ArmControlClients():Node("ArmControlService")
-{   
-    arm_movej_client_ = this->create_client<qti_arm_interfaces::srv::ArmMoveJ>("arm_move_joint");
-    arm_state_client_ = this->create_client<qti_arm_interfaces::srv::ArmState>("arm_state");
+{
+    arm_movej_client_ = this->create_client<qti_arm_interfaces::srv::ArmMoveTcpPose>("arm_move_tcp_pose");
+    arm_state_client_ = this->create_client<qti_arm_interfaces::srv::ArmGetMode>("arm_get_mode");
     arm_target_reachable_client_ = this->create_client<qti_arm_interfaces::srv::ArmTargetReachable>("arm_target_reachable");
-    arm_tcp_pose_client_ = this->create_client<qti_arm_interfaces::srv::ArmTcpPose>("arm_get_pose");
-    arm_teach_mode_client_ = this->create_client<qti_arm_interfaces::srv::ArmTeachMode>("arm_teach_mode");
-    this_node_ = this->get_node_base_interface();    
+    arm_tcp_pose_client_ = this->create_client<qti_arm_interfaces::srv::ArmGetTcpPose>("arm_get_tcp_pose");
+    arm_teach_mode_client_ = this->create_client<qti_arm_interfaces::srv::ArmSetMode>("arm_set_mode");
+    this_node_ = this->get_node_base_interface();
 }
 ArmControlClients::~ArmControlClients()
 {
@@ -29,7 +29,6 @@ cv::Mat ArmControlClients::zyx_euler2matrix(const std::vector<float>& theta)
                     cos(theta[1]),    0,      sin(theta[1]),
                     0,               1,      0,
                     -sin(theta[1]),   0,      cos(theta[1]));
-                    
     cv::Mat R_z = (cv::Mat_<float>(3,3) <<
                     cos(theta[2]),    -sin(theta[2]),      0,
                     sin(theta[2]),    cos(theta[2]),       0,
@@ -49,15 +48,13 @@ void ArmControlClients::matrix2armPose(const cv::Mat& rot,const cv::Mat& t,std::
     double epsilon=1e-6;
     double pitch=atan2(-rotation(2,0),sqrt(cv::detail::sqr(rotation(0,0))+cv::detail::sqr(rotation(1,0))));
     double yaw,roll;
-    
     if(fabs(pitch)>(M_PI_2-epsilon)){
       yaw=atan2(-rotation(0,1),rotation(1,1));
       roll=0.0;
     }else{
       roll=atan2(rotation(2,1),rotation(2,2));
       yaw=atan2(rotation(1,0),rotation(0,0));
-    
-    } 
+    }
     eulerAngle(0)=yaw;
     eulerAngle(1)=pitch;
     eulerAngle(2)=roll;
@@ -68,7 +65,6 @@ void ArmControlClients::matrix2armPose(const cv::Mat& rot,const cv::Mat& t,std::
     target_pose.insert(std::make_pair("x",t.at<float>(0,0)));
     target_pose.insert(std::make_pair("y",t.at<float>(1,0)));
     target_pose.insert(std::make_pair("z",t.at<float>(2,0))); 
-
 }
 
 
@@ -84,7 +80,7 @@ bool ArmControlClients::call_move_service(const std::map<std::string,double>& po
         }
             RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "service not available, waiting again...");
     }
-    auto req_ptr = std::make_shared<qti_arm_interfaces::srv::ArmMoveJ::Request>();
+    auto req_ptr = std::make_shared<qti_arm_interfaces::srv::ArmMoveTcpPose::Request>();
     req_ptr->rx = pose.at("rx");
     req_ptr->ry = pose.at("ry");
     req_ptr->rz = pose.at("rz");
@@ -102,7 +98,7 @@ bool ArmControlClients::call_move_service(const std::map<std::string,double>& po
         }
     }else{
         return false;
-    }        
+    }
 }
 
 
@@ -114,12 +110,12 @@ bool ArmControlClients::call_state_service()
             return 0;
         }
             RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "service not available, waiting again...");
-    }    
-    auto req_ptr = std::make_shared<qti_arm_interfaces::srv::ArmState::Request>();
+    }
+    auto req_ptr = std::make_shared<qti_arm_interfaces::srv::ArmGetMode::Request>();
     if(arm_state_client_->service_is_ready()){
         auto response = arm_state_client_->async_send_request(req_ptr);
         if (rclcpp::spin_until_future_complete(this_node_,response) == rclcpp::FutureReturnCode::SUCCESS){
-            if(response.get()->result){
+            if(response.get()->result != 0){
                 return true;
             }else{
                 return false;
@@ -127,7 +123,7 @@ bool ArmControlClients::call_state_service()
         }
     }else{
         return false;
-    }     
+    }
 }
 
 
@@ -139,7 +135,7 @@ bool ArmControlClients::call_arm_target_reachable_service(const std::map<std::st
             return 0;
         }
             RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "service not available, waiting again...");
-    }    
+    }
     auto req_ptr = std::make_shared<qti_arm_interfaces::srv::ArmTargetReachable::Request>();
     req_ptr->rx = pose.at("rx");
     req_ptr->ry = pose.at("ry");
@@ -158,7 +154,7 @@ bool ArmControlClients::call_arm_target_reachable_service(const std::map<std::st
         }
     }else{
         return false;
-    } 
+    }
 }
 
 
@@ -170,8 +166,8 @@ bool ArmControlClients::call_tcp_pose_service(std::map<std::string,double>& pose
             return 0;
         }
             RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "service not available, waiting again...");
-    }     
-    auto req_ptr = std::make_shared<qti_arm_interfaces::srv::ArmTcpPose::Request>();
+    }
+    auto req_ptr = std::make_shared<qti_arm_interfaces::srv::ArmGetTcpPose::Request>();
     if(arm_tcp_pose_client_->service_is_ready()){
         auto response = arm_tcp_pose_client_->async_send_request(req_ptr);
         if (rclcpp::spin_until_future_complete(this_node_, response) == rclcpp::FutureReturnCode::SUCCESS){
@@ -187,7 +183,7 @@ bool ArmControlClients::call_tcp_pose_service(std::map<std::string,double>& pose
         }
     }else{
         return false;
-    } 
+    }
 
 }
 
@@ -200,9 +196,13 @@ bool ArmControlClients::call_teach_mode_service(bool enable)
             return 0;
         }
             RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "service not available, waiting again...");
-    } 
-    auto req_ptr = std::make_shared<qti_arm_interfaces::srv::ArmTeachMode::Request>();
-    req_ptr->enable = enable;
+    }
+    auto req_ptr = std::make_shared<qti_arm_interfaces::srv::ArmSetMode::Request>();
+    if(enable){
+        req_ptr->control_mode = 2;
+    }else{
+        req_ptr->control_mode = 1;
+    }
     if(arm_teach_mode_client_->service_is_ready()){
         auto response = arm_teach_mode_client_->async_send_request(req_ptr);
         if (rclcpp::spin_until_future_complete(this_node_, response) == rclcpp::FutureReturnCode::SUCCESS){
@@ -213,7 +213,7 @@ bool ArmControlClients::call_teach_mode_service(bool enable)
         }
     }else{
         return false;
-    }     
+    }
 }
 
 
@@ -250,7 +250,7 @@ bool ArmControlClients::move_to(const cv::Mat& rot,const cv::Mat& t)
     }else{
         return false;
     }
-    
+
 }
 
 bool ArmControlClients::get_pose(cv::Mat& rot,cv::Mat& t)
@@ -261,7 +261,7 @@ bool ArmControlClients::get_pose(cv::Mat& rot,cv::Mat& t)
     }
     std::vector<float> euler;
     euler.push_back(end_pose["rx"]);
-    
+
     euler.push_back(end_pose["ry"]);
     euler.push_back(end_pose["rz"]);
     //std::cout<<"rz: "<<end_pose["rz"]/3.14*180<<" ry: "<<end_pose["ry"]/3.14*180<<" rx: "<<end_pose["rx"]/3.14*180<<std::endl;
@@ -273,7 +273,6 @@ bool ArmControlClients::get_pose(cv::Mat& rot,cv::Mat& t)
 bool ArmControlClients::is_pose_reachable(const cv::Mat& rot,const cv::Mat& t)
 {
     std::map<std::string,double> pose;
-
     matrix2armPose(rot,t,pose);
     return call_arm_target_reachable_service(pose);
 }
@@ -287,15 +286,13 @@ void ArmControlClients::print_pose(const cv::Mat& rot,const cv::Mat& t, std::str
     double epsilon=1e-12;
     double pitch=atan2(-rotation(2,0),sqrt(cv::detail::sqr(rotation(0,0))+cv::detail::sqr(rotation(1,0))));
     double yaw,roll;
-    
     if(fabs(pitch)>(M_PI_2-epsilon)){
       yaw=atan2(-rotation(0,1),rotation(1,1));
       roll=0.0;
     }else{
       roll=atan2(rotation(2,1),rotation(2,2));
       yaw=atan2(rotation(1,0),rotation(0,0));
-    
-    } 
+    }
     eulerAngle(0)=yaw;
     eulerAngle(1)=pitch;
     eulerAngle(2)=roll;

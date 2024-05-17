@@ -22,7 +22,6 @@ void FileManager::find_filenames_with_extension(const std::string& extension, st
     dir=opendir(file_path_.c_str());
     std::vector<std::string> all_files;
     while((ptr=readdir(dir))!=NULL){ // readdir can return next file entry point
-    
         if(ptr->d_name[0] == '.')
             continue;
         all_files.push_back(ptr->d_name);
@@ -42,7 +41,6 @@ bool FileManager::find_filenames_with_name(const std::string& name)
     DIR *dir;
     dir=opendir(file_path_.c_str());
     while((ptr=readdir(dir))!=NULL){ // readdir can return next file entry point
-    
         if(ptr->d_name[0] == '.')
             continue;
         if(ptr->d_name == name){
@@ -94,7 +92,6 @@ std::vector<int> FileManager::get_ids_from_names(std::vector<std::string>& filen
 std::vector<int> FileManager::get_all_record_station()
 {
     std::vector<int> result;
-    
     std::vector<int> pcd_ids;
     std::vector<int> pose_ids;
     std::vector<std::string> pcd_files;

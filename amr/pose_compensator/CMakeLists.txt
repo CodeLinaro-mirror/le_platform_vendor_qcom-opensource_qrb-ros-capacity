@@ -31,7 +31,7 @@ include_directories( ${PCL_INCLUDE_DIRS} )
 include_directories( ${OpenCV_INCLUDE_DIRS} )
 
 include_directories( ${PROJECT_SOURCE_DIR} )
-include_directories("/usr/include/lebai/") 
+#include_directories("/usr/include/lebai/") 
 
 
 
@@ -60,7 +60,7 @@ add_executable(compensator_client src/final_navi_client.cpp)
 
 target_link_libraries(compensator_service ${PCL_LIBRARIES})
 target_link_libraries(compensator_service ${OpenCV_LIBS})
-target_link_libraries(compensator_service "/usr/lib/liblebai-cpp.so")
+#target_link_libraries(compensator_service "/usr/lib/liblebai-cpp.so")
 
 
 
