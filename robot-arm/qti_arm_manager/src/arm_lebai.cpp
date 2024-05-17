@@ -10,6 +10,7 @@
 #include <thread>
 
 #include "lebai/robot.hh"
+#include <lebai/discovery.hh>
 
 namespace arm_service
 {
@@ -44,6 +45,15 @@ bool ARMLebai::arm_init(const std::string ip)
   lebai_sdk_ = std::make_shared<lebai::l_master::Robot>(ip, false);
 
   std::this_thread::sleep_for(std::chrono::seconds(1));
+
+  if (!lebai_sdk_->is_network_connected()) {
+    std::cout << "DEBUG:ip:"<< ip<< "init failed, try to get new ip" << std::endl;
+    /* try to get ip automatically */
+    lebai::zeroconf::Discovery discovery;
+    auto lebai_data = discovery.resolve();
+    std::cout << "DEBUG: get lebai ip:"<< lebai_data[0].ip_address << std::endl;
+    lebai_sdk_ = std::make_shared<lebai::l_master::Robot>(lebai_data[0].ip_address, false);
+  }
 
   if (lebai_sdk_->is_network_connected()) {
     lebai_sdk_->start_sys();
