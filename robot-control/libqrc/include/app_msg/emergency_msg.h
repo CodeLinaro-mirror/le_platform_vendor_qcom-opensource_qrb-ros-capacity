@@ -4,8 +4,8 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  *
  ****************************************************************************/
-#ifndef _EMERGENCY_MSG_H
-#define _EMERGENCY_MSG_H
+#ifndef _LIBQRC_EMERGENCY_MSG_H
+#define _LIBQRC_EMERGENCY_MSG_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -39,16 +39,16 @@ enum emerg_msg_event_type_e
 
 struct emerg_msg_event_s
 {
-  int type;  // enum emerg_msg_event_type_e
+  int type; //enum emerg_msg_event_type_e
   int trigger_sensor;
 };
 
 struct emerg_msg_s
 {
-  int msg_type;  // enum emerg_msg_type_e
+  int msg_type; //enum emerg_msg_type_e
   union
   {
-    int value;
+    int                      value;
     struct emerg_msg_event_s event;
   } data;
 } __attribute__((aligned(4)));
@@ -57,4 +57,4 @@ struct emerg_msg_s
 }
 #endif
 
-#endif  // _EMERGENCY_MSG_H
+#endif
