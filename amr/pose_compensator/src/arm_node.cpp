@@ -21,7 +21,6 @@ ArmNode::ArmNode(const std::shared_ptr<LocalPoseEstimator>& pose_estimator
     pub_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
     service_=create_service<arm_interfaces::srv::ArmCmd>("station_id",std::bind(&ArmNode::handle_arm_request,
     this, std::placeholders::_1, std::placeholders::_2));
-    
     current_state_=wait_for_request;
     bool arm_connected=arm_controller->initialize();
     if(arm_connected){
@@ -38,7 +37,7 @@ void ArmNode::handle_arm_request(const std::shared_ptr<arm_interfaces::srv::ArmC
     RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "recieve command type = %d",request->command_type);
     RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "recieve station id = %d",request->station_id);
     station_id_=request->station_id;
-    
+
     if(station_id_ == 0){
         std::vector<float> theta_v={67.0/180*CV_PI,87.0/180*CV_PI,-29.0/180*CV_PI};
         cv::Mat R_temp=arm_controller_->zyx_euler2matrix(theta_v);
@@ -72,24 +71,24 @@ void ArmNode::handle_arm_request(const std::shared_ptr<arm_interfaces::srv::ArmC
     }
 
     else if(request->command_type == pose_compensate){
-        
+
         current_state_=read_pre_info;
-        
+
     }else{
         current_state_=wait_for_request;
         response->result=false;
         return ;
     }
     cv_.wait(lck);
-    
+
     if(this->current_state_ == done){
         current_state_=wait_for_request;
         response->result=true;
-        
+
     }else{
         current_state_=wait_for_request;
         response->result=false;
-        
+
     }
 }
 
@@ -121,7 +120,7 @@ double ArmNode::two_vector_angel(const Eigen::Vector2f&a, const Eigen::Vector2f&
     double theta=acos(dot/(a.norm()*b.norm()));
     double cross=a(0)*b(1)-a(1)*b(0);
     if(cross>0){
-        
+
         //return theta;
     }else{
         theta=-theta;
@@ -249,7 +248,7 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
             cv_.notify_one();
             break;
     }
-    
+
 }
 void ArmNode::laser_msg2point_cloud(const sensor_msgs::msg::LaserScan::ConstSharedPtr scan_msg,
     pcl::PointCloud<pcl::PointXYZ>& src_cloud)

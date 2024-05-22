@@ -12,7 +12,6 @@
 #include "sensor_msgs/msg/point_cloud.hpp"
 #include "local_pose_estimator.hpp"
 #include "arm_interfaces/srv/arm_cmd.hpp"
-#include "arm_controller.hpp"
 #include "arm_control_clients.hpp"
 #include "file_manager.hpp"
 using std::placeholders::_1;
