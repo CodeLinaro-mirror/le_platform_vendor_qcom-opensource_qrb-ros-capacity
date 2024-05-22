@@ -95,15 +95,23 @@ void ArmNode::handle_arm_request(const std::shared_ptr<arm_interfaces::srv::ArmC
 ArmNode::~ArmNode()
 {
 }
-void ArmNode::read_file()
+bool ArmNode::read_file()
 {
     std::string pcd_file_name="point_cloud"+std::to_string(station_id_)+".pcd";
     std::string arm_pose_file_name="arm_pose"+ std::to_string(station_id_)+".xml";
-    pose_estimator_->set_target_pcd(pcd_file_name);
+    bool opened = pose_estimator_->set_target_pcd(pcd_file_name);
+    if(!opened){
+        return false;
+    }
     cv::FileStorage file(arm_pose_file_name,cv::FileStorage::READ);
+    if(!file.isOpened()){
+        RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Pose file read failure");
+        return false;
+    }
     file["rot"]>>R_e1b1_;
     file["t"]>>T_e1b1_;
     file.release();
+    return true;
 }
 void ArmNode::publish_twist(double vx,double vy,double vz)
 {
@@ -153,8 +161,14 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
         return ;
     }
     if(current_state_ == read_pre_info){
-        read_file();
+        bool file_open = read_file();
+        if(!file_open){
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Can't read file. Exit pose compensation");
+            cv_.notify_one();
+            return ;
+        }
         current_state_ = adjust_angel;
+        RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "File loaded. Start pose compensation");
         return ;
     }
     if(current_state_ == saving_point_cloud){
@@ -168,7 +182,7 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
         }else{
             return ;
         }
-     
+
     }
     if(current_state_==saving_arm_pose){
 
@@ -199,11 +213,13 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
         case adjust_angel:
             if(pose_xy_.norm()<0.05){
                 current_state_=position_reached;
+                RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Initial positon is satisfied with diff = %f, jump to adjust arm",pose_xy_.norm());
                 return;
             }
             if((score>0.07 ||abs(yaw_/3.14*180)>8)){
                 float direction=yaw_>0?-1.0:1.0;
                 publish_twist(0, 0, direction*0.17);
+                RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Adjust Angel with diff = %lf",abs(yaw_/3.14*180));
             }else{
                 publish_twist(0,0,0);
                 current_state_=angel_reached;
@@ -211,11 +227,13 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
             return ;
         case angel_reached:
             publish_twist(0,0,0);
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Angel Reached");
             sleep(3);
             current_state_=adjust_position;
             return ;
         case adjust_position:
             if(fabs(pose_xy_(0))>0.045 && !has_obstacle(src_cloud)){
+                RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Adjust Position with x diff = %f",fabs(pose_xy_(0)));
                     if(pose_xy_(0)<0){
                         publish_twist(-0.1, 0, 0);
                     }else{
@@ -229,11 +247,13 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
             return ;
         case position_reached:
             publish_twist(0,0,0);
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Position Reached");
             sleep(1);
             current_state_=adjust_arm;
             return ;
         case adjust_arm:
             {
+                RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Adjusting Arm");
                 cv::Mat R_e1b2;
                 cv::Mat T_e1b2;
                 calculate_arm_end_pose(R_e1b2,T_e1b2);
@@ -242,6 +262,7 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
                     arm_controller_->move_to(R_e1b1_,T_e1b1_);
                 }
             }
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Compensation Finish");
             current_state_=done;
             return ;
         case done:

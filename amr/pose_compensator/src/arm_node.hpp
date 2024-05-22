@@ -51,7 +51,7 @@ private:
     double two_vector_angel(const Eigen::Vector2f&a, const Eigen::Vector2f& b);
     void handle_arm_request(const std::shared_ptr<arm_interfaces::srv::ArmCmd::Request> request,
           std::shared_ptr<arm_interfaces::srv::ArmCmd::Response> response);
-    void read_file();
+    bool read_file();
     void publish_twist(double vx,double vy,double vz);
     void calculate_arm_end_pose(cv::Mat& R_e1b2, cv::Mat& T_e1b2);
     enum arm_task_state{
