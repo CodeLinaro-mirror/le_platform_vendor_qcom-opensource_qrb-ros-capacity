@@ -160,10 +160,10 @@ enum class BoolValue
  */
 enum class ARMMode
 {
-  UNKNOWN = 0, // arm mode is unknown
-  OFF = 1, // arm is shutdown mode
-  CONTROL = 2, // arm is control mode
-  TEACH = 3, // arm is teach mode
+  UNKNOWN = -1, // arm mode is unknown
+  OFF = 0, // arm is shutdown mode
+  CONTROL = 1, // arm is control mode
+  TEACH = 2, // arm is teach mode
 };
 
 class StringUtil

@@ -33,9 +33,11 @@ namespace amr_daemon
 enum class CmdType
 {
   Record = 0, //record the information of robot & arm
-  Get = 1, //get the id list of position
-  Compensate = 2, //compensate arm position
-  Remove = 3, //remove the information of robot & arm
+  Compensate = 1, //compensate arm position
+  Get = 2, //get the id list of position
+  Check = 3, //Confirm if the information from a certain robot & arm exists
+  Remove = 4, //remove the information of robot & arm
+  Reset = 5, //Reset arm to origin position
 };
 
 /**

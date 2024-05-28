@@ -1701,6 +1701,11 @@ void AMRManager::parse_socket_msg_to_api(uint64_t api_request_id, string msg_bod
     case APIID::AddTargetWaypoint:
     case APIID::RecordCompensatedPosition:
     case APIID::CompensatePosition:
+    case APIID::GetARMMode:
+    case APIID::SetARMMode:
+    case APIID::MoveARMTcpPose:
+    case APIID::GetARMTcpPose:
+    case APIID::ARMTargetReachable:
     {
       string api_return_value;
       bool res = parse_api_return_value(msg_body, api_return_value);

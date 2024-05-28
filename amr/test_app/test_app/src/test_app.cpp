@@ -1777,11 +1777,11 @@ static void add_all_text_view(GtkWidget *fixed)
   send_charging_cmd_text_view = add_text_view(
     fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   record_compensated_position_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 450, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   remove_compensated_position_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 450, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   get_compensated_position_list_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 250, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   compensate_position_text_view = add_text_view(
     fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   get_arm_mode_text_view = add_text_view(

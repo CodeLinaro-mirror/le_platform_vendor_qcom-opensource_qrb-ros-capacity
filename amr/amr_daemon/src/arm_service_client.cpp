@@ -502,7 +502,7 @@ void ArmServiceClient::init_client()
   get_mode_client_ = this->create_client<ArmGetMode>(arm_get_mode_service_name);
   set_mode_client_ = this->create_client<ArmSetMode>(arm_set_mode_service_name);
   move_tcp_pose_client_ = this->create_client<ArmMoveTcpPose>(arm_move_tcp_pose_service_name);
-  get_tcp_pose_client_ = this->create_client<ArmGetTcpPose>(arm_get_mode_service_name);
+  get_tcp_pose_client_ = this->create_client<ArmGetTcpPose>(arm_get_tcp_pose_service_name);
   target_reachable_client_ = this->create_client<ArmTargetReachable>(arm_target_reachable_service_name);
 }
 }
