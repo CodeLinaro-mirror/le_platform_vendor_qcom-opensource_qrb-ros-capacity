@@ -38,7 +38,7 @@ void ArmNode::handle_arm_request(const std::shared_ptr<arm_interfaces::srv::ArmC
     RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "recieve station id = %d",request->station_id);
     station_id_=request->station_id;
 
-    if(station_id_ == 0){
+    if(request->command_type == initialize_arm_pose){
         std::vector<float> theta_v={67.0/180*CV_PI,87.0/180*CV_PI,-29.0/180*CV_PI};
         cv::Mat R_temp=arm_controller_->zyx_euler2matrix(theta_v);
         cv::Mat T_temp=(cv::Mat_<float>(3,1) <<0.116,-0.095,0.8);

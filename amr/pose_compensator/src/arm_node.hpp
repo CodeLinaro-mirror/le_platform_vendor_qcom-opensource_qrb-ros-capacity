@@ -71,7 +71,8 @@ private:
         pose_compensate = 1,
         check_all_station = 2,
         check_one_station = 3,
-        delete_one_station = 4
+        delete_one_station = 4,
+        initialize_arm_pose = 5
     };
 public:
     ArmNode(const std::shared_ptr<LocalPoseEstimator>& pose_estimator,
