@@ -81,10 +81,10 @@ namespace amr_api_c
   bool get_amr_status(status_info& info);
 
   /**
-   * @desc Register AMR status changed callback function
+   * @desc Register AMR state changed callback function
    * @param f Reference to amr_api::AMRCallbackBase
    */
-  void register_amr_status_cb(amr_status_changed_func_t f);
+  void register_amr_state_cb(amr_state_changed_func_t f);
 
   /**
    * @desc Enable/disable developer mode

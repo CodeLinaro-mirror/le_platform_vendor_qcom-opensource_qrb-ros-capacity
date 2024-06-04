@@ -20,7 +20,7 @@ namespace amr_api
 static std::map<uint64_t, string> socket_return_value_;
 static motion_pose_changed_func_t motion_pose_changed_callback_;
 static command_status_completed_func_t cmd_status_completed_callback_;
-static amr_status_changed_func_t amr_status_changed_callback_;
+static amr_state_changed_func_t amr_state_changed_callback_;
 
 AMRManager* AMRManager::m_AMRManager = new (std::nothrow) AMRManager();
 
@@ -45,6 +45,7 @@ AMRManager* AMRManager::get_instance()
 
 bool AMRManager::init_amr()
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:init_amr\n");
 
   uint64_t api_request_id = create_api_request_id();
@@ -56,7 +57,8 @@ bool AMRManager::init_amr()
   string msg;
   bool res = get_string_return_value(api_request_id, msg);
   if (!res) {
-    printf("[amr_manager]:Initialize AMR failed due to no  return value\n");
+    printf("[amr_manager]:Initialize AMR failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -64,21 +66,26 @@ bool AMRManager::init_amr()
   res = convert_str_to_integer(msg, api_result);
   if (!res) {
     printf("[amr_manager]:Initialize AMR failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Initialize AMR successfully\n");
+    print_api_duration(api_id, start);
     return true;
   } else if (api_result == (int8_t)ApiResult::FAIL) {
     printf("[amr_manager]:Initialize AMR failed\n");
+    print_api_duration(api_id, start);
     return false;
   }
   printf("[amr_manager]:Initialize AMR failed, error code = %d\n", api_result);
+  print_api_duration(api_id, start);
   return false;
 }
 
 bool AMRManager::release_amr()
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:release_amr\n");
 
   uint64_t api_request_id = create_api_request_id();
@@ -91,6 +98,7 @@ bool AMRManager::release_amr()
   bool res = get_string_return_value(api_request_id, msg);
   if (!res) {
     printf("[amr_manager]:Release AMR failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -98,21 +106,26 @@ bool AMRManager::release_amr()
   res = convert_str_to_integer(msg, api_result);
   if (!res) {
     printf("[amr_manager]:Send command failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Release AMR successfully\n");
+    print_api_duration(api_id, start);
     return true;
   } else if (api_result == (int8_t)ApiResult::FAIL) {
     printf("[amr_manager]:Release AMR failed\n");
+    print_api_duration(api_id, start);
     return false;
   }
   printf("[amr_manager]:Release AMR failed, error code = %d\n", api_result);
+  print_api_duration(api_id, start);
   return false;
 }
 
 CmdStatus AMRManager::send_cmd(Command cmd, double* buf, int len)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:send_cmd\n");
 
   if (((cmd == Command::P2PNav) || (cmd == Command::FollowPath))
@@ -147,6 +160,7 @@ CmdStatus AMRManager::send_cmd(Command cmd, double* buf, int len)
   bool res = get_string_return_value(api_request_id, msg);
   if (!res) {
     printf("[amr_manager]:Send command failed due to no return value\n");
+    print_api_duration(api_id, start);
     return CmdStatus::FAILED;
   }
 
@@ -154,18 +168,22 @@ CmdStatus AMRManager::send_cmd(Command cmd, double* buf, int len)
   res = convert_str_to_integer(msg, api_result);
   if (!res) {
     printf("[amr_manager]:Send command failed due to no return value\n");
+    print_api_duration(api_id, start);
     return CmdStatus::FAILED;
   }
   if (api_result > (int8_t)CmdStatus::STATE_INVALID) {
     printf("[amr_manager]:Send command failed, error code = %d\n", api_result);
+    print_api_duration(api_id, start);
     return CmdStatus::FAILED;
   }
   printf("[amr_manager]:Send command, result is %s\n", StringUtil::cmd_status_to_string(api_result).c_str());
+  print_api_duration(api_id, start);
   return (CmdStatus)api_result;
 }
 
 CmdStatus AMRManager::send_subcmd(SubCommand cmd)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:send_subcmd\n");
 
   uint64_t api_request_id = create_api_request_id();
@@ -178,6 +196,7 @@ CmdStatus AMRManager::send_subcmd(SubCommand cmd)
   bool res = get_string_return_value(api_request_id, msg);
   if (!res) {
     printf("[amr_manager]:Send sub command failed due to no return value\n");
+    print_api_duration(api_id, start);
     return CmdStatus::FAILED;
   }
 
@@ -185,18 +204,22 @@ CmdStatus AMRManager::send_subcmd(SubCommand cmd)
   res = convert_str_to_integer(msg, api_result);
   if (!res) {
     printf("[amr_manager]:Send sub command failed due to no return value\n");
+    print_api_duration(api_id, start);
     return CmdStatus::FAILED;
   }
   if (api_result > (int8_t)CmdStatus::STATE_INVALID) {
     printf("[amr_manager]:Send sub command failed, error code = %d\n", api_result);
+    print_api_duration(api_id, start);
     return CmdStatus::FAILED;
   }
   printf("[amr_manager]:Send sub command, result is %s\n", StringUtil::cmd_status_to_string(api_result).c_str());
+  print_api_duration(api_id, start);
   return (CmdStatus)api_result;
 }
 
 bool AMRManager::me_completed()
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:me_completed\n");
 
   uint64_t api_request_id = create_api_request_id();
@@ -209,6 +232,7 @@ bool AMRManager::me_completed()
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Send sub command failed due to no  return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -216,19 +240,23 @@ bool AMRManager::me_completed()
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Send ME completed failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:ME completed successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:ME completed failed\n");
+  print_api_duration(api_id, start);
   return false;
 }
 
 bool AMRManager::get_map(grid_map& map)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:get_map\n");
 
   uint64_t api_request_id = create_api_request_id();
@@ -241,15 +269,18 @@ bool AMRManager::get_map(grid_map& map)
   bool res = get_string_return_value(api_request_id, msg);
   if (!res) {
     printf("[amr_manager]:Get map failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
   res = set_map(msg, map);
   if (!res) {
     printf("[amr_manager]:Get map failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   printf("[amr_manager]:Get map successfully\n");
+  print_api_duration(api_id, start);
   return true;
 }
 
@@ -259,7 +290,7 @@ void AMRManager:: save_map(grid_map& map)
   uint32_t map_y_size = map.height;
   int8_t* data_ptr = map.data;
   float map_resolution = map.resolution;
-  const char* file = "/home/penwang/Code/ros/navigator/navigator/trajectory/save_map.txt";
+  const char* file = "save_map.txt";
   if (remove(file) != 0) {
     printf("[amr_manager]:Delete file failed");
   } else {
@@ -267,7 +298,7 @@ void AMRManager:: save_map(grid_map& map)
   }
 
   std::ofstream ofs;
-  ofs.open("/home/penwang/Code/ros/navigator/navigator/trajectory/save_map.txt", ios::out);
+  ofs.open("save_map.txt", ios::out);
   if(!ofs.is_open()) {
     return;
   }
@@ -297,6 +328,7 @@ void AMRManager:: save_map(grid_map& map)
 
 bool AMRManager::get_amr_pose(amr_pose& pose)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:get_amr_pose\n");
 
   uint64_t api_request_id = create_api_request_id();
@@ -310,21 +342,25 @@ bool AMRManager::get_amr_pose(amr_pose& pose)
   bool res = get_string_return_value(api_request_id, msg);
   if (!res) {
     printf("[amr_manager]:Get pose failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   res = set_amr_pose(msg, pose);
   if (!res) {
     printf("[amr_manager]:Get pose failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   printf("[amr_manager]:Get pose successfully\n");
+  print_api_duration(api_id, start);
   return true;
 }
 
 bool AMRManager::get_amr_status(status_info& info)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:get_amr_status\n");
 
   uint64_t api_request_id = create_api_request_id();
@@ -337,39 +373,45 @@ bool AMRManager::get_amr_status(status_info& info)
   int8_t res = get_string_return_value(api_request_id, msg);
   if (res == (int8_t)ApiResult::FAIL) {
     printf("[amr_manager]:Get amr status failed\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   res = set_amr_status_info(msg, info);
   if (!res) {
     printf("[amr_manager]:Get amr status failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   printf("[amr_manager]:Get amr status information successfully\n");
+  print_api_duration(api_id, start);
   return true;
 }
 
-void AMRManager::register_amr_status_cb(amr_status_changed_func_t f)
+void AMRManager::register_amr_state_cb(amr_state_changed_func_t f)
 {
-  printf("[amr_manager]:register_amr_status_cb\n");
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
+  printf("[amr_manager]:register_amr_state_cb\n");
 
   if (nullptr == f) {
     printf("[amr_manager]:Register AMR status callback failed because callback is null\n");
     return;
   }
 
-  amr_status_changed_callback_ = f;
+  amr_state_changed_callback_ = f;
 
   uint64_t api_request_id = create_api_request_id();
-  uint8_t api_id = (uint8_t)APIID::RegisterAMRStatusCB;
+  uint8_t api_id = (uint8_t)APIID::RegisterAMRStateCB;
   call_void_api(api_request_id, api_id);
 
   printf("[amr_manager]:Register AMR status callback successfully\n");
+  print_api_duration(api_id, start);
 }
 
 void AMRManager::register_amr_motion_path_cb(motion_pose_changed_func_t f)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:register_amr_motion_path_cb\n");
 
   if (nullptr == f) {
@@ -384,10 +426,12 @@ void AMRManager::register_amr_motion_path_cb(motion_pose_changed_func_t f)
   call_void_api(api_request_id, api_id);
 
   printf("[amr_manager]:Register AMR motion path callback successfully\n");
+  print_api_duration(api_id, start);
 }
 
 void AMRManager::register_command_status_cb(command_status_completed_func_t f)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:register_command_status_cb\n");
 
   if (nullptr == f) {
@@ -402,19 +446,23 @@ void AMRManager::register_command_status_cb(command_status_completed_func_t f)
   call_void_api(api_request_id, api_id);
 
   printf("[amr_manager]:Register command status callback successfully\n");
+  print_api_duration(api_id, start);
 }
 
 void AMRManager::set_developer_mode(bool enable)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::EnableDeveloperMode;
   call_develop_mode_api(api_request_id, api_id, enable);
 
   printf("[amr_manager]:Set developer mode: %d\n", enable ? 1 : 0);
+  print_api_duration(api_id, start);
 }
 
 int8_t AMRManager::add_marked_narrow_area(narrow_area* area)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   if (area == nullptr) {
     printf("[amr_manager]:Add narrow area failed because area is nullptr\n");
     return 0;
@@ -429,6 +477,7 @@ int8_t AMRManager::add_marked_narrow_area(narrow_area* area)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Add narrow area failed due to no return value\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
@@ -436,15 +485,18 @@ int8_t AMRManager::add_marked_narrow_area(narrow_area* area)
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Add narrow area failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
   printf("[amr_manager]:Add narrow area, result is %d\n", api_result);
+  print_api_duration(api_id, start);
   return api_result;
 }
 
 int8_t AMRManager::add_marked_point(amr_pose* point)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   if (point == nullptr) {
     printf("[amr_manager]:Add marked point failed because point is nullptr\n");
     return 0;
@@ -459,6 +511,7 @@ int8_t AMRManager::add_marked_point(amr_pose* point)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Add marked point failed due to no return value\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
@@ -466,15 +519,18 @@ int8_t AMRManager::add_marked_point(amr_pose* point)
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Add marked point failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
   printf("[amr_manager]:Add marked point, result is %d\n", api_result);
+  print_api_duration(api_id, start);
   return api_result;
 }
 
 uint8_t AMRManager::get_marked_narrow_area_list(narrow_area* list)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::GetMarkedNarrowAreaList;
   call_get_marked_narrow_area_id_list_api(api_request_id, api_id);
@@ -485,6 +541,7 @@ uint8_t AMRManager::get_marked_narrow_area_list(narrow_area* list)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Get narrow area list failed due to no return value\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
@@ -492,15 +549,18 @@ uint8_t AMRManager::get_marked_narrow_area_list(narrow_area* list)
   res = set_narrow_area_list(api_result_str, list, count);
   if (!res) {
     printf("[amr_manager]:Get narrow area list failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
   printf("[amr_manager]:Get narrow area list(size = %d) successfully\n", count);
+  print_api_duration(api_id, start);
   return count;
 }
 
 bool AMRManager::get_marked_point_list(uint32_t narrow_area_id, amr_pose* list)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::GetMarkedPointList;
   call_get_marked_point_list_api(api_request_id, api_id, narrow_area_id);
@@ -511,21 +571,25 @@ bool AMRManager::get_marked_point_list(uint32_t narrow_area_id, amr_pose* list)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Get marked point list failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   res = set_marked_point_list(api_result_str, list);
   if (!res) {
     printf("[amr_manager]:Get marked point list failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   printf("[amr_manager]:Get marked point list successfully\n");
+  print_api_duration(api_id, start);
   return true;
 }
 
 bool AMRManager::delete_marked_narrow_area(uint32_t id)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::DeleteMarkedNarrowArea;
   call_delete_marked_narrow_area_api(api_request_id, api_id, id);
@@ -536,6 +600,7 @@ bool AMRManager::delete_marked_narrow_area(uint32_t id)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Delete narrow area failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -543,19 +608,23 @@ bool AMRManager::delete_marked_narrow_area(uint32_t id)
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Delete narrow area failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Delete narrow area successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:Delete narrow area failed\n");
+  print_api_duration(api_id, start);
   return false;
 }
 
 bool AMRManager::delete_marked_point(amr_pose& point)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::DeleteMarkedPoint;
   call_delete_marked_point_api(api_request_id, api_id, point);
@@ -566,6 +635,7 @@ bool AMRManager::delete_marked_point(amr_pose& point)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Delete marked point failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -573,19 +643,23 @@ bool AMRManager::delete_marked_point(amr_pose& point)
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Delete marked point failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Delete marked point successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:Delete marked point failed\n");
+  print_api_duration(api_id, start);
   return false;
 }
 
 bool AMRManager::change_mode(uint8_t mode)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::ChangeMode;
   call_change_mode_api(api_request_id, api_id, mode);
@@ -596,6 +670,7 @@ bool AMRManager::change_mode(uint8_t mode)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Change mode failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -603,19 +678,23 @@ bool AMRManager::change_mode(uint8_t mode)
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Change mode failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Change mode successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:Change mode failed\n");
+  print_api_duration(api_id, start);
   return false;
 }
 
 bool AMRManager::adjust_angle(double angle)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::AdjustAngle;
   call_adjust_angle_api(api_request_id, api_id, angle);
@@ -626,6 +705,7 @@ bool AMRManager::adjust_angle(double angle)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Adjust angle failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -633,19 +713,23 @@ bool AMRManager::adjust_angle(double angle)
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Adjust angle failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Adjust angle successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:Adjust angle failed\n");
+  print_api_duration(api_id, start);
   return false;
 }
 
 bool AMRManager::adjust_linear_odom(double odom)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::AdjustLinearOdom;
   call_adjust_linear_odom_api(api_request_id, api_id, odom);
@@ -656,6 +740,7 @@ bool AMRManager::adjust_linear_odom(double odom)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Adjust linear odom failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -663,19 +748,28 @@ bool AMRManager::adjust_linear_odom(double odom)
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Adjust linear odom failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Adjust linear odom successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:Adjust linear odom failed\n");
+  print_api_duration(api_id, start);
   return false;
 }
 
 uint32_t AMRManager::add_waypoint(amr_pose& point)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
+  if (is_waypoint_invalid(point)) {
+    printf("[amr_manager]:Add waypoint failed due to invalid waypoint\n");
+    return 0;
+  }
+
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::AddWaypoint;
   call_add_waypoint_api(api_request_id, api_id, point);
@@ -686,6 +780,7 @@ uint32_t AMRManager::add_waypoint(amr_pose& point)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Add waypoint failed due to no return value\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
@@ -693,15 +788,18 @@ uint32_t AMRManager::add_waypoint(amr_pose& point)
   res = convert_str_to_integer32(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Add waypoint failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
   printf("[amr_manager]:Add waypoint, waypoint id = %d\n", api_result);
+  print_api_duration(api_id, start);
   return api_result;
 }
 
 bool AMRManager::remove_waypoint(amr_pose& waypoint)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   printf("[amr_manager]:Remove waypoint(%f,%f,%f)\n", waypoint.x, waypoint.y, waypoint.angle);
   uint32_t list[255];
   uint32_t len = get_waypoint_id_list(list);
@@ -720,11 +818,14 @@ bool AMRManager::remove_waypoint(amr_pose& waypoint)
         break;
     }
   }
-  return remove_waypoint(waypoint_id);
+  bool res = remove_waypoint(waypoint_id);
+  print_api_duration((uint8_t)APIID::RemoveWaypoint, start);
+  return res;
 }
 
 bool AMRManager::remove_waypoint(uint32_t id)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::RemoveWaypoint;
   call_remove_waypoint_api(api_request_id, api_id, id);
@@ -735,6 +836,7 @@ bool AMRManager::remove_waypoint(uint32_t id)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Remove waypoint failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -742,19 +844,23 @@ bool AMRManager::remove_waypoint(uint32_t id)
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Remove waypoint failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Remove waypoint successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:Remove waypoint failed\n");
+  print_api_duration(api_id, start);
   return false;
 }
 
 uint32_t AMRManager::get_waypoint_id_list(uint32_t* list)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::GetWaypointIDList;
   call_get_waypoint_id_list_api(api_request_id, api_id);
@@ -765,22 +871,26 @@ uint32_t AMRManager::get_waypoint_id_list(uint32_t* list)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Get waypoint id list failed due to no return value\n");
-    return false;
+    print_api_duration(api_id, start);
+    return 0;
   }
 
   uint32_t count;
   res = set_waypoint_id_list(api_result_str, list, count);
   if (!res) {
     printf("[amr_manager]:Get waypoint id list failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
   printf("[amr_manager]:Get waypoint id list(count = %d) successfully\n", count);
+  print_api_duration(api_id, start);
   return count;
 }
 
 bool AMRManager::get_waypoint(uint32_t id, amr_pose& point)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::GetWaypoint;
   call_get_waypoint_api(api_request_id, api_id, id);
@@ -791,22 +901,25 @@ bool AMRManager::get_waypoint(uint32_t id, amr_pose& point)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Get waypoint failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   res = set_waypoint(api_result_str, point);
   if (!res) {
     printf("[amr_manager]:Get waypoint failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
-
   printf("[amr_manager]:Get waypoint successfully\n");
+  print_api_duration(api_id, start);
   return true;
 }
 
 bool AMRManager::add_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t len)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   vector<uint32_t> path;
   path.push_back(waypoint_id);
   printf("[amr_manager]:Add virtual path, buf len = %d\n", len);
@@ -824,6 +937,7 @@ bool AMRManager::add_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t 
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Add virtual path failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -831,23 +945,27 @@ bool AMRManager::add_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t 
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Add virtual path because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Add virtual path successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:Add virtual path failed\n");
+  print_api_duration(api_id, start);
   return false;
 }
 
 bool AMRManager::remove_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32_t len)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   vector<uint32_t> path;
   path.push_back(waypoint_id);
   printf("[amr_manager]:Remove virtual path, buf len = %d\n", len);
-  for (uint32_t i = 0; i < len; i += 3) {
+  for (uint32_t i = 0; i < len; i++) {
     path.push_back(buf[i]);
   }
 
@@ -861,6 +979,7 @@ bool AMRManager::remove_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Remove virtual path failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -868,19 +987,23 @@ bool AMRManager::remove_virtual_path(uint32_t waypoint_id, uint32_t* buf, uint32
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Remove virtual path because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Remove virtual path successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:Remove virtual path failed\n");
+  print_api_duration(api_id, start);
   return false;
 }
 
 uint32_t AMRManager::get_virtual_path(uint32_t waypoint_id, uint32_t* buf)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::GetVirtualPath;
   call_get_virtual_path_api(api_request_id, api_id, waypoint_id);
@@ -891,6 +1014,7 @@ uint32_t AMRManager::get_virtual_path(uint32_t waypoint_id, uint32_t* buf)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Get virtual path failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -898,15 +1022,18 @@ uint32_t AMRManager::get_virtual_path(uint32_t waypoint_id, uint32_t* buf)
   res = set_virtual_path(api_result_str, buf, count);
   if (!res) {
     printf("[amr_manager]:Get virtual path failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
   printf("[amr_manager]:Get virtual path(count = %d) successfully\n", count);
+  print_api_duration(api_id, start);
   return count;
 }
 
 uint32_t AMRManager::add_target_waypoint(amr_pose& point)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::AddTargetWaypoint;
   call_add_waypoint_api(api_request_id, api_id, point);
@@ -917,6 +1044,7 @@ uint32_t AMRManager::add_target_waypoint(amr_pose& point)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Add target waypoint failed due to no return value\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
@@ -924,16 +1052,18 @@ uint32_t AMRManager::add_target_waypoint(amr_pose& point)
   res = convert_str_to_integer32(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Add target waypoint failed because return value is invalid\n");
+    print_api_duration(api_id, start);
     return 0;
   }
 
   printf("[amr_manager]:Add waypoint, waypoint id = %d\n", api_result);
+  print_api_duration(api_id, start);
   return api_result;
 }
 
-
 bool AMRManager::record_compensated_position(uint32_t id)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::RecordCompensatedPosition;
   call_record_compensated_position_api(api_request_id, api_id, id);
@@ -944,6 +1074,7 @@ bool AMRManager::record_compensated_position(uint32_t id)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Record compensated position failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -951,19 +1082,88 @@ bool AMRManager::record_compensated_position(uint32_t id)
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Record compensated position because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Record compensated position successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:Record compensated position failed, error code = %d\n", api_result);
+  print_api_duration(api_id, start);
   return false;
+}
+
+bool AMRManager::remove_compensated_position(uint32_t id)
+{
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
+  uint64_t api_request_id = create_api_request_id();
+  uint8_t api_id = (uint8_t)APIID::RemoveCompensatedPosition;
+  call_remove_compensated_position_api(api_request_id, api_id, id);
+
+  wait(api_request_id);
+
+  string api_result_str;
+  bool res = get_string_return_value(api_request_id, api_result_str);
+  if (!res) {
+    printf("[amr_manager]:Remove compensated position failed due to no return value\n");
+    print_api_duration(api_id, start);
+    return false;
+  }
+
+  int8_t api_result;
+  res = convert_str_to_integer(api_result_str, api_result);
+  if (!res) {
+    printf("[amr_manager]:Remove compensated position because return value is invalid\n");
+    print_api_duration(api_id, start);
+    return false;
+  }
+
+  if (api_result == (int8_t)ApiResult::SUCCESS) {
+    printf("[amr_manager]:Remove compensated position successfully\n");
+    print_api_duration(api_id, start);
+    return true;
+  }
+  printf("[amr_manager]:Remove compensated position failed, error code = %d\n", api_result);
+  print_api_duration(api_id, start);
+  return false;
+}
+
+uint32_t AMRManager::get_compensated_position_list(uint32_t* list)
+{
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
+  uint64_t api_request_id = create_api_request_id();
+  uint8_t api_id = (uint8_t)APIID::GetCompensatedPositionList;
+  call_get_waypoint_id_list_api(api_request_id, api_id);
+
+  wait(api_request_id);
+
+  string api_result_str;
+  bool res = get_string_return_value(api_request_id, api_result_str);
+  if (!res) {
+    printf("[amr_manager]:Get compensated position list failed due to no return value\n");
+    print_api_duration(api_id, start);
+    return false;
+  }
+
+  uint32_t count;
+  res = set_compensated_position_list(api_result_str, list, count);
+  if (!res) {
+    printf("[amr_manager]:Get compensated position list failed because return value is invalid\n");
+    print_api_duration(api_id, start);
+    return 0;
+  }
+
+  printf("[amr_manager]:Get compensated position list(count = %d) successfully\n", count);
+  print_api_duration(api_id, start);
+  return count;
 }
 
 bool AMRManager::compensate_position(uint32_t id)
 {
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
   uint64_t api_request_id = create_api_request_id();
   uint8_t api_id = (uint8_t)APIID::CompensatePosition;
   call_compensate_position_api(api_request_id, api_id, id);
@@ -974,6 +1174,7 @@ bool AMRManager::compensate_position(uint32_t id)
   bool res = get_string_return_value(api_request_id, api_result_str);
   if (!res) {
     printf("[amr_manager]:Compensate position failed due to no return value\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
@@ -981,14 +1182,189 @@ bool AMRManager::compensate_position(uint32_t id)
   res = convert_str_to_integer(api_result_str, api_result);
   if (!res) {
     printf("[amr_manager]:Compensate position because return value is invalid\n");
+    print_api_duration(api_id, start);
     return false;
   }
 
   if (api_result == (int8_t)ApiResult::SUCCESS) {
     printf("[amr_manager]:Compensate position successfully\n");
+    print_api_duration(api_id, start);
     return true;
   }
   printf("[amr_manager]:Compensate position failed, error code = %d\n", api_result);
+  print_api_duration(api_id, start);
+  return false;
+}
+
+ARMMode AMRManager::get_arm_mode()
+{
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
+  printf("[amr_manager]:get_arm_mode\n");
+
+  uint64_t api_request_id = create_api_request_id();
+  uint8_t api_id = (uint8_t)APIID::GetARMMode;
+  call_void_api(api_request_id, api_id);
+
+  wait(api_request_id);
+
+  string msg;
+  bool res = get_string_return_value(api_request_id, msg);
+  if (!res) {
+    printf("[amr_manager]:Get ARM mode failed due to no return value\n");
+    print_api_duration(api_id, start);
+    return ARMMode::UNKNOWN;
+  }
+
+  int8_t api_result;
+  res = convert_str_to_integer(msg, api_result);
+  if (!res) {
+    printf("[amr_manager]:Get ARM mode failed because return value is invalid\n");
+    print_api_duration(api_id, start);
+    return ARMMode::UNKNOWN;
+  }
+  if (api_result < 0) {
+    printf("[amr_manager]:Get ARM mode failed because return value is negative\n");
+    print_api_duration(api_id, start);
+    return ARMMode::UNKNOWN;
+  }
+
+  printf("[amr_manager]:Get ARM mode successfully, mode = %d\n", api_result);
+  print_api_duration(api_id, start);
+  return (ARMMode)api_result;
+}
+
+bool AMRManager::set_arm_mode(ARMMode mode)
+{
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
+  uint64_t api_request_id = create_api_request_id();
+  uint8_t api_id = (uint8_t)APIID::SetARMMode;
+  call_set_arm_mode_api(api_request_id, api_id, (uint8_t)mode);
+
+  wait(api_request_id);
+
+  string api_result_str;
+  bool res = get_string_return_value(api_request_id, api_result_str);
+  if (!res) {
+    printf("[amr_manager]:Set ARM mode failed due to no return value\n");
+    print_api_duration(api_id, start);
+    return false;
+  }
+
+  int8_t api_result;
+  res = convert_str_to_integer(api_result_str, api_result);
+  if (!res) {
+    printf("[amr_manager]:Set ARM mode failed because return value is invalid\n");
+    print_api_duration(api_id, start);
+    return false;
+  }
+
+  if (api_result == (int8_t)ApiResult::SUCCESS) {
+    printf("[amr_manager]:Set ARM mode successfully\n");
+    print_api_duration(api_id, start);
+    return true;
+  }
+  printf("[amr_manager]:Set ARM mode failed, error code = %d\n", api_result);
+  print_api_duration(api_id, start);
+  return false;
+}
+
+bool AMRManager::move_arm_tcp_pose(double x, double y, double z, double rx, double ry, double rz)
+{
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
+  uint64_t api_request_id = create_api_request_id();
+  uint8_t api_id = (uint8_t)APIID::MoveARMTcpPose;
+  call_arm_tcp_pose_api(api_request_id, api_id, x, y, z, rx, ry, rz);
+
+  wait(api_request_id);
+
+  string api_result_str;
+  bool res = get_string_return_value(api_request_id, api_result_str);
+  if (!res) {
+    printf("[amr_manager]:Move ARM tcp pose failed due to no return value\n");
+    print_api_duration(api_id, start);
+    return false;
+  }
+
+  int8_t api_result;
+  res = convert_str_to_integer(api_result_str, api_result);
+  if (!res) {
+    printf("[amr_manager]:Move ARM tcp pose failed because return value is invalid\n");
+    print_api_duration(api_id, start);
+    return false;
+  }
+
+  if (api_result == (int8_t)ApiResult::SUCCESS) {
+    printf("[amr_manager]:Move ARM tcp pose successfully\n");
+    print_api_duration(api_id, start);
+    return true;
+  }
+  printf("[amr_manager]:Move ARM tcp pose failed, error code = %d\n", api_result);
+  print_api_duration(api_id, start);
+  return false;
+}
+
+uint32_t AMRManager::get_arm_tcp_pose(double* pose)
+{
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
+  uint64_t api_request_id = create_api_request_id();
+  uint8_t api_id = (uint8_t)APIID::GetARMTcpPose;
+  call_void_api(api_request_id, api_id);
+
+  wait(api_request_id);
+
+  string api_result_str;
+  bool res = get_string_return_value(api_request_id, api_result_str);
+  if (!res) {
+    printf("[amr_manager]:Get ARM tcp pose failed due to no return value\n");
+    print_api_duration(api_id, start);
+    return 0;
+  }
+
+  uint32_t size;
+  res = set_arm_tcp_pose(api_result_str, pose, size);
+  if (!res) {
+    printf("[amr_manager]:Get ARM tcp pose failed because return value is invalid\n");
+    print_api_duration(api_id, start);
+    return 0;
+  }
+
+  printf("[amr_manager]:Get ARM tcp pose(size = %d) successfully\n", size);
+  print_api_duration(api_id, start);
+  return size;
+}
+
+bool AMRManager::arm_target_reachable(double x, double y, double z, double rx, double ry, double rz)
+{
+  chrono::steady_clock::time_point start = chrono::steady_clock::now();
+  uint64_t api_request_id = create_api_request_id();
+  uint8_t api_id = (uint8_t)APIID::ARMTargetReachable;
+  call_arm_tcp_pose_api(api_request_id, api_id, x, y, z, rx, ry, rz);
+
+  wait(api_request_id);
+
+  string api_result_str;
+  bool res = get_string_return_value(api_request_id, api_result_str);
+  if (!res) {
+    printf("[amr_manager]:Confirm arm target reachable failed due to no return value\n");
+    print_api_duration(api_id, start);
+    return false;
+  }
+
+  int8_t api_result;
+  res = convert_str_to_integer(api_result_str, api_result);
+  if (!res) {
+    printf("[amr_manager]:Confirm arm target reachable failed because return value is invalid\n");
+    print_api_duration(api_id, start);
+    return false;
+  }
+
+  if (api_result == (int8_t)ApiResult::SUCCESS) {
+    printf("[amr_manager]:Confirm arm target reachable successfully\n");
+    print_api_duration(api_id, start);
+    return true;
+  }
+  printf("[amr_manager]:Confirm arm target reachable failed, error code = %d\n", api_result);
+  print_api_duration(api_id, start);
   return false;
 }
 
@@ -1325,6 +1701,11 @@ void AMRManager::parse_socket_msg_to_api(uint64_t api_request_id, string msg_bod
     case APIID::AddTargetWaypoint:
     case APIID::RecordCompensatedPosition:
     case APIID::CompensatePosition:
+    case APIID::GetARMMode:
+    case APIID::SetARMMode:
+    case APIID::MoveARMTcpPose:
+    case APIID::GetARMTcpPose:
+    case APIID::ARMTargetReachable:
     {
       string api_return_value;
       bool res = parse_api_return_value(msg_body, api_return_value);
@@ -1364,9 +1745,9 @@ void AMRManager::parse_socket_msg_to_api(uint64_t api_request_id, string msg_bod
       }
       break;
     }
-    case APIID::RegisterAMRStatusCB:
+    case APIID::RegisterAMRStateCB:
     {
-      if (nullptr == amr_status_changed_callback_) {
+      if (nullptr == amr_state_changed_callback_) {
         printf("[amr_manager]:AMR status changed callback is null\n");
         break;
       }
@@ -1374,8 +1755,8 @@ void AMRManager::parse_socket_msg_to_api(uint64_t api_request_id, string msg_bod
       bool res = parse_api_return_value(msg_body, api_return_value);
       if (res) {
         status_info info;
-        set_amr_status_changed_info(api_return_value, info);
-        amr_status_changed_callback_(info);
+        set_amr_state_changed_info(api_return_value, info);
+        amr_state_changed_callback_(info);
       }
       break;
     }
@@ -1561,7 +1942,7 @@ bool AMRManager::set_amr_status_info(string& str, status_info& info)
   return true;
 }
 
-bool AMRManager::set_amr_status_changed_info(string& str, status_info& info)
+bool AMRManager::set_amr_state_changed_info(string& str, status_info& info)
 {
   size_t start_index = 0;
   size_t next_start_index = 0;
@@ -1575,21 +1956,6 @@ bool AMRManager::set_amr_status_changed_info(string& str, status_info& info)
   info.status_id = status_change_id;
 
   switch((StatusID)info.status_id) {
-    case StatusID::AMR_Exception:
-    {
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      bool amr_exception = (stoi(sub_str) == 1) ? true : false;
-
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      uint8_t error_code = stoi(sub_str);
-
-      info.amr_exception = amr_exception;
-      info.error_code = error_code;
-      break;
-    }
-    case StatusID::Battery_Level:
     case StatusID::State_Machine:
     {
       start_index = next_start_index;
@@ -1602,66 +1968,8 @@ bool AMRManager::set_amr_status_changed_info(string& str, status_info& info)
       }
       break;
     }
-    case StatusID::Map:
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.map_width = stoi(sub_str);
-
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.map_height = stoi(sub_str);
-
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.map_resolution = stod(sub_str);
-      break;
-    case StatusID::Pose:
-      //nothing to do, there is no amr status callback when pose is changed.
-      break;
-    case StatusID::Wheel:
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_vel_x = stod(sub_str);
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_vel_y = stod(sub_str);
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_vel_z = stod(sub_str);
-
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_acc_x = stod(sub_str);
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_acc_y = stod(sub_str);
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.linear_acc_z = stod(sub_str);
-
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_vel_x = stod(sub_str);
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_vel_y = stod(sub_str);
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_vel_z = stod(sub_str);
-
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_acc_x = stod(sub_str);
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_acc_y = stod(sub_str);
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.angular_acc_z = stod(sub_str);
-
-      start_index = next_start_index;
-      sub_str = parse_first_sub_string(str, start_index, next_start_index);
-      info.mileage = stod(sub_str);
+    default:
+      printf("[amr_manager]:Invalid status id\n");
       break;
   }
   return true;
@@ -1721,8 +2029,8 @@ string AMRManager::convert_api_id_to_string(uint64_t api_id)
       return "register_amr_motion_path_cb";
     case amr_api::APIID::RegisterCommandStatusCB:
       return "register_command_status_cb";
-    case amr_api::APIID::RegisterAMRStatusCB:
-      return "register_amr_status_cb";
+    case amr_api::APIID::RegisterAMRStateCB:
+      return "register_amr_state_cb";
     case amr_api::APIID::EnableDeveloperMode:
       return "enable_developer_mode";
     case amr_api::APIID::ME_Completed:
@@ -1772,12 +2080,16 @@ string AMRManager::convert_api_id_to_string(uint64_t api_id)
 
 void AMRManager::send_msg(uint64_t api_request_id, string& msg_str)
 {
-  uint32_t size = msg_str.length() + 1;
+  uint32_t len = msg_str.length();
+  uint32_t size = len + 1;
   //printf("[amr_manager]:send_msg, size = %d\n", size);
 
   char* msg_body = new char[size];
   memset(msg_body, 0x00, size);
-  strcpy(msg_body, msg_str.c_str());
+  if (len > 0) {
+    memcpy(msg_body, msg_str.c_str(), len);
+  }
+  msg_body[len] = '\0';
   //printf("[amr_manager]:msg_body(), size = %ld\n", sizeof(msg_body));
 
   send_socket_msg(api_request_id, msg_body);
@@ -2103,6 +2415,28 @@ void AMRManager::call_record_compensated_position_api(
   send_msg(api_request_id, msg_str);
 }
 
+void AMRManager::call_remove_compensated_position_api(
+        uint64_t api_request_id,
+        uint8_t api_id,
+        uint32_t id)
+{
+  string msg_str = to_string(api_id);
+  msg_str.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg_str.append(to_string(id));
+
+  printf("[amr_manager]:call_remove_compensated_position_api, waypoint id = %d\n", id);
+  send_msg(api_request_id, msg_str);
+}
+
+void AMRManager::call_get_compensated_position_list_api(
+  uint64_t api_request_id, uint8_t api_id)
+{
+  string msg_str = to_string(api_id);
+
+  printf("[amr_manager]:call_get_compensated_position_list_api\n");
+  send_msg(api_request_id, msg_str);
+}
+
 void AMRManager::call_compensate_position_api(
         uint64_t api_request_id,
         uint8_t api_id,
@@ -2113,6 +2447,42 @@ void AMRManager::call_compensate_position_api(
   msg_str.append(to_string(id));
 
   printf("[amr_manager]:call_compensate_position_api, waypoint id = %d\n", id);
+  send_msg(api_request_id, msg_str);
+}
+
+void AMRManager::call_set_arm_mode_api(
+        uint64_t api_request_id,
+        uint8_t api_id,
+        uint8_t mode)
+{
+  string msg_str = to_string(api_id);
+  msg_str.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg_str.append(to_string(mode));
+
+  printf("[amr_manager]:call_set_arm_mode_api, mode = %d\n", mode);
+  send_msg(api_request_id, msg_str);
+}
+
+void AMRManager::call_arm_tcp_pose_api(
+        uint64_t api_request_id,
+        uint8_t api_id,
+        double x, double y, double z, double rx, double ry, double rz)
+{
+  string msg_str = to_string(api_id);
+  msg_str.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg_str.append(to_string(x));
+  msg_str.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg_str.append(to_string(y));
+  msg_str.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg_str.append(to_string(z));
+  msg_str.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg_str.append(to_string(rx));
+  msg_str.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg_str.append(to_string(ry));
+  msg_str.append(SOCKET_MSG_BODY_SEPARATOR);
+  msg_str.append(to_string(rz));
+
+  printf("[amr_manager]:call_arm_tcp_pose_api\n");
   send_msg(api_request_id, msg_str);
 }
 
@@ -2402,9 +2772,14 @@ bool AMRManager::set_waypoint(string& str, amr_pose& point)
   }
 
   uint8_t api_result = (uint8_t)info[0];
+  if (api_result == (uint8_t)CmdStatus::FAILED) {
+    printf("[amr_manager]:Get waypoint failed, API result is false\n");
+    return false;
+  }
   point.x = info[1];
   point.y = info[2];
   point.angle = info[3];
+  
   printf("[amr_manager]:Get waypoint = %.2f, %.2f, %.2f, API result = %d\n",
           point.x, point.y, point.angle, api_result);
   return true;
@@ -2427,6 +2802,138 @@ bool AMRManager::set_virtual_path(string& str, uint32_t* buf, uint32_t& count)
     *(buf + i - 1) = (uint32_t)info[i];
   }
   printf("[amr_manager]:Set virtual path, count = %d, API result = %d\n", count, api_result);
+  if (count == 0) {
+    return false;
+  }
+  return true;
+}
+
+bool AMRManager::set_arm_tcp_pose(string& str, double* pose, uint32_t& size)
+{
+  //api_result + "," + x + "," + y + "," + z + "," + rx + "," + ry + "," + rz
+  vector<double> info;
+  bool res = convert_str_to_vector(str, info);
+  if (!res) {
+    printf("[amr_manager]:Get ARM tcp pose failed\n");
+    return false;
+  }
+
+  uint32_t len = info.size();
+  uint8_t api_result = (uint8_t)info[0];
+  size = len - 1;
+  for (uint32_t i = 1 ; i < len; i ++) {
+    *(pose + i - 1) = info[i];
+  }
+  printf("[amr_manager]:Get ARM tcp pose, size = %d, API result = %d\n", size, api_result);
+  if (size != 6) {
+    return false;
+  }
+  return true;
+}
+
+void AMRManager::print_api_duration(uint8_t api_id, chrono::steady_clock::time_point start)
+{
+  chrono::steady_clock::time_point end = chrono::steady_clock::now();
+  chrono::steady_clock::duration duration = end - start;
+  uint64_t millis = chrono::duration_cast<chrono::milliseconds>(duration).count();
+
+  printf("[amr_manager]:The duration of %s is %ld ms\n",
+         StringUtil::api_id_to_string(api_id).c_str(), millis);
+}
+
+bool AMRManager::is_waypoint_invalid(amr_pose& point)
+{
+  grid_map map;
+  bool result = get_map_info(map);
+  if (result) {
+    uint32_t max_width = map.width * map.resolution;
+    uint32_t max_height = map.height * map.resolution;
+    if ((point.x > max_width) || (point.y > max_height)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool AMRManager::get_map_info(grid_map& map)
+{
+  uint64_t api_request_id = create_api_request_id();
+  uint8_t api_id = (uint8_t)APIID::GetMap;
+  call_void_api(api_request_id, api_id);
+
+  wait(api_request_id);
+
+  string msg;
+  bool res = get_string_return_value(api_request_id, msg);
+  if (!res) {
+    printf("[amr_manager]:Get map failed due to no return value\n");
+    return false;
+  }
+    
+  string tmp;
+  size_t start_index = 0;
+
+  //get width
+  size_t current_index = msg.find(SOCKET_MSG_BODY_SEPARATOR);
+  if (current_index != string::npos) {
+    if (current_index > start_index) {
+      size_t len = current_index - start_index;
+      tmp = msg.substr(start_index, len);
+      map.width = stoi(tmp);
+    }
+  } else {
+    printf("[amr_manager]:Get map failed because map width is invalid\n");
+    return false;
+  }
+
+  //get heigth
+  start_index = current_index + 1;
+  current_index = msg.find(SOCKET_MSG_BODY_SEPARATOR, start_index);
+  if (current_index != string::npos) {
+    if (current_index > start_index) {
+      size_t len = current_index - start_index;
+      tmp = msg.substr(start_index, len);
+      map.height = stoi(tmp);
+    }
+  } else {
+    printf("[amr_manager]:Get map failed because map height is invalid\n");
+    return false;
+  }
+
+  //get resolution
+  start_index = current_index + 1;
+  current_index = msg.find(SOCKET_MSG_BODY_SEPARATOR, start_index);
+  if (current_index != string::npos) {
+    if (current_index > start_index) {
+      size_t len = current_index - start_index;
+      tmp = msg.substr(start_index, len);
+      map.resolution = stod(tmp);
+    }
+  } else {
+    printf("[amr_manager]:Get map failed because map resolution is invalid\n");
+    return false;
+  }
+
+  return true;
+}
+
+bool AMRManager::set_compensated_position_list(string& str, uint32_t* list, uint32_t& count)
+{
+  //api_result + "," + position_id + "," + position_id + ...
+  vector<double> info;
+  bool res = convert_str_to_vector(str, info);
+  if (!res) {
+    printf("[amr_manager]:Get compensated position list failed\n");
+    return false;
+  }
+
+  uint32_t len = info.size();
+  uint8_t api_result = (uint8_t)info[0];
+  count = len - 1;
+  for (uint32_t i = 1 ; i < len; i ++) {
+    *(list + i - 1) = (uint32_t)info[i];
+  }
+  printf("[amr_manager]:Get compensated position list, count = %d, API result = %d\n", count, api_result);
   if (count == 0) {
     return false;
   }

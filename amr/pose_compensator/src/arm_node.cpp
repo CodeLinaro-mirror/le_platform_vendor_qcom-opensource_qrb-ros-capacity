@@ -21,7 +21,6 @@ ArmNode::ArmNode(const std::shared_ptr<LocalPoseEstimator>& pose_estimator
     pub_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", 10);
     service_=create_service<arm_interfaces::srv::ArmCmd>("station_id",std::bind(&ArmNode::handle_arm_request,
     this, std::placeholders::_1, std::placeholders::_2));
-    
     current_state_=wait_for_request;
     bool arm_connected=arm_controller->initialize();
     if(arm_connected){
@@ -38,8 +37,8 @@ void ArmNode::handle_arm_request(const std::shared_ptr<arm_interfaces::srv::ArmC
     RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "recieve command type = %d",request->command_type);
     RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "recieve station id = %d",request->station_id);
     station_id_=request->station_id;
-    
-    if(station_id_ == 0){
+
+    if(request->command_type == initialize_arm_pose){
         std::vector<float> theta_v={67.0/180*CV_PI,87.0/180*CV_PI,-29.0/180*CV_PI};
         cv::Mat R_temp=arm_controller_->zyx_euler2matrix(theta_v);
         cv::Mat T_temp=(cv::Mat_<float>(3,1) <<0.116,-0.095,0.8);
@@ -72,39 +71,47 @@ void ArmNode::handle_arm_request(const std::shared_ptr<arm_interfaces::srv::ArmC
     }
 
     else if(request->command_type == pose_compensate){
-        
+
         current_state_=read_pre_info;
-        
+
     }else{
         current_state_=wait_for_request;
         response->result=false;
         return ;
     }
     cv_.wait(lck);
-    
+
     if(this->current_state_ == done){
         current_state_=wait_for_request;
         response->result=true;
-        
+
     }else{
         current_state_=wait_for_request;
         response->result=false;
-        
+
     }
 }
 
 ArmNode::~ArmNode()
 {
 }
-void ArmNode::read_file()
+bool ArmNode::read_file()
 {
     std::string pcd_file_name="point_cloud"+std::to_string(station_id_)+".pcd";
     std::string arm_pose_file_name="arm_pose"+ std::to_string(station_id_)+".xml";
-    pose_estimator_->set_target_pcd(pcd_file_name);
+    bool opened = pose_estimator_->set_target_pcd(pcd_file_name);
+    if(!opened){
+        return false;
+    }
     cv::FileStorage file(arm_pose_file_name,cv::FileStorage::READ);
+    if(!file.isOpened()){
+        RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Pose file read failure");
+        return false;
+    }
     file["rot"]>>R_e1b1_;
     file["t"]>>T_e1b1_;
     file.release();
+    return true;
 }
 void ArmNode::publish_twist(double vx,double vy,double vz)
 {
@@ -121,7 +128,7 @@ double ArmNode::two_vector_angel(const Eigen::Vector2f&a, const Eigen::Vector2f&
     double theta=acos(dot/(a.norm()*b.norm()));
     double cross=a(0)*b(1)-a(1)*b(0);
     if(cross>0){
-        
+
         //return theta;
     }else{
         theta=-theta;
@@ -154,8 +161,14 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
         return ;
     }
     if(current_state_ == read_pre_info){
-        read_file();
+        bool file_open = read_file();
+        if(!file_open){
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Can't read file. Exit pose compensation");
+            cv_.notify_one();
+            return ;
+        }
         current_state_ = adjust_angel;
+        RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "File loaded. Start pose compensation");
         return ;
     }
     if(current_state_ == saving_point_cloud){
@@ -169,7 +182,7 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
         }else{
             return ;
         }
-     
+
     }
     if(current_state_==saving_arm_pose){
 
@@ -200,11 +213,13 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
         case adjust_angel:
             if(pose_xy_.norm()<0.05){
                 current_state_=position_reached;
+                RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Initial positon is satisfied with diff = %f, jump to adjust arm",pose_xy_.norm());
                 return;
             }
             if((score>0.07 ||abs(yaw_/3.14*180)>8)){
                 float direction=yaw_>0?-1.0:1.0;
                 publish_twist(0, 0, direction*0.17);
+                RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Adjust Angel with diff = %lf",abs(yaw_/3.14*180));
             }else{
                 publish_twist(0,0,0);
                 current_state_=angel_reached;
@@ -212,11 +227,13 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
             return ;
         case angel_reached:
             publish_twist(0,0,0);
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Angel Reached");
             sleep(3);
             current_state_=adjust_position;
             return ;
         case adjust_position:
             if(fabs(pose_xy_(0))>0.045 && !has_obstacle(src_cloud)){
+                RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Adjust Position with x diff = %f",fabs(pose_xy_(0)));
                     if(pose_xy_(0)<0){
                         publish_twist(-0.1, 0, 0);
                     }else{
@@ -230,11 +247,13 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
             return ;
         case position_reached:
             publish_twist(0,0,0);
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Position Reached");
             sleep(1);
             current_state_=adjust_arm;
             return ;
         case adjust_arm:
             {
+                RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Adjusting Arm");
                 cv::Mat R_e1b2;
                 cv::Mat T_e1b2;
                 calculate_arm_end_pose(R_e1b2,T_e1b2);
@@ -243,13 +262,14 @@ void ArmNode::laser_callback(const sensor_msgs::msg::LaserScan::ConstSharedPtr s
                     arm_controller_->move_to(R_e1b1_,T_e1b1_);
                 }
             }
+            RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "Compensation Finish");
             current_state_=done;
             return ;
         case done:
             cv_.notify_one();
             break;
     }
-    
+
 }
 void ArmNode::laser_msg2point_cloud(const sensor_msgs::msg::LaserScan::ConstSharedPtr scan_msg,
     pcl::PointCloud<pcl::PointXYZ>& src_cloud)

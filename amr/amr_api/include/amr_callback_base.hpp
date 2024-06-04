@@ -45,10 +45,10 @@ public:
   static void command_status_completed(Command cmd, bool result);
 
   /**
-   * @desc Return status when AMR status is changed
+   * @desc Return status when AMR state is changed
    * @param info Reference to amr_api::StatusInfo
    */
-  static void amr_status_changed(status_info info);
+  static void amr_state_changed(status_info info);
 };
 }// namespace amr_api
 #endif  // AMR_API_AMR_CALLBACK_BASE_HPP_

@@ -170,6 +170,12 @@ bool VirtualPathServiceClient::wait_for_service()
       return false;
     }
     RCLCPP_INFO(logger_, "service not available, waiting again...");
+
+    wait++;
+    if (wait >= SERVICE_TIMEOUT_DURATION) {
+      RCLCPP_ERROR(logger_, "Wait for service timeout, Exiting.");
+      return false;
+    }
   }
   return true;
 }
@@ -182,7 +188,7 @@ int8_t VirtualPathServiceClient::send_and_wait_for_response(
     std::unique_lock<std::mutex> lck(mtx_);
     auto result = future.get();
 
-    RCLCPP_INFO(logger_, "----result=%d", result->result);
+    RCLCPP_INFO(logger_, "result=%d", result->result);
     response_result_ = result->result;
     response_waypoint_id_ = result->waypoint_id;
     response_waypoint_.x = result->waypoint.x;
@@ -198,7 +204,7 @@ int8_t VirtualPathServiceClient::send_and_wait_for_response(
     }
     cv_.notify_one();
   };
-  RCLCPP_INFO(logger_, "---3");
+
   auto future_result = client_->async_send_request(request, response_received_callback);
   std::unique_lock<std::mutex> lck(mtx_);
   cv_.wait(lck);

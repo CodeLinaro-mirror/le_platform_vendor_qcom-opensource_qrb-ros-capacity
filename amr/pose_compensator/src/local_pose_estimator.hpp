@@ -31,7 +31,7 @@ public:
     void get_robot_local_pose(const pcl::PointCloud<pcl::PointXYZ>& source_cloud,
                                                 Eigen::Vector2f& pose_xy,
                                                 double& yaw,float& score);
-    
+
     void get_lidar_pose_once(const pcl::PointCloud<pcl::PointXYZ>& source_cloud,Eigen::Vector2f& pose_xy,
                                                 double& yaw,float& score,Eigen::Matrix2f& rotation,Eigen::Vector2f& translation);
 private:
@@ -44,7 +44,7 @@ private:
     double last_yaw;
     bool icp_estimate(const pcl::PointCloud<pcl::PointXYZ>& source_cloud,Eigen::Matrix2f& rotation,Eigen::Vector2f& translation,float& fit_score,Eigen::Matrix4f& guess);
     bool icp_once(const pcl::PointCloud<pcl::PointXYZ>& source_cloud,Eigen::Matrix2f& rotation,Eigen::Vector2f& translation,float& fit_score);
-   
+
 
 
 

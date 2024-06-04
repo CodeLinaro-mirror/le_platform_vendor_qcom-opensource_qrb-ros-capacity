@@ -12,7 +12,6 @@
 #include "sensor_msgs/msg/point_cloud.hpp"
 #include "local_pose_estimator.hpp"
 #include "arm_interfaces/srv/arm_cmd.hpp"
-#include "arm_controller.hpp"
 #include "arm_control_clients.hpp"
 #include "file_manager.hpp"
 using std::placeholders::_1;
@@ -52,7 +51,7 @@ private:
     double two_vector_angel(const Eigen::Vector2f&a, const Eigen::Vector2f& b);
     void handle_arm_request(const std::shared_ptr<arm_interfaces::srv::ArmCmd::Request> request,
           std::shared_ptr<arm_interfaces::srv::ArmCmd::Response> response);
-    void read_file();
+    bool read_file();
     void publish_twist(double vx,double vy,double vz);
     void calculate_arm_end_pose(cv::Mat& R_e1b2, cv::Mat& T_e1b2);
     enum arm_task_state{
@@ -72,7 +71,8 @@ private:
         pose_compensate = 1,
         check_all_station = 2,
         check_one_station = 3,
-        delete_one_station = 4
+        delete_one_station = 4,
+        initialize_arm_pose = 5
     };
 public:
     ArmNode(const std::shared_ptr<LocalPoseEstimator>& pose_estimator,

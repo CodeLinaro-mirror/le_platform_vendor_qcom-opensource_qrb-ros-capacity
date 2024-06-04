@@ -6,12 +6,14 @@
 #include "arm_daemon/arm_daemon.hpp"
 
 #include <string>
+#include <iostream>
+#include <cstdlib>
 
 #include "arm_daemon/arm_service_server_node.hpp"
 #include "arm_manager/arm_manager.hpp"
 #include "rclcpp/executors/multi_threaded_executor.hpp"
 
-#define WIFI_IP "192.168.1.11"
+#define ARM_IP_DEFAUL "10.20.17.1"
 #define ARM_LEBAI_HAL
 
 namespace arm_service
@@ -36,7 +38,14 @@ void ARMDaemon::run()
   return;
 #endif
 
-  if (false == robot_arm_->arm_init((const std::string)WIFI_IP)) {
+  /* Get ARM IP address */
+  std::string arm_ip(ARM_IP_DEFAUL);
+  const char* ip_env = std::getenv("ARM_IP");
+  if (ip_env != nullptr) {
+        arm_ip = ip_env;
+  }
+
+  if (false == robot_arm_->arm_init((const std::string)arm_ip)) {
     RCLCPP_ERROR(this->get_logger(), "ARMDaemon: arm init failed");
     return;
   }

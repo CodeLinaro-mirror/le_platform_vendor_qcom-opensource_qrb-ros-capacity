@@ -34,8 +34,8 @@ void AMRCallbackBase::command_status_completed(Command cmd, bool result)
   printf("[amr_callback_base]:command_status_completed, command:%d, result:%d\n", (uint8_t)cmd, result);
 }
 
-void AMRCallbackBase::amr_status_changed(status_info info)
+void AMRCallbackBase::amr_state_changed(status_info info)
 {
-  printf("[amr_callback_base]:amr_status_changed, change id:%d\n", info.status_id);
+  printf("[amr_callback_base]:amr_state_changed, change id:%d\n", info.status_id);
 }
 }

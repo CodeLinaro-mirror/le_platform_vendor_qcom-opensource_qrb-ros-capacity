@@ -91,7 +91,14 @@ enum class APIID
   GetVirtualPath = 29,
   AddTargetWaypoint = 30,
   RecordCompensatedPosition = 31,
-  CompensatePosition = 32,
+  RemoveCompensatedPosition = 32,
+  GetCompensatedPositionList = 33,
+  CompensatePosition = 34,
+  GetARMMode = 35,
+  SetARMMode = 36,
+  MoveARMTcpPose = 37,
+  GetARMTcpPose = 38,
+  ARMTargetReachable = 39,
 };
 
 /**
@@ -283,6 +290,33 @@ public:
         break;
       case APIID::AddTargetWaypoint:
         message = "AddTargetWaypoint";
+        break;
+      case APIID::RecordCompensatedPosition:
+        message = "RecordCompensatedPosition";
+        break;
+      case APIID::RemoveCompensatedPosition:
+        message = "RemoveCompensatedPosition";
+        break;
+      case APIID::GetCompensatedPositionList:
+        message = "GetCompensatedPositionList";
+        break;
+      case APIID::CompensatePosition:
+        message = "CompensatePosition";
+        break;
+      case APIID::GetARMMode:
+        message = "GetARMMode";
+        break;
+      case APIID::SetARMMode:
+        message = "SetARMMode";
+        break;
+      case APIID::MoveARMTcpPose:
+        message = "MoveARMTcpPose";
+        break;
+      case APIID::GetARMTcpPose:
+        message = "GetARMTcpPose";
+        break;
+      case APIID::ARMTargetReachable:
+        message = "ARMTargetReachable";
         break;
       default:
         message = "INVAILD";
