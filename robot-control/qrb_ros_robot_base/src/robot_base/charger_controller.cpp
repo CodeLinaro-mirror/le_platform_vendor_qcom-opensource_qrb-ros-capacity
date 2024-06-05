@@ -1,19 +1,20 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_ros2_control/robot_base/charger_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/charger_controller.hpp"
 
 #include <utility>
 
 using namespace std::placeholders;
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
-using qti_amr_ros2_control_interfaces::msg::ChargerCmd;
-using qti_amr_ros2_control_interfaces::msg::GetBatteryState;
-using robot_base::ChargerManager;
+using qrb::robot_base_manager::ChargerManager;
+using qrb_ros_robot_base_msgs::msg::ChargerCmd;
+using qrb_ros_robot_base_msgs::msg::GetBatteryState;
+using ChargerState = qrb::robot_base_manager::ChargerState;
 
 ChargerController::ChargerController(rclcpp::Node::SharedPtr node) : node_(std::move(node))
 {
@@ -36,7 +37,7 @@ void ChargerController::run()
       std::bind(&ChargerController::publish_battery, this, std::placeholders::_1));
 }
 
-void ChargerController::publish_battery(const robot_base::PowerState& state)
+void ChargerController::publish_battery(const qrb::robot_base_manager::PowerState & state)
 {
   sensor_msgs::msg::BatteryState msg{};
 
@@ -46,19 +47,15 @@ void ChargerController::publish_battery(const robot_base::PowerState& state)
   msg.voltage = state.voltage;
   msg.current = state.current;
 
-  std::map<robot_base::ChargerState, uint8_t> mapping{
-    { robot_base::ChargerState::unknown,
-        sensor_msgs::msg::BatteryState::POWER_SUPPLY_STATUS_UNKNOWN },
-    { robot_base::ChargerState::charging,
-        sensor_msgs::msg::BatteryState::POWER_SUPPLY_STATUS_CHARGING },
-    { robot_base::ChargerState::idle,
-        sensor_msgs::msg::BatteryState::POWER_SUPPLY_STATUS_NOT_CHARGING },
-    { robot_base::ChargerState::charge_done,
-        sensor_msgs::msg::BatteryState::POWER_SUPPLY_STATUS_FULL },
-    { robot_base::ChargerState::searching, 5 },
-    { robot_base::ChargerState::controlling, 6 },
-    { robot_base::ChargerState::force_charging, 7 },
-    { robot_base::ChargerState::error, 8 },
+  std::map<ChargerState, uint8_t> mapping{
+    { ChargerState::unknown, sensor_msgs::msg::BatteryState::POWER_SUPPLY_STATUS_UNKNOWN },
+    { ChargerState::charging, sensor_msgs::msg::BatteryState::POWER_SUPPLY_STATUS_CHARGING },
+    { ChargerState::idle, sensor_msgs::msg::BatteryState::POWER_SUPPLY_STATUS_NOT_CHARGING },
+    { ChargerState::charge_done, sensor_msgs::msg::BatteryState::POWER_SUPPLY_STATUS_FULL },
+    { ChargerState::searching, 5 },
+    { ChargerState::controlling, 6 },
+    { ChargerState::force_charging, 7 },
+    { ChargerState::error, 8 },
   };
   if (mapping.find(state.charger_state) != mapping.end()) {
     msg.power_supply_status = mapping.at(state.charger_state);
@@ -72,14 +69,14 @@ void ChargerController::publish_battery(const robot_base::PowerState& state)
 }
 
 void ChargerController::get_battery_state_callback(
-    const qti_amr_ros2_control_interfaces::msg::GetBatteryState::SharedPtr msg)
+    const qrb_ros_robot_base_msgs::msg::GetBatteryState::SharedPtr msg)
 {
   RCLCPP_INFO(node_->get_logger(), "ChargerController: get battery state");
   ChargerManager::get_instance().get_power_state();
 }
 
 void ChargerController::charge_cmd_callback(
-    const qti_amr_ros2_control_interfaces::msg::ChargerCmd::SharedPtr cmd)
+    const qrb_ros_robot_base_msgs::msg::ChargerCmd::SharedPtr cmd)
 {
   RCLCPP_INFO(node_->get_logger(), "ChargerController: charger cmd: %d start..", cmd->cmd);
   bool result = false;
@@ -92,5 +89,5 @@ void ChargerController::charge_cmd_callback(
       result ? "success" : "failed");
 }
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros

@@ -1,25 +1,27 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_ros2_control/robot_base/exception_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/exception_controller.hpp"
 
 #include <bits/stdint-uintn.h>
 
 #include <chrono>
 #include <utility>
 
-#include "qti_amr_robot_base/charger_manager.hpp"
-#include "qti_amr_robot_base/motion_manager.hpp"
+#include "qrb_robot_base_manager/charger_manager.hpp"
+#include "qrb_robot_base_manager/motion_manager.hpp"
+#include "qrb_robot_base_manager/watchdog.hpp"
 
 using namespace std::placeholders;
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
-using qti_amr_ros2_control_interfaces::msg::Exception;
-using robot_base::ChargerManager;
-using robot_base::MotionManager;
+using qrb::robot_base_manager::ChargerManager;
+using qrb::robot_base_manager::MotionManager;
+using qrb::robot_base_manager::Watchdog;
+using qrb_ros_robot_base_msgs::msg::Exception;
 
 ExceptionController::ExceptionController(rclcpp::Node::SharedPtr node) : node_(std::move(node)) {}
 
@@ -30,13 +32,16 @@ void ExceptionController::run()
   exception_pub_ = node_->create_publisher<Exception>("exception", 30);
 
   MotionManager::get_instance().register_exception_callback(
-      [this](const robot_base::MotionException& e) { publish_exception(e); });
+      [this](const qrb::robot_base_manager::MotionException & e) { publish_exception(e); });
 
   ChargerManager::get_instance().register_exception_callback(
-      [this](const robot_base::ChargerException& e) { publish_exception(e); });
+      [this](const qrb::robot_base_manager::ChargerException & e) { publish_exception(e); });
+
+  Watchdog::get_instance().register_exception_callback(
+      [this](const qrb::robot_base_manager::WatchdogException & e) { publish_exception(e); });
 }
 
-void ExceptionController::publish_exception(const robot_base::Exception& exception)
+void ExceptionController::publish_exception(const qrb::robot_base_manager::Exception & exception)
 {
   Exception msg;
   msg.type = exception.type();
@@ -45,5 +50,5 @@ void ExceptionController::publish_exception(const robot_base::Exception& excepti
   exception_pub_->publish(msg);
 }
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros

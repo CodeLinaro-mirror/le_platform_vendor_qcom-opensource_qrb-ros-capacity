@@ -4,12 +4,12 @@
 #ifndef ROS2_CONTROL__ROBOT_BASE__PARAMETER_CONTROLLER_HPP_
 #define ROS2_CONTROL__ROBOT_BASE__PARAMETER_CONTROLLER_HPP_
 
-#include "qti_amr_robot_base/parameter_manager.hpp"
+#include "qrb_robot_base_manager/parameter_manager.hpp"
 #include "rclcpp/rclcpp.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
 class ParameterController
 {
@@ -21,15 +21,15 @@ public:
 private:
   rclcpp::Node::SharedPtr node_;
 
-  robot_base::CarParameter car_param_;
-  robot_base::MotionParameter motion_param_;
-  robot_base::SensorParameter sensor_param_;
-  robot_base::ScaleParameter scale_param_;
-  robot_base::RemoteControllerParameter rc_param_;
-  robot_base::ObstacleAvoidanceParameter oba_param_;
+  qrb::robot_base_manager::CarParameter car_param_;
+  qrb::robot_base_manager::MotionParameter motion_param_;
+  qrb::robot_base_manager::SensorParameter sensor_param_;
+  qrb::robot_base_manager::ScaleParameter scale_param_;
+  qrb::robot_base_manager::RemoteControllerParameter rc_param_;
+  qrb::robot_base_manager::ObstacleAvoidanceParameter oba_param_;
 };
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros
 
 #endif  // ROS2_CONTROL__ROBOT_BASE__PARAMETER_CONTROLLER_HPP_

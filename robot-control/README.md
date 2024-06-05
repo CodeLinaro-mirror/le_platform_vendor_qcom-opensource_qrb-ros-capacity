@@ -1,14 +1,14 @@
-# QTI AMR Robot Control
+# QTI Robot base Control
 
 ## Packages
 
 | Name                            | Descriptions                                                                      |
 | ------------------------------- | --------------------------------------------------------------------------------- |
-| qti_amr_robot_base              | The C/C++ library to control robot base. it communicates with MCB using `libqrc`. |
-| qti_amr_ros2_control            | ROS 2 API to control robot base, it calls `qti_amr_robot_base`.                   |
-| qti_amr_ros2_control_interfaces | ROS 2 interfaces definition.                                                      |
-| qti_amr_ros2_control_keyboard   | Keyboard command line tools to control AMR robot with ROS 2 messages.             |
-| qti_amr_urdf_description        | AMR robot URDF model description and Rviz launch scripts.                         |
+| qrb_robot_base_manager              | The C/C++ library to control robot base. it communicates with MCB using `libqrc`. |
+| qrb_ros_robot_base            | ROS 2 API to control robot base, it calls `qrb_robot_base_manager`.                   |
+| qrb_ros_robot_base_msgs | ROS 2 interfaces definition.                                                      |
+| qrb_ros_robot_base_keyboard   | Keyboard command line tools to control Robot base with ROS 2 messages.             |
+| qrb_ros_robot_base_urdf        | Robot base URDF model description and Rviz launch scripts.                         |
 
 ## Build and Run
 
@@ -18,22 +18,22 @@ Run robot control
 apt install ros-foxy-nav2-msgs
 apt install ros-foxy-xacro ros-foxy-robot-state-publisher
 
-cd qti_amr_robot_control
+cd qrb_ros
 source /opt/ros/foxy/setup.bash
 
 colcon build --symlink-install
 source install/setup.bash
 
-ros2 launch qti_amr_ros2_control base_control.launch.py
+ros2 launch qrb_ros_robot_base robot_base.launch.py
 ```
 
 Run keyboard test tool
 
 ```bash
-cd qti_amr_robot_control
+cd qrb_ros
 source install/setup.bash
 
-ros2 run qti_amr_ros2_control_keyboard base_control
+ros2 run qrb_ros_robot_base_keyboard robot_base
 ```
 
 Use keyboard to control
@@ -103,10 +103,10 @@ CTRL-C to quit
 
 ### Parameters Configuration
 
-Change qti_amr_ros2_control/config/amr_robot.yaml
+Change qrb_ros_robot_base/config/robot_base.yaml
 
 ```bash
-/qti_amr_robot_base:
+/qrb_robot_base_manager:
   ros__parameters:
     ultra_enable: true
     rc_enable: true
@@ -116,7 +116,7 @@ Change qti_amr_ros2_control/config/amr_robot.yaml
 Relaunch ROS node
 
 ```bash
-ros2 launch qti_amr_ros2_control base_control.launch.py
+ros2 launch qrb_ros_robot_base robot_base.launch.py
 ```
 
 ### Robot Models
@@ -124,8 +124,8 @@ ros2 launch qti_amr_ros2_control base_control.launch.py
 Change robot model with environment variable:
 
 ```bash
-export AMR_ROBOT_MODEL=amr_robot_mini
+export ROBOT_BASE_MODEL=robot_base_mini
 ```
 Current support robot models:
-- Standard AMR robot: `amr_robot` (default)
-- Circle AMR robot: `amr_robot_mini`
+- Standard Robot base: `robot_base` (default)
+- Circle Robot base: `robot_base_mini`

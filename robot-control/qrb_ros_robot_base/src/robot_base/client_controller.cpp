@@ -1,24 +1,24 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_ros2_control/robot_base/client_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/client_controller.hpp"
 
 #include <bits/stdint-uintn.h>
 
 #include <chrono>
 #include <utility>
 
-#include "qti_amr_robot_base/client_manager.hpp"
+#include "qrb_robot_base_manager/client_manager.hpp"
 
 using namespace std::placeholders;
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
-using ClientManager = robot_base::ClientManager;
-using GetControlMode = qti_amr_ros2_control_interfaces::srv::GetControlMode;
-using SetControlMode = qti_amr_ros2_control_interfaces::srv::SetControlMode;
+using ClientManager = qrb::robot_base_manager::ClientManager;
+using GetControlMode = qrb_ros_robot_base_msgs::srv::GetControlMode;
+using SetControlMode = qrb_ros_robot_base_msgs::srv::SetControlMode;
 
 ClientController::ClientController(rclcpp::Node::SharedPtr node) : node_(std::move(node)) {}
 
@@ -39,7 +39,7 @@ void ClientController::run()
       rmw_qos_profile_services_default, callback_group_);
 
   RCLCPP_INFO(node_->get_logger(), "ClientController: switch to application control mode");
-  ClientManager::get_instance().set_client(robot_base::Client::application);
+  ClientManager::get_instance().set_client(qrb::robot_base_manager::Client::application);
 }
 
 void ClientController::get_control_mode_callback(
@@ -60,8 +60,8 @@ void ClientController::set_control_mode_callback(
 {
   RCLCPP_INFO(node_->get_logger(), "ClientController: set control mode, mode: %d", request->mode);
   auto client = request->mode;
-  ClientManager::get_instance().set_client(static_cast<robot_base::Client>(client));
+  ClientManager::get_instance().set_client(static_cast<qrb::robot_base_manager::Client>(client));
   RCLCPP_INFO(node_->get_logger(), "ClientController: set control mode success");
 }
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros

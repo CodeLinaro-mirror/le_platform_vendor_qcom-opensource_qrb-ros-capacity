@@ -1,7 +1,7 @@
 // Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_ros2_control/robot_base/parameter_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/parameter_controller.hpp"
 
 #include <bits/stdint-uintn.h>
 
@@ -10,13 +10,13 @@
 #include <iterator>
 #include <utility>
 
-#include "qti_amr_robot_base/parameter_manager.hpp"
+#include "qrb_robot_base_manager/parameter_manager.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
-using ParameterManager = robot_base::ParameterManager;
+using ParameterManager = qrb::robot_base_manager::ParameterManager;
 
 ParameterController::ParameterController(rclcpp::Node::SharedPtr node) : node_(std::move(node)) {}
 
@@ -24,9 +24,10 @@ void ParameterController::load_parameters()
 {
   RCLCPP_INFO(node_->get_logger(), "ParameterController: load parameters start...");
   // load car parameters
-  car_param_.model = robot_base::CarModel(node_->declare_parameter<uint8_t>("car_model", 0));
-  car_param_.kinematic =
-      robot_base::KinematicModel(node_->declare_parameter<uint8_t>("car_kinematic_model", 0));
+  car_param_.model =
+      qrb::robot_base_manager::CarModel(node_->declare_parameter<uint8_t>("car_model", 0));
+  car_param_.kinematic = qrb::robot_base_manager::KinematicModel(
+      node_->declare_parameter<uint8_t>("car_kinematic_model", 0));
   car_param_.wheel_perimeter = node_->declare_parameter<float>("car_wheel_perimeter", 0.334);
   car_param_.wheel_space = node_->declare_parameter<float>("car_wheel_space", 0.250);
 
@@ -102,5 +103,5 @@ bool ParameterController::download_parameters()
   return true;
 }
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5)
-project(qti_amr_ros2_control)
+project(qrb_ros_robot_base)
 
 # Default to C99
 if(NOT CMAKE_C_STANDARD)
@@ -22,6 +22,7 @@ include_directories(include)
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rosidl_adapter REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(sensor_msgs REQUIRED)
@@ -30,15 +31,11 @@ find_package(nav_msgs REQUIRED)
 find_package(nav2_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
+find_package(qrb_ros_robot_base_msgs REQUIRED)
 
-find_package(qti_amr_robot_base REQUIRED)
-find_package(qti_amr_ros2_control_interfaces REQUIRED)
-
-add_executable(base_control
-  src/robot_base_control.cpp
-  src/robot_base/watchdog.cpp
+add_executable(robot_base
+  src/robot_base.cpp
   src/robot_base/parameter_controller.cpp
-  src/robot_base/time_controller.cpp
   src/robot_base/sensor_controller.cpp
   src/robot_base/client_controller.cpp
   src/robot_base/motion_controller.cpp
@@ -48,7 +45,7 @@ add_executable(base_control
   src/robot_base/exception_controller.cpp
 )
 
-ament_target_dependencies(base_control
+ament_target_dependencies(robot_base
   rclcpp
   std_msgs
   std_srvs
@@ -58,9 +55,11 @@ ament_target_dependencies(base_control
   nav2_msgs
   tf2
   tf2_ros
-  qti_amr_robot_base
-  qti_amr_ros2_control_interfaces
+  rosidl_adapter
+  qrb_ros_robot_base_msgs
 )
+
+target_link_libraries(robot_base qrb_robot_base_manager)
 
 install(
   DIRECTORY include/
@@ -68,7 +67,7 @@ install(
 )
 
 install(
-  TARGETS base_control
+  TARGETS robot_base
   DESTINATION lib/${PROJECT_NAME}
 )
 

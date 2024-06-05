@@ -41,12 +41,12 @@ import threading
 import geometry_msgs.msg
 import rclpy
 
-from qti_amr_ros2_control_interfaces.srv import SetControlMode
-from qti_amr_ros2_control_interfaces.srv import GetControlMode
-from qti_amr_ros2_control_interfaces.srv import SetMotionMode
-from qti_amr_ros2_control_interfaces.srv import EmergencyCmd
-from qti_amr_ros2_control_interfaces.msg import ChargerCmd
-from qti_amr_ros2_control_interfaces.msg import GetBatteryState
+from qrb_ros_robot_base_msgs.srv import SetControlMode
+from qrb_ros_robot_base_msgs.srv import GetControlMode
+from qrb_ros_robot_base_msgs.srv import SetMotionMode
+from qrb_ros_robot_base_msgs.srv import EmergencyCmd
+from qrb_ros_robot_base_msgs.msg import ChargerCmd
+from qrb_ros_robot_base_msgs.msg import GetBatteryState
 
 if sys.platform == 'win32':
     import msvcrt
@@ -59,7 +59,7 @@ msg = """
 This node takes keypresses from the keyboard and publishes them
 as Twist/TwistStamped messages. It works best with a US keyboard layout.
 ---------------------------------------------------------------
-Moving around:      Control mode:        Charger command:
+Moving control:     Control mode:        Charger command:
    u    i    o       1   2   3   ?       8   9   0
    j    k    l      Motion mode:         Emergency command:
    m    ,    .       4   5   6   7       [   ]
@@ -71,14 +71,15 @@ q/z : increase/decrease max speeds by 10%
 w/x : increase/decrease only linear speed by 10%
 e/c : increase/decrease only angular speed by 10%
 
-1 : application control
-2 : charger control
+Choose the control mode
+1 : application control (RBx)
+2 : charging-Pile control
 3 : remote controller
 ? : query current mode
 
 4 : speed mode (for test only)
 5 : driver error (for test only)
-6 : motion emergency enable (for test only)
+6 : motion emergency enable (for test only, need to restart)
 7 : motion emergency disable (for test only)
 
 8 : start charging
@@ -169,7 +170,7 @@ def main():
 
     rclpy.init()
 
-    node = rclpy.create_node('base_control_keyboard')
+    node = rclpy.create_node('robot_base_keyboard')
 
     # parameters
     stamped = node.declare_parameter('stamped', False).value
@@ -225,6 +226,7 @@ def main():
                       print('service not available, waiting again...')
                   req = GetControlMode.Request()
                   resp = get_control_mode_client.call(req)
+
                   mode_str = 'unknown'
                   for v in controlModeBindings.values():
                       if v[0] == resp.mode:

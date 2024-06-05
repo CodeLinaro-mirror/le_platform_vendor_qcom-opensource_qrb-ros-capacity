@@ -4,31 +4,28 @@
 #ifndef ROS2_CONTROL__ROBOT_BASE_CONTROL_HPP_
 #define ROS2_CONTROL__ROBOT_BASE_CONTROL_HPP_
 
-#include "qti_amr_ros2_control/robot_base/charger_controller.hpp"
-#include "qti_amr_ros2_control/robot_base/client_controller.hpp"
-#include "qti_amr_ros2_control/robot_base/emergency_controller.hpp"
-#include "qti_amr_ros2_control/robot_base/exception_controller.hpp"
-#include "qti_amr_ros2_control/robot_base/motion_controller.hpp"
-#include "qti_amr_ros2_control/robot_base/odom_controller.hpp"
-#include "qti_amr_ros2_control/robot_base/parameter_controller.hpp"
-#include "qti_amr_ros2_control/robot_base/sensor_controller.hpp"
-#include "qti_amr_ros2_control/robot_base/time_controller.hpp"
-#include "qti_amr_ros2_control/robot_base/watchdog.hpp"
+#include "qrb_ros_robot_base/robot_base/charger_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/client_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/emergency_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/exception_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/motion_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/odom_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/parameter_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/sensor_controller.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
-class RobotBaseControlComponent : public rclcpp::Node
+class RobotBase : public rclcpp::Node
 {
 public:
-  explicit RobotBaseControlComponent(const rclcpp::NodeOptions& options);
+  explicit RobotBase(const rclcpp::NodeOptions & options);
   void run();
   void shutdown();
 
 private:
   std::shared_ptr<ParameterController> parameter_ctl_;
-  std::shared_ptr<TimeController> time_ctl_;
   std::shared_ptr<ClientController> client_ctl_;
   std::shared_ptr<MotionController> motion_ctl_;
   std::shared_ptr<OdomController> odom_ctl_;
@@ -36,10 +33,9 @@ private:
   std::shared_ptr<ChargerController> charger_ctl_;
   std::shared_ptr<EmergencyController> emergency_ctl_;
   std::shared_ptr<ExceptionController> exception_ctl_;
-  std::shared_ptr<Watchdog> watchdog_;
 };
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros
 
 #endif  // ROS2_CONTROL__ROBOT_BASE_CONTROL_HPP_

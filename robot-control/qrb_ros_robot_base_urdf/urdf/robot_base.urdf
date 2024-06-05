@@ -3,7 +3,7 @@
 # Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause-Clear
 -->
-<robot name="amr_robot" xmlns:xacro="http://ros.org/wiki/xacro">
+<robot name="robot_base" xmlns:xacro="http://ros.org/wiki/xacro">
 
   <xacro:property name="box_length" value="0.62" />
   <xacro:property name="box_width" value="0.5" />
@@ -23,6 +23,14 @@
     <color rgba="0 0 0 1"/>
   </material>
 
+  <link name="base_footprint">
+    <visual>
+      <geometry>
+        <sphere radius="0.001"/>
+      </geometry>
+    </visual>
+  </link>
+
   <link name="base_link">
     <visual>
       <geometry>
@@ -31,6 +39,11 @@
       <material name="white"/>
     </visual>
   </link>
+  <joint name="base_link_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${chassis_height+box_height/2}"/>
+  </joint>
 
   <link name="laser">
     <visual>

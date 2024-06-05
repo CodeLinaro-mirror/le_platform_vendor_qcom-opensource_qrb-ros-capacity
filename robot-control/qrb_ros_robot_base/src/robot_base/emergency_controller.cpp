@@ -1,7 +1,7 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_ros2_control/robot_base/emergency_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/emergency_controller.hpp"
 
 #include <bits/stdint-uintn.h>
 
@@ -10,13 +10,13 @@
 
 using namespace std::placeholders;
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
-using EmergencyManager = robot_base::EmergencyManager;
-using EmergencyCmd = qti_amr_ros2_control_interfaces::srv::EmergencyCmd;
-using EmergencyEvent = qti_amr_ros2_control_interfaces::msg::EmergencyEvent;
+using EmergencyManager = qrb::robot_base_manager::EmergencyManager;
+using EmergencyCmd = qrb_ros_robot_base_msgs::srv::EmergencyCmd;
+using EmergencyEvent = qrb_ros_robot_base_msgs::msg::EmergencyEvent;
 
 EmergencyController::EmergencyController(rclcpp::Node::SharedPtr node) : node_(std::move(node)) {}
 
@@ -43,7 +43,8 @@ void EmergencyController::emergency_avoidance_cmd_callback(
     const std::shared_ptr<EmergencyCmd::Request> request,
     std::shared_ptr<EmergencyCmd::Response> response)
 {
-  RCLCPP_INFO(node_->get_logger(), "EmergencyController: set emergency, mode: %d", request->mode);
+  RCLCPP_INFO(
+      node_->get_logger(), "EmergencyController: set emergency avoidance, mode: %d", request->mode);
   auto result = false;
   if (true == request->mode) {
     result = EmergencyManager::get_instance().emergency_avoidance_enable();
@@ -54,7 +55,8 @@ void EmergencyController::emergency_avoidance_cmd_callback(
   RCLCPP_INFO(node_->get_logger(), "EmergencyController: set emergency result: %d", result);
 }
 
-void EmergencyController::publish_emergency_event(const robot_base::EmergencyEvent& event)
+void EmergencyController::publish_emergency_event(
+    const qrb::robot_base_manager::EmergencyEvent & event)
 {
   EmergencyEvent msg;
   msg.type = static_cast<uint8_t>(event.type);
@@ -62,5 +64,5 @@ void EmergencyController::publish_emergency_event(const robot_base::EmergencyEve
   emergency_event_pub_->publish(msg);
 }
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros

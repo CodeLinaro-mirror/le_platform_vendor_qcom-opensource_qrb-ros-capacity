@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>qti_amr_ros2_control</name>
+  <name>qrb_ros_robot_base</name>
   <version>1.0.0</version>
-  <description>AMR ROS2 control package</description>
+  <description>QRB ROS robot base package</description>
   <maintainer email="quic_penwang@quicinc.com">Peng Wang</maintainer>
   <license>BSD-3-Clause-Clear</license>
 
@@ -19,9 +19,9 @@
   <build_depend>nav2_msgs</build_depend>
   <build_depend>tf2</build_depend>
   <build_depend>tf2_ros</build_depend>
-  <build_depend>qti_amr_ros2_control_interfaces</build_depend>
+  <build_depend>qrb_ros_robot_base_msgs</build_depend>
 
-  <depend>qti_amr_robot_base</depend>
+  <depend>qrb_robot_base_manager</depend>
 
   <export>
     <build_type>ament_cmake</build_type>

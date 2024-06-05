@@ -1,28 +1,29 @@
 // Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
-
-#include "qti_amr_ros2_control/robot_base_control.hpp"
+#include "qrb_ros_robot_base/robot_base.hpp"
 
 #include <memory>
 
+#include "qrb_robot_base_manager/time_manager.hpp"
+#include "qrb_robot_base_manager/watchdog.hpp"
 #include "rclcpp/executors/multi_threaded_executor.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
-RobotBaseControlComponent::RobotBaseControlComponent(const rclcpp::NodeOptions& options)
-  : rclcpp::Node("qti_amr_robot_base", options)
+RobotBase::RobotBase(const rclcpp::NodeOptions & options)
+  : rclcpp::Node("qrb_robot_base_manager", options)
 {
 }
 
-void RobotBaseControlComponent::run()
+void RobotBase::run()
 {
   auto node_ptr = shared_from_this();
 
-  watchdog_ = std::make_shared<Watchdog>(node_ptr);
-  if (!watchdog_->reset_robot_base()) {
-    RCLCPP_ERROR(this->get_logger(), "RobotBaseControl: reset robot base failed");
+  qrb::robot_base_manager::Watchdog & watchdog = qrb::robot_base_manager::Watchdog::get_instance();
+  if (!watchdog.init_qrc()) {
+    RCLCPP_ERROR(this->get_logger(), "RobotBaseControl: init qrc failed");
     return;
   }
 
@@ -33,8 +34,7 @@ void RobotBaseControlComponent::run()
     return;
   }
 
-  time_ctl_ = std::make_shared<TimeController>(node_ptr);
-  time_ctl_->keep_time_sync();
+  qrb::robot_base_manager::TimeManager::get_instance().start_time_sync();
 
   sensor_ctl_ = std::make_shared<SensorController>(node_ptr);
   sensor_ctl_->run();
@@ -57,19 +57,21 @@ void RobotBaseControlComponent::run()
   exception_ctl_ = std::make_shared<ExceptionController>(node_ptr);
   exception_ctl_->run();
 
-  // watchdog_->start_watch();
+  watchdog.start_watch();
 }
 
-void RobotBaseControlComponent::shutdown()
+void RobotBase::shutdown()
 {
   motion_ctl_->stop();
-  watchdog_->shutdown_robot_base();
+  qrb::robot_base_manager::TimeManager::get_instance().stop_time_sync();
+  qrb::robot_base_manager::Watchdog::get_instance().stop_watch();
+  qrb::robot_base_manager::Watchdog::get_instance().deinit_qrc();
 }
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros
 
-int main(int argc, char* argv[])
+int main(int argc, char * argv[])
 {
   rclcpp::init(argc, argv);
 
@@ -77,8 +79,7 @@ int main(int argc, char* argv[])
   rclcpp::NodeOptions options;
   options.use_intra_process_comms(true);
 
-  auto robot_base_node =
-      std::make_shared<qti_amr_robot_control::ros2_control::RobotBaseControlComponent>(options);
+  auto robot_base_node = std::make_shared<qrb_ros::robot_base::RobotBase>(options);
   exec.add_node(robot_base_node);
   robot_base_node->run();
 

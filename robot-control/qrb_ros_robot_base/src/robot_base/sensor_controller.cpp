@@ -1,13 +1,13 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_ros2_control/robot_base/sensor_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/sensor_controller.hpp"
 
 #include <utility>
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
 SensorController::SensorController(rclcpp::Node::SharedPtr node) : node_(std::move(node))
 {
@@ -17,11 +17,11 @@ SensorController::SensorController(rclcpp::Node::SharedPtr node) : node_(std::mo
 void SensorController::run()
 {
   RCLCPP_INFO(node_->get_logger(), "SensorController: start running...");
-  robot_base::SensorManager::get_instance().register_imu_callback(
+  qrb::robot_base_manager::SensorManager::get_instance().register_imu_callback(
       std::bind(&SensorController::publish_imu, this, std::placeholders::_1));
 }
 
-void SensorController::publish_imu(const robot_base::IMU& imu)
+void SensorController::publish_imu(const qrb::robot_base_manager::IMU & imu)
 {
   sensor_msgs::msg::Imu msg;
 
@@ -39,5 +39,5 @@ void SensorController::publish_imu(const robot_base::IMU& imu)
   imu_pub_->publish(msg);
 }
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros

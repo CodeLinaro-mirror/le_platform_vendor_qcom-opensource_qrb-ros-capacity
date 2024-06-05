@@ -60,3 +60,4 @@ BraceWrapping:
   BeforeCatch: false
   BeforeElse: false
   IndentBraces: false
+PointerAlignment: Middle

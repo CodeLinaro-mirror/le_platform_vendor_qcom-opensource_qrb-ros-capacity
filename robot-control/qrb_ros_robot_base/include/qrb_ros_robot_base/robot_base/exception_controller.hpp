@@ -4,14 +4,13 @@
 #ifndef ROS2_CONTROL__ROBOT_BASE__EXCEPTION_CONTROLLER_HPP_
 #define ROS2_CONTROL__ROBOT_BASE__EXCEPTION_CONTROLLER_HPP_
 
+#include "qrb_robot_base_manager/exception.hpp"
+#include "qrb_ros_robot_base_msgs/msg/exception.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "qti_amr_ros2_control_interfaces/msg/exception.hpp"
 
-#include "qti_amr_robot_base/exception.hpp"
-
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
 class ExceptionController
 {
@@ -22,11 +21,11 @@ public:
 private:
   rclcpp::Node::SharedPtr node_;
 
-  rclcpp::Publisher<qti_amr_ros2_control_interfaces::msg::Exception>::SharedPtr exception_pub_;
-  void publish_exception(const robot_base::Exception& exception);
+  rclcpp::Publisher<qrb_ros_robot_base_msgs::msg::Exception>::SharedPtr exception_pub_;
+  void publish_exception(const qrb::robot_base_manager::Exception & exception);
 };
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros
 
 #endif  // ROS2_CONTROL__ROBOT_BASE__EXCEPTION_CONTROLLER_HPP_

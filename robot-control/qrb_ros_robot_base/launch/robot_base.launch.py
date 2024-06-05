@@ -11,24 +11,24 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description():
 
-    AMR_ROBOT_MODEL = os.getenv('AMR_ROBOT_MODEL', 'amr_robot')
-    log_current_model = LogInfo(msg=['Using AMR model: {}'.format(AMR_ROBOT_MODEL)])
+    ROBOT_BASE_MODEL = os.getenv('ROBOT_BASE_MODEL', 'robot_base')
+    log_current_model = LogInfo(msg=['Using robot base model: {}'.format(ROBOT_BASE_MODEL)])
 
     config = os.path.join(
-        get_package_share_directory('qti_amr_ros2_control'),
+        get_package_share_directory('qrb_ros_robot_base'),
         'config',
-        AMR_ROBOT_MODEL + '.yaml'
+        ROBOT_BASE_MODEL + '.yaml'
     )
     model = os.path.join(
-        get_package_share_directory('qti_amr_urdf_description'),
+        get_package_share_directory('qrb_ros_robot_base_urdf'),
         'urdf',
-        AMR_ROBOT_MODEL + '.urdf'
+        ROBOT_BASE_MODEL + '.urdf'
     )
     robot_description = ParameterValue(Command(['xacro ', model]), value_type=str)
 
     robot_base_node = Node(
-        package='qti_amr_ros2_control',
-        executable='base_control',
+        package='qrb_ros_robot_base',
+        executable='robot_base',
         output='screen',
         parameters=[config]
     )

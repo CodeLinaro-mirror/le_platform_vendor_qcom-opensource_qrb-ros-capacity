@@ -4,13 +4,13 @@
 #ifndef ROS2_CONTROL__ROBOT_BASE__SENSOR_CONTROLLER_HPP_
 #define ROS2_CONTROL__ROBOT_BASE__SENSOR_CONTROLLER_HPP_
 
-#include "qti_amr_robot_base/sensor_manager.hpp"
+#include "qrb_robot_base_manager/sensor_manager.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/imu.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
 class SensorController
 {
@@ -23,10 +23,10 @@ private:
   rclcpp::Node::SharedPtr node_;
 
   rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
-  void publish_imu(const robot_base::IMU& imu);
+  void publish_imu(const qrb::robot_base_manager::IMU & imu);
 };
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros
 
 #endif  // ROS2_CONTROL__ROBOT_BASE__SENSOR_CONTROLLER_HPP_

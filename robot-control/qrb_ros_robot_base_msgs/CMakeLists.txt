@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5)
-project(qti_amr_ros2_control_interfaces)
+project(qrb_ros_robot_base_msgs)
 
 # Default to C99
 if(NOT CMAKE_C_STANDARD)

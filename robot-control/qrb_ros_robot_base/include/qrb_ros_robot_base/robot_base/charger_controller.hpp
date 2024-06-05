@@ -4,15 +4,15 @@
 #ifndef ROS2_CONTROL__ROBOT_BASE__CHARGER_CONTROLLER_HPP_
 #define ROS2_CONTROL__ROBOT_BASE__CHARGER_CONTROLLER_HPP_
 
-#include "qti_amr_robot_base/charger_manager.hpp"
-#include "qti_amr_ros2_control_interfaces/msg/charger_cmd.hpp"
-#include "qti_amr_ros2_control_interfaces/msg/get_battery_state.hpp"
+#include "qrb_robot_base_manager/charger_manager.hpp"
+#include "qrb_ros_robot_base_msgs/msg/charger_cmd.hpp"
+#include "qrb_ros_robot_base_msgs/msg/get_battery_state.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/battery_state.hpp"
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
 class ChargerController
 {
@@ -26,17 +26,16 @@ private:
   rclcpp::CallbackGroup::SharedPtr callback_group_;
 
   rclcpp::Publisher<sensor_msgs::msg::BatteryState>::SharedPtr battery_pub_;
-  rclcpp::Subscription<qti_amr_ros2_control_interfaces::msg::GetBatteryState>::SharedPtr
-      get_battery_sub_;
-  rclcpp::Subscription<qti_amr_ros2_control_interfaces::msg::ChargerCmd>::SharedPtr charge_cmd_sub_;
+  rclcpp::Subscription<qrb_ros_robot_base_msgs::msg::GetBatteryState>::SharedPtr get_battery_sub_;
+  rclcpp::Subscription<qrb_ros_robot_base_msgs::msg::ChargerCmd>::SharedPtr charge_cmd_sub_;
 
-  void publish_battery(const robot_base::PowerState& state);
+  void publish_battery(const qrb::robot_base_manager::PowerState & state);
   void get_battery_state_callback(
-      const qti_amr_ros2_control_interfaces::msg::GetBatteryState::SharedPtr msg);
-  void charge_cmd_callback(const qti_amr_ros2_control_interfaces::msg::ChargerCmd::SharedPtr cmd);
+      const qrb_ros_robot_base_msgs::msg::GetBatteryState::SharedPtr msg);
+  void charge_cmd_callback(const qrb_ros_robot_base_msgs::msg::ChargerCmd::SharedPtr cmd);
 };
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros
 
 #endif  // ROS2_CONTROL__ROBOT_BASE__CHARGER_CONTROLLER_HPP_

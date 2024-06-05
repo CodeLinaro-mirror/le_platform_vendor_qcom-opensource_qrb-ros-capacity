@@ -12,8 +12,8 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
 def generate_launch_description():
-    urdf_tutorial_path = get_package_share_path('qti_amr_urdf_description')
-    default_model_path = urdf_tutorial_path / 'urdf/amr_robot.urdf'
+    urdf_tutorial_path = get_package_share_path('qrb_ros_robot_base_urdf')
+    default_model_path = urdf_tutorial_path / 'urdf/robot_base.urdf'
     default_rviz_config_path = urdf_tutorial_path / 'rviz/urdf.rviz'
 
     gui_arg = DeclareLaunchArgument(name='gui', default_value='true', choices=['true', 'false'],

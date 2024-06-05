@@ -1,35 +1,31 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include "qti_amr_ros2_control/robot_base/odom_controller.hpp"
+#include "qrb_ros_robot_base/robot_base/odom_controller.hpp"
 
-#include <fstream>
 #include <utility>
 
-#include "qti_amr_robot_base/odom_manager.hpp"
+#include "qrb_robot_base_manager/odom_manager.hpp"
 #include "tf2/LinearMath/Quaternion.h"
 #include "tf2/LinearMath/Transform.h"
-#include "tf2_geometry_msgs/tf2_geometry_msgs.h"
 
 using namespace std::placeholders;
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
-using OdomManager = robot_base::OdomManager;
+using OdomManager = qrb::robot_base_manager::OdomManager;
 
 OdomController::OdomController(rclcpp::Node::SharedPtr node) : node_(std::move(node)) {}
-
-#ifdef ODOM_DATA_TEST
-static std::ofstream ofs_odom_f_;
-#endif
 
 void OdomController::run()
 {
   RCLCPP_INFO(node_->get_logger(), "OdomController: start running...");
 
   tf_enable_ = node_->declare_parameter<bool>("motion_tf_enable", true);
+  odom_test_ = node_->declare_parameter<bool>("odom_data_test", false);
+
   odom_pub_ = node_->create_publisher<nav_msgs::msg::Odometry>("odom", 30);
   if (tf_enable_) {
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(node_);
@@ -40,9 +36,10 @@ void OdomController::run()
   OdomManager::get_instance().register_position_callback(
       std::bind(&OdomController::publish_odom_position, this, _1, _2, _3));
 
-#ifdef ODOM_DATA_TEST
-  ofs_odom_f_.open("odom.txt", std::ios::out);
-#endif
+  if (odom_test_) {
+    RCLCPP_INFO(node_->get_logger(), "OdomController: create odom.txt ...");
+    ofs_odom_f_.open("odom.txt", std::ios::out);
+  }
 }
 
 void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
@@ -52,7 +49,7 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
   odom.header.frame_id = "odom";
   odom.header.stamp.sec = ts.tv_sec;
   odom.header.stamp.nanosec = ts.tv_nsec;
-  odom.child_frame_id = "base_link";
+  odom.child_frame_id = "base_footprint";
 
   if (0 == last_ts_.tv_sec && 0 == last_ts_.tv_nsec) {
     last_ts_ = ts;
@@ -122,12 +119,12 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
   last_pos_ = odom.pose.pose;
   last_angle_ += angle;
 
-#ifdef ODOM_DATA_TEST
-  // print odom for mopcap test
-  ofs_odom_f_.precision(14);
-  ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << odom.pose.pose.position.x << '\t'
-              << odom.pose.pose.position.y << '\t' << last_angle_ << std::endl;
-#endif
+  if (odom_test_) {
+    // print odom for mopcap test
+    ofs_odom_f_.precision(14);
+    ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << odom.pose.pose.position.x << '\t'
+                << odom.pose.pose.position.y << '\t' << last_angle_ << std::endl;
+  }
 }
 
 void OdomController::publish_odom_position(float px, float pz, timespec ts)
@@ -135,7 +132,7 @@ void OdomController::publish_odom_position(float px, float pz, timespec ts)
   std::cout << "OdomController: position mode not implement" << std::endl;
 }
 
-void OdomController::publish_tf(const geometry_msgs::msg::Transform& tf, timespec ts)
+void OdomController::publish_tf(const geometry_msgs::msg::Transform & tf, timespec ts)
 {
   geometry_msgs::msg::TransformStamped transform;
   transform.header.frame_id = "odom";
@@ -148,5 +145,5 @@ void OdomController::publish_tf(const geometry_msgs::msg::Transform& tf, timespe
   tf_broadcaster_->sendTransform(transform);
 }
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros

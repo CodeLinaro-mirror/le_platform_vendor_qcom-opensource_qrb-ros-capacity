@@ -4,12 +4,14 @@
 #ifndef ROS2_CONTROL__ROBOT_BASE__ODOM_CONTROLLER_HPP_
 #define ROS2_CONTROL__ROBOT_BASE__ODOM_CONTROLLER_HPP_
 
+#include <fstream>
+
 #include "nav_msgs/msg/odometry.hpp"
 #include "tf2_ros/transform_broadcaster.h"
 
-namespace qti_amr_robot_control
+namespace qrb_ros
 {
-namespace ros2_control
+namespace robot_base
 {
 class OdomController
 {
@@ -21,7 +23,7 @@ public:
 private:
   void publish_odom_velocity(float vx, float vz, timespec ts);
   void publish_odom_position(float px, float pz, timespec ts);
-  void publish_tf(const geometry_msgs::msg::Transform& tf, timespec ts);
+  void publish_tf(const geometry_msgs::msg::Transform & tf, timespec ts);
 
   rclcpp::Node::SharedPtr node_;
 
@@ -29,6 +31,8 @@ private:
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
 
   bool tf_enable_ = true;
+  bool odom_test_ = false;
+  std::ofstream ofs_odom_f_;
 
   timespec last_ts_{};
   geometry_msgs::msg::Pose last_pos_{};
@@ -74,7 +78,7 @@ private:
   // clang-format on
 };
 
-}  // namespace ros2_control
-}  // namespace qti_amr_robot_control
+}  // namespace robot_base
+}  // namespace qrb_ros
 
 #endif  // ROS2_CONTROL__ROBOT_BASE__ODOM_CONTROLLER_HPP_
