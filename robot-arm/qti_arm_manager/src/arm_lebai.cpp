@@ -84,6 +84,7 @@ enum arm_control_mode_e ARMLebai::arm_get_mode()
 bool ARMLebai::arm_set_mode(const enum arm_control_mode_e mode)
 {
   bool res = false;
+  int arm_mode;
 
   if (lebai_sdk_.get() == nullptr) {
     std::cerr << "ERROR: lebai sdk uninitialized" << std::endl;
@@ -122,17 +123,17 @@ bool ARMLebai::arm_set_mode(const enum arm_control_mode_e mode)
 	}
 	case ARM_TEACHNING:
 	{
-	  if (lebai_mode_ == ARM_CONTROLLING) {
-		lebai_sdk_->teach_mode();
-		std::cout << "DEBUG: lebai teach mode enabled" << std::endl;
-		res = true;
-	  } else if (lebai_mode_ == ARM_OFFLINE) {
+	  if (lebai_mode_ == ARM_OFFLINE) {
 		lebai_sdk_->start_sys();
-		lebai_sdk_->teach_mode();
+	  }
+	  lebai_sdk_->teach_mode();
+	  arm_mode = lebai_sdk_->get_robot_mode();
+	  if (TEACHNING == arm_mode) {
+		res = true;
 		std::cout << "DEBUG: lebai teach mode enabled" << std::endl;
 	  }
 	  else
-		std::cerr << "Error: lebai teach mode enable failed " << std::endl;
+		std::cerr << "ERROR: lebai teach mode switch failed" << std::endl;
 	  break;
 	}
 	default:
