@@ -34,7 +34,9 @@
 #include "qti_robot_amr_ctrl.h"
 #include "qti_robot_amr_util.h"
 #include "rclcpp/rclcpp.hpp"
-#include "qti_qrc.h"
+extern "C" {
+    #include "qti_qrc_udriver.h"
+}
 
 sensor_msgs::msg::Imu Mpu6050;//Instantiate an IMU object
 static turn_on_robot *Robot;
@@ -434,7 +436,7 @@ turn_on_robot::~turn_on_robot()
     }
 
     //pthread_cancel(thread_mc_ipc_->get_id());
-    qrc_.close(); //Close the qrc port
+    qrc_udriver_close(fd); //Close the qrc port
 
     //RCLCPP_INFO(this->get_logger(),"Shutting down  id = %d ",thread_mc_ipc_->get_id()); //Prompt message
 }

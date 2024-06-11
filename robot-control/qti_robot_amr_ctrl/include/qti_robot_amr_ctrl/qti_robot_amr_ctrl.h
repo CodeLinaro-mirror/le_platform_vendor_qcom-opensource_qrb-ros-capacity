@@ -59,7 +59,9 @@
 #include <sensor_msgs/msg/imu.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 
-#include "qti_qrc.h"
+extern "C" {
+    #include "qti_qrc_udriver.h"
+}
 #include "qti_mc_ipc.h"
 
 using namespace std;
@@ -196,7 +198,7 @@ class turn_on_robot : public rclcpp::Node
     ofstream ofs_odom_f_;
 #endif
         /********************** for ipc function  ***********************************************/
-        Qrc qrc_; //Declare qrc communication port.
+        int fd; //Declare file description
         std::shared_ptr<std::thread> thread_mc_ipc_;
         rclcpp::TimerBase::SharedPtr timer_sync_;
 
@@ -237,31 +239,21 @@ class turn_on_robot : public rclcpp::Node
         bool thread_running_;
 
         void get_ipc_frame_(void);
-        int8_t ipc_read_(uint8_t *buffer, size_t size)
+        int8_t ipc_read_(int fd, uint8_t *buffer, size_t size)
         {
             if (thread_running_)
             {
-                return qrc_.read(buffer,size);
+                return qrc_udriver_read(fd, (char *)buffer, size);
             }
 
             return 0;
         }
 
-        int8_t ipc_write_(const uint8_t *data, size_t size)
+        int8_t ipc_write_(int fd, const uint8_t *data, size_t size)
         {
             if (thread_running_)
             {
-                return qrc_.write(data,size);
-            }
-
-            return 0;
-        }
-
-        int8_t ipc_ioctl_(int cmd)
-        {
-            if (thread_running_)
-            {
-                return qrc_.ioctl(cmd);
+                return qrc_udriver_write(fd, (char *)data, size);
             }
 
             return 0;
