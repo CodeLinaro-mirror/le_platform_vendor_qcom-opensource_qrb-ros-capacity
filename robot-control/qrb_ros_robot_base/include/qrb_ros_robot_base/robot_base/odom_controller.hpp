@@ -24,7 +24,7 @@ private:
   void publish_odom_velocity(float vx, float vz, timespec ts);
   void publish_odom_position(float px, float pz, timespec ts);
   void publish_tf(const geometry_msgs::msg::Transform & tf, timespec ts);
-
+  bool compare_timespec(const timespec & ts1, const timespec & ts2);
   rclcpp::Node::SharedPtr node_;
 
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odom_pub_;
@@ -37,7 +37,9 @@ private:
   timespec last_ts_{};
   geometry_msgs::msg::Pose last_pos_{};
   double last_angle_ = 0;
-
+  double last_odom_vx_ = 0;
+  double last_odom_vy_ = 0;
+  double last_vz_ = 0;
   // clang-format off
   // default odom covariance
   const double DEFAULT_POSE_COVARIANCE[36] = {
