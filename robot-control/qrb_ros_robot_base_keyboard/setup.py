@@ -8,7 +8,7 @@ package_name = 'qrb_ros_robot_base_keyboard'
 setup(
     name=package_name,
     version='1.0.0',
-    packages=find_packages(),  
+    packages=find_packages(),
     data_files=[
         ('share/ament_index/resource_index/packages',
             ['resource/' + package_name]),
@@ -16,8 +16,10 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='Peng Wang',
-    maintainer_email='quic_penwang@quicinc.com',
+    author = [
+        {"name": "Peng Wang", "email": "quic_penwang@quicinc.com"},
+        {"name": "Busy Lao", "email": "quic_laoyi@quicinc.com"},
+    ],
     description='QRB ROS robot base keyboard test tools',
     license='BSD-3-Clause-Clear',
     tests_require=['pytest'],

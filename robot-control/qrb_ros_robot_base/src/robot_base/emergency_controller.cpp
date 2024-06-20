@@ -22,7 +22,15 @@ EmergencyController::EmergencyController(rclcpp::Node::SharedPtr node) : node_(s
 
 void EmergencyController::run()
 {
+  bool ultra_enable = true;
+
   RCLCPP_INFO(node_->get_logger(), "EmergencyController: start running...");
+  node_->get_parameter("ultra_enable", ultra_enable);
+  if (ultra_enable == false) {
+    RCLCPP_ERROR(node_->get_logger(),
+        "EmergencyController: ultra has been disable, will not create emergency service...");
+    return;
+  }
 
   callback_group_ = node_->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
   rclcpp::SubscriptionOptions options;

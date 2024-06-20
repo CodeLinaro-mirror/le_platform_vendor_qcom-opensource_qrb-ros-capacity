@@ -122,8 +122,8 @@ controlModeBindings = {
 motionModeBindings = {
     '4': (1, 'speed mode'),
     '5': (4, 'driver error'),
-    '6': (5, 'emergency enable'),
-    '7': (6, 'emergency disable'),
+    '6': (5, 'motion emergency brake enable'),
+    '7': (6, 'motion emergency brake disable'),
 }
 
 emergencyModeBindings = {
@@ -240,8 +240,8 @@ def main():
                     print('service not available, waiting again...')
                 req = SetControlMode.Request()
                 req.mode = mode[0]
-                set_control_mode_client.call(req)
-                print('success')
+                resp = set_control_mode_client.call(req)
+                print(resp.result == True and 'success' or 'failed')
                 continue
             if key in motionModeBindings.keys():
                 # set motion mode
@@ -251,8 +251,8 @@ def main():
                     print('service not available, waiting again...')
                 req = SetMotionMode.Request()
                 req.mode = mode[0]
-                set_motion_mode_client.call(req)
-                print('success')
+                resp = set_motion_mode_client.call(req)
+                print(resp.result == True and 'success' or 'failed')
                 continue
             if key in emergencyModeBindings.keys():
                 # emergency cmd
@@ -262,8 +262,8 @@ def main():
                     print('service not available, waiting again...')
                 req = EmergencyCmd.Request()
                 req.mode = mode[0]
-                emergency_cmd_client.call(req)
-                print('success')
+                resp = emergency_cmd_client.call(req)
+                print(resp.result == True and 'success' or 'failed')
                 continue
             if key in chargerBindings.keys():
                 mode = chargerBindings[key]

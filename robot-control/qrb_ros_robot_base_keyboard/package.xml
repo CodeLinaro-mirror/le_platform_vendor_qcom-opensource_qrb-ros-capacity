@@ -5,6 +5,7 @@
   <version>1.0.0</version>
   <description>QRB ROS robot base keyboard test tools</description>
   <maintainer email="quic_penwang@quicinc.com">Peng Wang</maintainer>
+  <maintainer email="quic_laoyi@quicinc.com">Busy Lao</maintainer>
   <license>BSD-3-Clause-Clear</license>
 
   <test_depend>ament_copyright</test_depend>
