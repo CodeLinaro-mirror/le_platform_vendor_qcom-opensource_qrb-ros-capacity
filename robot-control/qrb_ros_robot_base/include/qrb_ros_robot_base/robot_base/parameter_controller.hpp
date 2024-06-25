@@ -11,22 +11,17 @@ namespace qrb_ros
 {
 namespace robot_base
 {
+
 class ParameterController
 {
 public:
   explicit ParameterController(rclcpp::Node::SharedPtr node);
   void load_parameters();
-  bool download_parameters();
+  qrb::robot_base_manager::RobotBaseParameter get_parameters();
 
 private:
   rclcpp::Node::SharedPtr node_;
-
-  qrb::robot_base_manager::CarParameter car_param_;
-  qrb::robot_base_manager::MotionParameter motion_param_;
-  qrb::robot_base_manager::SensorParameter sensor_param_;
-  qrb::robot_base_manager::ScaleParameter scale_param_;
-  qrb::robot_base_manager::RemoteControllerParameter rc_param_;
-  qrb::robot_base_manager::ObstacleAvoidanceParameter oba_param_;
+  qrb::robot_base_manager::RobotBaseParameter robot_base_param_{};
 };
 
 }  // namespace robot_base
