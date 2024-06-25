@@ -1,8 +1,8 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#ifndef ROS2_CONTROL__ROBOT_BASE__EXCEPTION_CONTROLLER_HPP_
-#define ROS2_CONTROL__ROBOT_BASE__EXCEPTION_CONTROLLER_HPP_
+#ifndef QRB_ROS_ROBOT_BASE__ROBOT_BASE__EXCEPTION_CONTROLLER_HPP_
+#define QRB_ROS_ROBOT_BASE__ROBOT_BASE__EXCEPTION_CONTROLLER_HPP_
 
 #include "qrb_robot_base_manager/exception.hpp"
 #include "qrb_ros_robot_base_msgs/msg/exception.hpp"
@@ -28,4 +28,4 @@ private:
 }  // namespace robot_base
 }  // namespace qrb_ros
 
-#endif  // ROS2_CONTROL__ROBOT_BASE__EXCEPTION_CONTROLLER_HPP_
+#endif  // QRB_ROS_ROBOT_BASE__ROBOT_BASE__EXCEPTION_CONTROLLER_HPP_

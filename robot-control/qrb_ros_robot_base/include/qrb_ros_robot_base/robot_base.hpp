@@ -1,8 +1,8 @@
 // Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#ifndef ROS2_CONTROL__ROBOT_BASE_CONTROL_HPP_
-#define ROS2_CONTROL__ROBOT_BASE_CONTROL_HPP_
+#ifndef QRB_ROS_ROBOT_BASE__ROBOT_BASE_CONTROL_HPP_
+#define QRB_ROS_ROBOT_BASE__ROBOT_BASE_CONTROL_HPP_
 
 #include "qrb_ros_robot_base/robot_base/charger_controller.hpp"
 #include "qrb_ros_robot_base/robot_base/client_controller.hpp"
@@ -38,4 +38,4 @@ private:
 }  // namespace robot_base
 }  // namespace qrb_ros
 
-#endif  // ROS2_CONTROL__ROBOT_BASE_CONTROL_HPP_
+#endif  // QRB_ROS_ROBOT_BASE__ROBOT_BASE_CONTROL_HPP_
