@@ -7,7 +7,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
-
+#include <chrono>
 #include "qrb_colorspace_convert_lib/colorspace_convert.hpp"
 #include "qrb_ros_transport/type/image.hpp"
 
@@ -19,12 +19,18 @@ public:
   explicit ColorspaceConvertNode(const rclcpp::NodeOptions& options);
 
 protected:
-  void rgb8_to_nv12_callback(const qti_ros_common::ImageHandler& handler);
-  void nv12_to_rgb8_callback(const qti_ros_common::ImageHandler& handler);
-
-  std::shared_ptr<rclcpp::Subscription<qti_ros_common::ImageHandler>> handle_sub_;
-  std::shared_ptr<rclcpp::Publisher<qti_ros_common::ImageHandler>> handle_pub_;
+  std::shared_ptr<rclcpp::Subscription<qrb_ros::transport::type::Image>> handle_sub_;
+  std::shared_ptr<rclcpp::Publisher<qrb_ros::transport::type::Image>> handle_pub_;
   std::string conversion_type_;
+  rclcpp::TimerBase::SharedPtr fps_timer_;
+  int frame_cnt_;
+  std::chrono::steady_clock::time_point start_time_;
+  std::chrono::milliseconds total_latency_;
+
+  void rgb8_to_nv12_callback(const qrb_ros::transport::type::Image& handler);
+  void nv12_to_rgb8_callback(const qrb_ros::transport::type::Image& handler);
+  bool convert_core(const qrb_ros::transport::type::Image& handler, const std::string& type);
+  void calculate_fps_and_latency();
 };
 }   // namespace qrb_ros::colorspace_convert
 
