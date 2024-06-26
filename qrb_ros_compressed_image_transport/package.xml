@@ -1,0 +1,25 @@
+<package format="3">
+  <name>qrb_ros_compressed_image_transport</name>
+  <version>1.0.0</version>
+  <description>
+    qrb_ros_compressed_image_transport provides a plugin to image_transport for transparently sending images
+    encoded as JPEG.
+  </description>
+  <maintainer email="quic_zhezsong@quicinc.com">zhezhe song</maintainer>
+  <license>BSD-3-Clause-Clear</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>cv_bridge</depend>
+  <depend>image_transport</depend>
+  <depend>pluginlib</depend>
+  <depend>rclcpp</depend>
+  <depend>sensor_msgs</depend>
+  <depend>OpenCV</depend>
+  <depend>qrb_offline_jpeg_lib</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+    <image_transport plugin="${prefix}/qrb_ros_compressed_plugins.xml" />
+  </export>
+</package>
