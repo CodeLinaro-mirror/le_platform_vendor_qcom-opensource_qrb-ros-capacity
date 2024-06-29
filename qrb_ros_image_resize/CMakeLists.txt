@@ -25,40 +25,42 @@ find_library(BUILD_EVA_ENABLE
 # BUILD_EVA_DISABLE_FORCE != ON and BUILD_EVA_ENABLE is not empty then choice EVA.
 if(NOT BUILD_EVA_DISABLE_FORCE STREQUAL "ON" AND BUILD_EVA_ENABLE)
   ament_auto_add_library(qrb_ros_image_resize SHARED
-  src/qti_resize.cpp
+    src/resize_accelerated.cpp
+  )
+  target_compile_definitions(qrb_ros_image_resize
+    PRIVATE EVA_ENABLE=True
   )
 else()
   ament_auto_add_library(qrb_ros_image_resize SHARED
-  src/resize.cpp
+    src/resize.cpp
   )
 endif()
 
-target_compile_definitions(qrb_ros_image_resize
-  PRIVATE "COMPOSITION_BUILDING_DLL"
-)
 target_link_libraries(qrb_ros_image_resize
-  qrb_resize_acceleration_lib
+  qrb_image_resize_lib
   qrb_ros_transport
-  lib_mem_dmabuf
 )
 rclcpp_components_register_nodes(qrb_ros_image_resize "qrb_ros::resize::ResizeNode")
-set(node_plugins "${node_plugins}qrb_ros::resize::ResizeNode;$<TARGET_FILE:resize>\n")
 
 set_target_properties(${PROJECT_NAME} PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION 1)
 
 if(BUILD_TESTING)
-  # add targets
-  ament_auto_add_executable(resize_test_node
+  ament_auto_add_library(resize_test SHARED
     test/resize_test.cpp
   )
-  target_link_libraries(resize_test_node
-    qrb_resize_acceleration_lib
+  target_link_libraries(resize_test
+    qrb_image_resize_lib
     qrb_ros_transport
     opencv_core
   )
-  install(TARGETS
-    resize_test_node
-    DESTINATION lib/${PROJECT_NAME}
+
+  rclcpp_components_register_nodes(resize_test "qrb_ros::resize::TestPubNode")
+  rclcpp_components_register_nodes(resize_test "qrb_ros::resize::TestSubNode")
+
+  install(TARGETS resize_test
+    ARCHIVE DESTINATION lib
+    LIBRARY DESTINATION lib
+    RUNTIME DESTINATION bin
   )
 endif()
 

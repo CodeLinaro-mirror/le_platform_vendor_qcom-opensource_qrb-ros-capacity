@@ -4,27 +4,35 @@
 #ifndef QRB_ROS_IMAGE_RESIZE__RESIZE_HPP_
 #define QRB_ROS_IMAGE_RESIZE__RESIZE_HPP_
 
-#include <mutex>
-
+#include "cv_bridge/cv_bridge.h"
+#include <rclcpp/qos.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/image.hpp>
-
-#include "qrb_resize_acceleration_lib/eva_utils_lib.hpp"
+#include <chrono>
+#include <opencv2/opencv.hpp>
 #include "qrb_ros_transport/type/image.hpp"
 
-namespace qrb_ros::resize {
+#ifdef EVA_ENABLE
+#include "qrb_image_resize_lib/eva_utils_lib.hpp"
+#endif
 
-class ResizeNode : public rclcpp::Node {
+#define MAX_HEIGHT 2160
+#define MAX_WIDTH 3840
+#define MIN_DST 64
+#define LIMIT_SCALE 0.125
+
+#define CALCULATE_TIME 5
+
+namespace qrb_ros::resize
+{
+class ResizeNode : public rclcpp::Node
+{
 public:
   explicit ResizeNode(const rclcpp::NodeOptions &);
 
-protected:
-  std::shared_ptr<rclcpp::Subscription<qrb_ros::transport::type::Image>>
-      image_sub_;
-  std::shared_ptr<rclcpp::Publisher<qrb_ros::transport::type::Image>>
-      image_pub_;
-
-  bool dump_;
+private:
+  std::shared_ptr<rclcpp::Subscription<qrb_ros::transport::type::Image>> image_sub_;
+  std::shared_ptr<rclcpp::Publisher<qrb_ros::transport::type::Image>> image_pub_;
 
   int interpolation_;
   bool use_scale_;
@@ -33,9 +41,23 @@ protected:
   int height_;
   int width_;
 
-  qrb::resize_acceleration::evaUtils utils;
+#ifdef EVA_ENABLE
+  qrb::image::resize::EvaUtils utils_;
+#endif
 
-  void Handle_callback(const qrb_ros::transport::type::Image &image_msg);
+  void handle_callback(const qrb_ros::transport::type::Image &image_msg);
+
+  rclcpp::TimerBase::SharedPtr fps_timer_;
+  std::chrono::time_point<std::chrono::steady_clock> time_resize_start_;
+  std::chrono::time_point<std::chrono::steady_clock> time_resize_end_;
+  std::chrono::time_point<std::chrono::steady_clock> time_node_start_;
+  std::chrono::time_point<std::chrono::steady_clock> time_node_end_;
+  uint32_t frame_cnt_;
+  uint64_t resize_latency_;
+  uint64_t total_latency_;
+  bool calculate_enable_;
+  bool calculate_start_flag_;
+  void calculate_fps_and_latency();
 };
 
 } // namespace qrb_ros::resize

@@ -10,14 +10,11 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
 
   <depend>cv_bridge</depend>
-  <depend>image_geometry</depend>
-  <depend>image_transport</depend>
   <depend>libopencv-dev</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
-  <depend>rcutils</depend>
   <depend>sensor_msgs</depend>
-  <depend>tracetools_image_pipeline</depend>
+  <depend>qrb_ros_transport</depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
