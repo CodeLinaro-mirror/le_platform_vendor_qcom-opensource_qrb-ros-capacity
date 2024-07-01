@@ -165,7 +165,7 @@ void OdomController::publish_tf(const geometry_msgs::msg::Transform & tf, timesp
   transform.header.frame_id = "odom";
   transform.header.stamp.sec = ts.tv_sec;
   transform.header.stamp.nanosec = ts.tv_nsec;
-  transform.child_frame_id = "base_link";
+  transform.child_frame_id = "base_footprint";
 
   transform.transform.translation = tf.translation;
   transform.transform.rotation = tf.rotation;
