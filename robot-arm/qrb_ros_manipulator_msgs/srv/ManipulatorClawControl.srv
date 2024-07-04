@@ -1,12 +1,10 @@
 # Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause-Clear
 
-# Get ARM pose
+# Claw control
 
+int32 manipulator_id
+float64[] force
+float64[] amplitude
 ---
-float64 x
-float64 y
-float64 z
-float64 rx
-float64 ry
-float64 rz
+bool result
