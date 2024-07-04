@@ -99,6 +99,13 @@ void ParameterController::load_parameters()
   robot_base_param_.oba_param.front_dist =
       node_->declare_parameter<float>("oba_front_distance", 0.15);
 
+  robot_base_param_.time_param.test_transport_latency_enable =
+      node_->declare_parameter<bool>("test_transport_latency_enable", false) ? 1 : 0;
+  robot_base_param_.time_param.time_sync_interval_sec =
+      node_->declare_parameter<int>("time_sync_interval_sec", 5);
+  robot_base_param_.time_param.time_sync_threshold_ms =
+      node_->declare_parameter<int>("time_sync_threshold_ms", 10);
+
   RCLCPP_INFO(node_->get_logger(), "ParameterController: load parameters end");
 }
 
