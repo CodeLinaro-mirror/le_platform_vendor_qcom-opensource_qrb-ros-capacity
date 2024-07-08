@@ -18,18 +18,24 @@ class ColorspaceConvertNode : public rclcpp::Node
 public:
   explicit ColorspaceConvertNode(const rclcpp::NodeOptions& options);
 
-protected:
+private:
   std::shared_ptr<rclcpp::Subscription<qrb_ros::transport::type::Image>> handle_sub_;
   std::shared_ptr<rclcpp::Publisher<qrb_ros::transport::type::Image>> handle_pub_;
   std::string conversion_type_;
-  rclcpp::TimerBase::SharedPtr fps_timer_;
-  int frame_cnt_;
-  std::chrono::steady_clock::time_point start_time_;
-  std::chrono::milliseconds total_latency_;
-
   void rgb8_to_nv12_callback(const qrb_ros::transport::type::Image& handler);
   void nv12_to_rgb8_callback(const qrb_ros::transport::type::Image& handler);
   bool convert_core(const qrb_ros::transport::type::Image& handler, const std::string& type);
+
+  // test latency and fps
+  rclcpp::TimerBase::SharedPtr fps_timer_;
+  int frame_cnt_;
+  std::chrono::time_point<std::chrono::steady_clock> node_start_time_;
+  std::chrono::time_point<std::chrono::steady_clock> node_end_time_;
+  std::chrono::time_point<std::chrono::steady_clock> convert_start_time_;
+  std::chrono::time_point<std::chrono::steady_clock> convert_end_time_;
+  uint64_t total_latency_;
+  uint64_t convert_latency_;
+  bool latency_fps_test_;
   void calculate_fps_and_latency();
 };
 }   // namespace qrb_ros::colorspace_convert

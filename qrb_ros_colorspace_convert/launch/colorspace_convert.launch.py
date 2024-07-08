@@ -16,7 +16,10 @@ def generate_launch_description():
             ComposableNode(
                 package='qrb_ros_colorspace_convert',
                 plugin='qrb_ros::colorspace_convert::ColorspaceConvertNode',
-                parameters=[{'conversion_type': "nv12_to_rgb8"}],
+                parameters=[{
+                    'conversion_type': "nv12_to_rgb8",
+                    'latency_fps_test': True,
+                }],
                 extra_arguments=[{'use_intra_process_comms': True, 'log_level': 'INFO'}],
             ),
         ]
