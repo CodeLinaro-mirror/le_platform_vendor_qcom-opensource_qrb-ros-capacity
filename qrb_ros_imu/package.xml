@@ -13,9 +13,7 @@
   <depend>sensor_msgs</depend>
   <depend>rclcpp_components</depend>
   <depend>rcutils</depend>
-
-  <test_depend>ament_lint_auto</test_depend>
-  <test_depend>ament_lint_common</test_depend>
+  <depend>qrb_ros_transport</depend>
 
   <export>
     <build_type>ament_cmake</build_type>
