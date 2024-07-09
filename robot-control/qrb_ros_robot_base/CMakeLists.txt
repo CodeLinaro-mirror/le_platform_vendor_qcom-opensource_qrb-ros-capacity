@@ -77,6 +77,14 @@ install(DIRECTORY
   DESTINATION share/${PROJECT_NAME}
 )
 
+if(ENABLE_TEST)
+  add_definitions(-DENABLE_TEST)
+endif()
+
+if(ODOM_DATA_TEST)
+  add_definitions(-DODOM_DATA_TEST)
+endif()
+
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
