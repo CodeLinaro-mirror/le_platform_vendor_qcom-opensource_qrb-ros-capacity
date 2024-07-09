@@ -9,7 +9,7 @@ namespace qrb_ros::resize
 {
 ResizeNode::ResizeNode(const rclcpp::NodeOptions &options) : rclcpp::Node("ResizeNode", options)
 {
-  RCLCPP_INFO(this->get_logger()," == Received image run eva resize == ");
+  RCLCPP_INFO(this->get_logger()," == Received image run opencv resize == ");
 
   rclcpp::SubscriptionOptions sub_options;
   sub_options.use_intra_process_comm = rclcpp::IntraProcessSetting::Enable;
