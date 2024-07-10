@@ -222,8 +222,9 @@ def main():
                 # get control mode
                 if key == '?':
                   print('get control mode start... ', end='', flush=True)
-                  while not get_control_mode_client.wait_for_service(timeout_sec=1.0):
-                      print('service not available, waiting again...')
+                  if not get_control_mode_client.wait_for_service(timeout_sec=1.0):
+                      print('service not available, please check service status...')
+                      continue
                   req = GetControlMode.Request()
                   resp = get_control_mode_client.call(req)
 
@@ -236,8 +237,9 @@ def main():
                 # set control mode
                 mode = controlModeBindings[key]
                 print('set control mode start, mode: {}... '.format(mode[1]), end='', flush=True)
-                while not set_control_mode_client.wait_for_service(timeout_sec=1.0):
-                    print('service not available, waiting again...')
+                if not set_control_mode_client.wait_for_service(timeout_sec=1.0):
+                    print('service not available, please check service status...')
+                    continue
                 req = SetControlMode.Request()
                 req.mode = mode[0]
                 resp = set_control_mode_client.call(req)
@@ -247,8 +249,9 @@ def main():
                 # set motion mode
                 mode = motionModeBindings[key]
                 print('set motion mode start, mode: {}... '.format(mode[1]), end='', flush=True)
-                while not set_motion_mode_client.wait_for_service(timeout_sec=1.0):
-                    print('service not available, waiting again...')
+                if not set_motion_mode_client.wait_for_service(timeout_sec=1.0):
+                    print('service not available, please check service status...')
+                    continue
                 req = SetMotionMode.Request()
                 req.mode = mode[0]
                 resp = set_motion_mode_client.call(req)
@@ -258,8 +261,9 @@ def main():
                 # emergency cmd
                 mode = emergencyModeBindings[key]
                 print('set emergency mode start, mode: {}... '.format(mode[1]), end='', flush=True)
-                while not emergency_cmd_client.wait_for_service(timeout_sec=1.0):
-                    print('service not available, waiting again...')
+                if not emergency_cmd_client.wait_for_service(timeout_sec=1.0):
+                    print('service not available, please check service status...')
+                    continue
                 req = EmergencyCmd.Request()
                 req.mode = mode[0]
                 resp = emergency_cmd_client.call(req)
