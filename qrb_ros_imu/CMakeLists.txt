@@ -25,12 +25,10 @@ ament_auto_find_build_dependencies()
 
 ament_auto_add_library(${PROJECT_NAME} SHARED
     src/imu_component.cpp
-    src/imu_type_adapter.cpp
     )
 
 ament_auto_add_library(${PROJECT_NAME}_test SHARED
     src/imu_test.cpp
-    src/imu_type_adapter.cpp
     )
 
 ament_auto_add_executable(imu_node
@@ -39,15 +37,14 @@ ament_auto_add_executable(imu_node
 
 ament_auto_add_executable(imu_test
     src/imu_test.cpp
-    src/imu_type_adapter.cpp
     )
 
 rclcpp_components_register_nodes(${PROJECT_NAME}
-    PLUGIN "qrb::ros::ImuComponent"
+    PLUGIN "qrb_ros::imu::ImuComponent"
     )
 
 rclcpp_components_register_nodes(${PROJECT_NAME}_test
-    PLUGIN "qrb::ros::ImuListener"
+    PLUGIN "qrb_ros::imu::ImuListener"
     )
 
 target_link_libraries(${PROJECT_NAME}
