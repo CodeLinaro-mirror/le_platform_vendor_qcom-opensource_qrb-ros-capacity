@@ -44,7 +44,8 @@ public:
   ~VirtualPathHelper();
 
   bool save(std::map<uint32_t, waypoint>& virtual_path);
-  bool load(std::map<uint32_t, waypoint>& virtual_path);
+  bool save(std::map<uint32_t, waypoint>& virtual_path, bool bypassing);
+  bool load(std::map<uint32_t, waypoint>& virtual_path, bool& bypassing);
 
 private:
   bool backup();
@@ -54,8 +55,12 @@ private:
 
   void createXMLDocument(tinyxml2::XMLDocument& doc,
                          std::map<uint32_t, waypoint>& virtual_path);
+  void createXMLDocument(tinyxml2::XMLDocument& doc,
+                         std::map<uint32_t, waypoint>& virtual_path,
+                         bool bypassing);
   bool parseXMLDocument(tinyxml2::XMLDocument& doc,
-                         std::map<uint32_t, waypoint>& virtual_path);
+                        std::map<uint32_t, waypoint>& virtual_path,
+                        bool& bypassing);
   std::string get_adjacent_waypoint(std::vector<uint32_t> points);
 
   std::string save_file_path_;

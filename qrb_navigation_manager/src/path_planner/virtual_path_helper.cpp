@@ -44,7 +44,25 @@ bool VirtualPathHelper::save(std::map<uint32_t, waypoint>& virtual_path)
   return true;
 }
 
-bool VirtualPathHelper::load(std::map<uint32_t, waypoint>& virtual_path)
+bool VirtualPathHelper::save(std::map<uint32_t, waypoint>& virtual_path, bool bypassing)
+{
+  if (!backup()) {
+    return false;
+  }
+  if (!create_parent_dir(save_file_path_)) {
+    return false;
+  }
+  tinyxml2::XMLDocument doc;
+  createXMLDocument(doc, virtual_path, bypassing);
+  uint8_t res = doc.SaveFile(save_file_path_.c_str());
+  if (res != 0) {
+    RCLCPP_ERROR(logger_, "save %s failed, res = %d", save_file_path_.c_str(), res);
+    return false;
+  }
+  return true;
+}
+
+bool VirtualPathHelper::load(std::map<uint32_t, waypoint>& virtual_path, bool& bypassing)
 {
   if (!path_exits(save_file_path_)) {
     return true;
@@ -54,7 +72,7 @@ bool VirtualPathHelper::load(std::map<uint32_t, waypoint>& virtual_path)
     RCLCPP_ERROR(logger_, "load xml from %s failed", save_file_path_.c_str());
     return false;
   }
-  return parseXMLDocument(doc, virtual_path);
+  return parseXMLDocument(doc, virtual_path, bypassing);
 }
 
 bool VirtualPathHelper::backup()
@@ -139,8 +157,64 @@ void VirtualPathHelper::createXMLDocument(tinyxml2::XMLDocument& doc,
     virtual_path_info_e->InsertEndChild(make_double_element("y", info.second.point.y));
     virtual_path_info_e->InsertEndChild(make_double_element("angle", info.second.point.angle));
     virtual_path_info_e->InsertEndChild(make_bool_element("is_target", info.second.is_target));
-    RCLCPP_INFO(logger_, "save p(%f,%f,%f)", info.second.point.x, info.second.point.y,
-                info.second.point.angle);
+    RCLCPP_INFO(logger_, "save p(%f,%f,%f)",
+                 info.second.point.x, info.second.point.y, info.second.point.angle);
+
+    vector<uint32_t> adjacent_waypoints = info.second.adjacent_waypoints;
+    uint32_t len = adjacent_waypoints.size();
+    RCLCPP_INFO(logger_, "len: %d", len);
+    for (uint32_t i = 0; i < len; i++) {
+      auto adjacent_waypoint_e = doc.NewElement("adjacent_waypoint");
+      virtual_path_info_e->InsertEndChild(adjacent_waypoint_e);
+      adjacent_waypoint_e->InsertEndChild(make_int_element("id", adjacent_waypoints[i]));
+      RCLCPP_INFO(logger_, "adjacent_waypoint_e: %d", adjacent_waypoints[i]);
+    }
+    root->InsertEndChild(virtual_path_info_e);
+  }
+}
+
+void VirtualPathHelper::createXMLDocument(tinyxml2::XMLDocument& doc,
+                                          std::map<uint32_t, waypoint>& virtual_path,
+                                          bool bypassing)
+{
+  doc.InsertFirstChild(doc.NewDeclaration());
+
+  tinyxml2::XMLElement* root = doc.NewElement("path");
+  doc.InsertEndChild(root);
+
+  auto virtual_path_e = doc.NewElement("virtual_path");
+  auto now = std::chrono::system_clock::now();
+  virtual_path_e->SetAttribute("update_timestamp", std::chrono::system_clock::to_time_t(now));
+  virtual_path_e->SetAttribute("bypassing", bypassing ? 1 : 0);
+  root->InsertEndChild(virtual_path_e);
+
+  auto make_double_element = [&](const char* name, double value) {
+    auto e = doc.NewElement(name);
+    e->SetText(value);
+    return e;
+  };
+
+  auto make_bool_element = [&](const char* name, bool value) {
+    auto e = doc.NewElement(name);
+    e->SetText(value);
+    return e;
+  };
+
+  auto make_int_element = [&](const char* name, uint32_t value) {
+    auto e = doc.NewElement(name);
+    e->SetText(value);
+    return e;
+  };
+
+  for (const auto& info : virtual_path) {
+    auto virtual_path_info_e = doc.NewElement("waypoint");
+    virtual_path_info_e->SetAttribute("id", info.second.id);
+    virtual_path_info_e->InsertEndChild(make_double_element("x", info.second.point.x));
+    virtual_path_info_e->InsertEndChild(make_double_element("y", info.second.point.y));
+    virtual_path_info_e->InsertEndChild(make_double_element("angle", info.second.point.angle));
+    virtual_path_info_e->InsertEndChild(make_bool_element("is_target", info.second.is_target));
+    RCLCPP_INFO(logger_, "save p(%f,%f,%f)",
+                 info.second.point.x, info.second.point.y, info.second.point.angle);
 
     vector<uint32_t> adjacent_waypoints = info.second.adjacent_waypoints;
     uint32_t len = adjacent_waypoints.size();
@@ -156,13 +230,17 @@ void VirtualPathHelper::createXMLDocument(tinyxml2::XMLDocument& doc,
 }
 
 bool VirtualPathHelper::parseXMLDocument(tinyxml2::XMLDocument& doc,
-                                         std::map<uint32_t, waypoint>& virtual_path)
+                                         std::map<uint32_t, waypoint>& virtual_path,
+                                         bool& bypassing)
 {
   tinyxml2::XMLElement* root_element = doc.RootElement();
   auto virtual_path_e = root_element->FirstChildElement("virtual_path");
   if (virtual_path_e == nullptr) {
     RCLCPP_ERROR(logger_, "can not found <virtual_path> in %s", save_file_path_.c_str());
     return false;
+  } else {
+    bypassing = root_element->IntAttribute("bypassing");
+    RCLCPP_INFO(logger_, "bypassing: %d", bypassing);
   }
 
   tinyxml2::XMLElement* e_info = nullptr;
@@ -201,8 +279,8 @@ bool VirtualPathHelper::parseXMLDocument(tinyxml2::XMLDocument& doc,
     return true;
   };
 
-  auto read_int_element = [&](tinyxml2::XMLElement* root, const char* name, int* value,
-                              bool can_empty = false) -> bool {
+  auto read_int_element = [&](tinyxml2::XMLElement* root, const char* name,
+                                 int* value, bool can_empty = false) -> bool {
     tinyxml2::XMLElement* e = root->FirstChildElement(name);
     if (e->GetText() == nullptr) {
       if (can_empty) {
@@ -243,9 +321,11 @@ bool VirtualPathHelper::parseXMLDocument(tinyxml2::XMLDocument& doc,
 
     virtual_path.emplace(id, info);
     string str = get_adjacent_waypoint(info.adjacent_waypoints);
-    RCLCPP_INFO(logger_,
-                "Load waypoint:id=%d, point(%.2f,%.2f,%.2f), is_target=%d, adjacent_waypoints= %s",
-                id, info.point.x, info.point.y, info.point.angle, info.is_target, str.c_str());
+    RCLCPP_INFO(logger_, "Load waypoint:id=%d, point(%.2f,%.2f,%.2f), is_target=%d, adjacent_waypoints= %s",
+                id,
+                info.point.x, info.point.y, info.point.angle,
+                info.is_target,
+                str.c_str());
   }
   return true;
 }

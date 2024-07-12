@@ -26,10 +26,7 @@ namespace qrb
 {
 namespace navigation_manager
 {
-
-typedef std::function<void(std::vector<point_2d>& path)> publish_real_path_func_t;
 typedef std::function<void(std::vector<point_2d>& path, double x, double y)> publish_global_path_func_t;
-typedef std::function<void(nav_2d_msgs::msg::Twist2D& twist)> get_robot_velocity_func_t;
 
 class PathPlanner
 {
@@ -67,9 +64,7 @@ public:
 
   std::string mode_to_string(uint8_t mode);
 
-  void register_publish_real_path_callback(publish_real_path_func_t cb);
   void register_publish_global_path_callback(publish_global_path_func_t cb);
-  void register_get_robot_velocity_callback(get_robot_velocity_func_t cb);
 
   /**
    * @desc Constructor
@@ -113,9 +108,7 @@ protected:
   double origin_x;
   double origin_y;
 
-  publish_real_path_func_t publish_real_path_cb_;
   publish_global_path_func_t publish_global_path_cb_;
-  get_robot_velocity_func_t get_robot_velocity_cb_;
 
   std::shared_ptr<NavPlanner> algorithm_;
   std::shared_ptr<CostMap2DROS> cost_map_generator_;
