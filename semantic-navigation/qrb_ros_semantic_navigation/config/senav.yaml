@@ -1,0 +1,8 @@
+# robot diameter in meters: can be a little larger than the real robot diamenter. For example, 1.5 times of the real robot diameter
+robotsize: 0.40
+
+robotarm: 1.0
+weight: 1.0
+searchrange: 1.0 
+bfsgoal: 0
+goalmergethr: 1.0
