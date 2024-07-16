@@ -1,0 +1,225 @@
+// Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+// SPDX-License-Identifier: BSD-3-Clause-Clear
+#include "qrb_vision_manager/executor/qr_code_detect.hpp"
+
+#include <zbar.h>
+
+#include <fstream>
+
+namespace qrb::vision_manager
+{
+QRCodeDetectExecutor::QRCodeDetectExecutor(std::shared_ptr<CallbackManager>& cb_manager,
+                                           const std::string& camera_name)
+  : ExecutorBase(cb_manager, 255), camera_name_(camera_name)
+{
+}
+
+QRCodeDetectExecutor::QRCodeDetectExecutor(std::shared_ptr<CallbackManager>& cb_manager,
+                                           const uint8_t camera_id)
+  : ExecutorBase(cb_manager, camera_id)
+{
+  camera_name_ = "camera_" + std::to_string(camera_id);
+}
+
+QRCodeDetectExecutor::~QRCodeDetectExecutor()
+{
+  status_list_.clear();
+  if (thread_ != nullptr && thread_->joinable()) {
+    thread_->join();
+  }
+}
+
+bool QRCodeDetectExecutor::has_contain(const std::string contain)
+{
+  auto it = std::find(contains_.begin(), contains_.end(), contain);
+  return it != contains_.end();
+}
+
+void QRCodeDetectExecutor::detect_image(cv::Mat& image)
+{
+  cv::Mat downscale_image;
+  if (image.cols > 1280 && image.rows > 720) {
+    int width_ratio = (image.cols / 1280) + 1;
+    int height_ratio = (image.rows / 720) + 1;
+    int max_ratio = width_ratio > height_ratio ? width_ratio : height_ratio;
+    cv::resize(image, downscale_image, cv::Size(), 1 / max_ratio, 1 / max_ratio);
+  } else {
+    downscale_image = image;
+  }
+
+  cv::Mat gray;
+  if (image.channels() != 1) {
+    cvtColor(downscale_image, gray, cv::COLOR_BGR2GRAY);
+  } else {
+    gray = downscale_image;
+  }
+
+  zbar::ImageScanner scanner;
+  scanner.set_config(zbar::ZBAR_NONE, zbar::ZBAR_CFG_ENABLE, 1);
+
+  int width = gray.cols;
+  int height = gray.rows;
+  uchar* raw = (uchar*)gray.data;
+  zbar::Image imageZbar(width, height, "Y800", raw, width * height);
+
+  scanner.scan(imageZbar);
+
+  // TODO: Update deduplication method
+  for (auto symbol = imageZbar.symbol_begin(); symbol != imageZbar.symbol_end(); ++symbol) {
+    if (symbol->get_type_name() == "QR-Code" && !has_contain(symbol->get_data())) {
+      contains_.push_back(symbol->get_data());
+      if (this->stopping_) {
+        cb_manager_->send_qrcode_result(symbol->get_data(), "", true, camera_name_);
+      } else {
+        cb_manager_->send_qrcode_feedback(symbol->get_data(), camera_name_);
+      }
+    }
+  }
+}
+
+bool QRCodeDetectExecutor::execute(const std::vector<std::string>& files)
+{
+  running_ = true;
+  this->stopping_ = false;
+  auto fun = [this, &files]() -> void {
+    for (auto it = files.begin(); it != files.end() - 1; it++) {
+      std::unique_lock<std::mutex> lock(mtx_);
+      if (!this->running_) {
+        return;
+      }
+      std::string file_path = (*it);
+      std::ifstream f(file_path.c_str());
+      if (!f.good()) {
+        cb_manager_->send_qrcode_result("", "file path is invaild", false, camera_name_);
+        return;
+      }
+      cv::Mat mat = cv::imread(*it);
+      detect_image(mat);
+    }
+    std::string file_path = (*(files.end()));
+    std::ifstream f(file_path.c_str());
+    if (!f.good()) {
+      cb_manager_->send_qrcode_result("", "file path is invaild", false, camera_name_);
+      return;
+    }
+    this->stopping_ = true;
+    cv::Mat mat = cv::imread(*(files.end()));
+    detect_image(mat);
+  };
+  thread_ = std::make_shared<std::thread>(fun);
+  return true;
+}
+
+bool QRCodeDetectExecutor::execute(const uint8_t camera_id)
+{
+  running_ = true;
+  this->stopping_ = false;
+  bool camera_available = camera_manager_->camera_available(camera_id_);
+  if (!camera_available) {
+    cb_manager_->send_qrcode_result("", camera_id_ + " is not available", false, camera_name_);
+    running_ = false;
+    return false;
+  }
+
+  std::vector<ComponentInfo> component_infos;
+
+  bool need_resize = false;
+  ComponentInfo camera_info;
+  int camera_height, camera_width;
+
+  bool ret = get_camera_node_info(camera_info, need_resize, camera_height, camera_width);
+  if (!ret) {
+    cb_manager_->send_qrcode_result("", "please add camera config in config file", false,
+                                    camera_name_);
+    return false;
+  }
+  component_infos.push_back(camera_info);
+
+  ComponentInfo convert_info;
+  ret = get_color_convert_node_info(convert_info);
+  if (!ret) {
+    cb_manager_->send_qrcode_result("", "please add color convert config in config file", false,
+                                    camera_name_);
+    return false;
+  }
+  component_infos.push_back(convert_info);
+
+  std::string topic_name;
+  int pipeline;
+  ret =
+      cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_CREATE, pipeline_id_,
+                                         component_infos, std::vector<int>(), topic_name, pipeline);
+  if (!ret) {
+    cb_manager_->send_qrcode_result("", "create pipeline failed", false, camera_name_);
+    return false;
+  }
+  pipeline_id_ = pipeline;
+  ret =
+      cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_LOAD, pipeline_id_, component_infos,
+                                         std::vector<int>(), topic_name, pipeline);
+  std::cout << "send pipeline load request" << std::endl;
+  if (!ret) {
+    cb_manager_->send_qrcode_result("", "load pipeline failed", false, camera_name_);
+    return false;
+  }
+
+  using namespace std::placeholders;
+  cb_manager_->send_create_sub_image(camera_name_, topic_name,
+                                     std::bind(&QRCodeDetectExecutor::detect_image, this, _1));
+  CameraStatus cam_status;
+  cam_status.camera_id = camera_id_;
+  cam_status.topic_name = topic_name;
+  cam_status.call_number = 1;
+  cam_status.height = camera_height;
+  cam_status.width = camera_width;
+  cam_status.pipeline_id = pipeline_id_;
+  camera_manager_->notify_camera_start(cam_status);
+  return true;
+}
+
+bool QRCodeDetectExecutor::stop_case()
+{
+  if (!running_) {
+    std::cout << "[QRCodeDetectExecutor]: please call execute first." << std::endl;
+    return false;
+  }
+  // stop read file case
+  std::unique_lock<std::mutex> lock(mtx_);
+  running_ = false;
+  this->stopping_ = true;
+  if (camera_name_ == "file") {
+    return true;
+  }
+  mtx_.unlock();
+
+  // delete whole pipeline case
+  std::vector<int> ids;
+  for (int i = 1; i < status_list_.size(); i++) {
+    ids.push_back(status_list_[i].unique_id);
+  }
+
+  bool stop_camera = camera_manager_->can_stop_camera(camera_id_);
+  bool ret;
+
+  std::string topic_name;
+  int pipeline;
+  std::vector<ComponentInfo> info;
+
+  if (stop_camera) {
+    // delete the whole pipeline
+    ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_DESTROY, pipeline_id_, info, ids,
+                                             topic_name, pipeline);
+  } else {
+    // remove other unique id
+    ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_UNLOAD, pipeline_id_, info, ids,
+                                             topic_name, pipeline);
+  }
+  if (ret) {
+    status_list_.clear();
+    camera_manager_->notify_camera_stop(camera_id_);
+  }
+
+  return ret;
+}
+
+}  // namespace qrb::vision_manager
