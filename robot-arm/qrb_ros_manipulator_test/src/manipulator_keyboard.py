@@ -5,12 +5,21 @@ import sys
 import threading
 
 import rclpy
+from geometry_msgs.msg import Pose
 
-from qti_arm_interfaces.srv import ArmMoveTcpPose
-from qti_arm_interfaces.srv import ArmGetMode
-from qti_arm_interfaces.srv import ArmTargetReachable
-from qti_arm_interfaces.srv import ArmGetTcpPose
-from qti_arm_interfaces.srv import ArmSetMode
+from qrb_ros_manipulator_msgs.srv import ManipulatorGetControlMode
+from qrb_ros_manipulator_msgs.srv import ManipulatorSetControlMode
+from qrb_ros_manipulator_msgs.srv import ManipulatorMoveJointPose
+from qrb_ros_manipulator_msgs.srv import ManipulatorGetJointPose
+from qrb_ros_manipulator_msgs.srv import ManipulatorMoveTcpPose
+from qrb_ros_manipulator_msgs.srv import ManipulatorGetTcpPose
+from qrb_ros_manipulator_msgs.srv import ManipulatorTargetReachable
+from qrb_ros_manipulator_msgs.srv import ManipulatorClawControl
+from qrb_ros_manipulator_msgs.srv import ManipulatorClawGetStatus
+
+#from qrb_ros_manipulator_msgs.msg import ManipulatorExceptionMsg
+
+
 
 if sys.platform == 'win32':
     import msvcrt
@@ -19,38 +28,51 @@ else:
     import tty
 
 msg = """
-This node takes keypresses from the keyboard and publishes them
-as Twist/TwistStamped messages. It works best with a US keyboard layout.
+This node takes keypresses to control manipulator. It works best with a US keyboard layout.
 ---------------------------------------------------------------
 
-1 : get arm mode (0:offline,1:controlling, 2:teaching)
-2 : get arm tcp pose
-3 : enable controlling mode
-4 : enable teaching mode
+1 : get arm control mode (0:offline,1:controlling, 2:teaching)
+2 : enable controlling mode
+3 : enable teaching mode
+4 : arm offline
 5 : check arm target reachable[0.128688,-0.337827,0.764262,2.728567,1.360365,1.503259]
-6 : move arm joint[0.133768,-0.269089,0.819442,-0.746853,1.545852,-1.979675]
-7 : move arm joint[0.128688,-0.337827,0.764262,2.728567,1.360365,1.503259]
-8 : arm offline
+6 : move arm tcp[0.133768,-0.269089,0.819442,-0.746853,1.545852,-1.979675]
+7 : get arm tcp [x,y,z,rx,ry,rz]
+8 : move arm joints [0,0,0,0,0,0]
+9 : get arm joints [joint_1,joint_2,joint_3,joint_4,joint_5,joint_6]
+q : set claw [50, 50]
+w : get claw [force, amplitude]
 
 CTRL-C to quit
 """
 
-controlModeBindings = {
+ControlModeBindings = {
     '1': (0, 'get arm mode'),
-    '2': (1, 'get arm tcp pose'),
-    '3': (2, 'enable controlling mode'),
-    '4': (3, 'disable teaching mode'),
+    '2': (1, 'enable controlling mode'),
+    '3': (2, 'enable teaching mode'),
+    '4': (3, 'enable offline mode'),
     '5': (4, 'check arm target reachable'),
-    '6': (5, 'move arm joint'),
-    '7': (6, 'move arm joint'),
-    '8': (7, 'offline arm'),
+    '6': (5, 'move arm tcp'),
+    '7': (6, 'get arm tcp'),
+    '8': (7, 'move joints'),
+    '9': (8, 'get joints'),
+    'q': (9, 'set claw'),
+    'w': (10, 'get claw'),
 }
 
-target_reach=[0.128688,-0.337827,0.764262,2.728567,1.360365,1.503259]
 
-target_move_1=[-0.085685,-0.287539,0.819792,-0.725475,1.543431,-2.710246]
+ModeBindings = {
+    0: 'arm offline',
+    1: 'arm controlling',
+    2: 'arm teaching',
+}
 
-target_move_2=[0.128688,-0.337827,0.764262,2.728567,1.360365,1.503259]
+
+
+target_reach=[0.128688,-0.337827,0.764262,0.0,0.0,0.0,1.0]
+target_move_tcp_1=[-0.124019,-0.208449,0.716402,0.683256,0.158236,0.138761,0.699191]
+target_move_joint_1=[-6.315111,-1.602435,6.294690,-1.492755,0.021572,1.860143]
+
 def getKey(settings):
     if sys.platform == 'win32':
         # getwch() returns a string on Windows
@@ -80,14 +102,23 @@ def main():
     rclpy.init()
 
     node = rclpy.create_node('base_control_keyboard')
+    
+    manipulator_id = 1 #lebai
 
     namespace = ''
+    get_state_client = node.create_client(ManipulatorGetControlMode, '{}manipulator_get_control_mode'.format(namespace))
+    control_mode_client = node.create_client(ManipulatorSetControlMode, '{}manipulator_set_control_mode'.format(namespace))
 
-    move_joint_client = node.create_client(ArmMoveTcpPose, '{}arm_move_tcp_pose'.format(namespace))
-    get_state_client = node.create_client(ArmGetMode, '{}arm_get_mode'.format(namespace))
-    target_reachable_client = node.create_client(ArmTargetReachable, '{}arm_target_reachable'.format(namespace))
-    get_tcp_pose_client = node.create_client(ArmGetTcpPose, '{}arm_get_tcp_pose'.format(namespace))
-    control_mode_client = node.create_client(ArmSetMode, '{}arm_set_mode'.format(namespace))
+    move_tcp_client = node.create_client(ManipulatorMoveTcpPose, '{}manipulator_move_tcp_pose'.format(namespace))
+    get_tcp_client = node.create_client(ManipulatorGetTcpPose, '{}manipulator_get_tcp_pose'.format(namespace))
+
+    move_joint_client = node.create_client(ManipulatorMoveJointPose, '{}manipulator_move_joint_pose'.format(namespace))
+    get_joint_client = node.create_client(ManipulatorGetJointPose, '{}manipulator_get_joint_pose'.format(namespace))
+
+    target_reachable_client = node.create_client(ManipulatorTargetReachable, '{}manipulator_target_reachable'.format(namespace))
+
+    set_claw_client = node.create_client(ManipulatorClawControl, '{}manipulator_claw_control'.format(namespace))
+    get_claw_status_client = node.create_client(ManipulatorClawGetStatus, '{}manipulator_claw_get_status'.format(namespace))
 
     spinner = threading.Thread(target=rclpy.spin, args=(node,))
     spinner.start()
@@ -96,109 +127,166 @@ def main():
         print(msg)
         while True:
             key = getKey(settings)
-            if key in controlModeBindings.keys():
+            if key in ControlModeBindings.keys():
                 
                 # get arm state
                 if key == '1':
                   print('get arm mode start... ', end='', flush=True)
                   while not get_state_client.wait_for_service(timeout_sec=3.0):
                       print('state service not available, waiting again...')
-                  req = ArmGetMode.Request()
+                  req = ManipulatorGetControlMode.Request()
+                  req.manipulator_id = manipulator_id
                   resp = get_state_client.call(req)
-                  print('success, mode: %d' % resp.result)
+                  print('success, mode: %s' % ModeBindings[resp.result])
                   continue
 
-                # get arm tcp pose
+                # set arm mode controlling
                 if key == '2':
-                  while not get_tcp_pose_client.wait_for_service(timeout_sec=3.0):
-                    print('get_tcp_pose service not available, waiting again...')
-                  req = ArmGetTcpPose.Request()
-                  resp = get_tcp_pose_client.call(req)
-                  print("success x=%f,y=%f,z=%f,rx=%f,ry=%f,rz=%f." % (resp.x, resp.y,resp.z,resp.rx,resp.ry,resp.rz))
+                  while not control_mode_client.wait_for_service(timeout_sec=3.0):
+                    print('set manipulator mode service not available, waiting again...')
+                  req = ManipulatorSetControlMode.Request()
+                  req.manipulator_id = manipulator_id
+                  req.mode = 1
+                  resp = control_mode_client.call(req)
+                  print("result =%d." % (resp.result))
                   continue
 
-                # enable controlling mode
+                # set arm mode teaching
                 if key == '3':
-                  mode = 1;
-                  print('enable controlling mode ...')
                   while not control_mode_client.wait_for_service(timeout_sec=3.0):
-                    print('teach_mode service not available, waiting again...')
-                  req = ArmSetMode.Request()
-                  req.control_mode = mode;
-                  control_mode_client.call(req)
-                  print("success")
+                    print('set manipulator mode service not available, waiting again...')
+                  req = ManipulatorSetControlMode.Request()
+                  req.manipulator_id = manipulator_id
+                  req.mode = 2
+                  resp = control_mode_client.call(req)
+                  print("result =%d." % (resp.result))
                   continue
 
-                # enable teaching mode
+
+                # set arm mode controlling
                 if key == '4':
-                  mode = 2;
-                  print('enable teaching mode ...')
                   while not control_mode_client.wait_for_service(timeout_sec=3.0):
-                    print('teach_mode service not available, waiting again...')
-                  req = ArmSetMode.Request()
-                  req.control_mode = mode;
-                  control_mode_client.call(req)
-                  print("success")
+                    print('set manipulator mode service not available, waiting again...')
+                  req = ManipulatorSetControlMode.Request()
+                  req.manipulator_id = manipulator_id
+                  req.mode = 0
+                  resp = control_mode_client.call(req)
+                  print("result =%d." % (resp.result))
                   continue
 
                 # check arm target reachable
                 if key == '5':
                   while not target_reachable_client.wait_for_service(timeout_sec=3.0):
                     print('target_reachable service not available, waiting again...')
-                  req = ArmTargetReachable.Request()
-                  req.x = target_reach[0]
-                  req.y = target_reach[1]
-                  req.z = target_reach[2]
-                  req.rx = target_reach[3]
-                  req.ry = target_reach[4]
-                  req.rz = target_reach[5]
-                  print("send target x=%f,y=%f,z=%f,rx=%f,ry=%f,rz=%f." % (req.x, req.y,req.z,req.rx,req.ry,req.rz))
+                  req = ManipulatorTargetReachable.Request()
+                  req.manipulator_id = manipulator_id
+
+                  req.pose.position.x = target_reach[0]
+                  req.pose.position.y = target_reach[1]
+                  req.pose.position.z = target_reach[2]
+                  req.pose.orientation.x = target_reach[3]
+                  req.pose.orientation.y = target_reach[4]
+                  req.pose.orientation.z = target_reach[5]
+                  req.pose.orientation.w = target_reach[6]
+
                   resp = target_reachable_client.call(req)
                   print("success : result=%d." % (resp.result))
                   continue
 
-                # move arm joint
+                # move arm tcp
                 if key == '6':
-                  while not move_joint_client.wait_for_service(timeout_sec=3.0):
-                    print('move_joint service not available, waiting again...')
-                  req = ArmMoveTcpPose.Request()
-                  req.x = target_move_1[0]
-                  req.y = target_move_1[1]
-                  req.z = target_move_1[2]
-                  req.rx = target_move_1[3]
-                  req.ry = target_move_1[4]
-                  req.rz = target_move_1[5]
-                  print("send target x=%f,y=%f,z=%f,rx=%f,ry=%f,rz=%f." % (req.x, req.y,req.z,req.rx,req.ry,req.rz))
-                  resp = move_joint_client.call(req)
+                  while not move_tcp_client.wait_for_service(timeout_sec=3.0):
+                    print('move_tcp service not available, waiting again...')
+
+                  req = ManipulatorMoveTcpPose.Request()
+                  req.manipulator_id = manipulator_id
+                  
+                  req.pose.position.x = target_move_tcp_1[0]
+                  req.pose.position.y = target_move_tcp_1[1]
+                  req.pose.position.z = target_move_tcp_1[2]
+                  req.pose.orientation.x = target_move_tcp_1[3]
+                  req.pose.orientation.y = target_move_tcp_1[4]
+                  req.pose.orientation.z = target_move_tcp_1[5]
+                  req.pose.orientation.w = target_move_tcp_1[6]
+
+                  req.speed =1.5
+                  req.acc =1.0
+                  req.time =0.0
+                  req.radius =0.0
+                  resp = move_tcp_client.call(req)
                   print("success result=%d." % (resp.result))
                   continue
 
-                # move arm joint
+                # get arm tcp
                 if key == '7':
-                  while not move_joint_client.wait_for_service(timeout_sec=3.0):
-                    print('move_joint service not available, waiting again...')
-                  req = ArmMoveTcpPose.Request()
-                  req.x = target_move_2[0]
-                  req.y = target_move_2[1]
-                  req.z = target_move_2[2]
-                  req.rx = target_move_2[3]
-                  req.ry = target_move_2[4]
-                  req.rz = target_move_2[5]
-                  print("send target x=%f,y=%f,z=%f,rx=%f,ry=%f,rz=%f." % (req.x, req.y,req.z,req.rx,req.ry,req.rz))
-                  resp = move_joint_client.call(req)
-                  print("success result=%d." % (resp.result))
+                  while not get_tcp_client.wait_for_service(timeout_sec=3.0):
+                    print('get tcp service not available, waiting again...')
+                  req = ManipulatorGetTcpPose.Request()
+                  req.manipulator_id = manipulator_id
+                  resp = get_tcp_client.call(req)
+                  print(" result=%d." % (resp.result))
+                  print("get target x=%f,y=%f,z=%f,rx=%f,ry=%f,rz=%f. rw=%f" % (resp.pose.position.x,
+                                                                          resp.pose.position.y,
+                                                                          resp.pose.position.z,
+                                                                          resp.pose.orientation.x,
+                                                                          resp.pose.orientation.y,
+                                                                          resp.pose.orientation.z,
+                                                                          resp.pose.orientation.w,))
                   continue
-                 
-                 # arm offline
+
+
+                # move arm joints pose
                 if key == '8':
-                  mode = 0;
-                  print('arm offline...')
-                  while not control_mode_client.wait_for_service(timeout_sec=3.0):
-                    print('control_mode service not available, waiting again...')
-                  req = ArmSetMode.Request()
-                  req.control_mode = mode;
-                  control_mode_client.call(req)
-                  print("success")
+                  while not move_joint_client.wait_for_service(timeout_sec=3.0):
+                    print('move_joints service not available, waiting again...')
+
+                  req = ManipulatorMoveJointPose.Request()
+                  req.manipulator_id = manipulator_id
+                  req.joints_pose = target_move_joint_1
+                  req.joints_num = 6
+                  req.speed =1.5
+                  req.acc =1.0
+                  req.time =0.0
+                  req.radius =0.0
+                  resp = move_joint_client.call(req)
+                  print("result=%d." % (resp.result))
+                  continue
+
+                # get arm joints pose
+                if key == '9':
+                  while not get_joint_client.wait_for_service(timeout_sec=3.0):
+                    print('get joints service not available, waiting again...')
+                  req = ManipulatorGetJointPose.Request()
+                  req.manipulator_id = manipulator_id
+                  resp = get_joint_client.call(req)
+                  print(" result=%d." % (resp.result))
+                  print("get target p1=%f,p2=%f,p3=%f,p4=%f,p5=%f,p6=%f." % (resp.joints_pose[0],resp.joints_pose[1],resp.joints_pose[2],resp.joints_pose[3],
+                                                                          resp.joints_pose[4],resp.joints_pose[5]))
+                  continue
+
+
+                # move claw
+                if key == 'q':
+                  while not set_claw_client.wait_for_service(timeout_sec=3.0):
+                    print('claw control service not available, waiting again...')
+
+                  req = ManipulatorClawControl.Request()
+                  req.manipulator_id = manipulator_id
+                  req.force = [50.0]
+                  req.amplitude = [50.0]
+                  resp = set_claw_client.call(req)
+                  print("result=%d." % (resp.result))
+                  continue
+
+                # get arm joints pose
+                if key == 'w':
+                  while not get_claw_status_client.wait_for_service(timeout_sec=3.0):
+                    print('get claw service not available, waiting again...')
+                  req = ManipulatorClawGetStatus.Request()
+                  req.manipulator_id = manipulator_id
+                  resp = get_claw_status_client.call(req)
+                  print(" result=%d." % (resp.result))
+                  print("get target force=%f,amplittude=%f,." % (resp.force[0],resp.amplitude[0]))
                   continue
 
                 #exit
