@@ -4,8 +4,6 @@
 #ifndef QRB_ROS_ROBOT_BASE__ROBOT_BASE__ODOM_CONTROLLER_HPP_
 #define QRB_ROS_ROBOT_BASE__ROBOT_BASE__ODOM_CONTROLLER_HPP_
 
-#include <fstream>
-
 #include "nav_msgs/msg/odometry.hpp"
 #include "tf2_ros/transform_broadcaster.h"
 
@@ -31,8 +29,6 @@ private:
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
 
   bool tf_enable_ = true;
-  bool odom_test_ = false;
-  std::ofstream ofs_odom_f_;
 
   timespec last_ts_{};
   geometry_msgs::msg::Pose last_pos_{};

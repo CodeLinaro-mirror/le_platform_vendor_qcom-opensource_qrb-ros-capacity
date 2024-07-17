@@ -65,7 +65,9 @@ void MotionController::set_mode_callback(const std::shared_ptr<rmw_request_id_t>
 
   // for test only: motion emergency brake, 5:enable 6:disable
   if (request->mode == 5 || request->mode == 6) {
+#ifdef ENABLE_TEST
     response->result = MotionManager::get_instance().set_emergency(request->mode == 5);
+#endif
     return;
   }
 

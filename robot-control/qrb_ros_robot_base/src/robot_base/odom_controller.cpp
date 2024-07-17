@@ -4,6 +4,7 @@
 #include "qrb_ros_robot_base/robot_base/odom_controller.hpp"
 
 #include <utility>
+#include <fstream>
 
 #include "qrb_robot_base_manager/odom_manager.hpp"
 #include "tf2/LinearMath/Quaternion.h"
@@ -19,13 +20,15 @@ using OdomManager = qrb::robot_base_manager::OdomManager;
 
 OdomController::OdomController(rclcpp::Node::SharedPtr node) : node_(std::move(node)) {}
 
+#ifdef ODOM_DATA_TEST
+static std::ofstream ofs_odom_f_;
+#endif
+
 void OdomController::run()
 {
   RCLCPP_INFO(node_->get_logger(), "OdomController: start running...");
 
   tf_enable_ = node_->declare_parameter<bool>("motion_tf_enable", true);
-  odom_test_ = node_->declare_parameter<bool>("odom_data_test", false);
-
   odom_pub_ = node_->create_publisher<nav_msgs::msg::Odometry>("odom", 30);
   if (tf_enable_) {
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(node_);
@@ -36,10 +39,10 @@ void OdomController::run()
   OdomManager::get_instance().register_position_callback(
       std::bind(&OdomController::publish_odom_position, this, _1, _2, _3));
 
-  if (odom_test_) {
+#ifdef ODOM_DATA_TEST
     RCLCPP_INFO(node_->get_logger(), "OdomController: create odom.txt ...");
     ofs_odom_f_.open("odom.txt", std::ios::out);
-  }
+#endif
 }
 
 bool OdomController::compare_timespec(const timespec & ts1, const timespec & ts2)
@@ -146,12 +149,12 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
   last_odom_vy_ = current_odom_vy;
   last_vz_ = vz;
 
-  if (odom_test_) {
+#ifdef ODOM_DATA_TEST
     // print odom for mopcap test
     ofs_odom_f_.precision(14);
     ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << odom.pose.pose.position.x << '\t'
                 << odom.pose.pose.position.y << '\t' << last_angle_ << std::endl;
-  }
+#endif
 }
 
 void OdomController::publish_odom_position(float px, float pz, timespec ts)
