@@ -14,8 +14,8 @@ struct NodeInfo
   std::string package_name;
   std::string plugin_name;
   std::string node_name;
-  std::vector<std::string, std::string> pub_topic_name;
-  std::vector<std::string, std::string> sub_topic_name;
+  std::vector<std::string> pub_topic_name;
+  std::vector<std::string> sub_topic_name;
   std::vector<std::vector<std::string>> parameter_list;  // format: "name type value1 value2"
 
   std::vector<std::string> parameter_name_list;
@@ -26,8 +26,8 @@ struct ComponentInfo
   std::string package_name;
   std::string plugin_name;
   std::string node_name;
-  std::vector<std::string, std::string> pub_topic_name;  // format: topicA_name, topicA_type ...
-  std::vector<std::string, std::string> sub_topic_name;
+  std::vector<std::string> pub_topic_name;  // format: topicA_name, topicA_type ...
+  std::vector<std::string> sub_topic_name;
   std::vector<std::string> parameters;  // format: "name,type,value"
   bool multi_topic;
 };

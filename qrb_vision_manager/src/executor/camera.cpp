@@ -74,16 +74,19 @@ bool CameraExecutor::enable(int height, int width)
     return false;
   }
 
+  int index = topic_name.rfind('/');
+  std::string prefix_name = topic_name.substr(0, index + 1);
   ComponentStatus status;
-  status.topic_name = camera_info.pub_topic_name[0];
+  status.topic_name = need_resize ? prefix_name + camera_info.pub_topic_name[0] : topic_name;
   status.call_number = 1;
   status.height = camera_height;
   status.width = camera_width;
   status.pipeline_id = pipeline_id_;
+  std::cout << "topic name " << status.topic_name << std::endl;
 
   CameraStatus cam_status;
   cam_status.camera_id = camera_id_;
-  cam_status.topic_name = camera_info.pub_topic_name[0];
+  cam_status.topic_name = need_resize ? prefix_name + camera_info.pub_topic_name[0] : topic_name;
   cam_status.call_number = 1;
   cam_status.height = camera_height;
   cam_status.width = camera_width;

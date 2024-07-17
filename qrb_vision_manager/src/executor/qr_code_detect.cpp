@@ -18,7 +18,7 @@ QRCodeDetectExecutor::QRCodeDetectExecutor(std::shared_ptr<CallbackManager>& cb_
                                            const uint8_t camera_id)
   : ExecutorBase(cb_manager, camera_id)
 {
-  camera_name_ = "camera_" + std::to_string(camera_id);
+  camera_name_ = "camera-" + std::to_string(camera_id);
 }
 
 QRCodeDetectExecutor::~QRCodeDetectExecutor()
@@ -37,12 +37,16 @@ bool QRCodeDetectExecutor::has_contain(const std::string contain)
 
 void QRCodeDetectExecutor::detect_image(cv::Mat& image)
 {
+  if (!this->running_ || this->stopping_) {
+    return;
+  }
   cv::Mat downscale_image;
   if (image.cols > 1280 && image.rows > 720) {
     int width_ratio = (image.cols / 1280) + 1;
     int height_ratio = (image.rows / 720) + 1;
     int max_ratio = width_ratio > height_ratio ? width_ratio : height_ratio;
     cv::resize(image, downscale_image, cv::Size(), 1 / max_ratio, 1 / max_ratio);
+    std::cout << "resize picture" << std::endl;
   } else {
     downscale_image = image;
   }
@@ -64,12 +68,17 @@ void QRCodeDetectExecutor::detect_image(cv::Mat& image)
 
   scanner.scan(imageZbar);
 
+  if (this->stopping_) {
+    cb_manager_->send_qrcode_result("", "", true, camera_name_);
+    this->stopping_ = false;
+  }
   // TODO: Update deduplication method
   for (auto symbol = imageZbar.symbol_begin(); symbol != imageZbar.symbol_end(); ++symbol) {
     if (symbol->get_type_name() == "QR-Code" && !has_contain(symbol->get_data())) {
       contains_.push_back(symbol->get_data());
       if (this->stopping_) {
         cb_manager_->send_qrcode_result(symbol->get_data(), "", true, camera_name_);
+        this->stopping_ = false;
       } else {
         cb_manager_->send_qrcode_feedback(symbol->get_data(), camera_name_);
       }
