@@ -89,7 +89,7 @@ CTRL-C to quit
 | oba_front_distance            | float (m)         | 0.15                |
 | oba_side_distance             | float (m)         | 0.15                |
 | test_transport_latency_enable | bool              | false               |
-| time_sync_interval_sec        | unsigned int (s)  | 5                   |
+| time_sync_interval_sec        | unsigned int (s)  | 300                 |
 | time_sync_threshold_ms        | unsigned int (ms) | 10                  |
 
 **❗ Attention**

@@ -102,7 +102,7 @@ void ParameterController::load_parameters()
   robot_base_param_.time_param.test_transport_latency_enable =
       node_->declare_parameter<bool>("test_transport_latency_enable", false) ? 1 : 0;
   robot_base_param_.time_param.time_sync_interval_sec =
-      node_->declare_parameter<int>("time_sync_interval_sec", 5);
+      node_->declare_parameter<int>("time_sync_interval_sec", 300);
   robot_base_param_.time_param.time_sync_threshold_ms =
       node_->declare_parameter<int>("time_sync_threshold_ms", 10);
 
