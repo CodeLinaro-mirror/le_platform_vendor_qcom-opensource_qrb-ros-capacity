@@ -77,7 +77,7 @@ CTRL-C to quit
 | motion_max_angle_speed        | float (rad/s)     | 1.5                 |
 | motion_pid_speed              | float[3]          | [400.0, 200.0, 0.0] |
 | motion_odom_frequency         | 1-50              | 50                  |
-| motion_tf_enable              | bool              | true                |
+| motion_tf_enable              | bool              | false               |
 | rc_enable                     | bool              | true                |
 | rc_max_speed                  | float (m/s)       | 0.8                 |
 | rc_max_angle_speed            | float (rad/s)     | 2.0                 |
@@ -99,7 +99,7 @@ CTRL-C to quit
 
 ### Parameters Configuration
 
-Change /opt/qcom/qirf-sdk/usr/share/qrb_ros_robot_base/config/robot_base.yaml'
+Change /opt/qcom/qirf-sdk/usr/share/qrb_ros_robot_base/config/robot_base.yaml
 
 ```bash
 /qrb_robot_base_manager:
