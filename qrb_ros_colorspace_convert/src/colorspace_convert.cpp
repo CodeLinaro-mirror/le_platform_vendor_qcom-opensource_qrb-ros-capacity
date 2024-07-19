@@ -146,7 +146,6 @@ void ColorspaceConvertNode::rgb8_to_nv12_callback(const qrb_ros::transport::type
 
 void ColorspaceConvertNode::calculate_fps_and_latency()
 {
-  auto current_time = std::chrono::steady_clock::now();
   double fps = static_cast<double>(frame_cnt_) / static_cast<double>(calculate_time);
   auto convert_latency = (static_cast<double>(convert_latency_) / frame_cnt_) / 1000;
   auto total_latency = (static_cast<double>(total_latency_) / frame_cnt_) / 1000;
