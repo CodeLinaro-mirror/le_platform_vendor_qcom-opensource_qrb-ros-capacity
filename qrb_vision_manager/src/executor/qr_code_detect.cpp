@@ -68,21 +68,19 @@ void QRCodeDetectExecutor::detect_image(cv::Mat& image)
 
   scanner.scan(imageZbar);
 
-  if (this->stopping_) {
-    cb_manager_->send_qrcode_result("", "", true, camera_name_);
-    this->stopping_ = false;
-  }
+  std::vector<std::string> contents;
   // TODO: Update deduplication method
   for (auto symbol = imageZbar.symbol_begin(); symbol != imageZbar.symbol_end(); ++symbol) {
     if (symbol->get_type_name() == "QR-Code" && !has_contain(symbol->get_data())) {
       contains_.push_back(symbol->get_data());
+      contents.push_back(symbol->get_data());
+    }
+  }
       if (this->stopping_) {
-        cb_manager_->send_qrcode_result(symbol->get_data(), "", true, camera_name_);
+      cb_manager_->send_qrcode_result(contents, "", true, camera_name_);
         this->stopping_ = false;
       } else {
-        cb_manager_->send_qrcode_feedback(symbol->get_data(), camera_name_);
-      }
-    }
+      cb_manager_->send_qrcode_feedback(contents, camera_name_);
   }
 }
 
@@ -91,6 +89,7 @@ bool QRCodeDetectExecutor::execute(const std::vector<std::string>& files)
   running_ = true;
   this->stopping_ = false;
   auto fun = [this, &files]() -> void {
+    std::vector<std::string> contents;
     for (auto it = files.begin(); it != files.end() - 1; it++) {
       std::unique_lock<std::mutex> lock(mtx_);
       if (!this->running_) {
@@ -99,7 +98,7 @@ bool QRCodeDetectExecutor::execute(const std::vector<std::string>& files)
       std::string file_path = (*it);
       std::ifstream f(file_path.c_str());
       if (!f.good()) {
-        cb_manager_->send_qrcode_result("", "file path is invaild", false, camera_name_);
+        cb_manager_->send_qrcode_result(contents, "file path is invaild", false, camera_name_);
         return;
       }
       cv::Mat mat = cv::imread(*it);
@@ -108,7 +107,7 @@ bool QRCodeDetectExecutor::execute(const std::vector<std::string>& files)
     std::string file_path = (*(files.end()));
     std::ifstream f(file_path.c_str());
     if (!f.good()) {
-      cb_manager_->send_qrcode_result("", "file path is invaild", false, camera_name_);
+      cb_manager_->send_qrcode_result(contents, "file path is invaild", false, camera_name_);
       return;
     }
     this->stopping_ = true;
@@ -123,9 +122,10 @@ bool QRCodeDetectExecutor::execute(const uint8_t camera_id)
 {
   running_ = true;
   this->stopping_ = false;
+  std::vector<std::string> contents;
   bool camera_available = camera_manager_->camera_available(camera_id_);
   if (!camera_available) {
-    cb_manager_->send_qrcode_result("", camera_id_ + " is not available", false, camera_name_);
+    cb_manager_->send_qrcode_result(contents, camera_id_ + " is not available", false, camera_name_);
     running_ = false;
     return false;
   }
@@ -138,7 +138,7 @@ bool QRCodeDetectExecutor::execute(const uint8_t camera_id)
 
   bool ret = get_camera_node_info(camera_info, need_resize, camera_height, camera_width);
   if (!ret) {
-    cb_manager_->send_qrcode_result("", "please add camera config in config file", false,
+    cb_manager_->send_qrcode_result(contents, "please add camera config in config file", false,
                                     camera_name_);
     return false;
   }
@@ -147,7 +147,7 @@ bool QRCodeDetectExecutor::execute(const uint8_t camera_id)
   ComponentInfo convert_info;
   ret = get_color_convert_node_info(convert_info);
   if (!ret) {
-    cb_manager_->send_qrcode_result("", "please add color convert config in config file", false,
+    cb_manager_->send_qrcode_result(contents, "please add color convert config in config file", false,
                                     camera_name_);
     return false;
   }
@@ -159,7 +159,7 @@ bool QRCodeDetectExecutor::execute(const uint8_t camera_id)
       cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_CREATE, pipeline_id_,
                                          component_infos, std::vector<int>(), topic_name, pipeline);
   if (!ret) {
-    cb_manager_->send_qrcode_result("", "create pipeline failed", false, camera_name_);
+    cb_manager_->send_qrcode_result(contents, "create pipeline failed", false, camera_name_);
     return false;
   }
   pipeline_id_ = pipeline;
@@ -168,7 +168,7 @@ bool QRCodeDetectExecutor::execute(const uint8_t camera_id)
                                          std::vector<int>(), topic_name, pipeline);
   std::cout << "send pipeline load request" << std::endl;
   if (!ret) {
-    cb_manager_->send_qrcode_result("", "load pipeline failed", false, camera_name_);
+    cb_manager_->send_qrcode_result(contents, "load pipeline failed", false, camera_name_);
     return false;
   }
 

@@ -14,10 +14,10 @@
 namespace qrb::vision_manager
 {
 using QRCodeResultCallback =
-    std::function<void(const std::string& contents, const std::string& err_info, bool success,
-                       const std::string& camera_name)>;
+    std::function<void(const std::vector<std::string>& contents, const std::string& err_info,
+                       bool success, const std::string& camera_name)>;
 using QRCodeFeedbackCallback =
-    std::function<void(const std::string& content, const std::string& camera_name)>;
+    std::function<void(const std::vector<std::string>& content, const std::string& camera_name)>;
 using PipelineRequestCallback =
     std::function<bool(int action, int pipeline_id, const std::vector<ComponentInfo>& infos,
                        const std::vector<int>& ids, std::string& topic_name, int& pipeline)>;
@@ -30,15 +30,15 @@ using CreateImageSubCallback =
 class CallbackManager
 {
 public:
-  void send_qrcode_result(const std::string& contents, const std::string& err_info, bool success,
-                          const std::string& camera_name)
+  void send_qrcode_result(const std::vector<std::string>& contents, const std::string& err_info,
+                          bool success, const std::string& camera_name)
   {
     qrcode_result_cb_(contents, err_info, success, camera_name);
   }
 
-  void send_qrcode_feedback(const std::string& content, const std::string& camera_name)
+  void send_qrcode_feedback(const std::vector<std::string>& contents, const std::string& camera_name)
   {
-    qrcode_feedback_cb_(content, camera_name);
+    qrcode_feedback_cb_(contents, camera_name);
   }
 
   bool send_pipeline_request(int action, int pipeline_id, const std::vector<ComponentInfo>& infos,
