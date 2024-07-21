@@ -28,10 +28,7 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
 )
 
 if(BUILD_TESTING)
-  find_package(ament_lint_auto REQUIRED)
-  set(ament_cmake_copyright_FOUND TRUE)
-  set(ament_cmake_cpplint_FOUND TRUE)
-  ament_lint_auto_find_test_dependencies()
+  find_package(ament_cmake_gtest REQUIRED)
 
   ament_auto_add_gtest(${PROJECT_NAME}_image_test_pub test/image_test.cpp)
   target_compile_definitions(${PROJECT_NAME}_image_test_pub PRIVATE "-DTEST_PUBLISHER")
@@ -48,6 +45,24 @@ if(BUILD_TESTING)
 
   ament_auto_add_gtest(${PROJECT_NAME}_imu_test_sub test/imu_test.cpp)
   target_compile_definitions(${PROJECT_NAME}_imu_test_sub PRIVATE "-DTEST_SUBSCRIBER")
+
+  # for end-to-end test
+  find_package(rclcpp_components REQUIRED)
+  macro(add_test_component component_name class_name)
+    ament_auto_add_library(${PROJECT_NAME}_${component_name}_component SHARED
+      test/${component_name}.cpp
+    )
+    ament_target_dependencies(${PROJECT_NAME}_${component_name}_component
+      rclcpp_components
+    )
+    rclcpp_components_register_nodes(${PROJECT_NAME}_${component_name}_component
+      ${class_name}
+    )
+  endmacro(add_test_component)
+
+  add_test_component(test_pub "qrb_ros::transport::TestPubComponent")
+  add_test_component(test_sub "qrb_ros::transport::TestSubComponent")
+  add_test_component(test_dump "qrb_ros::transport::TestDumpComponent")
 
 endif()
 
