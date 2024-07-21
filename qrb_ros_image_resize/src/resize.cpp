@@ -13,12 +13,12 @@ ResizeNode::ResizeNode(const rclcpp::NodeOptions &options) : rclcpp::Node("Resiz
 
   rclcpp::SubscriptionOptions sub_options;
   sub_options.use_intra_process_comm = rclcpp::IntraProcessSetting::Enable;
-  image_sub_ = this->create_subscription<qrb_ros::transport::type::Image>("/image_raw",
+  image_sub_ = this->create_subscription<qrb_ros::transport::type::Image>("image_raw",
         10, std::bind(&ResizeNode::handle_callback, this, std::placeholders::_1), sub_options);
 
   rclcpp::PublisherOptions pub_options;
   pub_options.use_intra_process_comm = rclcpp::IntraProcessSetting::Enable;
-  image_pub_ = this->create_publisher<qrb_ros::transport::type::Image>("/image_resize",
+  image_pub_ = this->create_publisher<qrb_ros::transport::type::Image>("image_resize",
         10, pub_options);
 
   interpolation_ = this->declare_parameter("interpolation", 0);
@@ -161,8 +161,6 @@ void ResizeNode::handle_callback(const qrb_ros::transport::type::Image &image_ms
   out_msg->dmabuf = dmabuf;
 
   // publish image
-  out_msg->height = out_msg->height;
-  out_msg->width = out_msg->width;
   out_msg->header = image_msg.header;
   out_msg->encoding = image_msg.encoding;
   image_pub_->publish(std::move(out_msg));
