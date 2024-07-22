@@ -36,7 +36,8 @@ public:
     qrcode_result_cb_(contents, err_info, success, camera_name);
   }
 
-  void send_qrcode_feedback(const std::vector<std::string>& contents, const std::string& camera_name)
+  void send_qrcode_feedback(const std::vector<std::string>& contents,
+                            const std::string& camera_name)
   {
     qrcode_feedback_cb_(contents, camera_name);
   }
