@@ -1,11 +1,11 @@
 # Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 # SPDX-License-Identifier: BSD-3-Clause-Clear
 
-# Event type constants
-uint8 MOTION = 0
-uint8 CHARGER = 1
-uint8 WATCHDOG = 2
+# Type constants
+uint8  ERROR_OTHER = 1
+uint8  ERROR_WATCHDOG = 2
+uint8  ERROR_MOTOR = 3
+uint8  ERROR_CHARGER = 4
 
 uint8 type
-uint8 id
 string message
