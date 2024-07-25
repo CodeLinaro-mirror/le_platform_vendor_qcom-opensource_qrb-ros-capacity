@@ -1,0 +1,61 @@
+// Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+// SPDX-License-Identifier: BSD-3-Clause-Clear
+
+#include "cv_bridge/cv_bridge.h"
+#include "qrb_ros_yolo_processor/yolo_seg_overlay_node.hpp"
+
+namespace qrb_ros::yolo_processor
+{
+YoloSegOverlayNode::YoloSegOverlayNode(const rclcpp::NodeOptions & options)
+  : Node("yolo_seg_overlay_node", options)
+{
+  img_sub_.subscribe(this, "yolo_input_img");
+  yolo_det_sub_.subscribe(this, "yolo_segment_result");
+  overlay_pub_ = create_publisher<sensor_msgs::msg::Image>("yolo_segment_overlay", 10);
+
+  exact_sync_.reset(new ExactSync(ExactPolicy(10), img_sub_, yolo_det_sub_));
+  exact_sync_->registerCallback(std::bind(&YoloSegOverlayNode::msg_callback, this, _1, _2));
+
+  overlay_ = std::make_unique<qrb::yolo_processor::YoloSegOverlay>();
+  RCLCPP_INFO(this->get_logger(), "init done~");
+}
+
+void YoloSegOverlayNode::msg_callback(sensor_msgs::msg::Image::ConstSharedPtr img_msg,
+    vision_msgs::msg::Detection2DArray::ConstSharedPtr yolo_msg)
+{
+  // publish image as is when no detections info
+  if (yolo_msg->detections.empty()) {
+    RCLCPP_INFO(this->get_logger(), "empty image~~");
+    overlay_pub_->publish(*img_msg);
+    return;
+  }
+
+  cv_bridge::CvImagePtr cv_ptr;
+  try {
+    cv_ptr = cv_bridge::toCvCopy(img_msg, sensor_msgs::image_encodings::BGR8);
+  } catch (cv_bridge::Exception & e) {
+    RCLCPP_ERROR(this->get_logger(), "cv_bridge exception: %s", e.what());
+    return;
+  }
+
+  std::vector<qrb::yolo_processor::Detection> objs;
+
+  for (const auto & detection : yolo_msg->detections) {
+    using QrbBbox = qrb::yolo_processor::BoundingBox;
+    QrbBbox::Format box_fmt = QrbBbox::Format::CXYWH;
+    float x = detection.bbox.center.position.x;
+    float y = detection.bbox.center.position.y;
+    float w = detection.bbox.size_x;
+    float h = detection.bbox.size_y;
+    float score = detection.results[0].hypothesis.score;
+
+    std::string label = detection.results[0].hypothesis.class_id;
+    qrb::yolo_processor::Detection obj({ x, y, w, h }, box_fmt, score, label);
+    objs.push_back(obj);
+  }
+
+  overlay_->draw_inplace(objs, cv_ptr->image);
+  overlay_pub_->publish(*(cv_ptr->toImageMsg()));
+}
+
+}  // namespace qrb_ros::yolo_processor
