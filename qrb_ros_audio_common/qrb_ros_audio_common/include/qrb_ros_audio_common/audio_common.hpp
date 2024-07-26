@@ -4,58 +4,60 @@
 #ifndef QRB_ROS_AUDIO_COMMON__AUDIO_COMMON_HPP_
 #define QRB_ROS_AUDIO_COMMON__AUDIO_COMMON_HPP_
 
+#include <fcntl.h>
+#include <getopt.h>
+#include <stdio.h>
+#include <unistd.h>
+
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <queue>
+#include <rclcpp/rclcpp.hpp>
+#include <thread>
+
 #include "qrb_audio_common_lib/audio_common.hpp"
 #include "qrb_audio_common_lib/audio_common_wrapper.hpp"
 #include "qrb_ros_audio_common_msgs/action/audio_common.hpp"
 #include "qrb_ros_audio_common_msgs/msg/audio_data.hpp"
 #include "qrb_ros_audio_common_msgs/msg/audio_info.hpp"
-#include <fcntl.h>
-#include <functional>
-#include <getopt.h>
-#include <memory>
-#include <mutex>
-#include <queue>
-#include <stdio.h>
-#include <thread>
-#include <unistd.h>
+#include "rclcpp_action/rclcpp_action.hpp"
 
 using namespace qrb::audio_common_lib;
 
-namespace qrb_ros {
-namespace audio_common {
+namespace qrb_ros
+{
+namespace audio_common
+{
 
 using Stream_Action = qrb_ros_audio_common_msgs::action::AudioCommon;
 using GoalHandleStream = rclcpp_action::ServerGoalHandle<Stream_Action>;
 
-struct Stream_Event {
+struct Stream_Event
+{
   intptr_t stream_handle;
   StreamEvent event;
   Stream_Event_Data s_event_data;
 };
 
-class AudioCommonNode : public rclcpp::Node {
+class AudioCommonNode : public rclcpp::Node
+{
 public:
-  AudioCommonNode(const rclcpp::NodeOptions &options);
+  AudioCommonNode(const rclcpp::NodeOptions & options);
 
 private:
-  rclcpp_action::GoalResponse
-  handle_goal(const rclcpp_action::GoalUUID &uuid,
-              std::shared_ptr<const Stream_Action::Goal> goal);
-  rclcpp_action::CancelResponse
-  handle_cancel(const std::shared_ptr<GoalHandleStream> goal_handle);
-  void virtual stream_monitor(
-      const std::shared_ptr<GoalHandleStream> goal_handle,
+  rclcpp_action::GoalResponse handle_goal(const rclcpp_action::GoalUUID & uuid,
+      std::shared_ptr<const Stream_Action::Goal> goal);
+  rclcpp_action::CancelResponse handle_cancel(const std::shared_ptr<GoalHandleStream> goal_handle);
+  void virtual stream_monitor(const std::shared_ptr<GoalHandleStream> goal_handle,
       intptr_t stream_handle);
   void execute(const std::shared_ptr<GoalHandleStream> goal_handle);
   void handle_accepted(const std::shared_ptr<GoalHandleStream> goal_handle);
 
-  audio_stream_info virtual parse_stream_info(
-      const std::shared_ptr<GoalHandleStream> goal_handle);
-  void stream_event_cb(StreamEvent s_event, Stream_Event_Data s_event_data,
-                       void *stream_handle);
-  std::queue<Stream_Event> get_stream_event(void *current_stream_handle);
-  void
-  on_audio_data(const qrb_ros_audio_common_msgs::msg::AudioData::SharedPtr msg);
+  audio_stream_info virtual parse_stream_info(const std::shared_ptr<GoalHandleStream> goal_handle);
+  void stream_event_cb(StreamEvent s_event, Stream_Event_Data s_event_data, void * stream_handle);
+  std::queue<Stream_Event> get_stream_event(void * current_stream_handle);
+  void on_audio_data(const qrb_ros_audio_common_msgs::msg::AudioData::SharedPtr msg);
   void create_topic();
   void delete_topic();
 
@@ -74,14 +76,14 @@ private:
   string topic_name_ = "AudioData";
   string action_name_ = "ros_audio";
   bool need_topic_ = false;
+  StreamEvent current_stream_state_ = StreamEvent::StreamStoped;
 
-  rclcpp::Subscription<qrb_ros_audio_common_msgs::msg::AudioData>::SharedPtr
-      audio_data_sub_ = nullptr;
-  rclcpp::Publisher<qrb_ros_audio_common_msgs::msg::AudioData>::SharedPtr
-      audio_data_pub_ = nullptr;
+  rclcpp::Subscription<qrb_ros_audio_common_msgs::msg::AudioData>::SharedPtr audio_data_sub_ =
+      nullptr;
+  rclcpp::Publisher<qrb_ros_audio_common_msgs::msg::AudioData>::SharedPtr audio_data_pub_ = nullptr;
 };
 
-} // namespace audio_common
-} // namespace qrb_ros
+}  // namespace audio_common
+}  // namespace qrb_ros
 
 #endif

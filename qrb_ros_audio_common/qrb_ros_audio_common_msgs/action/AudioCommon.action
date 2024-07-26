@@ -2,6 +2,7 @@ AudioInfo audio_info
 # Stream operations (e.g. open, start, stop, close, mute)
 string command
 uint64 stream_handle
+uint32 audio_service_stream_handle
 bool need_timestamp
 # Playback volume [1~100]
 uint8 volume
@@ -17,6 +18,7 @@ string topic_name
 string file_path
 ---
 uint64 stream_handle
+uint32 audio_service_stream_handle
 string command
 ---
 float32 timestamp
