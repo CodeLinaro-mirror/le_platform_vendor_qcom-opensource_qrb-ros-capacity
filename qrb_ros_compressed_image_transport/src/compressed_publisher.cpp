@@ -16,6 +16,11 @@ bool qrb_ros_offline_jpeg_encode(const sensor_msgs::msg::Image & message,
 void QrbRosCompressedPublisher::publish(const sensor_msgs::msg::Image & message,
     const PublishFn & publish_fn) const
 {
+  if (message.encoding != "nv12" && message.encoding != "NV12") {
+    throw std::runtime_error(
+        "unsupported encoding " + message.encoding + ", only support encoding nv12");
+  }
+
   sensor_msgs::msg::CompressedImage compressed;
   if (qrb_ros_offline_jpeg_encode(message, compressed)) {
     publish_fn(compressed);
@@ -37,11 +42,6 @@ bool qrb_ros_offline_jpeg_encode(const sensor_msgs::msg::Image & message,
     promise->set_value();
   };
 
-  if (message.encoding != "nv12" && message.encoding != "NV12") {
-    RCLCPP_ERROR(
-        logger, "encoding %s not supported, only support nv12 format", message.encoding.c_str());
-  }
-
   if (!qrb::offline_jpeg_lib::QrbJpegEncoder::get_instance().start_encoder(message.width,
           message.height, qrb::offline_jpeg_lib::InputFormat::nv12, (void *)&(message.data[0]),
           callback)) {
@@ -51,7 +51,7 @@ bool qrb_ros_offline_jpeg_encode(const sensor_msgs::msg::Image & message,
   promise->get_future().get();
 
   compressed.header = message.header;
-  compressed.format = "nv12; jpeg compressed";
+  compressed.format = "nv12; jpeg compressed nv12";
   return true;
 }
 

@@ -21,6 +21,16 @@ void QrbRosCompressedSubscriber::internalCallback(
     const sensor_msgs::msg::CompressedImage::ConstSharedPtr & message,
     const Callback & user_cb)
 {
+  if (message->format.find("nv12") == std::string::npos &&
+      message->format.find("NV12") == std::string::npos) {
+    throw std::runtime_error(
+        "unsupported format '" + message->format + "', only support 'nv12; jpeg compressed nv12'");
+  }
+
+  if (message->format.find("jpeg compressed") == std::string::npos) {
+    throw std::runtime_error("It is not a jpeg compressed image");
+  }
+
   sensor_msgs::msg::Image::SharedPtr msg;
   if (qrb_ros_jpeg_decode(message, msg)) {
     // Publish message to user callback
@@ -79,19 +89,6 @@ bool qrb_ros_jpeg_decode(const sensor_msgs::msg::CompressedImage::ConstSharedPtr
   auto logger = rclcpp::get_logger("qrb_ros_compressed_subscriber");
   cv_bridge::CvImagePtr cv_ptr(new cv_bridge::CvImage);
   cv_ptr->header = message->header;
-
-  if (message->format.find("nv12") == std::string::npos &&
-      message->format.find("NV12") == std::string::npos) {
-    RCLCPP_ERROR(
-        logger, "qrb ros compressed only support nv12, format= %s ", message->format.c_str());
-    return false;
-  }
-
-  if (message->format.find("jpeg compressed") == std::string::npos) {
-    RCLCPP_ERROR(logger, "It is not a jpeg compressed image");
-    return false;
-  }
-
   cv_ptr->image = cv::imdecode(cv::Mat(message->data), cv::IMREAD_COLOR);
   int h = cv_ptr->image.rows;
   cv_ptr->image = convert_to_nv12(cv_ptr->image);
