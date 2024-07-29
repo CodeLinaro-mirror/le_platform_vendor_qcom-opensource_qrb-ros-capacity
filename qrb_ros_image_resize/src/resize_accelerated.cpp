@@ -60,30 +60,37 @@ void ResizeNode::handle_callback(const qrb_ros::transport::type::Image &image_ms
   // Ensure the image src and dst size is valid
   if (image_msg.height > MAX_HEIGHT || image_msg.width > MAX_WIDTH ||
       image_msg.height <= 0 || image_msg.width <= 0) {
-    RCLCPP_ERROR(this->get_logger(), "src image size is invalid");
-    return;
-  }
-  if (use_scale_ && (scale_height_ < LIMIT_SCALE || scale_width_ < LIMIT_SCALE ||
-       scale_height_ > 1 || scale_width_ > 1)) {
-    RCLCPP_ERROR(this->get_logger(), "dst image scale is invalid");
+    RCLCPP_ERROR(this->get_logger(), "The src image size is not supported");
     return;
   }
   if (out_msg->height < MIN_DST || out_msg->width < MIN_DST ||
       out_msg->height > image_msg.height || out_msg->width > image_msg.width) {
-    RCLCPP_ERROR(this->get_logger(), "dst image size is invalid");
+    RCLCPP_ERROR(this->get_logger(), "The dst image size is not supported");
     return;
+  }
+  if (use_scale_) {
+    if (scale_height_ < LIMIT_SCALE || scale_width_ < LIMIT_SCALE ||
+        scale_height_ > 1 || scale_width_ > 1) {
+      RCLCPP_ERROR(this->get_logger(), "The dst image scale_width/height is not supported");
+      return;
+    }
+  } else {
+    if (out_msg->height * 8 < image_msg.height || out_msg->width * 8 < image_msg.width) {
+      RCLCPP_ERROR(this->get_logger(), "The dst image width/height scale is not supported");
+      return;
+    }
   }
 
   // Get the image encoding and Ensure the image encoding is valid
   std::string encoding = image_msg.encoding;
   if (encoding != "nv12") {
-    RCLCPP_ERROR(this->get_logger(), "image encoding is invalid: %s", encoding.c_str());
+    RCLCPP_ERROR(this->get_logger(), "Image encoding is not supported: %s", encoding.c_str());
     return;
   }
 
   // Ensure the image interpolation is valid
   if (interpolation_ != 0 && interpolation_ != 1) {
-    RCLCPP_ERROR(this->get_logger(), "image interpolation is invalid: %d", interpolation_);
+    RCLCPP_ERROR(this->get_logger(), "Image interpolation is not supported: %d", interpolation_);
     return;
   }
 
