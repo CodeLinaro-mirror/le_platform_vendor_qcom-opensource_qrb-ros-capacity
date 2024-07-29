@@ -10,7 +10,7 @@
 #include "qrb_inference_manager.hpp"
 #include "qrb_ros_tensor_list_msgs/msg/tensor_list.hpp"
 
-namespace qrb::ros
+namespace qrb_ros::nn_inference
 {
 
 namespace custom_msg = qrb_ros_tensor_list_msgs::msg;
@@ -31,13 +31,13 @@ private:
   std::unique_ptr<qrb::inference_mgr::QrbInferenceManager> qrb_inference_mgr_{ nullptr };
   rclcpp::Subscription<custom_msg::TensorList>::SharedPtr sub_{ nullptr };
   rclcpp::Publisher<custom_msg::TensorList>::SharedPtr pub_{ nullptr };
-  rclcpp::TimerBase::SharedPtr timer_{ nullptr };
 
-  bool init(const std::string &backend_option, const std::string &model_path, const bool &inference_from_file);
+  bool init(const std::string &backend_option, const std::string &model_path,
+                                               const bool &inference_from_file);
   void subscription_callback(const custom_msg::TensorList &msg);
-  void publish_msg();
+  void publish_msg(custom_msg::TensorList pub_tensors);
 };
 
-} // namespace qrb::ros
+} // namespace qrb_ros::nn_inference
 
 #endif

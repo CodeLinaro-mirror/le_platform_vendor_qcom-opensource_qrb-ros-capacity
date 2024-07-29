@@ -21,7 +21,7 @@ target_link_libraries(qrb_ros_inference_node qrb_inference_manager)
 
 rclcpp_components_register_nodes(
   qrb_ros_inference_node
-  PLUGIN "qrb::ros::QrbRosInferenceNode")
+  PLUGIN "qrb_ros::nn_inference::QrbRosInferenceNode")
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

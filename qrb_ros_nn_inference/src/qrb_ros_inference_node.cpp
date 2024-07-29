@@ -3,7 +3,7 @@
 
 #include "qrb_ros_nn_inference/qrb_ros_inference_node.hpp"
 
-namespace qrb::ros
+namespace qrb_ros::nn_inference
 {
 
 /**
@@ -40,14 +40,17 @@ void QrbRosInferenceNode::subscription_callback(const custom_msg::TensorList &ms
 
   const auto input_tensor = (msg.tensor_list)[0];
 
-  if(static_cast<int>(TensorDataType::FLOAT32) == input_tensor.data_type) { // now only support float32
+  if(static_cast<int>(TensorDataType::FLOAT32) == input_tensor.data_type) { //only support float32
     if(false == this->qrb_inference_mgr_->inference_execute(input_tensor.data)) {
       RCLCPP_ERROR(this->get_logger(), "Inference execute fail!");
       rclcpp::shutdown();
     }
 
     RCLCPP_INFO(this->get_logger(), "Inference execute successfully!");
-    this->publish_msg();
+
+    custom_msg::TensorList pub_tensors;
+    pub_tensors.header = msg.header;
+    this->publish_msg(pub_tensors);
   }
   else {
     RCLCPP_ERROR(this->get_logger(), "Input tensor data type not support!");
@@ -57,10 +60,9 @@ void QrbRosInferenceNode::subscription_callback(const custom_msg::TensorList &ms
 /**
  * \brief callback func of publisher, change inference result to ros msg then output
 */
-void QrbRosInferenceNode::publish_msg()
+void QrbRosInferenceNode::publish_msg(custom_msg::TensorList pub_tensors)
 {
   const auto result_tensors = this->qrb_inference_mgr_->get_output_tensors();
-  custom_msg::TensorList pub_tensors;
 
   for(auto rt : result_tensors) {
     custom_msg::Tensor tensor;
@@ -88,16 +90,18 @@ bool QrbRosInferenceNode::init(
   const bool &inference_from_file)
 try
 {
-  qrb_inference_mgr_ = std::make_unique<qrb::inference_mgr::QrbInferenceManager>(backend_option, model_path, inference_from_file);
+  qrb_inference_mgr_ = std::make_unique<qrb::inference_mgr::QrbInferenceManager>(
+                       backend_option, model_path, inference_from_file);
+
   return true;
 }
 catch(const std::logic_error &e)
 {
-  RCLCPP_INFO(this->get_logger(), e.what());
+  RCLCPP_ERROR(this->get_logger(), e.what());
   return false;
 }
 
-} // namespace qrb::ros
+} // namespace qrb_ros::nn_inference
 
 #include "rclcpp_components/register_node_macro.hpp"
-RCLCPP_COMPONENTS_REGISTER_NODE(qrb::ros::QrbRosInferenceNode)
+RCLCPP_COMPONENTS_REGISTER_NODE(qrb_ros::nn_inference::QrbRosInferenceNode)
