@@ -3,8 +3,8 @@
 
 #include "qrb_ros_robot_base/robot_base/odom_controller.hpp"
 
-#include <utility>
 #include <fstream>
+#include <utility>
 
 #include "qrb_robot_base_manager/odom_manager.hpp"
 #include "tf2/LinearMath/Quaternion.h"
@@ -40,8 +40,8 @@ void OdomController::run()
       std::bind(&OdomController::publish_odom_position, this, _1, _2, _3));
 
 #ifdef ODOM_DATA_TEST
-    RCLCPP_INFO(node_->get_logger(), "OdomController: create odom.txt ...");
-    ofs_odom_f_.open("odom.txt", std::ios::out);
+  RCLCPP_INFO(node_->get_logger(), "OdomController: create odom.txt ...");
+  ofs_odom_f_.open("odom.txt", std::ios::out);
 #endif
 }
 
@@ -150,10 +150,10 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
   last_vz_ = vz;
 
 #ifdef ODOM_DATA_TEST
-    // print odom for mopcap test
-    ofs_odom_f_.precision(14);
-    ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << odom.pose.pose.position.x << '\t'
-                << odom.pose.pose.position.y << '\t' << last_angle_ << std::endl;
+  // print odom for mopcap test
+  ofs_odom_f_.precision(14);
+  ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << odom.pose.pose.position.x << '\t'
+              << odom.pose.pose.position.y << '\t' << last_angle_ << std::endl;
 #endif
 }
 

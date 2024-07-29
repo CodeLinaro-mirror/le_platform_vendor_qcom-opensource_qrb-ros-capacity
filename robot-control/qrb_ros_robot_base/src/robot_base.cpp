@@ -49,8 +49,8 @@ void RobotBase::run()
   charger_ctl_ = std::make_shared<ChargerController>(node_ptr);
   charger_ctl_->run();
 
-  exception_ctl_ = std::make_shared<ExceptionController>(node_ptr);
-  exception_ctl_->run();
+  error_ctl_ = std::make_shared<ErrorController>(node_ptr);
+  error_ctl_->run();
 }
 
 void RobotBase::shutdown()
