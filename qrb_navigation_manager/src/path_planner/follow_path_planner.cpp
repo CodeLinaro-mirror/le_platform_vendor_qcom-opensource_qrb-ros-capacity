@@ -140,7 +140,25 @@ bool FollowPathPlanner::request_stop_navigation()
   return true;
 }
 
-uint64_t FollowPathPlanner::request_follow_path(Path path)
+void FollowPathPlanner::request_pause_follow_path()
+{
+  std::unique_lock<std::mutex> lk(msg_mutex_);
+  RCLCPP_INFO(logger_, "Request pause follow path");
+  pause_ = true;
+  is_doing_path_planner = false;
+  pause_move();
+}
+
+void FollowPathPlanner::request_resume_follow_path()
+{
+  std::unique_lock<std::mutex> lk(msg_mutex_);
+  RCLCPP_INFO(logger_, "Request resume follow path");
+  pause_ = false;
+  is_doing_path_planner = true;
+}
+
+//dwa
+uint64_t FollowPathPlanner::request_follow_path2(Path& path)
 {
   if (is_doing_path_planner) {
     RCLCPP_INFO(logger_, "There is a path is in executed state.");
@@ -150,8 +168,71 @@ uint64_t FollowPathPlanner::request_follow_path(Path path)
   uint32_t point_size;
   point_list_.clear();
   sub_path_list_.clear();
+  pause_ = false;
   uint8_t type = get_point_array(path, point_list_, point_size);
-  // check the amr position whether is the scope of start point
+  //check the amr position whether is the scope of start point
+  if (point_list_.size() == 0) {
+    RCLCPP_WARN(logger_, "There is no path.");
+    return 0;
+  }
+  RCLCPP_INFO(logger_, "178");
+  point_2d start_point = point_list_.at(0);
+  point_2d current_point;
+  get_current_point(current_point);
+  double distance = point_distance(current_point, start_point);
+  RCLCPP_INFO(logger_, "Current position is %.3f", distance);
+  if (distance > 0.5) {
+    RCLCPP_WARN(logger_, "Current position(%.3f,%.3f,%.3f) is %f meter away from the start point(%.3f,%.3f,%.3f)",
+        current_point.x, current_point.y, current_point.angle, distance,
+        start_point.x, start_point.y, start_point.angle);
+    return 0;
+  }
+
+  // update current navigation id
+  current_navigation_msg_id_ = create_message_id();
+
+  publish_follow_path(point_list_);
+  RCLCPP_INFO(logger_, "195");
+  final_point_ = point_list_.at(point_size - 1);
+  RCLCPP_INFO(logger_, "197");
+  is_doing_path_planner = true;
+  current_path_ = path;
+
+  if (type == TYPE_EVEN_POINT_PATH) {
+    follow_path_type_ = TYPE_EVEN_POINT_PATH;
+    execute_path_list_.clear();
+    RCLCPP_INFO(logger_, "201");
+    path_classification(point_list_, execute_path_list_);
+    RCLCPP_INFO(logger_, "path classification finished!");
+    RCLCPP_INFO(logger_, "path list size: %d", execute_path_list_.size());
+    if (execute_path_list_.size() == 1) {
+      start_path_navigation_without_narrow_area(execute_path_list_);
+    } else {
+      start_path_navigation_include_narrow_area(execute_path_list_);
+    }
+  } else {
+    RCLCPP_ERROR(logger_, "Navigation type is error");
+    return 0;
+  }
+  return current_navigation_msg_id_;
+}
+
+//pid
+uint64_t FollowPathPlanner::request_follow_path(Path& path)
+{
+  if (is_doing_path_planner) {
+    RCLCPP_INFO(logger_, "There is a path is in executed state.");
+    return 0;
+  }
+
+  uint32_t point_size;
+  point_list_.clear();
+  path_list_.clear();
+  sub_path_list_.clear();
+  uint8_t type = get_path_by_path(path, point_list_, point_size);
+  generate_path_list(point_list_, path_list_);
+
+  //check the amr position whether is the scope of start point
   if (point_list_.size() == 0) {
     RCLCPP_WARN(logger_, "There is no path.");
     return 0;
@@ -174,18 +255,10 @@ uint64_t FollowPathPlanner::request_follow_path(Path path)
   publish_follow_path(point_list_);
   final_point_ = point_list_.at(point_size - 1);
   is_doing_path_planner = true;
-  current_path_ = path;
-  if (type == TYPE_EVEN_POINT_PATH) {
-    follow_path_type_ = TYPE_EVEN_POINT_PATH;
-    execute_path_list_.clear();
-    path_classification(point_list_, execute_path_list_);
-    RCLCPP_INFO(logger_, "path classification finished!");
-    RCLCPP_INFO(logger_, "path list size: %d", execute_path_list_.size());
-    if (execute_path_list_.size() == 1) {
-      start_path_navigation_without_narrow_area(execute_path_list_);
-    } else {
-      start_path_navigation_include_narrow_area(execute_path_list_);
-    }
+
+  if (type == TYPE_WAYPOINT_PATH) {
+    follow_path_type_ = TYPE_WAYPOINT_PATH;
+    start_path_navigation_without_p2p();
   } else {
     RCLCPP_ERROR(logger_, "Navigation type is error");
     return 0;
@@ -202,10 +275,12 @@ uint64_t FollowPathPlanner::request_follow_path(uint32_t goal, vector<uint32_t>&
 
   uint32_t point_size;
   point_list_.clear();
+  path_list_.clear();
   sub_path_list_.clear();
   uint8_t type = get_path_by_waypoint(goal, passing_ids, point_list_, point_size);
+  generate_path_list(point_list_, path_list_);
 
-  // check the amr position whether is the scope of start point
+  //check the amr position whether is the scope of start point
   if (point_list_.size() == 0) {
     RCLCPP_WARN(logger_, "There is no path.");
     return 0;
@@ -238,6 +313,14 @@ uint64_t FollowPathPlanner::request_follow_path(uint32_t goal, vector<uint32_t>&
     return 0;
   }
   return current_navigation_msg_id_;
+}
+
+uint32_t FollowPathPlanner::get_passing_waypoint_id(point_2d& current_point)
+{
+  waypoint_2d wp;
+  find_cloest_point(current_point, wp);
+  uint32_t id = wp.waypoint_id;
+  return id;
 }
 
 void FollowPathPlanner::notify_current_path_navigation_complete(bool is_arrive_target)
@@ -305,6 +388,7 @@ bool FollowPathPlanner::arrive_final_target_point_scope(point_2d& current_point,
 
   vector<point_2d> executing_path;
   if (path_execute_index_ >= 0) {
+    RCLCPP_INFO(logger_, "path_execute_index_=%d",path_execute_index_);
     executing_path = execute_path_list_.at(path_execute_index_);
   } else {
     executing_path = execute_path_list_.at(0);
@@ -490,6 +574,26 @@ bool FollowPathPlanner::compute_path_by_waypoint(uint32_t start_id, uint32_t goa
     return false;
   }
   return true;
+}
+
+uint8_t FollowPathPlanner::get_path_by_path(
+  Path& input_path, vector<point_2d>& path, uint32_t& point_size)
+{
+  point_size = 0;
+  point_2d point;
+  for (auto pose : input_path.poses) {
+    convert_pose_to_2d_point(pose, point);
+    path.push_back(point);
+    point_size++;
+  }
+
+  sub_path_info info;
+  info.index = 0;
+  info.path = path;
+  sub_path_list_.push_back(info);
+
+  RCLCPP_INFO(logger_, "Get follow path(size=%d) from the waypoints", point_size);
+  return TYPE_WAYPOINT_PATH;
 }
 
 uint8_t FollowPathPlanner::get_path_by_waypoint(
@@ -747,6 +851,11 @@ void FollowPathPlanner::send_msg(uint32_t id, uint32_t count)
 
 void FollowPathPlanner::publish_twist(double vx, double vy, double vangle)
 {
+  std::unique_lock<std::mutex> lk(msg_mutex_);
+  if (pause_) {
+    return;
+  }
+
   geometry_msgs::msg::Twist twist;
   twist.linear.x = vx;
   twist.linear.y = vy;
@@ -755,6 +864,20 @@ void FollowPathPlanner::publish_twist(double vx, double vy, double vangle)
                twist.linear.x,
                twist.linear.y,
                twist.angular.z);
+
+  if (publish_twist_cb_ != nullptr) {
+    publish_twist_cb_(twist);
+  } else {
+    RCLCPP_ERROR(logger_, "publish_twist_cb_ is nullptr");
+  }
+}
+
+void FollowPathPlanner::pause_move()
+{
+  geometry_msgs::msg::Twist twist;
+  twist.linear.x = 0;
+  twist.linear.y = 0;
+  twist.angular.z = 0;
 
   if (publish_twist_cb_ != nullptr) {
     publish_twist_cb_(twist);
@@ -780,7 +903,12 @@ void FollowPathPlanner::publish_real_path(point_2d& point)
   p.x = point.x;
   p.y = point.y;
   real_path_.push_back(p);
-  publish_real_path_cb_(real_path_);
+  if (publish_twist_cb_ != nullptr) {
+    publish_real_path_cb_(real_path_);
+  } else {
+    RCLCPP_ERROR(logger_, "publish_real_path_cb_ is nullptr");
+  }
+  RCLCPP_ERROR(logger_, "836");
 }
 
 uint64_t FollowPathPlanner::create_message_id()
@@ -1436,6 +1564,98 @@ bool FollowPathPlanner::is_same_position(point_2d& p1, point_2d& p2)
 bool FollowPathPlanner::get_bypassing_obstacle()
 {
   return manager_->get_bypassing_obstacle();
+}
+
+void FollowPathPlanner::generate_path_list(std::vector<point_2d>& points, std::vector<waypoint_2d>& path)
+{
+  uint32_t len = points.size();
+  uint32_t last_id = 0;
+  for(uint32_t i = 0; i < len; i++) {
+    point_2d p = points[i];
+    waypoint_2d wp;
+    uint32_t id = manager_->get_waypoint_id(p);
+    if (id == 0) {
+      wp.waypoint_id = last_id;
+    } else {
+      wp.waypoint_id = id;
+      last_id = id;
+    }
+    wp.point.x = p.x;
+    wp.point.y = p.y;
+    wp.point.angle = p.angle;
+
+    path.push_back(wp);
+  }
+
+  print_follow_path(path, true);
+}
+
+void FollowPathPlanner::find_cloest_point(point_2d& current_point, waypoint_2d& cloest_point)
+{
+  bool find = false;
+  uint32_t len = path_list_.size();
+  double shortest_distance = DBL_MAX;
+  for(uint32_t i = 0; i < len; i++) {
+    waypoint_2d tmp = path_list_[i];
+    point_2d p = tmp.point;
+    double distance = point_distance(current_point, p);
+    if (distance < shortest_distance) {
+      cloest_point = tmp;
+      shortest_distance = distance;
+      find = true;
+    }
+  }
+  if (!find) {
+    cloest_point.waypoint_id = 0;
+    cloest_point.point.x = 0;
+    cloest_point.point.y = 0;
+    cloest_point.point.angle = 0;
+  }
+}
+
+void FollowPathPlanner::print_follow_path(std::vector<waypoint_2d>& path, bool print)
+{
+  if (!print) {
+    return;
+  }
+
+  string str = "";
+
+  uint32_t len = path.size();
+  for(uint32_t i = 0; i < len; i++) {
+    waypoint_2d wp = path[i];
+    point_2d p = wp.point;
+    uint32_t id = wp.waypoint_id;
+    str.append("(");
+
+    stringstream buf0;
+    buf0.setf(std::ios::fixed);
+    buf0 << id;
+    str.append(buf0.str());
+    str.append(",");
+
+    stringstream buf;
+    buf.precision(2);
+    buf.setf(std::ios::fixed);
+    buf << p.x;
+    str.append(buf.str());
+    str.append(",");
+
+    stringstream buf1;
+    buf1.precision(2);
+    buf1.setf(std::ios::fixed);
+    buf1 << p.y;
+    str.append(buf1.str());
+    str.append(",");
+
+    stringstream buf2;
+    buf2.precision(2);
+    buf2.setf(std::ios::fixed);
+    buf2 << p.angle;
+    str.append(buf2.str());
+    str.append(")");
+  }
+  RCLCPP_INFO(logger_, "follow_path:%s", str.c_str());
 }
 }  // namespace navigation_manager
 }  // namespace qrb

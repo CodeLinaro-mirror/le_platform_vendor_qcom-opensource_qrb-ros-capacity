@@ -51,13 +51,13 @@ protected:
 
   void ondemand_update(std::vector<point_2d> executing_path, int index) override;
   bool start_path_navigation_without_narrow_area(
-    std::vector<std::vector<point_2d>>& path_list) override;
+       std::vector<std::vector<point_2d>>& path_list) override;
 
   void create_path_planner_thread(
-    const std::vector<std::vector<point_2d>>& path_list) override;
+       const std::vector<std::vector<point_2d>>& path_list) override;
   void get_current_executing_path(std::vector<point_2d>& path);
   void start_path_navigation_include_narrow_area(
-    std::vector<std::vector<point_2d>>& path_list) override;
+       std::vector<std::vector<point_2d>>& path_list) override;
   void finish_narrow_navigation() override;
 
 private:
@@ -69,6 +69,8 @@ private:
                                std::vector<uint32_t>& passing_ids,
                                std::vector<point_2d>& path,
                                uint32_t& point_size);
+  uint8_t get_path_by_path(
+          Path& input_path, vector<point_2d>& path, uint32_t& point_size);
   bool compute_path_by_waypoint(uint32_t start_id, uint32_t goal_id, 
                             std::vector<uint32_t>& passing_ids,
                             std::vector<uint32_t>& list,
@@ -128,6 +130,10 @@ private:
   void insert_point(
        point_2d& point, vector<point_2d>& points, uint32_t index);
   bool get_bypassing_obstacle();
+  void generate_path_list(std::vector<point_2d>& points, std::vector<waypoint_2d>& path);
+  void find_cloest_point(point_2d& current_point, waypoint_2d& cloest_point);
+  void pause_move();
+  void print_follow_path(std::vector<waypoint_2d>& path, bool print);
 
   uint32_t follow_path_type_;
 
@@ -138,6 +144,7 @@ private:
   std::shared_ptr<std::thread> thread_handle_msg_;
   char* thread_name_;
   std::vector<point_2d> point_list_;
+  std::vector<waypoint_2d> path_list_;
   std::vector<sub_path_info> sub_path_list_;
   std::shared_ptr<PidController> robot_ctrl_;
   std::shared_ptr<VirtualPathManager> manager_;
@@ -155,6 +162,7 @@ private:
   std::shared_ptr<BinaryCostMap> binary_costmap_;
   std::shared_ptr<CostMap2DROS> cost_map_generator_;
   uint32_t sample_point_count_;
+  bool pause_;
 
   rclcpp::Logger logger_{ rclcpp::get_logger("follow_path_planner") };
 
@@ -166,13 +174,17 @@ public:
        vector<uint32_t>& list, vector<point_2d>& point_list);
   void handle_amr_exception(bool exception) override;
   bool arrive_final_target_point_scope(point_2d& current_point, point_2d& final_point) override;
-  uint64_t request_follow_path(Path path);
+  uint64_t request_follow_path(Path& path);
+  uint64_t request_follow_path2(Path& path);
   uint64_t request_follow_path(uint32_t goal, vector<uint32_t>& passing_ids);
+  uint32_t get_passing_waypoint_id(point_2d& current_point);
   bool request_stop_navigation();
   void register_navigation_callback(navigation_completed_func_t cb);
   void register_publish_twist_callback(publish_twist_func_t cb);
   void register_get_robot_velocity_callback(get_robot_velocity_func_t cb);
   void register_publish_real_path_callback(publish_real_path_func_t cb);
+  void request_pause_follow_path();
+  void request_resume_follow_path();
 
   FollowPathPlanner(std::shared_ptr<NarrowPathPlanner>& narrow_path_planner,
                     std::shared_ptr<LocalPathPlanner>& local_path_planner,

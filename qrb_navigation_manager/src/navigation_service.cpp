@@ -91,6 +91,18 @@ bool NavigationService::arrive_final_target_point_scope(point_2d& current_point,
   RCLCPP_INFO(logger_, "arrive_final_target_point_scope");
 }
 
+void NavigationService::request_pause_follow_path()
+{
+  RCLCPP_INFO(logger_, "request_pause_follow_path");
+  follow_path_planner_->request_pause_follow_path();
+}
+
+void NavigationService::request_resume_follow_path()
+{
+  RCLCPP_INFO(logger_, "request_resume_follow_path");
+  follow_path_planner_->request_resume_follow_path();
+}
+
 uint64_t NavigationService::request_follow_path(Path path)
 {
   RCLCPP_INFO(logger_, "request_follow_path");
@@ -101,6 +113,12 @@ uint64_t NavigationService::request_follow_path(uint32_t goal, vector<uint32_t>&
 {
   RCLCPP_INFO(logger_, "request_qti_follow_path");
   return follow_path_planner_->request_follow_path(goal, passing_ids);
+}
+
+uint32_t NavigationService::get_passing_waypoint_id(point_2d& current_point)
+{
+  RCLCPP_INFO(logger_, "get_passing_waypoint_id");
+  return follow_path_planner_->get_passing_waypoint_id(current_point);
 }
 
 bool NavigationService::request_stop_follow_path_navigation()

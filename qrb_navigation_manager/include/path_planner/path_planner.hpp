@@ -190,7 +190,7 @@ protected:
   point_2d path_end_point_;
 
   // record executing path index when passing through narrow areas
-  uint32_t path_execute_index_;
+  int path_execute_index_;
 
   virtual void create_path_planner_thread(const std::vector<std::vector<point_2d>>& path_list){};
   virtual void timer_update() = 0;

@@ -21,7 +21,6 @@ namespace qrb
 {
 namespace navigation_manager
 {
-
 typedef std::function<void(std::vector<point_2d>& path, double x, double y)> publish_local_path_func_t;
 typedef std::function<void(geometry_msgs::msg::Twist& velocity)> publish_twist_func_t;
 typedef std::function<void(nav_2d_msgs::msg::Twist2D& velocity)> get_robot_velocity_func_t;
@@ -46,7 +45,6 @@ public:
    */
   LocalPathPlanner(
          std::shared_ptr<CostMap2DROS>& cost_map_generator);
-
 
   /**
    * @desc A destructor for navigation_manager::LocalPathPlanner class
