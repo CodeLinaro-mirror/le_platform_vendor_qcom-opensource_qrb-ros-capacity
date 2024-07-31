@@ -22,8 +22,8 @@ ament_auto_add_library(qrb_ros_yolo_process_component SHARED
   src/yolo_pre_node.cpp
   src/yolo_det_post_node.cpp
   src/yolo_det_overlay_node.cpp
-  # src/yolo_seg_post_node.cpp
-  # src/yolo_seg_overlay_node.cpp
+  src/yolo_seg_post_node.cpp
+  src/yolo_seg_overlay_node.cpp
 )
 target_link_libraries(qrb_ros_yolo_process_component qrb_yolo_processor)
 
@@ -42,15 +42,15 @@ rclcpp_components_register_nodes(
   PLUGIN "qrb_ros::yolo_processor::YoloDetOverlayNode"
 )
 
-#rclcpp_components_register_nodes(
-#  qrb_ros_yolo_process_component
-#  PLUGIN "qrb_ros::yolo_processor::YoloSegPostProcessNode"
-#)
+rclcpp_components_register_nodes(
+  qrb_ros_yolo_process_component
+  PLUGIN "qrb_ros::yolo_processor::YoloSegPostProcessNode"
+)
 
-#rclcpp_components_register_nodes(
-#  qrb_ros_yolo_process_component
-#  PLUGIN "qrb_ros::yolo_processor::YoloSegOverlayNode"
-#)
+rclcpp_components_register_nodes(
+  qrb_ros_yolo_process_component
+  PLUGIN "qrb_ros::yolo_processor::YoloSegOverlayNode"
+)
 
 ## install launch file
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME}/)

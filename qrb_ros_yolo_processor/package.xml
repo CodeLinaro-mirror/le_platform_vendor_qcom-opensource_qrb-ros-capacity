@@ -18,6 +18,7 @@
   <depend>message_filters</depend>
   <depend>rclcpp_components</depend>
   <depend>qrb_ros_tensor_list_msgs</depend>
+  <depend>qrb_ros_vision_msgs</depend>
 
   <!-- Runtime Dependencies -->
   <!-- <exec_depend>std_msgs</exec_depend> -->
