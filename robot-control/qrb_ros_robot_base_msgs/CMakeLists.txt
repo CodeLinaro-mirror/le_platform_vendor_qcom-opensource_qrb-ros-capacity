@@ -31,7 +31,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/GetBatteryState.msg"
   "msg/ChargerCmd.msg"
   "msg/Error.msg"
-  "msg/EmergencyEvent.msg"
+  "msg/Exception.msg"
   DEPENDENCIES std_msgs
 )
 
