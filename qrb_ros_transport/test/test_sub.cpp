@@ -42,7 +42,7 @@ TestSubComponent::TestSubComponent(const rclcpp::NodeOptions & options)
   } else if (message_type == "sensor_msgs::msg::Image") {
     create_test_subscriber<sensor_msgs::msg::Image>();
   } else if (message_type == "sensor_msgs::msg::Imu") {
-    create_test_subscriber<sensor_msgs::msg::Image>();
+    create_test_subscriber<sensor_msgs::msg::Imu>();
   } else {
     RCLCPP_ERROR_STREAM(get_logger(), "Unknown type: " << message_type);
   }
