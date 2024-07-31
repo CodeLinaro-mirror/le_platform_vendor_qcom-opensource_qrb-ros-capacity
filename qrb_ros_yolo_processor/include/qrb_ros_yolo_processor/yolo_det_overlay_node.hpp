@@ -7,7 +7,6 @@
 #include <memory>
 
 #include "message_filters/subscriber.h"
-#include "message_filters/sync_policies/approximate_time.h"
 #include "message_filters/sync_policies/exact_time.h"
 #include "message_filters/synchronizer.h"
 #include "qrb_yolo_processor/yolo_det_overlay.hpp"
@@ -15,13 +14,13 @@
 #include "sensor_msgs/msg/image.hpp"
 #include "vision_msgs/msg/detection2_d_array.hpp"
 
+namespace qrb_ros::yolo_processor
+{
 using ExactPolicy = message_filters::sync_policies::ExactTime<sensor_msgs::msg::Image,
     vision_msgs::msg::Detection2DArray>;
 using ExactSync = message_filters::Synchronizer<ExactPolicy>;
 using namespace std::placeholders;
 
-namespace qrb_ros::yolo_processor
-{
 class YoloDetOverlayNode : public rclcpp::Node
 {
 public:
@@ -31,7 +30,7 @@ public:
 private:
   std::unique_ptr<qrb::yolo_processor::YoloDetOverlay> overlay_{ nullptr };
   std::unique_ptr<ExactSync> exact_sync_{ nullptr };
-  std::shared_ptr<rclcpp::Publisher<sensor_msgs::msg::Image>> overlay_pub_{ nullptr };
+  std::shared_ptr<rclcpp::Publisher<sensor_msgs::msg::Image>> pub_{ nullptr };
   message_filters::Subscriber<vision_msgs::msg::Detection2DArray> yolo_det_sub_;
   message_filters::Subscriber<sensor_msgs::msg::Image> img_sub_;
 

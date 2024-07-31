@@ -11,7 +11,7 @@ YoloDetOverlayNode::YoloDetOverlayNode(const rclcpp::NodeOptions & options)
 {
   img_sub_.subscribe(this, "yolo_input_img");
   yolo_det_sub_.subscribe(this, "yolo_detect_result");
-  overlay_pub_ = create_publisher<sensor_msgs::msg::Image>("yolo_detect_overlay", 10);
+  pub_ = create_publisher<sensor_msgs::msg::Image>("yolo_detect_overlay", 10);
 
   exact_sync_.reset(new ExactSync(ExactPolicy(10), img_sub_, yolo_det_sub_));
   exact_sync_->registerCallback(std::bind(&YoloDetOverlayNode::msg_callback, this, _1, _2));
@@ -26,7 +26,7 @@ void YoloDetOverlayNode::msg_callback(sensor_msgs::msg::Image::ConstSharedPtr im
   // publish image as is when no detections info
   if (yolo_msg->detections.empty()) {
     RCLCPP_INFO(this->get_logger(), "empty detection.");
-    overlay_pub_->publish(*img_msg);
+    pub_->publish(*img_msg);
     return;
   }
 
@@ -40,24 +40,24 @@ void YoloDetOverlayNode::msg_callback(sensor_msgs::msg::Image::ConstSharedPtr im
     return;
   }
 
-  std::vector<qrb::yolo_processor::Detection> objs;
+  std::vector<qrb::yolo_processor::YoloInstance> instances;
 
-  for (const auto & detection : yolo_msg->detections) {
+  for (const auto & it : yolo_msg->detections) {
     using QrbBbox = qrb::yolo_processor::BoundingBox;
     QrbBbox::Format bbox_fmt = QrbBbox::Format::CXYWH;
-    float x = detection.bbox.center.position.x;
-    float y = detection.bbox.center.position.y;
-    float w = detection.bbox.size_x;
-    float h = detection.bbox.size_y;
-    float score = detection.results[0].hypothesis.score;
+    float x = it.bbox.center.position.x;
+    float y = it.bbox.center.position.y;
+    float w = it.bbox.size_x;
+    float h = it.bbox.size_y;
+    float score = it.results[0].hypothesis.score;
 
-    std::string label = detection.results[0].hypothesis.class_id;
-    qrb::yolo_processor::Detection obj({ x, y, w, h }, bbox_fmt, score, label);
-    objs.push_back(obj);
+    std::string label = it.results[0].hypothesis.class_id;
+    qrb::yolo_processor::YoloInstance instance({ x, y, w, h }, bbox_fmt, score, label);
+    instances.push_back(instance);
   }
 
-  overlay_->draw_inplace(objs, cv_ptr->image);
-  overlay_pub_->publish(*(cv_ptr->toImageMsg()));
+  overlay_->draw_inplace(instances, cv_ptr->image);
+  pub_->publish(*(cv_ptr->toImageMsg()));
 }
 
 }  // namespace qrb_ros::yolo_processor

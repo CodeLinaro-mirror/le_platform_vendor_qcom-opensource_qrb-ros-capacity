@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "qrb_ros_yolo_processor/yolo_seg_post_node.hpp"
+#include "sensor_msgs/msg/image.hpp"
 
 namespace qrb_ros::yolo_processor
 {
@@ -31,10 +32,12 @@ YoloSegPostProcessNode::YoloSegPostProcessNode(const rclcpp::NodeOptions & optio
   }
 
   // topic publisher & subscriber
-  sub_ = this->create_subscription<qrb_ros_tensor_list_msgs::msg::TensorList>("yolo_segment_tensor_output", 10,
+  sub_ = this->create_subscription<qrb_ros_tensor_list_msgs::msg::TensorList>(
+      "yolo_segment_tensor_output", 10,
       std::bind(&YoloSegPostProcessNode::msg_callback, this, std::placeholders::_1));
 
-  pub_ = this->create_publisher<vision_msgs::msg::Detection2DArray>("yolo_segment_result", 10);
+  pub_ = this->create_publisher<qrb_ros_vision_msgs::msg::Detection2DWithMaskArray>(
+      "yolo_segment_result", 10);
 
   // Yolo processor hal-lib
   processor_ = std::make_unique<qrb::yolo_processor::YoloSegPostProcessor>(
@@ -43,22 +46,12 @@ YoloSegPostProcessNode::YoloSegPostProcessNode(const rclcpp::NodeOptions & optio
   RCLCPP_INFO(this->get_logger(), "init done~");
 }
 
-void YoloSegPostProcessNode::msg_callback(
-    const qrb_ros_tensor_list_msgs::msg::TensorList::SharedPtr msg)
+void YoloSegPostProcessNode::populate_tensor_from_msg(const custom_msg::TensorList::SharedPtr & msg,
+    std::vector<qrb::yolo_processor::Tensor> & tensors)
 {
-  uint32_t tensor_size = msg->tensor_list.size();
-
-  // todo: check if so really output 3 tensors
-  if (tensor_size != 1 && tensor_size != 3) {
-    RCLCPP_ERROR(this->get_logger(), "got invalid tensor size %d", tensor_size);
-    return;
-  }
-
-  std::vector<qrb::yolo_processor::Tensor> tensors;
-
+  tensors.reserve(msg->tensor_list.size());
   for (uint32_t i = 0; i < msg->tensor_list.size(); i++) {
     qrb::yolo_processor::Tensor tensor;
-
     tensor.name = msg->tensor_list[i].name;
     tensor.shape = msg->tensor_list[i].shape;
     tensor.p_vec = &msg->tensor_list[i].data;
@@ -66,31 +59,73 @@ void YoloSegPostProcessNode::msg_callback(
 
     tensors.push_back(tensor);
   }
+}
 
-  std::vector<qrb::yolo_processor::Detection> detections = processor_->process(tensors);
+void YoloSegPostProcessNode::populate_pub_msg(
+    qrb_ros_vision_msgs::msg::Detection2DWithMaskArray & msg,
+    std::vector<qrb::yolo_processor::YoloInstance> & instances)
+{
+  int obj_cnt = instances.size();
 
-  vision_msgs::msg::Detection2DArray detect_arr;
-  detect_arr.header.stamp = msg->header.stamp;
+  // alloc memory & initialize in advance for perf
+  msg.array.resize(obj_cnt);
 
-  for (auto & detection : detections) {
-    vision_msgs::msg::Detection2D detect;
+  for (int i = 0; i < obj_cnt; i++) {
+    qrb_ros_vision_msgs::msg::Detection2DWithMask & yolo_instance = msg.array[i];
+    qrb::yolo_processor::YoloInstance & instance = instances[i];
 
-    // Detection2D need bbox with CXYWH format
     using QrbBbox = qrb::yolo_processor::BoundingBox;
-    QrbBbox box_cxywh = detection.bbox.to_fmt(QrbBbox::Format::CXYWH);
-    detect.bbox.center.position.x = box_cxywh[0];
-    detect.bbox.center.position.y = box_cxywh[1];
-    detect.bbox.size_x = box_cxywh[2];
-    detect.bbox.size_y = box_cxywh[3];
+
+    // BoundingBox2D use CXYWH format
+    QrbBbox box_cxywh = instance.bbox.to_fmt(QrbBbox::Format::CXYWH);
+    yolo_instance.detection.bbox.center.position.x = box_cxywh[0];
+    yolo_instance.detection.bbox.center.position.y = box_cxywh[1];
+    yolo_instance.detection.bbox.size_x = box_cxywh[2];
+    yolo_instance.detection.bbox.size_y = box_cxywh[3];
 
     vision_msgs::msg::ObjectHypothesisWithPose hypo;
-    hypo.hypothesis.score = detection.score;
-    hypo.hypothesis.class_id = detection.label;
+    hypo.hypothesis.score = instance.score;
+    hypo.hypothesis.class_id = instance.label;
+    yolo_instance.detection.results.push_back(hypo);
 
-    detect.results.push_back(hypo);
-    detect_arr.detections.push_back(detect);
+    // populate sensor_msgs manually for sake of performance
+    yolo_instance.instance_mask.header = msg.header;
+    yolo_instance.instance_mask.height = 160;
+    yolo_instance.instance_mask.width = 160;
+    yolo_instance.instance_mask.step = 160;
+    yolo_instance.instance_mask.encoding = "mono8";
+    // **ATTENTION**, don't refer to member "mask" afterward
+    yolo_instance.instance_mask.data = std::move(instance.mask);
   }
-  pub_->publish(detect_arr);
+}
+
+void YoloSegPostProcessNode::msg_callback(
+    const qrb_ros_tensor_list_msgs::msg::TensorList::SharedPtr msg)
+{
+  uint32_t tensor_size = msg->tensor_list.size();
+  if (tensor_size != 5) {
+    RCLCPP_ERROR(this->get_logger(), "bad input, expect tensor size %d but got %d", 5, tensor_size);
+    return;
+  }
+
+  // populate tensor from ros msg
+  std::vector<qrb::yolo_processor::Tensor> tensors;
+  populate_tensor_from_msg(msg, tensors);
+
+  // process tensor
+  std::vector<qrb::yolo_processor::YoloInstance> instances;
+  processor_->process(tensors, instances);
+
+  // populate ros msg
+  qrb_ros_vision_msgs::msg::Detection2DWithMaskArray detect_arr;
+  detect_arr.header.stamp = msg->header.stamp;
+
+  // construct ros msg and publish
+  qrb_ros_vision_msgs::msg::Detection2DWithMaskArray pub_msg;
+  pub_msg.header.stamp = msg->header.stamp;
+  populate_pub_msg(pub_msg, instances);
+
+  pub_->publish(pub_msg);
 }
 
 }  // namespace qrb_ros::yolo_processor

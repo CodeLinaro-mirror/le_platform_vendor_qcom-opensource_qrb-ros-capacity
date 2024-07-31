@@ -10,15 +10,16 @@
 #include "message_filters/sync_policies/approximate_time.h"
 #include "message_filters/sync_policies/exact_time.h"
 #include "message_filters/synchronizer.h"
+#include "qrb_ros_vision_msgs/msg/detection2_d_with_mask.hpp"
+#include "qrb_ros_vision_msgs/msg/detection2_d_with_mask_array.hpp"
 #include "qrb_yolo_processor/yolo_seg_overlay.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "sensor_msgs/msg/image.hpp"
-#include "vision_msgs/msg/detection2_d_array.hpp"
 
 namespace qrb_ros::yolo_processor
 {
 using ExactPolicy = message_filters::sync_policies::ExactTime<sensor_msgs::msg::Image,
-    vision_msgs::msg::Detection2DArray>;
+    qrb_ros_vision_msgs::msg::Detection2DWithMaskArray>;
 using ExactSync = message_filters::Synchronizer<ExactPolicy>;
 using namespace std::placeholders;
 
@@ -31,12 +32,13 @@ public:
 private:
   std::unique_ptr<qrb::yolo_processor::YoloSegOverlay> overlay_{ nullptr };
   std::unique_ptr<ExactSync> exact_sync_{ nullptr };
-  std::shared_ptr<rclcpp::Publisher<sensor_msgs::msg::Image>> overlay_pub_{ nullptr };
-  message_filters::Subscriber<vision_msgs::msg::Detection2DArray> yolo_det_sub_;
+  std::shared_ptr<rclcpp::Publisher<sensor_msgs::msg::Image>> pub_{ nullptr };
+  message_filters::Subscriber<qrb_ros_vision_msgs::msg::Detection2DWithMaskArray>
+      yolo_seg_sub_;
   message_filters::Subscriber<sensor_msgs::msg::Image> img_sub_;
 
   void msg_callback(sensor_msgs::msg::Image::ConstSharedPtr img_msg,
-      vision_msgs::msg::Detection2DArray::ConstSharedPtr yolo_msg);
+      qrb_ros_vision_msgs::msg::Detection2DWithMaskArray::ConstSharedPtr yolo_msg);
 };
 
 }  // namespace qrb_ros::yolo_processor

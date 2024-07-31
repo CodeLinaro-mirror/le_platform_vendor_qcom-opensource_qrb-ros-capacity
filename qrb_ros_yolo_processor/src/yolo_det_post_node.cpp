@@ -44,11 +44,10 @@ YoloDetPostProcessNode::YoloDetPostProcessNode(const rclcpp::NodeOptions & optio
   RCLCPP_INFO(this->get_logger(), "init done~");
 }
 
-
-std::vector<qrb::yolo_processor::Tensor> YoloDetPostProcessNode::create_tensor_from_msg(
-    const custom_msg::TensorList::SharedPtr & msg)
+void YoloDetPostProcessNode::populate_tensor_from_msg(const custom_msg::TensorList::SharedPtr & msg,
+    std::vector<qrb::yolo_processor::Tensor> & tensors)
 {
-  std::vector<qrb::yolo_processor::Tensor> tensors;
+  tensors.reserve(msg->tensor_list.size());
   for (uint32_t i = 0; i < msg->tensor_list.size(); i++) {
     qrb::yolo_processor::Tensor tensor;
 
@@ -59,19 +58,17 @@ std::vector<qrb::yolo_processor::Tensor> YoloDetPostProcessNode::create_tensor_f
 
     tensors.push_back(tensor);
   }
-  return tensors;
 }
 
-
 void YoloDetPostProcessNode::populate_pub_msg(vision_msgs::msg::Detection2DArray & det_2d_arr,
-    std::vector<qrb::yolo_processor::Detection> & detections)
+    std::vector<qrb::yolo_processor::YoloInstance> & instances)
 {
-  for (auto & detection : detections) {
+  for (auto & it : instances) {
     vision_msgs::msg::Detection2D detect;
 
     // Detection2D need bbox with CXYWH format
     using QrbBbox = qrb::yolo_processor::BoundingBox;
-    QrbBbox box_cxywh = detection.bbox.to_fmt(QrbBbox::Format::CXYWH);
+    QrbBbox box_cxywh = it.bbox.to_fmt(QrbBbox::Format::CXYWH);
 
     detect.bbox.center.position.x = box_cxywh[0];
     detect.bbox.center.position.y = box_cxywh[1];
@@ -79,14 +76,13 @@ void YoloDetPostProcessNode::populate_pub_msg(vision_msgs::msg::Detection2DArray
     detect.bbox.size_y = box_cxywh[3];
 
     vision_msgs::msg::ObjectHypothesisWithPose hypo;
-    hypo.hypothesis.score = detection.score;
-    hypo.hypothesis.class_id = detection.label;
+    hypo.hypothesis.score = it.score;
+    hypo.hypothesis.class_id = it.label;
 
     detect.results.push_back(hypo);
     det_2d_arr.detections.push_back(detect);
   }
 }
-
 
 void YoloDetPostProcessNode::msg_callback(const custom_msg::TensorList::SharedPtr msg)
 {
@@ -100,16 +96,16 @@ void YoloDetPostProcessNode::msg_callback(const custom_msg::TensorList::SharedPt
 
   // create tensor structure recognized by hal-lib
   std::vector<qrb::yolo_processor::Tensor> tensors;
-  tensors = create_tensor_from_msg(msg);
+  populate_tensor_from_msg(msg, tensors);
 
   // call hal-lib to process tensor
-  std::vector<qrb::yolo_processor::Detection> detections;
-  detections = processor_->process(tensors);
+  std::vector<qrb::yolo_processor::YoloInstance> instances;
+  processor_->process(tensors, instances);
 
   // construct ros msg and publish
   vision_msgs::msg::Detection2DArray det_2d_arr;
   det_2d_arr.header.stamp = msg->header.stamp;
-  populate_pub_msg(det_2d_arr, detections);
+  populate_pub_msg(det_2d_arr, instances);
 
   pub_->publish(det_2d_arr);
 }
