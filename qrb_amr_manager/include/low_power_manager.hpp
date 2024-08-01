@@ -14,7 +14,6 @@ namespace qrb
 {
 namespace amr_manager
 {
-typedef std::function<void(uint8_t mode)> change_mode_func_t;
 
 enum class ChargeCmd
 {
@@ -52,7 +51,7 @@ private:
 
   float current_battery_voltage_level_;
   uint8_t charging_station_;
-  std::mutex *mtx_;
+  std::mutex mtx_;
   int amr_state_;
   change_mode_func_t change_mode_cb_;
   rclcpp::Logger logger_{ rclcpp::get_logger("low_power_manager") };
