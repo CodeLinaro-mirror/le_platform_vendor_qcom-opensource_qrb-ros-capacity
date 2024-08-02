@@ -6,12 +6,16 @@
 
 #include "qrb_ros_tensor_list_msgs/msg/tensor.hpp"
 #include "qrb_ros_tensor_list_msgs/msg/tensor_list.hpp"
+#include "qrb_ros_vision_msgs/msg/detection2_d_with_mask.hpp"
+#include "qrb_ros_vision_msgs/msg/detection2_d_with_mask_array.hpp"
+
 #include "qrb_yolo_processor/yolo_seg_postprocess.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "vision_msgs/msg/detection2_d_array.hpp"
 
 namespace qrb_ros::yolo_processor
 {
+namespace custom_msg = qrb_ros_tensor_list_msgs::msg;
+
 class YoloSegPostProcessNode : public rclcpp::Node
 {
 public:
@@ -19,11 +23,27 @@ public:
   ~YoloSegPostProcessNode() = default;
 
 private:
-  std::unique_ptr<qrb::yolo_processor::YoloSegPostProcessor> processor_{ nullptr };
-  rclcpp::Subscription<qrb_ros_tensor_list_msgs::msg::TensorList>::SharedPtr sub_{ nullptr };
-  rclcpp::Publisher<vision_msgs::msg::Detection2DArray>::SharedPtr pub_{ nullptr };
+  void msg_callback(const custom_msg::TensorList::SharedPtr msg);
+  /**
+   * \brief Extract tensor info from msg "TensorList" and wrap it into qrb::yolo_processor::Tensor
+   * \param msg Ros msg that carries tensors output from YOLO detection model.
+   * \param tensor (Output) tensor structure required by underlaying lib
+   */
+  void populate_tensor_from_msg(const custom_msg::TensorList::SharedPtr & msg,
+      std::vector<qrb::yolo_processor::Tensor> & tensor);
 
-  void msg_callback(const qrb_ros_tensor_list_msgs::msg::TensorList::SharedPtr msg);
+  /**
+   * \brief Populate ros msg as per info of detected instances.
+   * \param instances Contains detected instance info
+   * \param msg (Output) msg to be filled with instance info
+   */
+  void populate_pub_msg(qrb_ros_vision_msgs::msg::Detection2DWithMaskArray & msg,
+      std::vector<qrb::yolo_processor::YoloInstance> & instances);
+  std::unique_ptr<qrb::yolo_processor::YoloSegPostProcessor> processor_{ nullptr };
+  rclcpp::Subscription<custom_msg::TensorList>::SharedPtr sub_{ nullptr };
+  rclcpp::Publisher<qrb_ros_vision_msgs::msg::Detection2DWithMaskArray>::SharedPtr pub_{
+    nullptr
+  };
 };
 
 }  // namespace qrb_ros::yolo_processor

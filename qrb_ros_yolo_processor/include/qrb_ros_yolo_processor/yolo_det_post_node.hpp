@@ -29,17 +29,19 @@ private:
 
   /**
    * \brief Extract tensor info from msg "TensorList" and wrap it into qrb::yolo_processor::Tensor
+   * \param msg Ros msg that carries tensors output from YOLO detection model.
+   * \param tensor (Output) tensor structure required by underlaying lib
    */
-  std::vector<qrb::yolo_processor::Tensor> create_tensor_from_msg(
-      const custom_msg::TensorList::SharedPtr & msg);
+  void populate_tensor_from_msg(const custom_msg::TensorList::SharedPtr & msg,
+      std::vector<qrb::yolo_processor::Tensor> & tensors);
 
   /**
    * \brief Populate vision_msgs::msg::Detection2DArray from Yolo detection result
-   * \param detections: input, contains yolo detection info
-   * \param det_2d_arr: output, target msg to be filled with detection info
+   * \param instances: Contains yolo instance info
+   * \param det_2d_arr: (Output) target msg to be filled with instance info
    */
   void populate_pub_msg(vision_msgs::msg::Detection2DArray & det_2d_arr,
-      std::vector<qrb::yolo_processor::Detection> & detections);
+      std::vector<qrb::yolo_processor::YoloInstance> & instances);
 };
 }  // namespace qrb_ros::yolo_processor
 

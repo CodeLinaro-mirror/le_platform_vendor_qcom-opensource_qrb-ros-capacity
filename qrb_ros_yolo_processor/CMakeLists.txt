@@ -18,47 +18,40 @@ include_directories(
   ${PROJECT_SOURCE_DIR}/include
 )
 
-## add targets: detection/sgementation preprocess node
-ament_auto_add_library(yolo_pre_node SHARED src/yolo_pre_node.cpp)
-target_link_libraries(yolo_pre_node qrb_yolo_processor)
+ament_auto_add_library(qrb_ros_yolo_process_component SHARED
+  src/yolo_pre_node.cpp
+  src/yolo_det_post_node.cpp
+  src/yolo_det_overlay_node.cpp
+  # src/yolo_seg_post_node.cpp
+  # src/yolo_seg_overlay_node.cpp
+)
+target_link_libraries(qrb_ros_yolo_process_component qrb_yolo_processor)
 
 rclcpp_components_register_nodes(
-  yolo_pre_node
+  qrb_ros_yolo_process_component
   PLUGIN "qrb_ros::yolo_processor::YoloPreProcessNode"
 )
 
-## add targets: detection postprocess node
-ament_auto_add_library(yolo_det_post_node SHARED src/yolo_det_post_node.cpp)
-target_link_libraries(yolo_det_post_node qrb_yolo_processor)
 rclcpp_components_register_nodes(
-  yolo_det_post_node
+  qrb_ros_yolo_process_component
   PLUGIN "qrb_ros::yolo_processor::YoloDetPostProcessNode"
 )
-## add targets: detection overlay node
-ament_auto_add_library(yolo_det_overlay_node SHARED src/yolo_det_overlay_node.cpp)
-target_link_libraries(yolo_det_overlay_node qrb_yolo_processor)
 
 rclcpp_components_register_nodes(
-  yolo_det_overlay_node
+  qrb_ros_yolo_process_component
   PLUGIN "qrb_ros::yolo_processor::YoloDetOverlayNode"
 )
-## add targets: segmentation postprocess node
-#ament_auto_add_library(yolo_seg_post_node SHARED src/yolo_seg_post_node.cpp)
-# target_link_libraries(yolo_seg_post_node qrb_yolo_processor)
 
 #rclcpp_components_register_nodes(
-#  yolo_seg_post_node
+#  qrb_ros_yolo_process_component
 #  PLUGIN "qrb_ros::yolo_processor::YoloSegPostProcessNode"
 #)
 
-## add targets: segmentation overlay node
-#ament_auto_add_library(yolo_seg_overlay_node SHARED src/yolo_seg_overlay_node.cpp)
-# target_link_libraries(yolo_seg_overlay_node qrb_yolo_processor)
-
 #rclcpp_components_register_nodes(
-#  yolo_seg_overlay_node
+#  qrb_ros_yolo_process_component
 #  PLUGIN "qrb_ros::yolo_processor::YoloSegOverlayNode"
 #)
+
 ## install launch file
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME}/)
 

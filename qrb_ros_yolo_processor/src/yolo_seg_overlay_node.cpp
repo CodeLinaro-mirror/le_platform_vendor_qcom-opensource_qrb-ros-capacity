@@ -10,10 +10,10 @@ YoloSegOverlayNode::YoloSegOverlayNode(const rclcpp::NodeOptions & options)
   : Node("yolo_seg_overlay_node", options)
 {
   img_sub_.subscribe(this, "yolo_input_img");
-  yolo_det_sub_.subscribe(this, "yolo_segment_result");
-  overlay_pub_ = create_publisher<sensor_msgs::msg::Image>("yolo_segment_overlay", 10);
+  yolo_seg_sub_.subscribe(this, "yolo_segment_result");
+  pub_ = create_publisher<sensor_msgs::msg::Image>("yolo_segment_overlay", 10);
 
-  exact_sync_.reset(new ExactSync(ExactPolicy(10), img_sub_, yolo_det_sub_));
+  exact_sync_.reset(new ExactSync(ExactPolicy(10), img_sub_, yolo_seg_sub_));
   exact_sync_->registerCallback(std::bind(&YoloSegOverlayNode::msg_callback, this, _1, _2));
 
   overlay_ = std::make_unique<qrb::yolo_processor::YoloSegOverlay>();
@@ -21,12 +21,12 @@ YoloSegOverlayNode::YoloSegOverlayNode(const rclcpp::NodeOptions & options)
 }
 
 void YoloSegOverlayNode::msg_callback(sensor_msgs::msg::Image::ConstSharedPtr img_msg,
-    vision_msgs::msg::Detection2DArray::ConstSharedPtr yolo_msg)
+    qrb_ros_vision_msgs::msg::Detection2DWithMaskArray::ConstSharedPtr yolo_msg)
 {
   // publish image as is when no detections info
-  if (yolo_msg->detections.empty()) {
+  if (yolo_msg->array.empty()) {
     RCLCPP_INFO(this->get_logger(), "empty image~~");
-    overlay_pub_->publish(*img_msg);
+    pub_->publish(*img_msg);
     return;
   }
 
@@ -38,24 +38,28 @@ void YoloSegOverlayNode::msg_callback(sensor_msgs::msg::Image::ConstSharedPtr im
     return;
   }
 
-  std::vector<qrb::yolo_processor::Detection> objs;
+  std::vector<qrb::yolo_processor::YoloInstance> instances;
 
-  for (const auto & detection : yolo_msg->detections) {
+  for (const auto & it : yolo_msg->array) {
+    float x = it.detection.bbox.center.position.x;
+    float y = it.detection.bbox.center.position.y;
+    float w = it.detection.bbox.size_x;
+    float h = it.detection.bbox.size_y;
+    float score = it.detection.results[0].hypothesis.score;
+    std::string label = it.detection.results[0].hypothesis.class_id;
+
     using QrbBbox = qrb::yolo_processor::BoundingBox;
     QrbBbox::Format box_fmt = QrbBbox::Format::CXYWH;
-    float x = detection.bbox.center.position.x;
-    float y = detection.bbox.center.position.y;
-    float w = detection.bbox.size_x;
-    float h = detection.bbox.size_y;
-    float score = detection.results[0].hypothesis.score;
-
-    std::string label = detection.results[0].hypothesis.class_id;
-    qrb::yolo_processor::Detection obj({ x, y, w, h }, box_fmt, score, label);
-    objs.push_back(obj);
+    qrb::yolo_processor::YoloInstance instance(
+        x, y, w, h, box_fmt, score, label, it.instance_mask.data);
+    instances.push_back(instance);
   }
 
-  overlay_->draw_inplace(objs, cv_ptr->image);
-  overlay_pub_->publish(*(cv_ptr->toImageMsg()));
+  overlay_->draw_inplace(instances, cv_ptr->image);
+  pub_->publish(*(cv_ptr->toImageMsg()));
 }
 
 }  // namespace qrb_ros::yolo_processor
+
+#include "rclcpp_components/register_node_macro.hpp"
+RCLCPP_COMPONENTS_REGISTER_NODE(qrb_ros::yolo_processor::YoloSegOverlayNode)
