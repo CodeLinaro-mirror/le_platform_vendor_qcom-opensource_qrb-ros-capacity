@@ -12,7 +12,9 @@ class ObstacleMap
 {
 public:
   ObstacleMap(ObstacleLayer param, CombinationMethod m);
-  ~ObstacleMap() {}
+  ~ObstacleMap()
+  {
+  }
 
   void buildObstacleMap(std::vector<Pointcloud2D>& pointCloud, MapInfo& tmp, cv::Mat& outputMap);
   void updateCostFromObstacle(MapInfo& tmp, cv::Mat& obsMap);

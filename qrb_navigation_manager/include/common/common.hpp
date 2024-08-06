@@ -21,6 +21,13 @@ typedef struct
   double angle;  // angle of point, unit: degree
 } point_2d;
 
+// point with waypoint info
+typedef struct
+{
+  uint32_t waypoint_id;   // id is zero if current point is not a waypoint
+  point_2d point;  // point in 2d map
+} waypoint_2d;
+
 enum class APIID
 {
   AddMarkedNarrowArea = 13,

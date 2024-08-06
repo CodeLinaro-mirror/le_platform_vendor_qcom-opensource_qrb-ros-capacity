@@ -331,6 +331,7 @@ uint32_t VirtualPathManager::get_waypoint_id(point_2d& point)
       return info.second.id;
     }
   }
+  return 0;
 }
 
 bool VirtualPathManager::is_same_position(point_2d& p1, point_2d& p2)
@@ -895,6 +896,7 @@ uint32_t VirtualPathManager::get_waypoint_id(
       return info.second.id;
     }
   }
+  return 0;
 }
 
 void VirtualPathManager::deep_first_search(
