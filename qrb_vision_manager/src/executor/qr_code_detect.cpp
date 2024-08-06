@@ -37,9 +37,6 @@ bool QRCodeDetectExecutor::has_contain(const std::string contain)
 
 void QRCodeDetectExecutor::detect_image(cv::Mat& image)
 {
-  if (!this->running_ || this->stopping_) {
-    return;
-  }
   cv::Mat downscale_image;
   if (image.cols > 1280 && image.rows > 720) {
     int width_ratio = (image.cols / 1280) + 1;
@@ -76,11 +73,12 @@ void QRCodeDetectExecutor::detect_image(cv::Mat& image)
       contents.push_back(symbol->get_data());
     }
   }
-      if (this->stopping_) {
-      cb_manager_->send_qrcode_result(contents, "", true, camera_name_);
-        this->stopping_ = false;
-      } else {
-      cb_manager_->send_qrcode_feedback(contents, camera_name_);
+  if (this->stopping_) {
+    std::cout << "send qr code result" << std::endl;
+    cb_manager_->send_qrcode_result(contents, "", true, camera_name_);
+    this->stopping_ = false;
+  } else if (!contents.empty()) {
+    cb_manager_->send_qrcode_feedback(contents, camera_name_);
   }
 }
 
@@ -125,7 +123,8 @@ bool QRCodeDetectExecutor::execute(const uint8_t camera_id)
   std::vector<std::string> contents;
   bool camera_available = camera_manager_->camera_available(camera_id_);
   if (!camera_available) {
-    cb_manager_->send_qrcode_result(contents, camera_id_ + " is not available", false, camera_name_);
+    cb_manager_->send_qrcode_result(contents, camera_id_ + " is not available", false,
+                                    camera_name_);
     running_ = false;
     return false;
   }
@@ -147,8 +146,8 @@ bool QRCodeDetectExecutor::execute(const uint8_t camera_id)
   ComponentInfo convert_info;
   ret = get_color_convert_node_info(convert_info);
   if (!ret) {
-    cb_manager_->send_qrcode_result(contents, "please add color convert config in config file", false,
-                                    camera_name_);
+    cb_manager_->send_qrcode_result(contents, "please add color convert config in config file",
+                                    false, camera_name_);
     return false;
   }
   component_infos.push_back(convert_info);

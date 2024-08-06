@@ -43,5 +43,5 @@ install(DIRECTORY include/
   )
 
 install(FILES config/vision_manager_node.conf
-  DESTINATION /etc
+  DESTINATION /etc/${PROJECT_NAME}
   )

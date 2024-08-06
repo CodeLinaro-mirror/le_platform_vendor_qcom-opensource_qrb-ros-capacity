@@ -10,7 +10,7 @@
 
 #include "qrb_vision_manager/node_info.hpp"
 
-#define CONFIG_FILE_PATH ("/etc/vision_manager_node.conf")
+#define CONFIG_FILE_PATH ("/opt/qcom/qirf-sdk/etc/qrb_vision_manager/vision_manager_node.conf")
 
 namespace qrb::vision_manager
 {

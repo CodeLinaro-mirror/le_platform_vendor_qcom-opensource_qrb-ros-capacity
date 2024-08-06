@@ -1,6 +1,7 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 #include "qrb_vision_manager/executor/executor_base.hpp"
+
 #include <iostream>
 
 namespace qrb::vision_manager
@@ -39,7 +40,7 @@ bool ExecutorBase::get_camera_node_info(ComponentInfo& component_info, bool& nee
   need_resize = false;
   bool ret = parameter_manager_->get_node_parameter(node_name, info);
   if (!ret) {
-    std::cout<< "can not find this node parameter: " << node_name << std::endl;
+    std::cout << "can not find this node parameter: " << node_name << std::endl;
     return false;
   }
   component_info.node_name = node_name;
@@ -54,16 +55,17 @@ bool ExecutorBase::get_camera_node_info(ComponentInfo& component_info, bool& nee
 
   ret = get_parameter_from_node_info(info, "camera_info_path", index);
   if (!ret) {
-    std::cout<< "can not find camera info parameter" << std::endl;
+    std::cout << "can not find camera info parameter" << std::endl;
     return false;
   }
   std::string camera_info = info.parameter_list.at(index)[0] + "," +
-                            info.parameter_list.at(index)[1] + "," + info.parameter_list.at(index)[2];
+                            info.parameter_list.at(index)[1] + "," +
+                            info.parameter_list.at(index)[2];
   component_info.parameters.push_back(camera_info);
 
   ret = get_parameter_from_node_info(info, "height", index);
   if (!ret) {
-    std::cout<< "can not find height parameter" << std::endl;
+    std::cout << "can not find height parameter" << std::endl;
     return false;
   }
   std::string height_param =
@@ -71,7 +73,7 @@ bool ExecutorBase::get_camera_node_info(ComponentInfo& component_info, bool& nee
   std::vector<std::string> support_height = info.parameter_list.at(index);
   ret = get_parameter_from_node_info(info, "width", index);
   if (!ret) {
-    std::cout<< "can not find width parameter" << std::endl;
+    std::cout << "can not find width parameter" << std::endl;
     return false;
   }
   std::string width_param =
@@ -140,7 +142,7 @@ bool ExecutorBase::get_resize_node_info(ComponentInfo& component_info, int requi
   NodeInfo info;
   bool ret = parameter_manager_->get_node_parameter("resize", info);
   if (!ret) {
-    std::cout<< "can not find this node parameter: resize" << std::endl;
+    std::cout << "can not find this node parameter: resize" << std::endl;
     return false;
   }
   component_info.node_name = "resize";
@@ -152,7 +154,7 @@ bool ExecutorBase::get_resize_node_info(ComponentInfo& component_info, int requi
   int index;
   ret = get_parameter_from_node_info(info, "width", index);
   if (!ret) {
-    std::cout<< "can not find width parameter" << std::endl;
+    std::cout << "can not find width parameter" << std::endl;
     return false;
   }
   std::string width_param = info.parameter_list.at(index)[0] + "," +
@@ -161,7 +163,7 @@ bool ExecutorBase::get_resize_node_info(ComponentInfo& component_info, int requi
 
   ret = get_parameter_from_node_info(info, "height", index);
   if (!ret) {
-    std::cout<< "can not find height parameter" << std::endl;
+    std::cout << "can not find height parameter" << std::endl;
     return false;
   }
   std::string height_param = info.parameter_list.at(index)[0] + "," +
@@ -176,7 +178,7 @@ bool ExecutorBase::get_color_convert_node_info(ComponentInfo& component_info, in
   NodeInfo info;
   bool ret = parameter_manager_->get_node_parameter("color_convert", info);
   if (!ret || require_type >= 2) {
-    std::cout<< "can not find this node parameter: color-convert" << std::endl;
+    std::cout << "can not find this node parameter: color-convert" << std::endl;
     return false;
   }
   component_info.node_name = "color_convert";
@@ -188,7 +190,7 @@ bool ExecutorBase::get_color_convert_node_info(ComponentInfo& component_info, in
   int index;
   ret = get_parameter_from_node_info(info, "conversion_type", index);
   if (!ret) {
-    std::cout<< "can not find conversion_type parameter" << std::endl;
+    std::cout << "can not find conversion_type parameter" << std::endl;
     return false;
   }
   std::string convert_param = info.parameter_list.at(index)[0] + "," +
