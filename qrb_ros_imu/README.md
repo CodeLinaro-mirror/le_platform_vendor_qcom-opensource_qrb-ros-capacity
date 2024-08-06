@@ -23,12 +23,54 @@ Topic list:
 
 ## Build and Run
 
-Build imu in QIRP SDK:
+### Env prepare
+
+Connect Network:
+```bash
+killall wpa_supplicant
+wpa_supplicant -iwlan0 -Dnl80211 -c /data/misc/wifi/wpa_supplicant.conf  &
+wpa_cli -iwlan0
+
+disable_network 0
+add_network
+set_network 1 ssid "<wifi-name>"
+set_network 1 psk "<wifi-passwork>"
+enable_network 1
+q
+
+iw dev
+```
+
+Install ROS:
+```bash
+locale # check for UTF-8
+
+apt update && apt install locales
+locale-gen en_US en_US.UTF-8
+update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
+export LANG=en_US.UTF-8
+
+locale # verify settings
+apt install software-properties-common
+add-apt-repository universe
+
+apt update && apt install curl -y
+curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key -o /usr/share/keyrings/ros-archive-keyring.gpg
+
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu $(. /etc/os-release && echo $UBUNTU_CODENAME) main" | tee /etc/apt/sources.list.d/ros2.list > /dev/null
+
+apt update
+apt install ros-humble-desktop -y
+apt install ros-dev-tools -y
+```
+
+### Build on the host PC and Run
+
 ```bash
 cd <qirp-workspace>
 source setup.sh
 
-cd sample-code/Product_SDK_Samples/Applications/QRB-ROS/qrb_ros_imu
+cd sample-code/qirp_nodes/perception_nodes/qrb_ros_imu
 export AMENT_PREFIX_PATH="${OECORE_TARGET_SYSROOT}/usr;${OECORE_NATIVE_SYSROOT}/usr"
 export PYTHONPATH=${PYTHONPATH}:${OECORE_TARGET_SYSROOT}/usr/lib/python3.10/site-packages
 
@@ -49,7 +91,7 @@ colcon build --merge-install --cmake-args \
 Push imu to device:
 Please make sure QIRP is installed on device before you push the IMU ROS node to device.
 ```bash
-cd sample-code/Product_SDK_Samples/Applications/QRB-ROS/qrb_ros_imu/install/qrb_ros_imu
+cd sample-code/qirp_nodes/perception_nodes/qrb_ros_imu/install/qrb_ros_imu
 tar czvf qrb_ros_imu.tar.gz include lib share
 adb push qrb_ros_imu.tar.gz /opt/
 adb shell "tar -zxf /opt/qrb_ros_imu.tar.gz -C /opt/qcom/qirp-sdk/usr/"
@@ -58,7 +100,29 @@ adb shell "tar -zxf /opt/qrb_ros_imu.tar.gz -C /opt/qcom/qirp-sdk/usr/"
 Run imu on device:
 ```bash
 export HOME=/opt
-source /usr/bin/ros_setup.sh && source /etc/profile.d/qirp-setup.sh
+source /opt/ros/humble/setup.sh && source /opt/qcom/qirp-sdk/share/qirp-setup.sh
+ros2 run qrb_ros_imu imu_node
+```
+
+### Build on the device and Run
+
+Push the imu on device:
+```bash
+cd sample-code/qirp_nodes/perception_nodes
+adb push qrb_ros_imu /opt
+```
+
+Build the imu on device:
+```bash
+cd /opt/qrb_ros_imu
+source /opt/ros/humble/setup.sh
+colcon build --cmake-args -DBUILD_TESTING=FALSE
+```
+
+Run:
+```bash
+export HOME=/opt
+source /opt/ros/humble/setup.sh && source /opt/qrb_ros_imu/install/local_setup.sh
 ros2 run qrb_ros_imu imu_node
 ```
 
