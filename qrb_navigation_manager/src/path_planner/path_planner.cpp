@@ -74,22 +74,10 @@ bool PathPlanner::update_current_pose(Pose& pose)
   return false;
 }
 
-void PathPlanner::register_publish_real_path_callback(publish_real_path_func_t cb)
-{
-  RCLCPP_INFO(logger_, "register_publish_real_path_callback");
-  publish_real_path_cb_ = cb;
-}
-
 void PathPlanner::register_publish_global_path_callback(publish_global_path_func_t cb)
 {
   RCLCPP_INFO(logger_, "register_publish_global_path_callback");
   publish_global_path_cb_ = cb;
-}
-
-void PathPlanner::register_get_robot_velocity_callback(get_robot_velocity_func_t cb)
-{
-  RCLCPP_INFO(logger_, "register_get_robot_velocity_callback");
-  get_robot_velocity_cb_ = cb;
 }
 
 void PathPlanner::destroy_path_planner_thread()

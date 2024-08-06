@@ -61,8 +61,18 @@ public:
 
   uint32_t add_target_waypoint(point_2d& point);
 
+  void set_bypassing_obstacle(bool val);
+
+  bool get_bypassing_obstacle();
+
   void find_follow_path(
        point_2d& start_point, point_2d& end_point, std::vector<sub_path_info>& path);
+       
+  void compute_follow_path(
+       point_2d& start_point,
+       point_2d& end_point,
+       std::vector<sub_path_info>& path,
+       std::vector<uint32_t>& list);
 
   void compute_path(
        point_2d& start, point_2d& end, std::vector<point_2d>& path, double max_dist);
@@ -70,6 +80,8 @@ public:
 private:
 
   void save_virtual_path();
+
+  void save_bypassing_obstacle(bool val);
 
   bool is_waypoint(point_2d& point);
 
@@ -127,6 +139,13 @@ private:
        std::map<uint32_t, waypoint>& virtual_path,
        std::vector<sub_path_info>& path);
 
+  void get_virtual_navigation_path(
+       waypoint& start_waypoint,
+       waypoint& end_waypoint,
+       std::map<uint32_t, waypoint>& virtual_path,
+       std::vector<sub_path_info>& path,
+       std::vector<uint32_t>& list);
+
   void copy_waypoint(waypoint& wp1, waypoint& wp2);
 
   void get_closest_point(
@@ -143,6 +162,8 @@ private:
 
   bool is_waypoint_id(uint32_t id);
 
+  void remove_adjacent_waypoint(uint32_t remove_id);
+
   uint32_t compute_count_;
   std::map<uint32_t, waypoint> virtual_path_;
   std::shared_ptr<VirtualPathHelper> virtual_path_helper_{ nullptr };
@@ -152,6 +173,7 @@ private:
   uint32_t end_waypoint_id_;
   uint32_t waypoint_count_;
   std::vector<uint32_t> navigation_waypoint_ids_;
+  bool bypassing_;
   rclcpp::Logger logger_{ rclcpp::get_logger("virtual_path_manager") };
 };
 }  // namespace navigation_manager

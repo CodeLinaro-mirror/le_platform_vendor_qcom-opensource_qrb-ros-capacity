@@ -23,10 +23,20 @@
 using Path = nav_msgs::msg::Path;
 using Pose = geometry_msgs::msg::PoseStamped;
 
+#define BASE_SHAPE_CIRCLE false
+#define BASE_SHAPE_CIRCLE_R 0.5  //the radius of circle is 0.5 meter
+#define BASE_SHAPE_LENGTH 0.6   //meter
+#define BASE_SHAPE_WIDTH 0.4   //meter
+#define BASE_SHAPE_SAMPLE_COUNT 32
+
 namespace qrb
 {
 namespace navigation_manager
 {
+typedef std::function<void(geometry_msgs::msg::Twist& velocity)> publish_twist_func_t;
+typedef std::function<void(uint64_t request_id, bool result)> navigation_completed_func_t;
+typedef std::function<void(nav_2d_msgs::msg::Twist2D& velocity)> get_robot_velocity_func_t;
+typedef std::function<void(std::vector<point_2d>& path)> publish_real_path_func_t;
 
 struct coordinate
 {
@@ -56,13 +66,21 @@ private:
                           std::vector<point_2d>& points,
                           uint32_t& point_size);
   uint8_t get_path_by_waypoint(uint32_t goal_id,
-                               vector<uint32_t>& passing_ids,
-                               vector<point_2d>& path,
+                               std::vector<uint32_t>& passing_ids,
+                               std::vector<point_2d>& path,
                                uint32_t& point_size);
+  bool compute_path_by_waypoint(uint32_t start_id, uint32_t goal_id, 
+                            std::vector<uint32_t>& passing_ids,
+                            std::vector<uint32_t>& list,
+                            std::vector<point_2d>& point_list);
   void get_path_start_2_goal(point_2d& start,
-                                 point_2d& goal,
-                                 vector<point_2d>& path,
-                                 vector<sub_path_info>& sub_path);
+                             point_2d& goal,
+                             std::vector<point_2d>& path,
+                             std::vector<sub_path_info>& sub_path);
+  void compute_path_start_2_goal(point_2d& start,
+                             point_2d& goal,
+                             std::vector<point_2d>& path,
+                             std::vector<uint32_t>& list);
   void navigation_by_follow_path();
   void navigation_by_sub_path();
   void get_robot_velocity(Eigen::Vector3f& robot_vel);
@@ -93,6 +111,23 @@ private:
                       std::shared_ptr<BinaryCostMap> local_cost_map,
                       std::vector<point_2d>& local_path);
   bool out_of_local_window(local_window window, double px, double py);
+  uint32_t get_current_point_waypoint_id();
+  bool is_waypoint(uint32_t id);
+  bool confirm_shape_invalid(vector<point_2d>& path);
+  bool confirm_path_invalid_with_base_shape(vector<point_2d>& path);
+  void get_base_shape(double px, double py, double pth, vector<point_2d>& shape);
+  void get_circle_shape(double px, double py, double pth, vector<point_2d>& shape);
+  void get_rect_shape(double px, double py, double pth, vector<point_2d>& shape);
+  void convert_coordinate_from_base_2_map(
+       double x, double y, double px, double py, double pth, point_2d& p);
+  void sample_base_shape_point(point_2d& start, point_2d& end, vector<point_2d>& shape);
+  void compute_and_insert_point(vector<point_2d>& points);
+  void compute_middle_point(point_2d& start, point_2d& end, point_2d& point);
+  uint32_t get_insert_index(vector<point_2d>& points, point_2d& point);
+  bool is_same_position(point_2d& p1, point_2d& p2);
+  void insert_point(
+       point_2d& point, vector<point_2d>& points, uint32_t index);
+  bool get_bypassing_obstacle();
 
   uint32_t follow_path_type_;
 
@@ -104,12 +139,13 @@ private:
   char* thread_name_;
   std::vector<point_2d> point_list_;
   std::vector<sub_path_info> sub_path_list_;
-  //std::shared_ptr<OdomSubscriber> odom_sub_;
   std::shared_ptr<PidController> robot_ctrl_;
-  //std::shared_ptr<TwistPublisher> vel_publisher_;
   std::shared_ptr<VirtualPathManager> manager_;
   std::vector<point_2d> real_path_;
   std::vector<navigation_completed_func_t> navigation_cb_;
+  publish_real_path_func_t publish_real_path_cb_;
+  get_robot_velocity_func_t get_robot_velocity_cb_;
+  publish_twist_func_t publish_twist_cb_;
   uint64_t current_navigation_msg_id_ = 0;
   std::mutex msg_mutex_;
   uint64_t msg_id_ = 0;
@@ -118,19 +154,25 @@ private:
   Path current_path_;
   std::shared_ptr<BinaryCostMap> binary_costmap_;
   std::shared_ptr<CostMap2DROS> cost_map_generator_;
+  uint32_t sample_point_count_;
 
   rclcpp::Logger logger_{ rclcpp::get_logger("follow_path_planner") };
 
 public:
-  bool compute_follow_path(uint32_t goal, nav_msgs::msg::Path& path);
-  bool compute_follow_path(uint32_t goal,
-       vector<uint32_t>& passing_ids, nav_msgs::msg::Path& path);
+  bool compute_follow_path(bool use_start, uint32_t start,
+       uint32_t goal, vector<uint32_t>& list, vector<point_2d>& point_list);
+  bool compute_follow_path(bool use_start, uint32_t start,
+       uint32_t goal, vector<uint32_t>& passing_ids,
+       vector<uint32_t>& list, vector<point_2d>& point_list);
   void handle_amr_exception(bool exception) override;
   bool arrive_final_target_point_scope(point_2d& current_point, point_2d& final_point) override;
   uint64_t request_follow_path(Path path);
   uint64_t request_follow_path(uint32_t goal, vector<uint32_t>& passing_ids);
-  void request_stop_navigation();
+  bool request_stop_navigation();
   void register_navigation_callback(navigation_completed_func_t cb);
+  void register_publish_twist_callback(publish_twist_func_t cb);
+  void register_get_robot_velocity_callback(get_robot_velocity_func_t cb);
+  void register_publish_real_path_callback(publish_real_path_func_t cb);
 
   FollowPathPlanner(std::shared_ptr<NarrowPathPlanner>& narrow_path_planner,
                     std::shared_ptr<LocalPathPlanner>& local_path_planner,

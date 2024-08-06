@@ -17,12 +17,13 @@
 #include "path_planner/path_planner.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
-//#include "navigation_controller/position_mode_service_server.hpp"
 
 namespace qrb
 {
 namespace navigation_manager
 {
+typedef std::function<void(uint64_t request_id, bool result)> navigation_completed_func_t;
+typedef std::function<void(std::vector<point_2d>& path)> publish_real_path_func_t;
 
 /**
  * @enum navigation_manager::NavigationState
@@ -34,8 +35,6 @@ enum class NavigationState
   PLANNING = 2,   // Planning global navigation path before starting navigation
   NAVIGATING = 3  // AMR is navigating
 };
-
-typedef std::function<void(uint64_t request_id, bool result)> navigation_completed_func_t;
 
 enum class NavigationCompleteType
 {
@@ -168,6 +167,7 @@ public:
 
   bool request_stop_navigation();
   void register_navigation_callback(navigation_completed_func_t cb);
+  void register_publish_real_path_callback(publish_real_path_func_t cb);
 
   void handle_amr_exception(bool exception) override;
   bool arrive_final_target_point_scope(point_2d& current_point, point_2d& final_point) override;
@@ -266,6 +266,8 @@ private:
   static GlobalPathPlanner* m_GlobalPathPlanner;
   point_2d start_point_;
   std::vector<navigation_completed_func_t> navigation_cb_;
+  publish_real_path_func_t publish_real_path_cb_;
+  
   uint64_t current_navigation_msg_id_ = 0;
   rclcpp::Logger logger_{ rclcpp::get_logger("global_path_planner") };
   bool executing_path_is_p2p_;
