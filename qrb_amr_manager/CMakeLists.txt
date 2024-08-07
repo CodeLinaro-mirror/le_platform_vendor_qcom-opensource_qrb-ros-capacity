@@ -10,6 +10,8 @@ endif()
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rclcpp_action REQUIRED)
+find_package(geometry_msgs REQUIRED)
 
 include_directories(${PROJECT_SOURCE_DIR}/include)
 
@@ -23,6 +25,8 @@ aux_source_directory(./src SRC_LIST)
 
 ament_target_dependencies(qrb_amr_manager
   "rclcpp"
+  "rclcpp_action"
+  "geometry_msgs"
 )
 
 install(TARGETS qrb_amr_manager

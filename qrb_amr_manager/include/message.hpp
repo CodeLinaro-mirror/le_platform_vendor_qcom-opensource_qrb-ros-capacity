@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace qrb
 {
@@ -31,6 +32,7 @@ public:
   const static int AE = 22;
   const static int P2PNAV = 23;
   const static int FOLLOW_PATH = 24;
+  const static int WAYPOINT_FOLLOW_PATH = 25;
 
   const static int CANCEL = 31;
   const static int PAUSE = 32;
@@ -39,10 +41,13 @@ public:
   const static int INIT_AMR = 41;
   const static int RELEASE_AMR = 42;
   const static int ME_COMPLETED = 43;
+  const static int RELOCALIZATION_PASS = 44;
 
   int type;
   void* param;
   size_t len;
+  uint32_t goal_id;
+  std::vector<uint32_t> ids;
 
   static std::string msg_to_string(int msg)
   {
@@ -107,6 +112,9 @@ public:
         break;
       case CANCEL:
         message = "CANCEL";
+        break;
+      case RELOCALIZATION_PASS:
+        message = "RELOCALIZATION_PASS";
         break;
       default:
         message = "INVALID";
