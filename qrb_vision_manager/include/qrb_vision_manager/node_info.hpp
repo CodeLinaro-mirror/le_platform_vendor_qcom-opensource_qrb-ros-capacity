@@ -4,6 +4,7 @@
 #define QRB_VISION_MANAGER__NODE_INFO_HPP_
 
 #include <algorithm>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -16,7 +17,10 @@ struct NodeInfo
   std::string node_name;
   std::vector<std::string> pub_topic_name;
   std::vector<std::string> sub_topic_name;
-  std::vector<std::vector<std::string>> parameter_list;  // format: "name type value1 value2"
+
+  // map 's vector format:
+  // "type_name, name, type, value1, value2"
+  std::map<std::string, std::vector<std::vector<std::string>>> parameter_list;
 
   std::vector<std::string> parameter_name_list;
 };

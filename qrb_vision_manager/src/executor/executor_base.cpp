@@ -36,14 +36,14 @@ bool ExecutorBase::get_camera_node_info(ComponentInfo& component_info, bool& nee
                                         int require_width)
 {
   NodeInfo info;
-  std::string node_name = "camera_" + std::to_string(camera_id_);
+  std::string node_name = "camera";
   need_resize = false;
   bool ret = parameter_manager_->get_node_parameter(node_name, info);
   if (!ret) {
     std::cout << "can not find this node parameter: " << node_name << std::endl;
     return false;
   }
-  component_info.node_name = node_name;
+  component_info.node_name = node_name + std::to_string(camera_id_);
   component_info.package_name = info.package_name;
   component_info.plugin_name = info.plugin_name;
   component_info.pub_topic_name = info.pub_topic_name;
@@ -53,14 +53,15 @@ bool ExecutorBase::get_camera_node_info(ComponentInfo& component_info, bool& nee
   std::string camera_id = "cameraId,int," + std::to_string(camera_id_);
   component_info.parameters.push_back(camera_id);
 
+  auto param_list = info.parameter_list.find(std::to_string(camera_id_))->second;
+
   ret = get_parameter_from_node_info(info, "camera_info_path", index);
   if (!ret) {
     std::cout << "can not find camera info parameter" << std::endl;
     return false;
   }
-  std::string camera_info = info.parameter_list.at(index)[0] + "," +
-                            info.parameter_list.at(index)[1] + "," +
-                            info.parameter_list.at(index)[2];
+  std::string camera_info =
+      param_list.at(index)[0] + "," + param_list.at(index)[1] + "," + param_list.at(index)[2];
   component_info.parameters.push_back(camera_info);
 
   ret = get_parameter_from_node_info(info, "height", index);
@@ -68,17 +69,15 @@ bool ExecutorBase::get_camera_node_info(ComponentInfo& component_info, bool& nee
     std::cout << "can not find height parameter" << std::endl;
     return false;
   }
-  std::string height_param =
-      info.parameter_list.at(index)[0] + "," + info.parameter_list.at(index)[1] + ",";
-  std::vector<std::string> support_height = info.parameter_list.at(index);
+  std::string height_param = param_list.at(index)[0] + "," + param_list.at(index)[1] + ",";
+  std::vector<std::string> support_height = param_list.at(index);
   ret = get_parameter_from_node_info(info, "width", index);
   if (!ret) {
     std::cout << "can not find width parameter" << std::endl;
     return false;
   }
-  std::string width_param =
-      info.parameter_list.at(index)[0] + "," + info.parameter_list.at(index)[1] + ",";
-  std::vector<std::string> support_width = info.parameter_list.at(index);
+  std::string width_param = param_list.at(index)[0] + "," + param_list.at(index)[1] + ",";
+  std::vector<std::string> support_width = param_list.at(index);
 
   if (support_height.size() <= 2 || support_width.size() <= 2 ||
       support_height.size() != support_width.size()) {
@@ -157,8 +156,11 @@ bool ExecutorBase::get_resize_node_info(ComponentInfo& component_info, int requi
     std::cout << "can not find width parameter" << std::endl;
     return false;
   }
-  std::string width_param = info.parameter_list.at(index)[0] + "," +
-                            info.parameter_list.at(index)[1] + "," + std::to_string(require_width);
+
+  auto param_list = info.parameter_list.begin()->second;
+
+  std::string width_param =
+      param_list.at(index)[0] + "," + param_list.at(index)[1] + "," + std::to_string(require_width);
   component_info.parameters.push_back(width_param);
 
   ret = get_parameter_from_node_info(info, "height", index);
@@ -166,8 +168,7 @@ bool ExecutorBase::get_resize_node_info(ComponentInfo& component_info, int requi
     std::cout << "can not find height parameter" << std::endl;
     return false;
   }
-  std::string height_param = info.parameter_list.at(index)[0] + "," +
-                             info.parameter_list.at(index)[1] + "," +
+  std::string height_param = param_list.at(index)[0] + "," + param_list.at(index)[1] + "," +
                              std::to_string(require_height);
   component_info.parameters.push_back(height_param);
   return true;
@@ -187,15 +188,16 @@ bool ExecutorBase::get_color_convert_node_info(ComponentInfo& component_info, in
   component_info.pub_topic_name = info.pub_topic_name;
   component_info.sub_topic_name = info.sub_topic_name;
 
+  auto param_list = info.parameter_list.begin()->second;
+
   int index;
   ret = get_parameter_from_node_info(info, "conversion_type", index);
   if (!ret) {
     std::cout << "can not find conversion_type parameter" << std::endl;
     return false;
   }
-  std::string convert_param = info.parameter_list.at(index)[0] + "," +
-                              info.parameter_list.at(index)[1] + "," +
-                              info.parameter_list.at(index)[require_type + 2];
+  std::string convert_param = param_list.at(index)[0] + "," + param_list.at(index)[1] + "," +
+                              param_list.at(index)[require_type + 2];
   component_info.parameters.push_back(convert_param);
   return true;
 }

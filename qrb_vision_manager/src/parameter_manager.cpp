@@ -72,22 +72,31 @@ bool ParameterManager::init()
       }
 
       for (auto i = node["parameter_list"].begin(); i != node["parameter_list"].end(); ++i) {
-        vector<string> parameters;
-        string parameter_name = i->first.as<string>();
-        auto list = i->second.as<vector<string>>();
-        parameters.push_back(parameter_name);
-        parameters.resize(list.size() + 1);
-        copy(list.begin(), list.end(), parameters.begin() + 1);
-        info.parameter_name_list.push_back(parameter_name);
-        info.parameter_list.push_back(parameters);
+        string type_name = i->first.as<string>();
+        vector<vector<string>> param_list;
+        for (auto j = node["parameter_list"][type_name].begin();
+             j != node["parameter_list"][type_name].end(); ++j) {
+          vector<string> param;
+          string param_name = j->first.as<string>();
+          auto list = j->second.as<vector<string>>();
+          param.push_back(param_name);
+          param.resize(list.size() + 1);
+          copy(list.begin(), list.end(), param.begin() + 1);
+          param_list.push_back(param);
+          if (i == node["parameter_list"].begin()) {
+            info.parameter_name_list.push_back(param_name);
+          }
+        }
+        cout << "push name in param: " << type_name << endl;
+        info.parameter_list.insert(make_pair(type_name, param_list));
       }
       cout << "push name in map: " << info.node_name << endl;
       node_infos_map_.insert(make_pair(info.node_name, info));
     }
   } catch (const exception& e) {
     cerr << "parse yaml file failed" << endl;
-    cerr << "please check that the package_list is not empty, and the packages and plugin for each "
-            "node are not empty"
+    cerr << "please check that the package_list is not empty, and the packages and plugin for "
+            "each node are not empty"
          << endl;
     return false;
   }
