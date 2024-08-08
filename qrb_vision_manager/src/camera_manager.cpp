@@ -20,7 +20,7 @@ CameraManager::CameraManager()
 
 bool CameraManager::camera_available(const uint8_t camera_id)
 {
-  mtx_.lock();
+  std::unique_lock<std::mutex> lock(mtx_);
   bool ret = true;
   for (auto status : cam_status_list_) {
     if (camera_id == status.camera_id) {
@@ -28,13 +28,12 @@ bool CameraManager::camera_available(const uint8_t camera_id)
       break;
     }
   }
-  mtx_.unlock();
   return ret;
 }
 
 bool CameraManager::can_stop_camera(const uint8_t camera_id)
 {
-  mtx_.lock();
+  std::unique_lock<std::mutex> lock(mtx_);
   bool ret = false;
   for (auto status : cam_status_list_) {
     if (camera_id == status.camera_id && status.call_number == 1) {
@@ -42,24 +41,21 @@ bool CameraManager::can_stop_camera(const uint8_t camera_id)
       break;
     }
   }
-  mtx_.unlock();
   return ret;
 }
 
 void CameraManager::notify_camera_start(const CameraStatus& camera)
 {
-  mtx_.lock();
+  std::unique_lock<std::mutex> lock(mtx_);
   // search for the camera status
   for (auto status : cam_status_list_) {
     if (camera.camera_id == status.camera_id) {
       status.call_number++;
-      mtx_.unlock();
       return;
     }
   }
   // can not search for the camera
   cam_status_list_.emplace_back(camera);
-  mtx_.unlock();
 }
 
 bool CameraManager::get_camera_status(const uint8_t camera_id, CameraStatus& status)
@@ -75,7 +71,7 @@ bool CameraManager::get_camera_status(const uint8_t camera_id, CameraStatus& sta
 
 void CameraManager::notify_camera_stop(const uint8_t camera_id)
 {
-  mtx_.lock();
+  std::unique_lock<std::mutex> lock(mtx_);
   for (auto it = cam_status_list_.begin(); it != cam_status_list_.end(); it++) {
     if (camera_id == (*it).camera_id) {
       // remove the camera
@@ -88,7 +84,6 @@ void CameraManager::notify_camera_stop(const uint8_t camera_id)
       break;
     }
   }
-  mtx_.unlock();
 }
 
 }  // namespace qrb::vision_manager

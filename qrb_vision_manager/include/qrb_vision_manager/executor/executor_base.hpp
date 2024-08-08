@@ -41,11 +41,7 @@ class ExecutorBase
 public:
   ExecutorBase(std::shared_ptr<CallbackManager>& cb_manager, const uint8_t camera_id);
 
-  ~ExecutorBase()
-  {
-    parameter_manager_ = nullptr;
-    camera_manager_ = nullptr;
-  }
+  virtual ~ExecutorBase(){};
 
   const uint8_t get_camera_id() const
   {
@@ -84,6 +80,7 @@ protected:
 
   bool get_resize_node_info(ComponentInfo& component_info, int require_height, int require_width);
 
+  // require_type: 0 means nv12_to_rgb8, 1 means rgb8_to_nv12
   bool get_color_convert_node_info(ComponentInfo& component_info, int require_type = 0);
 
   bool get_parameter_from_node_info(NodeInfo info, std::string parameter_name, int& index);

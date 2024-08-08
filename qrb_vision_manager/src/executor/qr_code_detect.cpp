@@ -23,16 +23,29 @@ QRCodeDetectExecutor::QRCodeDetectExecutor(std::shared_ptr<CallbackManager>& cb_
 
 QRCodeDetectExecutor::~QRCodeDetectExecutor()
 {
-  status_list_.clear();
+  running_ = false;
   if (thread_ != nullptr && thread_->joinable()) {
     thread_->join();
   }
+  status_list_.clear();
 }
 
 bool QRCodeDetectExecutor::has_contain(const std::string contain)
 {
   auto it = std::find(contains_.begin(), contains_.end(), contain);
   return it != contains_.end();
+}
+
+bool QRCodeDetectExecutor::load_image(const std::string& path, cv::Mat& mat)
+{
+  std::vector<std::string> contents;
+  std::ifstream f(path.c_str());
+  if (!f.good()) {
+    cb_manager_->send_qrcode_result(contents, "file path is invaild", false, camera_name_);
+    return false;
+  }
+  mat = cv::imread(path);
+  return true;
 }
 
 void QRCodeDetectExecutor::detect_image(cv::Mat& image)
@@ -73,10 +86,9 @@ void QRCodeDetectExecutor::detect_image(cv::Mat& image)
       contents.push_back(symbol->get_data());
     }
   }
-  if (this->stopping_) {
+  if (!this->running_) {
     std::cout << "send qr code result" << std::endl;
     cb_manager_->send_qrcode_result(contents, "", true, camera_name_);
-    this->stopping_ = false;
   } else if (!contents.empty()) {
     cb_manager_->send_qrcode_feedback(contents, camera_name_);
   }
@@ -85,31 +97,29 @@ void QRCodeDetectExecutor::detect_image(cv::Mat& image)
 bool QRCodeDetectExecutor::execute(const std::vector<std::string>& files)
 {
   running_ = true;
-  this->stopping_ = false;
   auto fun = [this, &files]() -> void {
-    std::vector<std::string> contents;
-    for (auto it = files.begin(); it != files.end() - 1; it++) {
-      std::unique_lock<std::mutex> lock(mtx_);
-      if (!this->running_) {
+    auto it = files.begin();
+    while (files.size() > 1 && (it != files.end() - 1)) {
+      bool running;
+      {
+        std::unique_lock<std::mutex> lock(mtx_);
+        running = this->running_;
+      }
+      if (!running) {
         return;
       }
-      std::string file_path = (*it);
-      std::ifstream f(file_path.c_str());
-      if (!f.good()) {
-        cb_manager_->send_qrcode_result(contents, "file path is invaild", false, camera_name_);
+      cv::Mat mat;
+      if (!load_image(*it, mat)) {
         return;
       }
-      cv::Mat mat = cv::imread(*it);
       detect_image(mat);
+      it++;
     }
-    std::string file_path = (*(files.end()));
-    std::ifstream f(file_path.c_str());
-    if (!f.good()) {
-      cb_manager_->send_qrcode_result(contents, "file path is invaild", false, camera_name_);
+    cv::Mat mat;
+    if (!load_image(*it, mat)) {
       return;
     }
-    this->stopping_ = true;
-    cv::Mat mat = cv::imread(*(files.end()));
+    this->running_ = false;
     detect_image(mat);
   };
   thread_ = std::make_shared<std::thread>(fun);
@@ -119,7 +129,6 @@ bool QRCodeDetectExecutor::execute(const std::vector<std::string>& files)
 bool QRCodeDetectExecutor::execute(const uint8_t camera_id)
 {
   running_ = true;
-  this->stopping_ = false;
   std::vector<std::string> contents;
   bool camera_available = camera_manager_->camera_available(camera_id_);
   if (!camera_available) {
@@ -188,17 +197,21 @@ bool QRCodeDetectExecutor::execute(const uint8_t camera_id)
 bool QRCodeDetectExecutor::stop_case()
 {
   if (!running_) {
-    std::cout << "[QRCodeDetectExecutor]: please call execute first." << std::endl;
+    std::cout << "[QRCodeDetectExecutor]: please call execute first or the file detection has "
+                 "already detected the last one."
+              << std::endl;
     return false;
   }
+
+  {
+    std::unique_lock<std::mutex> lock(mtx_);
+    this->running_ = false;
+  }
+
   // stop read file case
-  std::unique_lock<std::mutex> lock(mtx_);
-  running_ = false;
-  this->stopping_ = true;
   if (camera_name_ == "file") {
     return true;
   }
-  mtx_.unlock();
 
   // delete whole pipeline case
   std::vector<int> ids;

@@ -50,9 +50,8 @@ void MissionManager::start_task(const int type, const uint8_t camera_id, const i
   }
 
   if (base->enable(height, width)) {
-    mtx_.lock();
+    std::unique_lock<std::mutex> lock(mtx_);
     executor_maps_.insert(make_pair(task_name, base));
-    mtx_.unlock();
     return;
   }
 }
@@ -116,15 +115,14 @@ void MissionManager::start_qr_case(const int type, const uint8_t camera_id)
   auto base = std::make_shared<QRCodeDetectExecutor>(cb_manager_, camera_id);
   bool ret = base->execute(camera_id);
   if (ret) {
-    mtx_.lock();
+    std::unique_lock<std::mutex> lock(mtx_);
     executor_maps_.insert(make_pair(task_name, base));
-    mtx_.unlock();
   }
 }
 
 bool MissionManager::stop_qr_case(const int type, const uint8_t camera_id)
 {
-  std::cout << "receive stop qr case request" << std::endl;
+  std::cout << "receive remove qr case request" << std::endl;
   std::string task_name = "";
   switch (type) {
     case TaskCommand::STOP_STREAM_CASE:
@@ -151,23 +149,20 @@ bool MissionManager::stop_qr_case(const int type, const uint8_t camera_id)
 
 std::shared_ptr<ExecutorBase> MissionManager::check_executor_exist(const std::string& name)
 {
-  mtx_.lock();
+  std::unique_lock<std::mutex> lock(mtx_);
   for (auto& it : executor_maps_) {
     if (it.first == name) {
       // executing this case
-      mtx_.unlock();
       return it.second;
     }
   }
-  mtx_.unlock();
   return nullptr;
 }
 
 void MissionManager::remove_executor(const std::string& name)
 {
-  mtx_.lock();
+  std::unique_lock<std::mutex> lock(mtx_);
   executor_maps_.erase(name);
-  mtx_.unlock();
 }
 
 }  // namespace qrb::vision_manager

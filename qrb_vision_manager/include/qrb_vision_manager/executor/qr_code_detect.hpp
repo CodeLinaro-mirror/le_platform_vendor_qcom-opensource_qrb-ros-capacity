@@ -35,10 +35,11 @@ protected:
   bool has_contain(const std::string contain);
 
 private:
+  bool load_image(const std::string& path, cv::Mat& mat);
+
   std::string camera_name_;
   std::vector<std::string> contains_;
   bool running_{ false };
-  bool stopping_{ false };
   std::mutex mtx_;
   std::shared_ptr<std::thread> thread_;
 };
