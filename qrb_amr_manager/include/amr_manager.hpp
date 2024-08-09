@@ -74,6 +74,7 @@ public:
   //MappingServiceServer
   bool start_mapping();
   bool stop_mapping();
+  bool load_map();
 
   //CartographerServiceClient
   void register_slam_command_callback(slam_command_func_t cb);
