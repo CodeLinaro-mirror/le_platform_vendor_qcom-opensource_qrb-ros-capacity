@@ -2,9 +2,9 @@
 
 ## Components
 
-| Component                 | Topic/Service | Type                     |
-| ------------------------- | ------------- | ------------------------ |
-| qrb_ros_imu::ImuComponent | /imu          | qrb::ros::ImuTypeAdapter |
+| Component                 | Topic/Service   | Type                          |
+| ------------------------- | --------------- | ----------------------------- |
+| qrb_ros_imu::ImuComponent | /imu            | qrb_ros::transport::type::Imu |
 
 ## Node and Topics
 
@@ -71,21 +71,18 @@ cd <qirp-workspace>
 source setup.sh
 
 cd sample-code/qirp_nodes/perception_nodes/qrb_ros_imu
-export AMENT_PREFIX_PATH="${OECORE_TARGET_SYSROOT}/usr;${OECORE_NATIVE_SYSROOT}/usr"
-export PYTHONPATH=${PYTHONPATH}:${OECORE_TARGET_SYSROOT}/usr/lib/python3.10/site-packages
-
-# for LE
+export AMENT_PREFIX_PATH="${OECORE_TARGET_SYSROOT}/opt/qcom/qirf-sdk/usr;${OECORE_TARGET_SYSROOT}/usr"
+export PYTHONPATH=${OECORE_TARGET_SYSROOT}/usr/lib/python3.10/site-packages
 export Python3_NumPy_INCLUDE_DIR=${OECORE_TARGET_SYSROOT}/usr/lib/python3.10/site-packages/numpy/core/include
-# for LU
-export Python3_NumPy_INCLUDE_DIR=${OECORE_TARGET_SYSROOT}/usr/lib/python3/dist-packages/numpy/core/include
 
-colcon build --merge-install --cmake-args \
-  -DPython3_ROOT_DIR=${OECORE_TARGET_SYSROOT}/usr \
-  -DPython3_NumPy_INCLUDE_DIR=${Python3_NumPy_INCLUDE_DIR} \
-  -DPYTHON_SOABI=cpython-310-aarch64-linux-gnu \
-  -DCMAKE_STAGING_PREFIX=$(pwd)/install \
-  -DCMAKE_PREFIX_PATH=$(pwd)/install/share \
-  -DBUILD_TESTING=OFF
+colcon build --continue-on-error --cmake-args \
+  -DCMAKE_PREFIX_PATH=${AMENT_PREFIX_PATH}/share \
+  -DCMAKE_TOOLCHAIN_FILE=${OE_CMAKE_TOOLCHAIN_FILE} \
+  -DBUILD_TESTING=OFF \
+  -DCMAKE_MAKE_PROGRAM=/usr/bin/make \
+  -DPYTHON_EXECUTABLE=${OECORE_NATIVE_SYSROOT}/usr/bin/python3 \
+  -DPython3_NumPy_INCLUDE_DIR=${Python3_NumPy_INCLUDE_DIR}
+
 ```
 
 Push imu to device:
@@ -128,11 +125,12 @@ ros2 run qrb_ros_imu imu_node
 
 ## Interfaces
 
-### qrb::ros::ImuTypeAdapter
+### qrb_ros::transport::type::Imu
 
 ```
 Header header
-sensors_event_t sensor_ptr[2]
+std::shared_ptr<sensors_event_t> acceleration
+std::shared_ptr<sensors_event_t> gyro
 ```
 
 ## Screenshot

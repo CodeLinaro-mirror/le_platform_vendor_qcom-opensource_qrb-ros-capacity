@@ -66,7 +66,7 @@ if(BUILD_TESTING)
 
   find_package(ament_cmake_gtest REQUIRED)
 
-  ament_auto_add_gtest(${PROJECT_NAME}_test ${TESTFILES})
+  ament_auto_add_gtest(${PROJECT_NAME}_gtest ${TESTFILES})
 
 endif()
 
