@@ -1,0 +1,5 @@
+### request ####
+std_msgs/Empty request
+---
+### response ####
+inventory_manage_service_interface/Item[] inventory_list
