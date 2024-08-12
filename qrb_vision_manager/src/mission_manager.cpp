@@ -1,0 +1,168 @@
+// Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+// SPDX-License-Identifier: BSD-3-Clause-Clear
+#include "qrb_vision_manager/mission_manager.hpp"
+
+#include <iostream>
+
+#include "qrb_vision_manager/executor/camera.hpp"
+#include "qrb_vision_manager/executor/qr_code_detect.hpp"
+
+namespace qrb::vision_manager
+{
+MissionManager::MissionManager(std::shared_ptr<CallbackManager>& cb_manager)
+  : cb_manager_(cb_manager)
+{
+  param_manager_ = ParameterManager::get_instance();
+  camera_manager_ = CameraManager::get_instance();
+}
+
+void MissionManager::start_task(const int type, const uint8_t camera_id, const int height,
+                                const int width)
+{
+  std::cout << "receive start task" << std::endl;
+  std::string task_name = "";
+  std::shared_ptr<ExecutorBase> base;
+  switch (type) {
+    case TaskCommand::START_CAMERA:
+      task_name = ExecutorBase::CAMERA + "-" + std::to_string(camera_id);
+      base = std::make_shared<CameraExecutor>(cb_manager_, camera_id);
+      break;
+    case TaskCommand::START_VIDEO:
+      task_name = ExecutorBase::VIDEO + "-" + std::to_string(camera_id);
+      // base = std::make_shared<VideoExecutor>();
+      break;
+    case TaskCommand::START_OBJECT_DETECT:
+      task_name = ExecutorBase::OBJECT_DETECT + "-" + std::to_string(camera_id);
+      // base = std::make_shared<ObjectDetectExecutor>();
+      break;
+    case TaskCommand::START_IMAGE_SEGEMENT:
+      task_name = ExecutorBase::IMAGE_SEGEMENT + "-" + std::to_string(camera_id);
+      // base = std::make_shared<ImageSegmentExecutor>();
+      break;
+    default:
+      break;
+  }
+
+  auto executor = check_executor_exist(task_name);
+  if (executor != nullptr) {
+    executor->notify_resolution_request(height, width);
+    return;
+  }
+
+  if (base->enable(height, width)) {
+    std::unique_lock<std::mutex> lock(mtx_);
+    executor_maps_.insert(make_pair(task_name, base));
+    return;
+  }
+}
+
+void MissionManager::stop_task(const int type, const uint8_t camera_id, const int height,
+                               const int width)
+{
+  std::cout << "receive stop task" << std::endl;
+  std::string task_name = "";
+  switch (type) {
+    case TaskCommand::STOP_CAMERA:
+      task_name = ExecutorBase::CAMERA + "-" + std::to_string(camera_id);
+      break;
+    case TaskCommand::STOP_VIDEO:
+      task_name = ExecutorBase::VIDEO + "-" + std::to_string(camera_id);
+      break;
+    case TaskCommand::STOP_OBJECT_DETECT:
+      task_name = ExecutorBase::OBJECT_DETECT + "-" + std::to_string(camera_id);
+      break;
+    case TaskCommand::STOP_IMAGE_SEGEMENT:
+      task_name = ExecutorBase::IMAGE_SEGEMENT + "-" + std::to_string(camera_id);
+      break;
+    default:
+      break;
+  }
+
+  auto executor = check_executor_exist(task_name);
+  if (executor == nullptr) {
+    cb_manager_->send_task_result("", "This task cannot be stopped because it has not yet started",
+                                  false);
+    return;
+  }
+
+  if (executor->stop()) {
+    remove_executor(task_name);
+  }
+}
+
+// file只支持同时处理一个
+void MissionManager::start_qr_case(const int type, const std::vector<std::string>& names)
+{
+  std::string task_name = ExecutorBase::QRCODE_DETECT + "_files";
+
+  if (check_executor_exist(task_name) != nullptr) {
+    return;
+  }
+  std::string name = "file";
+  auto base = std::make_shared<QRCodeDetectExecutor>(cb_manager_, name);
+  bool ret = base->execute(names);
+  executor_maps_.insert(make_pair(task_name, base));
+}
+
+void MissionManager::start_qr_case(const int type, const uint8_t camera_id)
+{
+  std::string task_name = ExecutorBase::QRCODE_DETECT + "-" + std::to_string(camera_id) + "_stream";
+
+  if (check_executor_exist(task_name) != nullptr) {
+    return;
+  }
+
+  auto base = std::make_shared<QRCodeDetectExecutor>(cb_manager_, camera_id);
+  bool ret = base->execute(camera_id);
+  if (ret) {
+    std::unique_lock<std::mutex> lock(mtx_);
+    executor_maps_.insert(make_pair(task_name, base));
+  }
+}
+
+bool MissionManager::stop_qr_case(const int type, const uint8_t camera_id)
+{
+  std::cout << "receive remove qr case request" << std::endl;
+  std::string task_name = "";
+  switch (type) {
+    case TaskCommand::STOP_STREAM_CASE:
+      task_name = ExecutorBase::QRCODE_DETECT + "-" + std::to_string(camera_id) + "_stream";
+      break;
+    case TaskCommand::STOP_FILE_CASE:
+      task_name = ExecutorBase::QRCODE_DETECT + "_files";
+      break;
+    default:
+      break;
+  }
+
+  auto executor = check_executor_exist(task_name);
+  if (executor == nullptr) {
+    return false;
+  }
+
+  bool ret = (std::dynamic_pointer_cast<QRCodeDetectExecutor>(executor))->stop_case();
+  if (ret) {
+    remove_executor(task_name);
+  }
+  return ret;
+}
+
+std::shared_ptr<ExecutorBase> MissionManager::check_executor_exist(const std::string& name)
+{
+  std::unique_lock<std::mutex> lock(mtx_);
+  for (auto& it : executor_maps_) {
+    if (it.first == name) {
+      // executing this case
+      return it.second;
+    }
+  }
+  return nullptr;
+}
+
+void MissionManager::remove_executor(const std::string& name)
+{
+  std::unique_lock<std::mutex> lock(mtx_);
+  executor_maps_.erase(name);
+}
+
+}  // namespace qrb::vision_manager
