@@ -1,0 +1,19 @@
+<library path="qrb_ros_compressed_image_transport">
+  <class
+    name="image_transport/qrb_ros_compressed_pub"
+    type="qrb_ros::compressed_image_transport::QrbRosCompressedPublisher"
+    base_class_type="image_transport::PublisherPlugin">
+    <description>
+      This plugin publishes a qrb ros CompressedImage using JPEG compression with HW acceleration.
+    </description>
+  </class>
+
+  <class
+    name="image_transport/qrb_ros_compressed_sub"
+    type="qrb_ros::compressed_image_transport::QrbRosCompressedSubscriber"
+    base_class_type="image_transport::SubscriberPlugin">
+    <description>
+      This plugin decompresses a qrb ros CompressedImage topic to NV12 format.
+    </description>
+  </class>
+</library>

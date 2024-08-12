@@ -63,14 +63,18 @@ void MotionController::set_mode_callback(const std::shared_ptr<rmw_request_id_t>
 {
   RCLCPP_INFO(node_->get_logger(), "MotionController: set motion mode, mode: %d", request->mode);
 
-  // for test only: motion emergency brake
+  // for test only: motion emergency brake, 5:enable 6:disable
   if (request->mode == 5 || request->mode == 6) {
+#ifdef ENABLE_TEST
     response->result = MotionManager::get_instance().set_emergency(request->mode == 5);
+#endif
     return;
   }
 
   auto ret = MotionManager::get_instance().set_motion_mode(MotionMode(request->mode));
   response->result = ret;
+  RCLCPP_INFO(node_->get_logger(), "MotionController: set motion mode %s",
+      ret == true ? "success" : "failed");
 }
 
 void MotionController::speed_cmd_callback(const geometry_msgs::msg::Twist::SharedPtr speed)

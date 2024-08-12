@@ -42,7 +42,7 @@ add_executable(robot_base
   src/robot_base/odom_controller.cpp
   src/robot_base/emergency_controller.cpp
   src/robot_base/charger_controller.cpp
-  src/robot_base/exception_controller.cpp
+  src/robot_base/error_controller.cpp
 )
 
 ament_target_dependencies(robot_base
@@ -76,6 +76,14 @@ install(DIRECTORY
   config
   DESTINATION share/${PROJECT_NAME}
 )
+
+if(ENABLE_TEST)
+  add_definitions(-DENABLE_TEST)
+endif()
+
+if(ODOM_DATA_TEST)
+  add_definitions(-DODOM_DATA_TEST)
+endif()
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

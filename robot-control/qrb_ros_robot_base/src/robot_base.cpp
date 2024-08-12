@@ -1,11 +1,11 @@
 // Copyright (c) 2022-2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
+
 #include "qrb_ros_robot_base/robot_base.hpp"
 
 #include <memory>
 
-#include "qrb_robot_base_manager/time_manager.hpp"
-#include "qrb_robot_base_manager/watchdog.hpp"
+#include "qrb_robot_base_manager/robot_base_manager.hpp"
 #include "rclcpp/executors/multi_threaded_executor.hpp"
 
 namespace qrb_ros
@@ -21,20 +21,15 @@ void RobotBase::run()
 {
   auto node_ptr = shared_from_this();
 
-  qrb::robot_base_manager::Watchdog & watchdog = qrb::robot_base_manager::Watchdog::get_instance();
-  if (!watchdog.init_qrc()) {
-    RCLCPP_ERROR(this->get_logger(), "RobotBaseControl: init qrc failed");
-    return;
-  }
-
   parameter_ctl_ = std::make_shared<ParameterController>(node_ptr);
   parameter_ctl_->load_parameters();
-  if (!parameter_ctl_->download_parameters()) {
-    RCLCPP_ERROR(this->get_logger(), "RobotBaseControl: download parameters failed");
+
+  auto robot_base_param = parameter_ctl_->get_parameters();
+  if (!qrb::robot_base_manager::RobotBaseManager::get_instance().init_robot_base_manager(
+          robot_base_param)) {
+    RCLCPP_ERROR(this->get_logger(), "RobotBase: init robot base manager failed");
     return;
   }
-
-  qrb::robot_base_manager::TimeManager::get_instance().start_time_sync();
 
   sensor_ctl_ = std::make_shared<SensorController>(node_ptr);
   sensor_ctl_->run();
@@ -54,18 +49,14 @@ void RobotBase::run()
   charger_ctl_ = std::make_shared<ChargerController>(node_ptr);
   charger_ctl_->run();
 
-  exception_ctl_ = std::make_shared<ExceptionController>(node_ptr);
-  exception_ctl_->run();
-
-  watchdog.start_watch();
+  error_ctl_ = std::make_shared<ErrorController>(node_ptr);
+  error_ctl_->run();
 }
 
 void RobotBase::shutdown()
 {
   motion_ctl_->stop();
-  qrb::robot_base_manager::TimeManager::get_instance().stop_time_sync();
-  qrb::robot_base_manager::Watchdog::get_instance().stop_watch();
-  qrb::robot_base_manager::Watchdog::get_instance().deinit_qrc();
+  qrb::robot_base_manager::RobotBaseManager::get_instance().release_robot_base_manager();
 }
 
 }  // namespace robot_base

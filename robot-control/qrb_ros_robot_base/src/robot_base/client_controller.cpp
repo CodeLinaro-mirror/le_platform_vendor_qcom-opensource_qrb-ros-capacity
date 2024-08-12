@@ -60,8 +60,10 @@ void ClientController::set_control_mode_callback(
 {
   RCLCPP_INFO(node_->get_logger(), "ClientController: set control mode, mode: %d", request->mode);
   auto client = request->mode;
-  ClientManager::get_instance().set_client(static_cast<qrb::robot_base_manager::Client>(client));
-  RCLCPP_INFO(node_->get_logger(), "ClientController: set control mode success");
+  response->result = ClientManager::get_instance().set_client(
+      static_cast<qrb::robot_base_manager::Client>(client));
+  RCLCPP_INFO(node_->get_logger(), "ClientController: set control mode %s",
+      response->result == true ? "success" : "failed");
 }
 }  // namespace robot_base
 }  // namespace qrb_ros

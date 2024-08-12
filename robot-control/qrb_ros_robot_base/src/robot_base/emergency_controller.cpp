@@ -16,13 +16,21 @@ namespace robot_base
 {
 using EmergencyManager = qrb::robot_base_manager::EmergencyManager;
 using EmergencyCmd = qrb_ros_robot_base_msgs::srv::EmergencyCmd;
-using EmergencyEvent = qrb_ros_robot_base_msgs::msg::EmergencyEvent;
+using Exception = qrb_ros_robot_base_msgs::msg::Exception;
 
 EmergencyController::EmergencyController(rclcpp::Node::SharedPtr node) : node_(std::move(node)) {}
 
 void EmergencyController::run()
 {
+  bool ultra_enable = true;
+
   RCLCPP_INFO(node_->get_logger(), "EmergencyController: start running...");
+  node_->get_parameter("ultra_enable", ultra_enable);
+  if (ultra_enable == false) {
+    RCLCPP_ERROR(node_->get_logger(),
+        "EmergencyController: ultra has been disable, will not create emergency service...");
+    return;
+  }
 
   callback_group_ = node_->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
   rclcpp::SubscriptionOptions options;
@@ -32,7 +40,7 @@ void EmergencyController::run()
       std::bind(&EmergencyController::emergency_avoidance_cmd_callback, this, _1, _2, _3),
       rmw_qos_profile_services_default, callback_group_);
 
-  emergency_event_pub_ = node_->create_publisher<EmergencyEvent>("emergency_event", 10);
+  emergency_event_pub_ = node_->create_publisher<Exception>("robot_base_exception", 10);
 
   EmergencyManager::get_instance().register_emergency_event_callback(
       std::bind(&EmergencyController::publish_emergency_event, this, _1));
@@ -58,8 +66,9 @@ void EmergencyController::emergency_avoidance_cmd_callback(
 void EmergencyController::publish_emergency_event(
     const qrb::robot_base_manager::EmergencyEvent & event)
 {
-  EmergencyEvent msg;
-  msg.type = static_cast<uint8_t>(event.type);
+  Exception msg;
+  msg.type = Exception::EMERGENCY;
+  msg.event = static_cast<uint8_t>(event.type);
   msg.trigger_sensor = event.trigger_sensor;
   emergency_event_pub_->publish(msg);
 }

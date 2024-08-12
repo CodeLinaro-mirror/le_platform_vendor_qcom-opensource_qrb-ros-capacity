@@ -1,28 +1,25 @@
-# QTI Robot base Control
+# QRB Robot Base Control
 
 ## Packages
 
 | Name                            | Descriptions                                                                      |
 | ------------------------------- | --------------------------------------------------------------------------------- |
-| qrb_robot_base_manager              | The C/C++ library to control robot base. it communicates with MCB using `libqrc`. |
-| qrb_ros_robot_base            | ROS 2 API to control robot base, it calls `qrb_robot_base_manager`.                   |
-| qrb_ros_robot_base_msgs | ROS 2 interfaces definition.                                                      |
-| qrb_ros_robot_base_keyboard   | Keyboard command line tools to control Robot base with ROS 2 messages.             |
-| qrb_ros_robot_base_urdf        | Robot base URDF model description and Rviz launch scripts.                         |
+| qrb_robot_base_manager          | The C/C++ library to control robot base. it communicates with MCB using `libqrc`. |
+| qrb_ros_robot_base              | ROS 2 API to control robot base, it calls `qrb_robot_base_manager`.                   |
+| qrb_ros_robot_base_msgs         | ROS 2 interfaces definition.                                                      |
+| qrb_ros_robot_base_keyboard     | Keyboard command line tools to control Robot base with ROS 2 messages.             |
+| qrb_ros_robot_base_urdf         | Robot base URDF model description and Rviz launch scripts.                         |
 
 ## Build and Run
 
-Run robot control
+Run robot base manager
 
 ```bash
-apt install ros-foxy-nav2-msgs
-apt install ros-foxy-xacro ros-foxy-robot-state-publisher
+apt install ros-humble-nav2-msgs
+apt install ros-humble-xacro ros-humble-robot-state-publisher
 
-cd qrb_ros
-source /opt/ros/foxy/setup.bash
-
-colcon build --symlink-install
-source install/setup.bash
+source /opt/ros/humble/setup.bash
+source /opt/qcom/qirf-sdk/share/qirf-setup.sh
 
 ros2 launch qrb_ros_robot_base robot_base.launch.py
 ```
@@ -30,12 +27,8 @@ ros2 launch qrb_ros_robot_base robot_base.launch.py
 Run keyboard test tool
 
 ```bash
-cd qrb_ros
-source install/setup.bash
-
 ros2 run qrb_ros_robot_base_keyboard robot_base
 ```
-
 Use keyboard to control
 ```
 ---------------------------------------------------------------
@@ -75,26 +68,29 @@ CTRL-C to quit
 
 ### Parameters Definition
 
-| Name                   | Value Description | Default Value       |
-| ---------------------- | ----------------- | ------------------- |
-| car_wheel_perimeter    | float (m)         | 0.4115              |
-| car_wheel_space        | float (m)         | 0.3302              |
-| imu_enable             | bool              | false               |
-| motion_max_speed       | float (m/s)       | 1.0                 |
-| motion_max_angle_speed | float (rad/s)     | 1.5                 |
-| motion_pid_speed       | float[3]          | [400.0, 200.0, 0.0] |
-| motion_odom_frequency  | 1-50              | 50                  |
-| motion_tf_enable       | bool              | true                |
-| rc_enable              | bool              | true                |
-| rc_max_speed           | float (m/s)       | 0.8                 |
-| rc_max_angle_speed     | float (rad/s)     | 2.0                 |
-| scale_speed            | float             | 1.0                 |
-| scale_speed_odom       | float             | 1.0                 |
-| ultra_enable           | bool              | true                |
-| ultra_quantity         | uint              | 7                   |
-| oba_bottom_distance    | float (m)         | 0.05                |
-| oba_front_distance     | float (m)         | 0.15                |
-| oba_side_distance      | float (m)         | 0.15                |
+| Name                          | Value Description | Default Value       |
+| ----------------------------- | ----------------- | ------------------- |
+| car_wheel_perimeter           | float (m)         | 0.4115              |
+| car_wheel_space               | float (m)         | 0.3302              |
+| imu_enable                    | bool              | false               |
+| motion_max_speed              | float (m/s)       | 1.0                 |
+| motion_max_angle_speed        | float (rad/s)     | 1.5                 |
+| motion_pid_speed              | float[3]          | [400.0, 200.0, 0.0] |
+| motion_odom_frequency         | 1-50              | 50                  |
+| motion_tf_enable              | bool              | false               |
+| rc_enable                     | bool              | true                |
+| rc_max_speed                  | float (m/s)       | 0.8                 |
+| rc_max_angle_speed            | float (rad/s)     | 2.0                 |
+| scale_speed                   | float             | 1.0                 |
+| scale_speed_odom              | float             | 1.0                 |
+| ultra_enable                  | bool              | true                |
+| ultra_quantity                | uint              | 7                   |
+| oba_bottom_distance           | float (m)         | 0.05                |
+| oba_front_distance            | float (m)         | 0.15                |
+| oba_side_distance             | float (m)         | 0.15                |
+| test_transport_latency_enable | bool              | false               |
+| time_sync_interval_sec        | unsigned int (s)  | 300                 |
+| time_sync_threshold_ms        | unsigned int (ms) | 10                  |
 
 **❗ Attention**
 
@@ -103,7 +99,7 @@ CTRL-C to quit
 
 ### Parameters Configuration
 
-Change qrb_ros_robot_base/config/robot_base.yaml
+Change /opt/qcom/qirf-sdk/usr/share/qrb_ros_robot_base/config/robot_base.yaml
 
 ```bash
 /qrb_robot_base_manager:

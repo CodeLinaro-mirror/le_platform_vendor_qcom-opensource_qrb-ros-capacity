@@ -11,12 +11,12 @@
 #include <sensor_msgs/msg/imu.hpp>
 #include <thread>
 
-#include "qrb_ros_imu/imu_type_adapter.hpp"
+#include "rclcpp/rclcpp.hpp"
 #include "sensor_client.h"
 
-namespace qrb
+namespace qrb_ros
 {
-namespace ros
+namespace imu
 {
 ImuComponent::ImuComponent(const rclcpp::NodeOptions& options) : Node("imu_node", options)
 {
@@ -95,7 +95,6 @@ void ImuComponent::publish_msg()
   int i = 0;
   sensors_event_t* accel_ptr;
   sensors_event_t* gyro_ptr;
-  std::unique_ptr<qrb::ros::ImuTypeAdapter> container;
   long time_nanosec;
   long long latency_sum = 0;
 
@@ -111,7 +110,13 @@ void ImuComponent::publish_msg()
       continue;
     }
     for (i = 0; i < pack_num; i++) {
-      container = std::make_unique<qrb::ros::ImuTypeAdapter>(*accel_ptr, *gyro_ptr);
+      auto container = std::make_unique<qrb_ros::transport::type::Imu>();
+      std::shared_ptr<sensors_event_t> accel(accel_ptr, [](sensors_event_t* /* p */) {});
+      std::shared_ptr<sensors_event_t> gyro(gyro_ptr, [](sensors_event_t* /* p */) {});
+      container->acceleration = accel;
+      container->gyro = gyro;
+      container->header.stamp.sec = accel_ptr->timestamp / 1000000000LL;
+      container->header.stamp.nanosec = accel_ptr->timestamp % 1000000000LL;
       if (debug_) {
         time_nanosec = (get_clock()->now()).nanoseconds();
         if (accel_ptr->timestamp > gyro_ptr->timestamp) {
@@ -131,9 +136,9 @@ void ImuComponent::publish_msg()
     }
   }
 }
-}  // namespace ros
-}  // namespace qrb
+}  // namespace imu
+}  // namespace qrb_ros
 
 #include "rclcpp_components/register_node_macro.hpp"
 
-RCLCPP_COMPONENTS_REGISTER_NODE(qrb::ros::ImuComponent)
+RCLCPP_COMPONENTS_REGISTER_NODE(qrb_ros::imu::ImuComponent)

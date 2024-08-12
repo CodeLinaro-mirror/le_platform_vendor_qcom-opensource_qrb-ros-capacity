@@ -3,6 +3,7 @@
 
 #include "qrb_ros_robot_base/robot_base/odom_controller.hpp"
 
+#include <fstream>
 #include <utility>
 
 #include "qrb_robot_base_manager/odom_manager.hpp"
@@ -19,13 +20,15 @@ using OdomManager = qrb::robot_base_manager::OdomManager;
 
 OdomController::OdomController(rclcpp::Node::SharedPtr node) : node_(std::move(node)) {}
 
+#ifdef ODOM_DATA_TEST
+static std::ofstream ofs_odom_f_;
+#endif
+
 void OdomController::run()
 {
   RCLCPP_INFO(node_->get_logger(), "OdomController: start running...");
 
   tf_enable_ = node_->declare_parameter<bool>("motion_tf_enable", true);
-  odom_test_ = node_->declare_parameter<bool>("odom_data_test", false);
-
   odom_pub_ = node_->create_publisher<nav_msgs::msg::Odometry>("odom", 30);
   if (tf_enable_) {
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(node_);
@@ -36,40 +39,64 @@ void OdomController::run()
   OdomManager::get_instance().register_position_callback(
       std::bind(&OdomController::publish_odom_position, this, _1, _2, _3));
 
-  if (odom_test_) {
-    RCLCPP_INFO(node_->get_logger(), "OdomController: create odom.txt ...");
-    ofs_odom_f_.open("odom.txt", std::ios::out);
+#ifdef ODOM_DATA_TEST
+  RCLCPP_INFO(node_->get_logger(), "OdomController: create odom.txt ...");
+  ofs_odom_f_.open("odom.txt", std::ios::out);
+#endif
+}
+
+bool OdomController::compare_timespec(const timespec & ts1, const timespec & ts2)
+{
+  if (ts1.tv_sec < ts2.tv_sec) {
+    return true;
+  } else if (ts1.tv_sec > ts2.tv_sec) {
+    return false;
+  } else {
+    return ts1.tv_nsec < ts2.tv_nsec;
   }
 }
 
 void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
 {
   nav_msgs::msg::Odometry odom{};
-
-  odom.header.frame_id = "odom";
-  odom.header.stamp.sec = ts.tv_sec;
-  odom.header.stamp.nanosec = ts.tv_nsec;
-  odom.child_frame_id = "base_footprint";
+  struct timespec local_ts;
 
   if (0 == last_ts_.tv_sec && 0 == last_ts_.tv_nsec) {
     last_ts_ = ts;
     return;
   }
 
-  double delta_ts = (ts.tv_sec - last_ts_.tv_sec) + (ts.tv_nsec - last_ts_.tv_nsec) / 1e9;
-  if (delta_ts < 0) {
-    RCLCPP_WARN(node_->get_logger(),
+  clock_gettime(CLOCK_REALTIME, &local_ts);
+  if (compare_timespec(local_ts, ts)) {
+    RCLCPP_DEBUG(node_->get_logger(),
+        "OdomController: timestamp over than local timestamp, will set the timestamp as local "
+        "timestamp");
+    ts = local_ts;
+  }
+
+  if (compare_timespec(ts, last_ts_)) {
+    RCLCPP_DEBUG(node_->get_logger(),
         "OdomController: timestamp less than last timestamp, will ignore this frame");
     return;
   }
 
-  // calculate odom twist
-  double angle = vz * delta_ts;
-  double odom_vx = vx * std::cos(angle);
-  double odom_vy = vx * std::sin(angle);
+  odom.header.frame_id = "odom";
+  odom.header.stamp.sec = ts.tv_sec;
+  odom.header.stamp.nanosec = ts.tv_nsec;
+  odom.child_frame_id = "base_footprint";
 
-  odom.twist.twist.linear.x = odom_vx;
-  odom.twist.twist.linear.y = odom_vy;
+  // calculate odom twist
+  double delta_ts = (ts.tv_sec - last_ts_.tv_sec) + (ts.tv_nsec - last_ts_.tv_nsec) / 1e9;
+  double avg_vz = (last_vz_ + vz) / 2.0;
+  double avg_angle = avg_vz * delta_ts;
+  double current_odom_vx = vx * std::cos(avg_angle);
+  double current_odom_vy = vx * std::sin(avg_angle);
+
+  double odom_vx = (last_odom_vx_ + current_odom_vx) / 2.0;
+  double odom_vy = (last_odom_vy_ + current_odom_vy) / 2.0;
+
+  odom.twist.twist.linear.x = vx;
+  odom.twist.twist.linear.y = 0;
   odom.twist.twist.angular.z = vz;
 
   // calculate odom pose
@@ -117,14 +144,17 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
 
   last_ts_ = ts;
   last_pos_ = odom.pose.pose;
-  last_angle_ += angle;
+  last_angle_ += avg_angle;
+  last_odom_vx_ = current_odom_vx;
+  last_odom_vy_ = current_odom_vy;
+  last_vz_ = vz;
 
-  if (odom_test_) {
-    // print odom for mopcap test
-    ofs_odom_f_.precision(14);
-    ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << odom.pose.pose.position.x << '\t'
-                << odom.pose.pose.position.y << '\t' << last_angle_ << std::endl;
-  }
+#ifdef ODOM_DATA_TEST
+  // print odom for mopcap test
+  ofs_odom_f_.precision(14);
+  ofs_odom_f_ << ts.tv_nsec * 0.000000001 + ts.tv_sec << '\t' << odom.pose.pose.position.x << '\t'
+              << odom.pose.pose.position.y << '\t' << last_angle_ << std::endl;
+#endif
 }
 
 void OdomController::publish_odom_position(float px, float pz, timespec ts)
@@ -138,7 +168,7 @@ void OdomController::publish_tf(const geometry_msgs::msg::Transform & tf, timesp
   transform.header.frame_id = "odom";
   transform.header.stamp.sec = ts.tv_sec;
   transform.header.stamp.nanosec = ts.tv_nsec;
-  transform.child_frame_id = "base_link";
+  transform.child_frame_id = "base_footprint";
 
   transform.transform.translation = tf.translation;
   transform.transform.rotation = tf.rotation;
