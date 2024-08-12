@@ -72,23 +72,22 @@ private:
     std::shared_ptr<const Cmd::Goal> goal);
   rclcpp_action::CancelResponse handle_cancel(
     const std::shared_ptr<GoalHandleCmd> goal_handle);
-    static std::shared_ptr<GoalHandleCmd> record_goal_;
+  static std::shared_ptr<GoalHandleCmd> record_goal_;
 
   void handle_accepted(const std::shared_ptr<GoalHandleCmd> goal_handle);
   void execute(const std::shared_ptr<GoalHandleCmd> goal_handle);
   void set_waiting_command_flag(bool flag);
 
+  rclcpp::Logger logger_{rclcpp::get_logger("cmd_action_server")};
+
 public:
-  explicit CmdActionServer(
+  CmdActionServer(
       std::shared_ptr<AMRStateMachine> & state_machine,
       const rclcpp::NodeOptions & options = rclcpp::NodeOptions());
   ~CmdActionServer();
   bool is_waiting_command_feedback();
   static void command_status_completed(bool cmd_status);
   static void motion_pose_changed(Pose pose);
-
 };
-
 }
-
 #endif

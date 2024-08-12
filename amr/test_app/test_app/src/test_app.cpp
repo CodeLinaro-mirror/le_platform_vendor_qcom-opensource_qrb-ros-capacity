@@ -14,14 +14,15 @@
 #include <arpa/inet.h>
 #include <sys/un.h>
 
+#include <string.h>
 #include <math.h>
 
-#define WINDOW_WIDTH 1200
-#define WINDOW_HEIGHT 750
+#define WINDOW_WIDTH 1400
+#define WINDOW_HEIGHT 900
 
 #define BUTTON_START_X 10
 #define BUTTON_START_Y 10
-#define BUTTON_INTERVAL_X 600
+#define BUTTON_INTERVAL_X 700
 #define BUTTON_INTERVAL_Y 40
 
 #define INPUT_TEXT_SIZE 1024 * 10
@@ -36,10 +37,12 @@ static GtkTextBuffer* init_amr_text_view;
 static GtkTextBuffer* release_amr_text_view;
 static GtkTextBuffer* map_text_view;
 static GtkTextBuffer* amr_pose_text_view;
-static GtkTextBuffer* amr_status_text_view;
+static GtkTextBuffer* amr_status_text_view_1;
+static GtkTextBuffer* amr_status_text_view_2;
+static GtkTextBuffer* amr_status_text_view_3;
 static GtkTextBuffer* motion_path_cb_text_view;
 static GtkTextBuffer* command_status_cb_text_view;
-static GtkTextBuffer* amr_status_cb_text_view;
+static GtkTextBuffer* amr_state_cb_text_view;
 static GtkTextBuffer* devleoper_mode_text_view;
 static GtkTextBuffer* me_completed_text_view;
 static GtkTextBuffer* send_me_cmd_text_view;
@@ -49,15 +52,17 @@ static GtkTextBuffer* send_follow_path_cmd_text_view;
 static GtkTextBuffer* send_cancel_subcmd_text_view;
 static GtkTextBuffer* send_pause_subcmd_text_view;
 static GtkTextBuffer* send_resume_subcmd_text_view;
-static GtkTextBuffer* add_marked_narrow_area_text_view;
+/*static GtkTextBuffer* add_marked_narrow_area_text_view;
 static GtkTextBuffer* add_marked_point_text_view;
 static GtkTextBuffer* get_marked_narrow_area_list_text_view;
 static GtkTextBuffer* get_marked_point_list_text_view;
 static GtkTextBuffer* delete_marked_narrow_area_text_view;
 static GtkTextBuffer* delete_marked_point_text_view;
 static GtkTextBuffer* adjust_angle_text_view;
-static GtkTextBuffer* adjust_linear_odom_text_view;
+static GtkTextBuffer* adjust_linear_odom_text_view;*/
 static GtkTextBuffer* record_compensated_position_text_view;
+static GtkTextBuffer* remove_compensated_position_text_view;
+static GtkTextBuffer* get_compensated_position_list_text_view;
 static GtkTextBuffer* compensate_position_text_view;
 static GtkTextBuffer* add_waypoint_text_view;
 static GtkTextBuffer* remove_waypoint_text_view;
@@ -68,6 +73,11 @@ static GtkTextBuffer* remove_virtual_path_text_view;
 static GtkTextBuffer* get_virtual_path_text_view;
 static GtkTextBuffer* add_target_waypoint_text_view;
 static GtkTextBuffer* send_charging_cmd_text_view;
+static GtkTextBuffer* set_arm_mode_text_view;
+static GtkTextBuffer* get_arm_mode_text_view;
+static GtkTextBuffer* move_arm_tcp_pose_text_view;
+static GtkTextBuffer* get_arm_tcp_pose_text_view;
+static GtkTextBuffer* arm_target_reachable_text_view;
 
 static GCond* cond_ = g_cond_new();
 static GMutex* mutex_ = g_mutex_new();
@@ -119,29 +129,13 @@ static void command_status_changed(Command cmd, CmdStatus result)
   g_free(msg);
 }
 
-static void amr_status_changed(status_info info)
+static void amr_state_changed(status_info info)
 {
   uint8_t status_id = info.status_id;
   printf("amr_state_changed, status_id:%d\n", status_id);
   gchar* msg;
 
   switch((StatusID)status_id) {
-    case StatusID::AMR_Exception:
-    {
-      printf("amr_exception_changed, exception:%d, error_code:%d\n",
-        info.amr_exception ? 1: 0, info.error_code);
-      msg = g_strdup_printf("exception:%d, error_code:%d",
-        info.amr_exception ? 1: 0, info.error_code);
-      break;
-    }
-    case StatusID::Battery_Level:
-    {
-      printf("amr_battery_changed, battery_Level:%d\n",
-        info.battery_level);
-      msg = g_strdup_printf("battery_Level:%d",
-        info.battery_level);
-      break;
-    }
     case StatusID::State_Machine:
     {
       gchar* state = StringUtil::state_to_string(info.current_state);
@@ -149,33 +143,11 @@ static void amr_status_changed(status_info info)
       msg = g_strdup_printf("%s", state);
       break;
     }
-    case StatusID::Map:
-      printf("amr_amp_changed, width:%d, height:%d, resolution:%f\n",
-        info.map_width, info.map_height, info.map_resolution);
-      msg = g_strdup_printf("map w:%d, h:%d, r:%f",
-        info.map_width, info.map_height, info.map_resolution);
-      break;
-    case StatusID::Wheel:
-      printf("amr_wheel_changed,linear_vel(%.2f,%.2f,%.2f),linear_acc(%.2f,%.2f,%.2f),"
-             "angular_vel(%.2f,%.2f,%.2f),angular_acc(%.2f,%.2f,%.2f),mileage(%.2f)\n",
-        info.linear_vel_x, info.linear_vel_y, info.linear_vel_z,
-        info.linear_acc_x, info.linear_acc_y, info.linear_acc_z,
-        info.angular_vel_x, info.angular_vel_y, info.angular_vel_z,
-        info.angular_acc_x, info.angular_acc_y, info.angular_acc_z,
-        info.mileage);
-      msg = g_strdup_printf("linear_vel(%.2f,%.2f,%.2f),linear_acc(%.2f,%.2f,%.2f),"
-            "angular_vel(%.2f,%.2f,%.2f),angular_acc(%.2f,%.2f,%.2f),mileage(%.2f)",
-        info.linear_vel_x, info.linear_vel_y, info.linear_vel_z,
-        info.linear_acc_x, info.linear_acc_y, info.linear_acc_z,
-        info.angular_vel_x, info.angular_vel_y, info.angular_vel_z,
-        info.angular_acc_x, info.angular_acc_y, info.angular_acc_z,
-        info.mileage);
-      break;
     default:
       return;
   }
 
-  async_show_text(amr_status_cb_text_view, msg);
+  async_show_text(amr_state_cb_text_view, msg);
 
   g_free(msg);
 }
@@ -268,7 +240,7 @@ static uint32_t get_virtual_path(uint32_t* path)
   return count;
 }
 
-static void get_narrow_area(narrow_area& area)
+/*static void get_narrow_area(narrow_area& area)
 {
   char double_tmp[20];
   double buffer[8];
@@ -314,7 +286,7 @@ static void get_narrow_area(narrow_area& area)
   area.y3 = buffer[5];
   area.x4 = buffer[6];
   area.y4 = buffer[7];
-}
+}*/
 
 static int get_input_text_separator_count()
 {
@@ -339,7 +311,7 @@ static bool is_input_point()
   return false;
 }
 
-static void get_points(amr_pose& point1, amr_pose& point2)
+/*static void get_points(amr_pose& point1, amr_pose& point2)
 {
   char double_tmp[20];
   double buffer[6];
@@ -383,7 +355,7 @@ static void get_points(amr_pose& point1, amr_pose& point2)
   point2.x = buffer[3];
   point2.y = buffer[4];
   point2.angle = buffer[5];
-}
+}*/
 
 /*                ^ y
   C ______________|______________ B
@@ -396,7 +368,7 @@ static void get_points(amr_pose& point1, amr_pose& point2)
     |             |             |
   D ----------------------------  A
 */
-static void generate_narrow_area(amr_pose& point1, amr_pose& point2, narrow_area& area)
+/*static void generate_narrow_area(amr_pose& point1, amr_pose& point2, narrow_area& area)
 {
   double amr_width = 0.3;  //meter
   double r = amr_width / 2;
@@ -439,7 +411,7 @@ static void generate_narrow_area(amr_pose& point1, amr_pose& point2, narrow_area
   area.y3 = world_C_y;
   area.x4 = world_D_x;
   area.y4 = world_D_y;
-}
+}*/
 
 static void get_point(amr_pose& point)
 {
@@ -484,13 +456,81 @@ static void get_point(amr_pose& point)
   point.angle = buffer[2];
 }
 
-static int get_waypoint_id()
+static void get_arm_pose(
+  double& x, double& y, double& z, double& rx, double& ry, double& rz)
+{
+  char double_tmp[100];
+  double buffer[6];
+  int j = 0;
+  int count = 0;
+
+  memset(double_tmp, 0, 100);
+
+  int input_len = strlen(input_text);
+  g_print("input_len = %d\n", input_len);
+  for(int i = 0; i < input_len; i++) {
+    char tmp = input_text[i];
+    if (tmp != ',') {
+      double_tmp[j] = tmp;
+      j++;
+    } else if (tmp == ',') {
+      double result = atof(double_tmp);
+      buffer[count] = result;
+      count++;
+      j = 0;
+      memset(double_tmp, 0, 100);
+    }
+  }
+  if (count == 0) {
+    return;
+  }
+  double result = atof(double_tmp);
+  g_print("buffer val=%f\n", result);
+  buffer[count] = result;
+  count++;
+  g_print("count=%d\n", count);
+
+  if (count != 6) {
+    g_print("arm pose size(%d) is invalid\n", count);
+    return;
+  }
+
+  x = buffer[0];
+  y = buffer[1];
+  z = buffer[2];
+  rx = buffer[3];
+  ry = buffer[4];
+  rz = buffer[5];
+}
+
+static gchar* get_arm_pose_msg(double* pose, uint32_t len)
+{
+  gchar* result;
+  char str[1024];
+  memset(str, 0, 1024);
+  gchar* tmp;
+  for(uint32_t i = 0; i < len; i++) {
+    double val = *(pose + i);
+    tmp = g_strdup_printf("%.2f,", val);
+    g_strlcat(str, tmp, 1024);
+  }
+  result = g_strdup_printf("arm tcp pose:%s", str);
+  return result;
+}
+
+static ARMMode get_arm_mode()
+{
+  int result = atoi(input_text);
+  return (ARMMode)result;
+}
+
+static int get_id()
 {
   int result = atoi(input_text);
   return result;
 }
 
-static int get_narrow_area_id()
+/*static int get_narrow_area_id()
 {
   int result = atoi(input_text);
   return result;
@@ -500,7 +540,7 @@ static double get_angle_or_linear_odom()
 {
   double result = atof(input_text);
   return result;
-}
+}*/
 
 static void show_text(GtkTextBuffer *buffer, gchar* msg)
 {
@@ -520,38 +560,24 @@ static void async_show_text(GtkTextBuffer *buffer, gchar* msg)
   gdk_threads_leave();
 }
 
-static gchar* get_amr_state(status_info& info)
+static void show_amr_status(status_info& info)
 {
-  gchar* result;
-  result = g_strdup_printf("AMR status:id=%d,e=%d,code=%d,pose(%f,%f,%f),state=%s,battery=%d,lvel(%f,%f,%f),lacc(%f,%f,%f),avel(%f,%f,%f),aacc(%f,%f,%f),r=%f,w=%d,h=%d,m=%lf",
-           info.status_id,
-           info.amr_exception,
-           info.error_code,
-           info.pose_point_x,
-           info.pose_point_y,
-           info.pose_point_z,
+  gchar* msg;
+  msg = g_strdup_printf("AMR status:status_id=%d,amr_exception=%d,error_code=%d,",
+           info.status_id, info.amr_exception, info.error_code);
+  show_text(amr_status_text_view_1, msg);
+  msg = g_strdup_printf("pose(%f,%f,%f),state=%s,battery_level=%d,linear_velocity=%f,angular_velocity=%f",
+           info.pose_point_x, info.pose_point_y, info.pose_point_z,
            StringUtil::state_to_string(info.current_state),
-           info.battery_level,
-           info.linear_vel_x,
-           info.linear_vel_y,
-           info.linear_vel_z,
-           info.linear_acc_x,
-           info.linear_acc_y,
-           info.linear_acc_z,
-           info.angular_vel_x,
-           info.angular_vel_y,
-           info.angular_vel_z,
-           info.angular_acc_x,
-           info.angular_acc_y,
-           info.angular_acc_z,
-           info.map_resolution,
-           info.map_width,
-           info.map_height,
-           info.mileage);
-  return result;
+           info.battery_level, info.linear_vel_x, info.angular_vel_x);
+  show_text(amr_status_text_view_2, msg);
+  msg = g_strdup_printf("angular_velocity=%f,map_resolution=%f,map_width=%d,map_height=%d",
+           info.angular_vel_x, info.map_resolution, info.map_width, info.map_height);
+  show_text(amr_status_text_view_3, msg);
+  g_free(msg);
 }
 
-static gchar* get_marked_narrow_area_list(narrow_area* list, uint32_t len)
+/*static gchar* get_marked_narrow_area_list(narrow_area* list, uint32_t len)
 {
   gchar* result;
   char str[1024];
@@ -583,7 +609,7 @@ static gchar* get_marked_point_list(amr_pose* list)
            list->x, list->y, list->angle,
            (list+1)->x, (list+1)->y, (list+1)->angle);
   return result;
-}
+}*/
 
 static gchar* get_waypoint_id_list(uint32_t* list, uint32_t len)
 {
@@ -614,6 +640,21 @@ static gchar* get_virtual_path_str(uint32_t id, amr_pose& point, uint32_t* list,
   }
   result = g_strdup_printf("wp%d(%.2f,%.2f,%.2f)(%s),",
           id, point.x, point.y, point.angle, str);
+  return result;
+}
+
+static gchar* get_compensated_position_list(uint32_t* list, uint32_t len)
+{
+  gchar* result;
+  char str[1024];
+  memset(str, 0, 1024);
+  gchar* tmp;
+  for(uint32_t i = 0; i < len; i++) {
+    uint32_t id = *(list + i);
+    tmp = g_strdup_printf("%d,", id);
+    g_strlcat(str, tmp, 1024);
+  }
+  result = g_strdup_printf("compensated_position_list:%s", str);
   return result;
 }
 
@@ -662,17 +703,14 @@ static void call_get_map_api()
     map.data = data;
     bool result = amr_manager->get_map(map);
     if (result) {
-        g_print("Get map success\n");
-        uint32_t w = map.width;
-        uint32_t h = map.height;
-        float r = map.resolution;
-        msg = g_strdup_printf("map:%d,%d,%f", w, h, r);
-        show_text(map_text_view, msg);
-        amr_manager->save_map(map);
+      g_print("Get map success\n");
+      msg = g_strdup_printf("Get map success");
+      show_text(map_text_view, msg);
+      //amr_manager->save_map(map);
     } else {
-        g_print("Get map failed\n");
-        msg = g_strdup_printf("Get map failed");
-        show_text(map_text_view, msg);
+      g_print("Get map failed\n");
+      msg = g_strdup_printf("Get map failed");
+      show_text(map_text_view, msg);
     }
     g_free(msg);
   }
@@ -704,18 +742,17 @@ static void call_get_amr_status_api()
 {
   if (check_amr_manager()) {
     status_info info;
-    gchar* msg;
     bool result = amr_manager->get_amr_status(info);
     if (result) {
         g_print("Get amr status success\n");
-        msg = get_amr_state(info);
-        show_text(amr_status_text_view, msg);
+        show_amr_status(info);
     } else {
+        gchar* msg;
         g_print("Get amr status failed\n");
         msg = g_strdup_printf("Get amr status failed");
-        show_text(amr_status_text_view, msg);
+        show_text(amr_status_text_view_1, msg);
+        g_free(msg);
     }
-    g_free(msg);
   }
 }
 
@@ -741,14 +778,14 @@ static void call_register_command_status_cb_api()
   g_free(msg);
 }
 
-static void call_register_amr_status_cb_api()
+static void call_register_amr_state_cb_api()
 {
   if (check_amr_manager()) {
-    amr_manager->register_amr_status_cb(amr_status_changed);
-    g_print("register amr status cb success\n");
+    amr_manager->register_amr_state_cb(amr_state_changed);
+    g_print("register amr state cb success\n");
   }
   gchar* msg = g_strdup_printf("success");
-  show_text(amr_status_cb_text_view, msg);
+  show_text(amr_state_cb_text_view, msg);
   g_free(msg);
 }
 
@@ -924,7 +961,7 @@ static void call_send_resume_subcmd_api()
   }
 }
 
-static void call_add_marked_narrow_area_api()
+/*static void call_add_marked_narrow_area_api()
 {
   if (check_amr_manager()) {
     narrow_area area;
@@ -1059,7 +1096,7 @@ static void call_delete_marked_point_api()
     show_text(delete_marked_point_text_view, msg);
     g_free(msg);
   }
-}
+}*/
 
 static void call_add_waypoint_api()
 {
@@ -1077,13 +1114,14 @@ static void call_add_waypoint_api()
       }
     }
     uint32_t id = amr_manager->add_waypoint(point);
+    gchar* msg;
     if (id > 0) {
       g_print("Add waypoint success\n");
+      msg = g_strdup_printf("Add waypoint(%d) success", id);
     } else {
       g_print("Add waypoint failed\n");
+      msg = g_strdup_printf("Add waypoint failed");
     }
-    gchar* msg = g_strdup_printf("Add waypoint(%d) %s",
-        id, (id > 0) ? "success" : "failed");
     show_text(add_waypoint_text_view, msg);
     g_free(msg);
   }
@@ -1102,7 +1140,7 @@ static void call_remove_waypoint_api()
         get_point(point);
         result = amr_manager->remove_waypoint(point);
       } else if (count < 2) {
-        waypoint_id = get_waypoint_id();
+        waypoint_id = get_id();
         result = amr_manager->remove_waypoint(waypoint_id);
       } else {
         g_print("Remove waypoint failed\n");
@@ -1146,16 +1184,17 @@ static void call_get_waypoint_api()
 {
   if (check_amr_manager()) {
     amr_pose point;
-    uint32_t id = get_waypoint_id();
+    uint32_t id = get_id();
     bool result = amr_manager->get_waypoint(id, point);
+    gchar* msg;
     if (result) {
       g_print("Get waypoint success\n");
+      msg = g_strdup_printf("Get waypoint(%.2f, %.2f, %.2f)",
+        point.x, point.y, point.angle);
     } else {
       g_print("Get waypoint failed\n");
+      msg = g_strdup_printf("Get waypoint failed");
     }
-
-    gchar* msg = g_strdup_printf("Get waypoint(%.2f, %.2f, %.2f)",
-        point.x, point.y, point.angle);
     show_text(get_waypoint_text_view, msg);
     g_free(msg);
   }
@@ -1277,7 +1316,7 @@ static void call_add_target_waypoint_api()
   }
 }
 
-static void call_adjust_angle_api()
+/*static void call_adjust_angle_api()
 {
   if (check_amr_manager()) {
     double angle = get_angle_or_linear_odom();
@@ -1309,12 +1348,12 @@ static void call_adjust_linear_odom_api()
     show_text(adjust_linear_odom_text_view, msg);
     g_free(msg);
   }
-}
+}*/
 
 static void call_record_compensated_position_api()
 {
   if (check_amr_manager()) {
-    uint32_t id = get_waypoint_id();
+    uint32_t id = get_id();
     bool result = amr_manager->record_compensated_position(id);
     if (result) {
       g_print("Record compensated position success\n");
@@ -1328,19 +1367,149 @@ static void call_record_compensated_position_api()
   }
 }
 
+static void call_remove_compensated_position_api()
+{
+  if (check_amr_manager()) {
+    uint32_t id = get_id();
+    bool result = amr_manager->remove_compensated_position(id);
+    if (result) {
+      g_print("Remove compensated position success\n");
+    } else {
+      g_print("Remove compensated position failed\n");
+    }
+    gchar* msg = g_strdup_printf("Remove compensated position %s",
+        result ? "success" : "failed");
+    show_text(remove_compensated_position_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_get_compensated_position_list_api()
+{
+  if (check_amr_manager()) {
+    uint32_t list[255];
+    uint32_t len = amr_manager->get_compensated_position_list(list);
+    if (len > 0) {
+      g_print("Get compensated position list success\n");
+    } else {
+      g_print("Get compensated position list failed\n");
+    }
+
+    gchar* msg = get_compensated_position_list(list, len);
+    show_text(get_compensated_position_list_text_view, msg);
+    g_free(msg);
+  }
+}
+
 static void call_compensate_position_api()
 {
   if (check_amr_manager()) {
-    uint32_t id = get_waypoint_id();
+    uint32_t id = get_id();
     bool result = amr_manager->compensate_position(id);
     if (result) {
       g_print("Compensate position success\n");
     } else {
-      g_print("Compensate position  failed\n");
+      g_print("Compensate position failed\n");
     }
     gchar* msg = g_strdup_printf("Compensate position %s",
         result ? "success" : "failed");
     show_text(compensate_position_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_get_arm_mode_api()
+{
+  if (check_amr_manager()) {
+    ARMMode result = amr_manager->get_arm_mode();
+    gchar* msg;
+    if (result == ARMMode::OFF) {
+      g_print("arm is disconnected\n");
+      msg = g_strdup_printf("arm is disconnected");
+    } else if (result == ARMMode::CONTROL) {
+      g_print("arm is control mode\n");
+      msg = g_strdup_printf("arm is control mode");
+    } else if (result == ARMMode::TEACH) {
+      g_print("arm is teach mode\n");
+      msg = g_strdup_printf("arm is teach mode");
+    } else {
+      g_print("arm is unknow mode\n");
+      msg = g_strdup_printf("arm is unknow mode");
+    }
+    show_text(get_arm_mode_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_set_arm_mode_api()
+{
+  if (check_amr_manager() && check_input_text()) {
+    ARMMode mode = get_arm_mode();
+    bool result = amr_manager->set_arm_mode(mode);
+    gchar* msg;
+    if (result) {
+      g_print("Set arm mode success\n");
+      msg = g_strdup_printf("Set arm mode");
+    } else {
+      g_print("Set arm mode failed\n");
+      msg = g_strdup_printf("Set arm mode failed");
+    }
+    show_text(set_arm_mode_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_move_arm_tcp_pose_api()
+{
+  if (check_amr_manager() && check_input_text()) {
+    double x,y,z,rx,ry,rz;
+    get_arm_pose(x, y, z, rx, ry, rz);
+    bool result = amr_manager->move_arm_tcp_pose(x, y, z, rx, ry, rz);
+    gchar* msg;
+    if (result) {
+      g_print("Move arm tcp pose success\n");
+      msg = g_strdup_printf("Move arm tcp pose success");
+    } else {
+      g_print("Move arm tcp pose failed\n");
+      msg = g_strdup_printf("Move arm tcp pose failed");
+    }
+    show_text(move_arm_tcp_pose_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_get_arm_tcp_pose_api()
+{
+  if (check_amr_manager()) {
+    double tmp[255];
+    uint32_t len = amr_manager->get_arm_tcp_pose(&tmp[0]);
+    if (len > 0) {
+      g_print("Get arm tcp pose success\n");
+    } else {
+      g_print("Get arm tcp pose failed\n");
+    }
+
+    gchar* msg = get_arm_pose_msg(&tmp[0], len);
+    show_text(get_arm_tcp_pose_text_view, msg);
+    g_free(msg);
+  }
+}
+
+static void call_arm_target_reachable_api()
+{
+  if (check_amr_manager() && check_input_text()) {
+    double x,y,z,rx,ry,rz;
+    get_arm_pose(x, y, z, rx, ry, rz);
+    bool result = amr_manager->arm_target_reachable(x, y, z, rx, ry, rz);
+    gchar* msg;
+    if (result) {
+      g_print("Arm target is reachable\n");
+      msg = g_strdup_printf("Arm target is reachable");
+    } else {
+      g_print("Arm target is not reachable\n");
+      msg = g_strdup_printf("Arm target is not reachable");
+    }
+    show_text(arm_target_reachable_text_view, msg);
     g_free(msg);
   }
 }
@@ -1357,108 +1526,152 @@ static void add_all_button(GtkWidget *fixed)
 {
   GtkWidget* button;
   //col one
+  uint8_t index = 0;
   button = add_button(fixed, (gchar*)"init_amr",
-    BUTTON_START_X, BUTTON_START_Y);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_init_amr_api), NULL);
 
   button = add_button(fixed, (gchar*)"release_amr",
-   BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 1);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_release_amr_api), NULL);
 
   button = add_button(fixed, (gchar*)"get_map",
-   BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 2);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_get_map_api), NULL);
 
   button = add_button(fixed, (gchar*)"get_amr_pose",
-   BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 3);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_get_amr_pose_api), NULL);
 
   button = add_button(fixed, (gchar*)"get_amr_status",
-   BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 4);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_get_amr_status_api), NULL);
+  index++;
+  index++;
 
   button = add_button(fixed, (gchar*)"register_motion_cb",
-   BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 5);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_register_amr_motion_path_cb_api), NULL);
 
   button = add_button(fixed, (gchar*)"register_cmd_cb",
-   BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 6);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_register_command_status_cb_api), NULL);
 
-  button = add_button(fixed, (gchar*)"register_amr_status_cb",
-   BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 7);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_register_amr_status_cb_api), NULL);
+  button = add_button(fixed, (gchar*)"register_amr_state_cb",
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_register_amr_state_cb_api), NULL);
 
   button = add_button(fixed, (gchar*)"enable_developer_mode",
-   BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 8);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_enable_developer_mode_api), NULL);
 
   button = add_button(fixed, (gchar*)"me_completed",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 9);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_me_completed_api), NULL);
 
   button = add_button(fixed, (gchar*)"add_waypoint",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 10);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_add_waypoint_api), NULL);
 
   button = add_button(fixed, (gchar*)"remove_waypoint",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 11);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_remove_waypoint_api), NULL);
 
   button = add_button(fixed, (gchar*)"get_waypoint_id_list",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 12);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_get_waypoint_id_list_api), NULL);
 
   button = add_button(fixed, (gchar*)"get_waypoint",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_get_waypoint_api), NULL);
 
   button = add_button(fixed, (gchar*)"add_virtual_path",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_add_virtual_path_api), NULL);
 
   button = add_button(fixed, (gchar*)"remove_virtual_path",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_remove_virtual_path_api), NULL);
 
   button = add_button(fixed, (gchar*)"add_target_waypoint",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_add_target_waypoint_api), NULL);
 
   button = add_button(fixed, (gchar*)"get_virtual_path",
-    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17);
+    BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_get_virtual_path_api), NULL);
 
   ////col two
+  index = 0;
   button = add_button(fixed, (gchar*)"send_me_cmd",
-    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y);
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_send_me_cmd_api), NULL);
 
   button = add_button(fixed, (gchar*)"send_ae_cmd",
-    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y);
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_send_ae_cmd_api), NULL);
 
   button = add_button(fixed, (gchar*)"send_p2p_cmd",
-   BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 2);
+   BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_send_p2p_cmd_api), NULL);
 
   button = add_button(fixed, (gchar*)"send_follow_path_cmd",
-    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 3);
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_send_follow_path_cmd_api), NULL);
 
   button = add_button(fixed, (gchar*)"send_cancel_subcmd",
-    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 4);
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_send_cancel_subcmd_api), NULL);
 
   button = add_button(fixed, (gchar*)"send_pause_subcmd",
-   BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 5);
+   BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_send_pause_subcmd_api), NULL);
 
   button = add_button(fixed, (gchar*)"send_resume_subcmd",
-    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 6);
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(button, "clicked", G_CALLBACK(call_send_resume_subcmd_api), NULL);
 
-  button = add_button(fixed, (gchar*)"add_narrow_area",
+  button = add_button(fixed, (gchar*)"send_charging_cmd",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_send_charging_cmd_api), NULL);
+
+  button = add_button(fixed, (gchar*)"record_compensated_position",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_record_compensated_position_api), NULL);
+
+  button = add_button(fixed, (gchar*)"remove_compensated_position",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_remove_compensated_position_api), NULL);
+
+  button = add_button(fixed, (gchar*)"get_compensated_position_list",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_get_compensated_position_list_api), NULL);
+
+  button = add_button(fixed, (gchar*)"compensate_position",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_compensate_position_api), NULL);
+
+  button = add_button(fixed, (gchar*)"get_arm_mode",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_get_arm_mode_api), NULL);
+
+  button = add_button(fixed, (gchar*)"set_arm_mode",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_set_arm_mode_api), NULL);
+
+  button = add_button(fixed, (gchar*)"move_arm_tcp_pose",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_move_arm_tcp_pose_api), NULL);
+
+  button = add_button(fixed, (gchar*)"get_arm_tcp_pose",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_get_arm_tcp_pose_api), NULL);
+
+  button = add_button(fixed, (gchar*)"arm_target_reachable",
+    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(button, "clicked", G_CALLBACK(call_arm_target_reachable_api), NULL);
+
+  /*button = add_button(fixed, (gchar*)"add_narrow_area",
     BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 7);
   g_signal_connect(button, "clicked", G_CALLBACK(call_add_marked_narrow_area_api), NULL);
 
@@ -1488,19 +1701,7 @@ static void add_all_button(GtkWidget *fixed)
 
   button = add_button(fixed, (gchar*)"adjust_linear_odom",
     BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_adjust_linear_odom_api), NULL);
-
-  button = add_button(fixed, (gchar*)"record_compensated_position",
-    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_record_compensated_position_api), NULL);
-
-  button = add_button(fixed, (gchar*)"compensate_position",
-    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_compensate_position_api), NULL);
-
-  button = add_button(fixed, (gchar*)"send_charging_cmd",
-    BUTTON_START_X + BUTTON_INTERVAL_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17);
-  g_signal_connect(button, "clicked", G_CALLBACK(call_send_charging_cmd_api), NULL);
+  g_signal_connect(button, "clicked", G_CALLBACK(call_adjust_linear_odom_api), NULL);*/
 }
 
 //TextView
@@ -1515,60 +1716,86 @@ static GtkTextBuffer* add_text_view(GtkWidget* fixed, int x, int y)
 static void add_all_text_view(GtkWidget *fixed)
 {
   //col one
+  uint8_t index = 0;
   init_amr_text_view = add_text_view(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + 10);
+    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   release_amr_text_view = add_text_view(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 1 + 10);
+    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   map_text_view = add_text_view(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 2 + 10);
+    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   amr_pose_text_view = add_text_view(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 3 + 10);
-  amr_status_text_view = add_text_view(
-    fixed, BUTTON_START_X + 160, BUTTON_START_Y + BUTTON_INTERVAL_Y * 4 + 10);
+    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  amr_status_text_view_1 = add_text_view(
+    fixed, BUTTON_START_X + 160, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  amr_status_text_view_2 = add_text_view(
+    fixed, BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  amr_status_text_view_3 = add_text_view(
+    fixed, BUTTON_START_X, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   motion_path_cb_text_view = add_text_view(
-    fixed, BUTTON_START_X + 170, BUTTON_START_Y + BUTTON_INTERVAL_Y * 5 + 10);
+    fixed, BUTTON_START_X + 170, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   command_status_cb_text_view = add_text_view(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 6 + 10);
-  amr_status_cb_text_view = add_text_view(
-    fixed, BUTTON_START_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 7 + 10);
+    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  amr_state_cb_text_view = add_text_view(
+    fixed, BUTTON_START_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   devleoper_mode_text_view = add_text_view(
-    fixed, BUTTON_START_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 8 + 10);
+    fixed, BUTTON_START_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   me_completed_text_view = add_text_view(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 9 + 10);
+    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   add_waypoint_text_view = add_text_view(
-    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 10 + 10);
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   remove_waypoint_text_view = add_text_view(
-    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 11 + 10);
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   get_waypoint_id_list_text_view = add_text_view(
-    fixed, BUTTON_START_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 12 + 10);
+    fixed, BUTTON_START_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   get_waypoint_text_view = add_text_view(
-    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13 + 10);
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   add_virtual_path_text_view = add_text_view(
-    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14 + 10);
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   remove_virtual_path_text_view = add_text_view(
-    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15 + 10);
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   add_target_waypoint_text_view = add_text_view(
-    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16 + 10);
-
+    fixed, BUTTON_START_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   get_virtual_path_text_view = add_text_view(
-    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17 + 10);
+    fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
 
   //col two
+  index = 0;
   send_me_cmd_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 150, BUTTON_START_Y + 10);
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   send_ae_cmd_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 1 + 10);
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   send_p2p_cmd_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * 2 + 10);
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 350, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   send_follow_path_cmd_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 3 + 10);
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   send_cancel_subcmd_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 4 + 10);
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   send_pause_subcmd_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 5 + 10);
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
   send_resume_subcmd_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 6 + 10);
-  add_marked_narrow_area_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  send_charging_cmd_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  record_compensated_position_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 450, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  remove_compensated_position_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 450, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  get_compensated_position_list_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 250, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  compensate_position_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  get_arm_mode_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  set_arm_mode_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  move_arm_tcp_pose_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+  get_arm_tcp_pose_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10); 
+  arm_target_reachable_text_view = add_text_view(
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++) + 10);
+
+  /*add_marked_narrow_area_text_view = add_text_view(
     fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 7 + 10);
   add_marked_point_text_view = add_text_view(
     fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 8 + 10);
@@ -1583,13 +1810,7 @@ static void add_all_text_view(GtkWidget *fixed)
   adjust_angle_text_view = add_text_view(
     fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13 + 10);
   adjust_linear_odom_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14 + 10);
-  record_compensated_position_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15 + 10);
-  compensate_position_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16 + 10);
-  send_charging_cmd_text_view = add_text_view(
-    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 200, BUTTON_START_Y + BUTTON_INTERVAL_Y * 17 + 10);
+    fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 400, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14 + 10);*/
 }
 
 //Edit
@@ -1599,7 +1820,7 @@ static void p2p_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("p2p:%s\n", input_text);
 }
 
@@ -1609,17 +1830,17 @@ static void follow_path_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("follow path:%s\n", input_text);
 }
 
-static void add_narrow_area_input_callback(GtkWidget *widget, gpointer input)
+/*static void add_narrow_area_input_callback(GtkWidget *widget, gpointer input)
 {
   g_print("Receive narrow area\n");
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("add narrow area:%s\n", input_text);
 }
 
@@ -1629,7 +1850,7 @@ static void add_marked_point_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("add narrow area:%s\n", input_text);
 }
 
@@ -1639,7 +1860,7 @@ static void get_narrow_area_id_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("get narrow area id:%s\n", input_text);
 }
 
@@ -1649,7 +1870,7 @@ static void delete_narrow_area_id_input_callback(GtkWidget *widget, gpointer inp
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("delete narrow area id:%s\n", input_text);
 }
 
@@ -1659,7 +1880,7 @@ static void delete_point_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("point:%s\n", input_text);
 }
 
@@ -1669,7 +1890,7 @@ static void adjust_angle_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("angle:%s\n", input_text);
 }
 
@@ -1679,9 +1900,9 @@ static void adjust_linear_odom_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("linear odom:%s\n", input_text);
-}
+}*/
 
 static void add_waypoint_input_callback(GtkWidget *widget, gpointer input)
 {
@@ -1689,7 +1910,7 @@ static void add_waypoint_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("waypoint:%s\n", input_text);
 }
 
@@ -1699,7 +1920,7 @@ static void remove_waypoint_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("remove waypoint:%s\n", input_text);
 }
 
@@ -1709,7 +1930,7 @@ static void get_waypoint_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("get waypoint:%s\n", input_text);
 }
 
@@ -1719,7 +1940,7 @@ static void add_virtual_path_input_callback(GtkWidget *widget, gpointer input)
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("Add virtual path:%s\n", input_text);
 }
 
@@ -1729,7 +1950,7 @@ static void remove_virtual_path_input_callback(GtkWidget *widget, gpointer input
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("Remove virtual path:%s\n", input_text);
 }
 
@@ -1739,7 +1960,7 @@ static void add_target_waypoint_input_callback(GtkWidget *widget, gpointer input
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("target waypoint:%s\n", input_text);
 }
 
@@ -1749,8 +1970,18 @@ static void record_compensated_position_input_callback(GtkWidget *widget, gpoint
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("Record compensated position:%s\n", input_text);
+}
+
+static void remove_compensated_position_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Remove compensated position\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
+  printf("Remove compensated position:%s\n", input_text);
 }
 
 static void compensate_position_input_callback(GtkWidget *widget, gpointer input)
@@ -1759,8 +1990,38 @@ static void compensate_position_input_callback(GtkWidget *widget, gpointer input
   const gchar* text;
   text = gtk_entry_get_text(GTK_ENTRY(input));
   memset(input_text, 0 , INPUT_TEXT_SIZE);
-  strcpy(input_text, text);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
   printf("Compensate position:%s\n", input_text);
+}
+
+static void set_arm_mode_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Set arm mode\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
+  printf("Arm mode:%s\n", input_text);
+}
+
+static void move_arm_tcp_pose_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Move arm tcp pose\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
+  printf("Arm tcp pose:%s\n", input_text);
+}
+
+static void arm_target_reachable_input_callback(GtkWidget *widget, gpointer input)
+{
+  g_print("Arm traget reachable\n");
+  const gchar* text;
+  text = gtk_entry_get_text(GTK_ENTRY(input));
+  memset(input_text, 0 , INPUT_TEXT_SIZE);
+  strlcpy(input_text, text,INPUT_TEXT_SIZE);
+  printf("Arm tcp pose:%s\n", input_text);
 }
 
 static GtkWidget* add_edit(GtkWidget* fixed, int x, int y)
@@ -1775,14 +2036,63 @@ static void add_all_edit(GtkWidget* fixed)
 {
   GtkWidget* edit;
 
+  //col one
+  uint8_t index = 12;
+  edit = add_edit(fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * ((index++)));
+  g_signal_connect(edit, "activate", G_CALLBACK(add_waypoint_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + 170, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(remove_waypoint_input_callback), edit);
+
+  index++;
+
+  edit = add_edit(fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(get_waypoint_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(add_virtual_path_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(remove_virtual_path_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(add_target_waypoint_input_callback), edit);
+
   //col two
-  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 2);
+  index = 2;
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(edit, "activate", G_CALLBACK(p2p_input_callback), edit);
 
-  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 3);
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
   g_signal_connect(edit, "activate", G_CALLBACK(follow_path_input_callback), edit);
 
-  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 7);
+  index += 4;
+
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 250, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(record_compensated_position_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 250, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(remove_compensated_position_input_callback), edit);
+
+  index++;
+
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(compensate_position_input_callback), edit);
+
+  index++;
+
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(set_arm_mode_input_callback), edit);
+
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(move_arm_tcp_pose_input_callback), edit);
+
+  index++;
+
+  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * (index++));
+  g_signal_connect(edit, "activate", G_CALLBACK(arm_target_reachable_input_callback), edit);
+
+  /*edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 7);
   g_signal_connect(edit, "activate", G_CALLBACK(add_narrow_area_input_callback), edit);
 
   edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 8);
@@ -1801,32 +2111,7 @@ static void add_all_edit(GtkWidget* fixed)
   g_signal_connect(edit, "activate", G_CALLBACK(adjust_angle_input_callback), edit);
 
   edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14);
-  g_signal_connect(edit, "activate", G_CALLBACK(adjust_linear_odom_input_callback), edit);
-
-  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 250, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15);
-  g_signal_connect(edit, "activate", G_CALLBACK(record_compensated_position_input_callback), edit);
-
-  edit = add_edit(fixed, BUTTON_START_X + BUTTON_INTERVAL_X + 210, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16);
-  g_signal_connect(edit, "activate", G_CALLBACK(compensate_position_input_callback), edit);
-
-  //col one
-  edit = add_edit(fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 10);
-  g_signal_connect(edit, "activate", G_CALLBACK(add_waypoint_input_callback), edit);
-
-  edit = add_edit(fixed, BUTTON_START_X + 170, BUTTON_START_Y + BUTTON_INTERVAL_Y * 11);
-  g_signal_connect(edit, "activate", G_CALLBACK(remove_waypoint_input_callback), edit);
-
-  edit = add_edit(fixed, BUTTON_START_X + 150, BUTTON_START_Y + BUTTON_INTERVAL_Y * 13);
-  g_signal_connect(edit, "activate", G_CALLBACK(get_waypoint_input_callback), edit);
-
-  edit = add_edit(fixed, BUTTON_START_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * 14);
-  g_signal_connect(edit, "activate", G_CALLBACK(add_virtual_path_input_callback), edit);
-
-  edit = add_edit(fixed, BUTTON_START_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * 15);
-  g_signal_connect(edit, "activate", G_CALLBACK(remove_virtual_path_input_callback), edit);
-
-  edit = add_edit(fixed, BUTTON_START_X + 180, BUTTON_START_Y + BUTTON_INTERVAL_Y * 16);
-  g_signal_connect(edit, "activate", G_CALLBACK(add_target_waypoint_input_callback), edit);
+  g_signal_connect(edit, "activate", G_CALLBACK(adjust_linear_odom_input_callback), edit);*/
 }
 
 static void activate(GtkApplication *app, gpointer user_data)

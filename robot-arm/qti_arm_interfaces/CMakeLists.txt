@@ -21,11 +21,11 @@ find_package(rosidl_default_generators REQUIRED)
 find_package(std_msgs REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
-  "srv/ArmMoveJ.srv"
-  "srv/ArmState.srv"
+  "srv/ArmGetMode.srv"
+  "srv/ArmGetTcpPose.srv"
   "srv/ArmTargetReachable.srv"
-  "srv/ArmTcpPose.srv"
-  "srv/ArmTeachMode.srv"
+  "srv/ArmMoveTcpPose.srv"
+  "srv/ArmSetMode.srv"
   DEPENDENCIES std_msgs)
 
 if(BUILD_TESTING)

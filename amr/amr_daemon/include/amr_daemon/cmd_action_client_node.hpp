@@ -50,9 +50,6 @@ class CmdActionClientNode : public rclcpp::Node
     void feedback_callback(GoalHandleCmdAction::SharedPtr,
       const std::shared_ptr<const CmdAction::Feedback> feedback);
     void result_callback(const GoalHandleCmdAction::WrappedResult & result);
-
 };
-
 }
-
 #endif  // AMR_DAEMON_CMD_ACTION_CLIENT_NODE_HPP_

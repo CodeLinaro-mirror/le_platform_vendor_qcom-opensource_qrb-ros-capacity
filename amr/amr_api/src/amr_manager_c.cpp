@@ -86,12 +86,12 @@ bool get_amr_status(status_info& info)
   return amr_manager->get_instance()->get_amr_status(info);
 }
 
-void register_amr_status_cb(amr_status_changed_func_t f)
+void register_amr_state_cb(amr_state_changed_func_t f)
 {
   if (amr_manager == nullptr) {
     return;
   }
-  amr_manager->get_instance()->register_amr_status_cb(f);
+  amr_manager->get_instance()->register_amr_state_cb(f);
 }
 
 void set_developer_mode(bool enable)

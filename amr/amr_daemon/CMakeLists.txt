@@ -18,6 +18,7 @@ find_package(nav_msgs REQUIRED)
 find_package(amr_interfaces REQUIRED)
 find_package(navigator_interfaces REQUIRED)
 find_package(arm_interfaces REQUIRED)
+find_package(qti_arm_interfaces REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(tf2_geometry_msgs REQUIRED)
@@ -54,6 +55,7 @@ ament_target_dependencies(
   amr_interfaces
   navigator_interfaces
   arm_interfaces
+  qti_arm_interfaces
   tf2
   tf2_ros
   tf2_geometry_msgs

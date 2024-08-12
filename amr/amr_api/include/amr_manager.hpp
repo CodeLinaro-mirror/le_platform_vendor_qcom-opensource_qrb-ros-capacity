@@ -87,7 +87,7 @@ enum class APIID
   SendSubCmd = 7,
   RegisterAMRMotionPathCB = 8,
   RegisterCommandStatusCB = 9,
-  RegisterAMRStatusCB = 10,
+  RegisterAMRStateCB = 10,
   EnableDeveloperMode = 11,
   ME_Completed = 12,
   AddMarkedNarrowArea = 13,
@@ -109,7 +109,14 @@ enum class APIID
   GetVirtualPath = 29,
   AddTargetWaypoint = 30,
   RecordCompensatedPosition = 31,
-  CompensatePosition = 32,
+  RemoveCompensatedPosition = 32,
+  GetCompensatedPositionList = 33,
+  CompensatePosition = 34,
+  GetARMMode = 35,
+  SetARMMode = 36,
+  MoveARMTcpPose = 37,
+  GetARMTcpPose = 38,
+  ARMTargetReachable = 39,
 };
 
 /**
@@ -166,6 +173,18 @@ enum class BoolValue
 {
   FALSE = 0, // disable value
   TRUE = 1, // enable value
+};
+
+/**
+ * @enum amr_api::ARMMode
+ * @desc Enum class representing mode of arm.
+ */
+enum class ARMMode
+{
+  UNKNOWN = 0, // arm mode is unknown
+  OFF = 1, // arm is shutdown mode
+  CONTROL = 2, // arm is control mode
+  TEACH = 3, // arm is teach mode
 };
 
 class StringUtil
@@ -271,8 +290,8 @@ public:
       case APIID::RegisterCommandStatusCB:
         str = "RegisterCommandStatusCB";
         break;
-      case APIID::RegisterAMRStatusCB:
-        str = "RegisterAMRStatusCB";
+      case APIID::RegisterAMRStateCB:
+        str = "RegisterAMRStateCB";
         break;
       case APIID::EnableDeveloperMode:
         str = "EnableDeveloperMode";
@@ -333,6 +352,33 @@ public:
         break;
       case APIID::AddTargetWaypoint:
         str = "AddTargetWaypoint";
+        break;
+      case APIID::RecordCompensatedPosition:
+        str = "RecordCompensatedPosition";
+        break;
+      case APIID::RemoveCompensatedPosition:
+        str = "RemoveCompensatedPosition";
+        break;
+      case APIID::GetCompensatedPositionList:
+        str = "GetCompensatedPositionList";
+        break;
+      case APIID::CompensatePosition:
+        str = "CompensatePosition";
+        break;
+      case APIID::GetARMMode:
+        str = "GetARMMode";
+        break;
+      case APIID::SetARMMode:
+        str = "SetARMMode";
+        break;
+      case APIID::MoveARMTcpPose:
+        str = "MoveARMTcpPose";
+        break;
+      case APIID::GetARMTcpPose:
+        str = "GetARMTcpPose";
+        break;
+      case APIID::ARMTargetReachable:
+        str = "ARMTargetReachable";
         break;
       default:
         str = "INVAILD";
@@ -488,7 +534,7 @@ typedef struct
 
 typedef void (*motion_pose_changed_func_t)(amr_pose pose);
 typedef void (*command_status_completed_func_t)(Command cmd, CmdStatus result);
-typedef void (*amr_status_changed_func_t)(status_info info);
+typedef void (*amr_state_changed_func_t)(status_info info);
 
 /**
  * @class amr_api::AMRManager
@@ -583,10 +629,10 @@ public:
   bool get_amr_status(status_info& info);
 
   /**
-   * @desc Register AMR status changed callback function
+   * @desc Register AMR state changed callback function
    * @param f Reference to amr_api::AMRCallbackBase
    */
-  void register_amr_status_cb(amr_status_changed_func_t f);
+  void register_amr_state_cb(amr_state_changed_func_t f);
 
   /**
    * @desc Enable/disable developer mode
@@ -624,7 +670,14 @@ public:
   uint32_t get_virtual_path(uint32_t waypoint_id, uint32_t* buf);
   uint32_t add_target_waypoint(amr_pose& point);
   bool record_compensated_position(uint32_t id);
+  bool remove_compensated_position(uint32_t id);
+  uint32_t get_compensated_position_list(uint32_t* list);
   bool compensate_position(uint32_t id);
+  ARMMode get_arm_mode();
+  bool set_arm_mode(ARMMode mode);
+  bool move_arm_tcp_pose(double x, double y, double z, double rx, double ry, double rz);
+  uint32_t get_arm_tcp_pose(double* pose);
+  bool arm_target_reachable(double x, double y, double z, double rx, double ry, double rz);
 
 private:
 
@@ -744,9 +797,20 @@ private:
         uint64_t api_request_id, uint8_t api_id, uint32_t waypoint_id);
   void call_record_compensated_position_api(
         uint64_t api_request_id, uint8_t api_id, uint32_t id);
-
+  void call_remove_compensated_position_api(
+        uint64_t api_request_id, uint8_t api_id, uint32_t id);
+  void call_get_compensated_position_list_api(
+        uint64_t api_request_id, uint8_t api_id);
   void call_compensate_position_api(
         uint64_t api_request_id, uint8_t api_id, uint32_t id);
+  void call_set_arm_mode_api(
+        uint64_t api_request_id,
+        uint8_t api_id,
+        uint8_t mode);
+  void call_arm_tcp_pose_api(
+        uint64_t api_request_id,
+        uint8_t api_id,
+        double x, double y, double z, double rx, double ry, double rz);
 
   bool get_string_return_value(uint64_t request_id, string& buf);
 
@@ -771,7 +835,7 @@ private:
 
   bool set_map(string& str, grid_map& map);
 
-  bool set_amr_status_changed_info(string& str, status_info& info);
+  bool set_amr_state_changed_info(string& str, status_info& info);
 
   bool set_narrow_area_list(string& str, narrow_area* list, uint8_t& count);
 
@@ -780,6 +844,9 @@ private:
   bool set_waypoint_id_list(string& str, uint32_t* list, uint32_t& count);
   bool set_waypoint(string& str, amr_pose& point);
   bool set_virtual_path(string& str, uint32_t* buf, uint32_t& count);
+  bool set_arm_tcp_pose(string& str, double* pose, uint32_t& size);
+
+  bool set_compensated_position_list(string& str, uint32_t* list, uint32_t& count);
 
   void convert_str_to_status_info(string& str, uint8_t index, status_info& info);
 
@@ -795,6 +862,9 @@ private:
   void reinitialize_socket();
   void wait();
   void notify_socket_reinitialize();
+  void print_api_duration(uint8_t api_id, chrono::steady_clock::time_point start);
+  bool is_waypoint_invalid(amr_pose& point);
+  bool get_map_info(grid_map& map);
 
   static AMRManager* m_AMRManager;
   int socket_client_fd_;

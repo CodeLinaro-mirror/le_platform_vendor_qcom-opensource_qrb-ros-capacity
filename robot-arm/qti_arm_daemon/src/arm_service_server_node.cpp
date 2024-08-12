@@ -5,10 +5,10 @@
 
 #include "arm_daemon/arm_service_server_node.hpp"
 
-constexpr char const* arm_state_service_name = "arm_state";
-constexpr char const* teach_mode_service_name = "arm_teach_mode";
-constexpr char const* movej_service_name = "arm_move_joint";
-constexpr char const* get_pose_service_name = "arm_get_pose";
+constexpr char const* get_mode_service_name = "arm_get_mode";
+constexpr char const* set_mode_service_name = "arm_set_mode";
+constexpr char const* move_tcp_pose_service_name = "arm_move_tcp_pose";
+constexpr char const* get_tcp_pose_service_name = "arm_get_tcp_pose";
 constexpr char const* target_reachable_service_name = "arm_target_reachable";
 
 using namespace std::placeholders;
@@ -31,19 +31,19 @@ void ARMRosServer::run()
   callback_group_control_ =
       node_->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
 
-  state_server_ = node_->create_service<ArmState>(arm_state_service_name,
+  get_mode_server_ = node_->create_service<ArmGetMode>(get_mode_service_name,
       std::bind(&ARMRosServer::arm_state_callback, this, _1, _2, _3),
       rmw_qos_profile_services_default, callback_group_misc_);
 
-  teach_mode_server_ = node_->create_service<ArmTeachMode>(teach_mode_service_name,
-      std::bind(&ARMRosServer::arm_teach_mode_callback, this, _1, _2, _3),
+  set_mode_server_ = node_->create_service<ArmSetMode>(set_mode_service_name,
+      std::bind(&ARMRosServer::arm_control_mode_callback, this, _1, _2, _3),
       rmw_qos_profile_services_default, callback_group_misc_);
 
-  move_joint_server_ = node_->create_service<ArmMoveJ>(movej_service_name,
+  move_tcp_pose_server_ = node_->create_service<ArmMoveTcpPose>(move_tcp_pose_service_name,
       std::bind(&ARMRosServer::arm_movej_callback, this, _1, _2, _3),
       rmw_qos_profile_services_default, callback_group_control_);
 
-  get_pose_server_ = node_->create_service<ArmTcpPose>(get_pose_service_name,
+  get_tcp_pose_server_ = node_->create_service<ArmGetTcpPose>(get_tcp_pose_service_name,
       std::bind(&ARMRosServer::arm_get_pose_callback, this, _1, _2, _3),
       rmw_qos_profile_services_default, callback_group_misc_);
 
@@ -54,38 +54,33 @@ void ARMRosServer::run()
 }
 
 void ARMRosServer::arm_state_callback(const std::shared_ptr<rmw_request_id_t> /**request_header**/,
-    const std::shared_ptr<ArmState::Request> /**request**/,
-    std::shared_ptr<ArmState::Response> response)
+    const std::shared_ptr<ArmGetMode::Request> /**request**/,
+    std::shared_ptr<ArmGetMode::Response> response)
 {
-  auto result = false;
+  arm_service::arm_manager::arm_control_mode_e mode;
 
   // check if connected
-  result = arm_manager_->arm_is_connected();
-  response->result = (uint8_t)result;
+  mode = arm_manager_->arm_get_mode();
+  response->result = (int)mode;
   RCLCPP_INFO(node_->get_logger(), "ARMRosServer: state: %u", response->result);
 }
 
-void ARMRosServer::arm_teach_mode_callback(const std::shared_ptr<rmw_request_id_t> /**request_header**/,
-    const std::shared_ptr<ArmTeachMode::Request> request,
-    std::shared_ptr<ArmTeachMode::Response> response)
+void ARMRosServer::arm_control_mode_callback(const std::shared_ptr<rmw_request_id_t> /**request_header**/,
+    const std::shared_ptr<ArmSetMode::Request> request,
+    std::shared_ptr<ArmSetMode::Response> response)
 {
-  bool enable = request->enable;
+  int control_mode = request->control_mode;
   bool result = false;
 
-  if (arm_manager_->arm_is_connected()) {
-    result = arm_manager_->arm_teach_mode(enable);
-
-  } else {
-    RCLCPP_INFO(node_->get_logger(), "ARMRosServer: arm connect failed");
-  }
+  result = arm_manager_->arm_set_mode((arm_service::arm_manager::arm_control_mode_e)control_mode);
 
   response->result = result;
-  RCLCPP_INFO(node_->get_logger(), "ARMRosServer: arm teach mode executed");
+  RCLCPP_INFO(node_->get_logger(), "ARMRosServer: arm set control mode executed");
 }
 
 void ARMRosServer::arm_movej_callback(const std::shared_ptr<rmw_request_id_t> /**request_header**/,
-    const std::shared_ptr<ArmMoveJ::Request> request,
-    std::shared_ptr<ArmMoveJ::Response> response)
+    const std::shared_ptr<ArmMoveTcpPose::Request> request,
+    std::shared_ptr<ArmMoveTcpPose::Response> response)
 {
   std::map<std::string, double> arm_pose;
   bool result = false;
@@ -99,7 +94,7 @@ void ARMRosServer::arm_movej_callback(const std::shared_ptr<rmw_request_id_t> /*
 
   if (arm_manager_->arm_is_connected()) {
     /* arm move joint  */
-    result = arm_manager_->arm_move_joint(arm_pose);
+    result = arm_manager_->arm_move_tcp_pose(arm_pose);
   } else {
     RCLCPP_INFO(node_->get_logger(), "ARMRosServer: arm connect failed");
   }
@@ -109,8 +104,8 @@ void ARMRosServer::arm_movej_callback(const std::shared_ptr<rmw_request_id_t> /*
 }
 
 void ARMRosServer::arm_get_pose_callback(const std::shared_ptr<rmw_request_id_t> /**request_header**/,
-    const std::shared_ptr<ArmTcpPose::Request> /**request**/,
-    std::shared_ptr<ArmTcpPose::Response> response)
+    const std::shared_ptr<ArmGetTcpPose::Request> /**request**/,
+    std::shared_ptr<ArmGetTcpPose::Response> response)
 {
   std::map<std::string, double> arm_pose;
 

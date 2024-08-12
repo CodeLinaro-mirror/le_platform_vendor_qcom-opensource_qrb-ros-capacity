@@ -1,11 +1,9 @@
 /*
- * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2023-2024 Qualcomm Innovation Center, Inc. All rights reserved.
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
-
 #ifndef LOCAL_POSE_ESTIMATOR_HPP_
 #define LOCAL_POSE_ESTIMATOR_HPP_
-
 #include<eigen3/Eigen/Core>
 #include<iostream>
 #include <pcl/point_types.h>
@@ -22,7 +20,7 @@
 #include <mutex>
 
 
-class LocalPoseEstimator
+class LocalPoseEstimator 
 {
 public:
     LocalPoseEstimator();
@@ -39,12 +37,19 @@ public:
 private:
 
     void init_esitmator();
-     pcl::PointCloud<pcl::PointXYZ> target_cloud;
+    pcl::PointCloud<pcl::PointXYZ> target_cloud;
     Eigen::Matrix2f rot_l2r;
     Eigen::Vector2d last_xy;
     bool is_first_time=true;
     double last_yaw;
     bool icp_estimate(const pcl::PointCloud<pcl::PointXYZ>& source_cloud,Eigen::Matrix2f& rotation,Eigen::Vector2f& translation,float& fit_score,Eigen::Matrix4f& guess);
     bool icp_once(const pcl::PointCloud<pcl::PointXYZ>& source_cloud,Eigen::Matrix2f& rotation,Eigen::Vector2f& translation,float& fit_score);
+
+
+
+
+
+
+
 };
 #endif

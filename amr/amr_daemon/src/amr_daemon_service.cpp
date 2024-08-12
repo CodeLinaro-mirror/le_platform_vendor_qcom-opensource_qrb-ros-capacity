@@ -154,7 +154,7 @@ void AMRDaemonService::get_waypoint_id_list(uint64_t request_id)
 {
   vector<uint32_t> list;
   bool result = virtual_path_service_client_->get_waypoint_id_list(list);
-  send_waypoint_id_list_result(request_id, APIID::GetWaypointIDList, result, list);
+  send_id_list_result(request_id, APIID::GetWaypointIDList, result, list);
 }
 
 void AMRDaemonService::get_waypoint(uint64_t request_id, uint32_t id)
@@ -197,10 +197,54 @@ void AMRDaemonService::record_compensated_position(uint64_t request_id, uint32_t
   send_api_result(request_id, APIID::RecordCompensatedPosition, result);
 }
 
+void AMRDaemonService::remove_compensated_position(uint64_t request_id, uint32_t id)
+{
+  bool result = arm_service_client_->remove_compensated_position(id);
+  send_api_result(request_id, APIID::RemoveCompensatedPosition, result);
+}
+
+void AMRDaemonService::get_compensated_position_list(uint64_t request_id)
+{
+  vector<uint32_t> list;
+  bool result = arm_service_client_->get_compensated_position_list(list);
+  send_id_list_result(request_id, APIID::GetCompensatedPositionList, result, list);
+}
+
 void AMRDaemonService::compensate_position(uint64_t request_id, uint32_t id)
 {
   bool result = arm_service_client_->compensate_position(id);
   send_api_result(request_id, APIID::CompensatePosition, result);
+}
+
+void AMRDaemonService::get_arm_mode(uint64_t request_id)
+{
+  uint8_t result = arm_service_client_->get_arm_mode();
+  send_api_result(request_id, APIID::GetARMMode, (uint32_t)result);
+}
+
+void AMRDaemonService::set_arm_mode(uint64_t request_id, uint8_t mode)
+{
+  bool result = arm_service_client_->set_arm_mode(mode);
+  send_api_result(request_id, APIID::SetARMMode, result);
+}
+
+void AMRDaemonService::move_arm_tcp_pose(uint64_t request_id, vector<double>& pose)
+{
+  bool result = arm_service_client_->move_arm_tcp_pose(pose);
+  send_api_result(request_id, APIID::MoveARMTcpPose, result);
+}
+
+void AMRDaemonService::get_arm_tcp_pose(uint64_t request_id)
+{
+  vector<double> pose;
+  bool result = arm_service_client_->get_arm_tcp_pose(pose);
+  send_arm_pose_result(request_id, APIID::GetARMTcpPose, result, pose);
+}
+
+void AMRDaemonService::arm_target_reachable(uint64_t request_id, vector<double>& pose)
+{
+  bool result = arm_service_client_->arm_target_reachable(pose);
+  send_api_result(request_id, APIID::ARMTargetReachable, result);
 }
 
 void AMRDaemonService::handle_sub_cmd(uint64_t request_id, uint8_t sub_cmd_id)
@@ -303,7 +347,7 @@ void AMRDaemonService::send_marked_info_result(uint64_t request_id, APIID api_id
   send_socket_msg(request_id, msg.c_str());
 }
 
-void AMRDaemonService::send_waypoint_id_list_result(
+void AMRDaemonService::send_id_list_result(
   uint64_t request_id, APIID api_id, bool result, vector<uint32_t>& list)
 {
   string msg = "";
@@ -699,6 +743,27 @@ void AMRDaemonService::send_marked_point_result(
   send_socket_msg(request_id, msg.c_str());
 }
 
+void AMRDaemonService::send_arm_pose_result(
+  uint64_t request_id, APIID api_id, bool result, vector<double>& pose)
+{
+  string msg = "";
+  msg.append(to_string((uint8_t)api_id));
+  msg.append(SOCKET_MSG_BODY_SEPARATOR);
+  CmdStatus tmp = CmdStatus::FAILED;
+  if (result) {
+    tmp = CmdStatus::SUCCEEDED;
+  }
+  msg.append(to_string((uint8_t)tmp));
+
+  uint32_t len = pose.size();
+  for(uint32_t i = 0; i < len; i++) {
+    msg.append(SOCKET_MSG_BODY_SEPARATOR);
+    msg.append(to_string(pose[i]));
+  }
+
+  send_socket_msg(request_id, msg.c_str());
+}
+
 // SOCKET METHOD
 // =============================================================================================
 void AMRDaemonService::init_socket()
@@ -988,25 +1053,25 @@ void AMRDaemonService::parse_socket_msg_to_api(uint64_t api_request_id, string& 
       get_amr_status_info(api_request_id);
       break;
     case APIID::SendCmd:
-      {
-        geometry_msgs::msg::PoseStamped pose;
-        nav_msgs::msg::Path path;
+    {
+      geometry_msgs::msg::PoseStamped pose;
+      nav_msgs::msg::Path path;
 
-        uint8_t cmd = get_cmd(msg);
-        if (cmd == (uint8_t)Command::P2PNav) {
-          get_pose(msg, pose);
-        } else if (cmd == (uint8_t)Command::FollowPath) {
-          get_path(msg, path);
-        }
-        handle_command(api_request_id, cmd, pose, path);
-        break;
+      uint8_t cmd = get_cmd(msg);
+      if (cmd == (uint8_t)Command::P2PNav) {
+        get_pose(msg, pose);
+      } else if (cmd == (uint8_t)Command::FollowPath) {
+        get_path(msg, path);
       }
+      handle_command(api_request_id, cmd, pose, path);
+      break;
+    }
     case APIID::SendSubCmd:
-      {
-        uint8_t sub_cmd = get_sub_cmd(msg);
-        handle_sub_cmd(api_request_id, sub_cmd);
-        break;
-      }
+    {
+      uint8_t sub_cmd = get_sub_cmd(msg);
+      handle_sub_cmd(api_request_id, sub_cmd);
+      break;
+    }
     case APIID::RegisterAMRMotionPathCB:
       register_amr_motion_pose_cb();
       break;
@@ -1017,11 +1082,11 @@ void AMRDaemonService::parse_socket_msg_to_api(uint64_t api_request_id, string& 
       register_amr_status_cb();
       break;
     case APIID::EnableDeveloperMode:
-      {
+    {
         bool enable = get_developer_mode_param(msg);
         set_developer_mode(enable);
         break;
-      }
+    }
     case APIID::ME_Completed:
       me_completed(api_request_id);
       break;
@@ -1143,10 +1208,51 @@ void AMRDaemonService::parse_socket_msg_to_api(uint64_t api_request_id, string& 
       record_compensated_position(api_request_id, id);
       break;
     }
+    case APIID::RemoveCompensatedPosition:
+    {
+      uint32_t id = get_id(msg);
+      remove_compensated_position(api_request_id, id);
+      break;
+    }
+    case APIID::GetCompensatedPositionList:
+    {
+      get_compensated_position_list(api_request_id);
+      break;
+    }
     case APIID::CompensatePosition:
     {
       uint32_t id = get_id(msg);
       compensate_position(api_request_id, id);
+      break;
+    }
+    case APIID::GetARMMode:
+    {
+      get_arm_mode(api_request_id);
+      break;
+    }
+    case APIID::SetARMMode:
+    {
+      uint8_t mode = get_mode(msg);
+      set_arm_mode(api_request_id, mode);
+      break;
+    }
+    case APIID::MoveARMTcpPose:
+    {
+      vector<double> pose;
+      get_arm_pose(msg, pose);
+      move_arm_tcp_pose(api_request_id, pose);
+      break;
+    }
+    case APIID::GetARMTcpPose:
+    {
+      get_arm_tcp_pose(api_request_id);
+      break;
+    }
+    case APIID::ARMTargetReachable:
+    {
+      vector<double> pose;
+      get_arm_pose(msg, pose);
+      arm_target_reachable(api_request_id, pose);
       break;
     }
     default:
@@ -1380,6 +1486,55 @@ void AMRDaemonService::get_point(string& msg, point_2d& point)
   point.y = info[1];
   point.angle = info[2];
   RCLCPP_INFO(logger_, "get point(%f,%f,%f)", point.x, point.y, point.angle);
+}
+
+void AMRDaemonService::get_arm_pose(string& msg, vector<double>& pose)
+{
+  //msg = api_id + "," + "x" + "," + "y" + "," + "z" + "," + "rx" + "," + "ry" + "," + "rz"
+  std::string tmp;
+  size_t api_id_index = msg.find(SOCKET_MSG_BODY_SEPARATOR);
+  size_t start_index = api_id_index + 1;
+
+  size_t x_index = msg.find(SOCKET_MSG_BODY_SEPARATOR, start_index);
+  uint16_t len = x_index - start_index;
+  tmp = msg.substr(start_index, len);
+  double x = stod(tmp);
+
+  start_index = x_index + 1;
+  size_t y_index = msg.find(SOCKET_MSG_BODY_SEPARATOR, start_index);
+  len = y_index - start_index;
+  tmp = msg.substr(start_index, len);
+  double y = stod(tmp);
+
+  start_index = y_index + 1;
+  size_t z_index = msg.find(SOCKET_MSG_BODY_SEPARATOR, start_index);
+  len = z_index - start_index;
+  tmp = msg.substr(start_index, len);
+  double z = stod(tmp);
+
+  start_index = z_index + 1;
+  size_t rx_index = msg.find(SOCKET_MSG_BODY_SEPARATOR, start_index);
+  len = rx_index - start_index;
+  tmp = msg.substr(start_index, len);
+  double rx = stod(tmp);
+
+  start_index = rx_index + 1;
+  size_t ry_index = msg.find(SOCKET_MSG_BODY_SEPARATOR, start_index);
+  len = ry_index - start_index;
+  tmp = msg.substr(start_index, len);
+  double ry = stod(tmp);
+
+  start_index = ry_index + 1;
+  tmp = msg.substr(start_index);
+  double rz = stod(tmp);
+
+  RCLCPP_INFO(logger_, "arm pose(%f,%f,%f,%f,%f,%f)", x, y, z, rx, ry, rz);
+  pose.push_back(x);
+  pose.push_back(y);
+  pose.push_back(z);
+  pose.push_back(rx);
+  pose.push_back(ry);
+  pose.push_back(rz);
 }
 
 void AMRDaemonService::generate_pose(double& x, double& y, double& z, geometry_msgs::msg::PoseStamped& pose)

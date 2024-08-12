@@ -237,16 +237,16 @@ bool AMRStateMachine::update_state(const Message& msg)
           current_state_ = AMRStateMachine::IDLE;
           enter_idle_state();
         } else {
-          current_state_ = AMRStateMachine::READY;
           enter_ready_state();
+          current_state_ = AMRStateMachine::READY;
         }
       } else if (current_state_ == AMRStateMachine::ON_FOLLOW_PATH ||
                  current_state_ == AMRStateMachine::ON_P2PNAV ||
                  current_state_ == AMRStateMachine::P2PNAV_WAIT ||
                  current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT ||
                  current_state_ == AMRStateMachine::ON_RETURN_CHARGING) {
-        current_state_ = AMRStateMachine::READY;
         enter_ready_state();
+        current_state_ = AMRStateMachine::READY;
       } else {
         return false;
       }
@@ -352,15 +352,18 @@ void AMRStateMachine::enter_idle_state()
 void AMRStateMachine::enter_ready_state()
 {
   if (send_navigator_cmd_) {
-    if (current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT ||
-        current_state_ == AMRStateMachine::ON_FOLLOW_PATH) {
-          navigator_client_->cancel_goal(false);
-    } else if (current_state_ == AMRStateMachine::ON_P2PNAV ||
-               current_state_ == AMRStateMachine::P2PNAV_WAIT) {
-          navigator_client_->cancel_goal(true);
+    if ((current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT) ||
+        (current_state_ == AMRStateMachine::ON_FOLLOW_PATH)) {
+      RCLCPP_INFO(logger_,"Cancel follow path");
+      navigator_client_->cancel_goal(false);
+    } else if ((current_state_ == AMRStateMachine::ON_P2PNAV) ||
+               (current_state_ == AMRStateMachine::P2PNAV_WAIT)) {
+      RCLCPP_INFO(logger_,"Cancel p2p navigaiton");
+      navigator_client_->cancel_goal(true);
     }
     send_navigator_cmd_ = false;
   } else if (send_mapper_cmd_) {
+    RCLCPP_INFO(logger_,"Cancel auto mapping navigaiton");
     auto_mapper_client_->cancel_goal();
     send_mapper_cmd_ = false;
   }

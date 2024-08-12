@@ -58,6 +58,9 @@ void MotionManager::qrc_message_handle(void* data)
       get_instance().set_emergency_result_ = msg->data.emergency == 1;
       std::cout << "MotionManager: set emergency result: " << msg->data.emergency << std::endl;
       break;
+    case control_msg_type_e::MOTOR_DRIVER_STATUS:
+      std::cout << "MotionManager: motor driver error: " << msg->data.motor_driver_status << std::endl;
+      break;
     default:
       std::cerr << "MotionManager: qrc message not valid, type: " << msg->msg_type << std::endl;
       QrcUtils::dump_message(data, sizeof(motion_control_msg_s));

@@ -52,7 +52,7 @@ void OdomController::publish_odom_velocity(float vx, float vz, timespec ts)
   odom.header.frame_id = "odom";
   odom.header.stamp.sec = ts.tv_sec;
   odom.header.stamp.nanosec = ts.tv_nsec;
-  odom.child_frame_id = "base_link";
+  odom.child_frame_id = "base_footprint";
 
   if (0 == last_ts_.tv_sec && 0 == last_ts_.tv_nsec) {
     last_ts_ = ts;
@@ -141,7 +141,7 @@ void OdomController::publish_tf(const geometry_msgs::msg::Transform& tf, timespe
   transform.header.frame_id = "odom";
   transform.header.stamp.sec = ts.tv_sec;
   transform.header.stamp.nanosec = ts.tv_nsec;
-  transform.child_frame_id = "base_link";
+  transform.child_frame_id = "base_footprint";
 
   transform.transform.translation = tf.translation;
   transform.transform.rotation = tf.rotation;

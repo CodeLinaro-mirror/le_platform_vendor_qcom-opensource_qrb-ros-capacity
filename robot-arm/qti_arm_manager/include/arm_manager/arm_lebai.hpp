@@ -27,8 +27,9 @@ public:
 
   bool arm_init(const std::string ip) override;
   bool arm_is_connected() override;
-  bool arm_teach_mode(const bool enable) override;
-  bool arm_move_joint(const CartPose& pose) override;
+  enum arm_control_mode_e arm_get_mode() override;
+  bool arm_set_mode(const enum arm_control_mode_e mode) override;
+  bool arm_move_tcp_pose(const std::map<std::string, double>& pose) override;
   std::vector<double> arm_get_joint_positions() override;
   std::map<std::string, double> arm_get_tcp_pose() override;
   bool arm_target_reachable(const std::map<std::string, double>& pose) override;
@@ -36,6 +37,8 @@ public:
 
 private:
   std::shared_ptr<lebai::l_master::Robot> lebai_sdk_;
+  
+  enum arm_control_mode_e lebai_mode_;
 };
 
 }  // namespace arm_manager
