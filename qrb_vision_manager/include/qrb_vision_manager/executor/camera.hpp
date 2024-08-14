@@ -16,14 +16,14 @@ public:
   CameraExecutor(std::shared_ptr<CallbackManager>& cb_manager, const uint8_t camera_id);
   ~CameraExecutor();
 
-  bool enable(int height, int width) override;
+  bool enable(int height, int width, CameraStatus& cam_status) override;
 
-  bool stop(int height = 0, int width = 0) override;
+  bool stop(int height = 0, int width = 0, bool stop_camera = false) override;
 
-  bool notify_resolution_request(int height, int width) override;
+  void add_new_listener(int height, int width) override;
 
 protected:
-  const std::string& get_topic_name(int height, int width) override;
+  const std::string get_topic_name(int height, int width) override;
 };
 
 }  // namespace qrb::vision_manager

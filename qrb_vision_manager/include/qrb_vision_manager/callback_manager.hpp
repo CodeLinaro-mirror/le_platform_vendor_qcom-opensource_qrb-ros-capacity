@@ -21,8 +21,9 @@ using QRCodeFeedbackCallback =
 using PipelineRequestCallback =
     std::function<bool(int action, int pipeline_id, const std::vector<ComponentInfo>& infos,
                        const std::vector<int>& ids, std::string& topic_name, int& pipeline)>;
-using TaskResultCallback =
-    std::function<void(const std::string& topic_name, const std::string& error_info, bool success)>;
+using TaskResultCallback = std::function<void(const std::vector<std::string>& topic_name,
+                                              const std::vector<std::string>& node_name,
+                                              const std::string& error_info, bool success)>;
 using ImageCallback = std::function<void(cv::Mat& image)>;
 using CreateImageSubCallback =
     std::function<void(const std::string& source, const std::string& name, ImageCallback cb)>;
@@ -48,9 +49,11 @@ public:
     return pipeline_request_cb_(action, pipeline_id, infos, ids, topic_name, pipeline);
   }
 
-  void send_task_result(const std::string& topic_name, const std::string& err_info, bool success)
+  void send_task_result(const std::vector<std::string>& topic_name,
+                        const std::vector<std::string>& node_name, const std::string& err_info,
+                        bool success)
   {
-    task_result_cb_(topic_name, err_info, success);
+    task_result_cb_(topic_name, node_name, err_info, success);
   }
 
   void send_create_sub_image(const std::string& source, const std::string& topic_name,
