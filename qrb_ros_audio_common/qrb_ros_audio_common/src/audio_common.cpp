@@ -89,10 +89,13 @@ AudioCommonNode::AudioCommonNode(const rclcpp::NodeOptions & options)
   RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "action name: %s\n", action_name_.c_str());
   RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "pcm topic name: %s\n", topic_name_.c_str());
 
+  callback_group_ = this->create_callback_group(rclcpp::CallbackGroupType::Reentrant);
+
   stream_action_ = rclcpp_action::create_server<Stream_Action>(this, action_name_.c_str(),
       std::bind(&AudioCommonNode::handle_goal, this, _1, _2),
       std::bind(&AudioCommonNode::handle_cancel, this, _1),
-      std::bind(&AudioCommonNode::handle_accepted, this, _1));
+      std::bind(&AudioCommonNode::handle_accepted, this, _1),
+      rcl_action_server_get_default_options(), callback_group_);
 }
 
 rclcpp_action::GoalResponse AudioCommonNode::handle_goal(const rclcpp_action::GoalUUID & uuid,
@@ -117,9 +120,8 @@ rclcpp_action::CancelResponse AudioCommonNode::handle_cancel(
     return rclcpp_action::CancelResponse::REJECT;
   }
 
-  stream_monitor_exit_ = true;
-
   audio_stream_stop(goal->stream_handle);
+
   if (current_stream_state_ == StreamEvent::StreamStart)
     stream_monitor_cv_.wait(lock);
   delete_topic();
@@ -159,10 +161,15 @@ void AudioCommonNode::execute(const std::shared_ptr<GoalHandleStream> goal_handl
     ret = audio_stream_start(goal->stream_handle);
     if (!ret) {
       result->stream_handle = goal->stream_handle;
-      stream_monitor_thread_ = std::thread(
+      std::thread stream_monitor_thread = std::thread(
           &AudioCommonNode::stream_monitor, this, std::ref(goal_handle), result->stream_handle);
       create_topic();
-      stream_monitor_thread_.join();
+      stream_monitor_thread.join();
+      if (goal_handle->is_canceling()) {
+        RCLCPP_INFO(rclcpp::get_logger("rclcpp"), "goal (%s) canceled\n", goal->command.c_str());
+        goal_handle->canceled(result);
+        return;
+      }
       if (current_stream_state_ == StreamEvent::StreamAbort)
         ret = -EIO;
     }
@@ -234,6 +241,8 @@ audio_stream_info AudioCommonNode::parse_stream_info(
     need_topic_ = true;
     if (!goal->topic_name.empty())
       topic_name_ = goal->topic_name;
+    else
+      topic_name_ = this->get_parameter("topic_name").as_string();
   }
 
   stream_info.type = stream_type_;
@@ -259,7 +268,9 @@ void AudioCommonNode::stream_monitor(const std::shared_ptr<GoalHandleStream> goa
       switch (event.event) {
         case StreamEvent::StreamAbort:
         case StreamEvent::StreamStoped:
-          stream_monitor_exit_ = true;
+          current_stream_state_ = event.event;
+          stream_monitor_cv_.notify_all();
+          return;
         case StreamEvent::StreamStart:
           current_stream_state_ = event.event;
           break;
@@ -273,14 +284,10 @@ void AudioCommonNode::stream_monitor(const std::shared_ptr<GoalHandleStream> goa
           break;
         }
         case StreamEvent::StreamTimestamp:
-          feedback->timestamp = event.s_event_data.usec / 1000000;
+          feedback->timestamp = (float)event.s_event_data.usec / 1000000;
           feedback->stream_handle = stream_handle;
           goal_handle->publish_feedback(feedback);
           break;
-      }
-      if (stream_monitor_exit_) {
-        stream_monitor_cv_.notify_all();
-        return;
       }
     }
   }
@@ -289,13 +296,19 @@ void AudioCommonNode::stream_monitor(const std::shared_ptr<GoalHandleStream> goa
 void AudioCommonNode::create_topic()
 {
   if (need_topic_) {
-    if (stream_type_ == StreamPlayback)
+    if (stream_type_ == StreamPlayback) {
+      rclcpp::SubscriptionOptions sub_options;
+      sub_options.use_intra_process_comm = rclcpp::IntraProcessSetting::Enable;
       audio_data_sub_ =
           this->create_subscription<qrb_ros_audio_common_msgs::msg::AudioData>(topic_name_.c_str(),
-              10, std::bind(&AudioCommonNode::on_audio_data, this, std::placeholders::_1));
-    else if (stream_type_ == StreamCapture)
+              10, std::bind(&AudioCommonNode::on_audio_data, this, std::placeholders::_1), sub_options);
+    }
+    else if (stream_type_ == StreamCapture) {
+      rclcpp::PublisherOptions pub_options;
+      pub_options.use_intra_process_comm = rclcpp::IntraProcessSetting::Enable;
       audio_data_pub_ = this->create_publisher<qrb_ros_audio_common_msgs::msg::AudioData>(
-          topic_name_.c_str(), 10);
+          topic_name_.c_str(), 10, pub_options);
+    }
   }
 }
 

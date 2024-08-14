@@ -34,7 +34,7 @@ def generate_launch_description():
         name='audio_node_container',
         namespace='',
         package='rclcpp_components',
-        executable='component_container',
+        executable='component_container_mt',
         composable_node_descriptions=[
             playback_node,
             capture_node

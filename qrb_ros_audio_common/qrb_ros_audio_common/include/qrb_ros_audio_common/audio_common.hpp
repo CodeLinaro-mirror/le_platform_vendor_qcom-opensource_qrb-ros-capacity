@@ -65,14 +65,12 @@ private:
 
   stream_type stream_type_ = StreamPlayback;
   intptr_t pcm_stream_handle_ = 0;
-  std::thread stream_monitor_thread_;
   std::mutex stream_monitor_mtx_;
   std::condition_variable stream_monitor_cv_;
 
   std::mutex event_mtx_;
   std::condition_variable event_cv_;
   std::queue<Stream_Event> stream_event_queue_;
-  bool stream_monitor_exit_ = false;
   string topic_name_ = "AudioData";
   string action_name_ = "ros_audio";
   bool need_topic_ = false;
@@ -81,6 +79,7 @@ private:
   rclcpp::Subscription<qrb_ros_audio_common_msgs::msg::AudioData>::SharedPtr audio_data_sub_ =
       nullptr;
   rclcpp::Publisher<qrb_ros_audio_common_msgs::msg::AudioData>::SharedPtr audio_data_pub_ = nullptr;
+  rclcpp::CallbackGroup::SharedPtr callback_group_;
 };
 
 }  // namespace audio_common

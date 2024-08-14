@@ -8,18 +8,20 @@
   <license>BSD-3-Clause-Clear</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>
-  <buildtool_depend>rosidl_default_generators</buildtool_depend>
+  <buildtool_depend>ament_cmake_auto</buildtool_depend>
+
   <depend>rclcpp</depend>
+  <depend>rclcpp_action</depend>
   <depend>std_msgs</depend>
   <depend>action_msgs</depend>
   <depend>qrb_ros_audio_common_msgs</depend>
-  <depend>rclcpp_actiion</depend>
   <depend>rclcpp_components</depend>
 
-  <member_of_group>rosidl_interface_packages</member_of_group>
+  <build_depend>qrb_audio_common_lib</build_depend>
+
   <exec_depend>rosidl_default_runtime</exec_depend>
 
-  <test_depend>ament_lint_auto</test_depend>
+  <exec_depend>qrb_audio_common_lib</exec_depend>
   <test_depend>ament_lint_common</test_depend>
 
   <export>
