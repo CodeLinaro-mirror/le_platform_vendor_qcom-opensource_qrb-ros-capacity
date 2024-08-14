@@ -49,9 +49,6 @@ cd sample-code/qirp_nodes/perception_nodes/qrb_ros_system_monitor
 export AMENT_PREFIX_PATH="${OECORE_TARGET_SYSROOT}/usr;${OECORE_NATIVE_SYSROOT}/usr"
 export PYTHONPATH=${PYTHONPATH}:${OECORE_TARGET_SYSROOT}/usr/lib/python3.10/site-packages
 
-# for LE
-export Python3_NumPy_INCLUDE_DIR=${OECORE_TARGET_SYSROOT}/usr/lib/python3.10/site-packages/numpy/core/include
-# for LU
 export Python3_NumPy_INCLUDE_DIR=${OECORE_TARGET_SYSROOT}/usr/lib/python3/dist-packages/numpy/core/include
 
 colcon build --merge-install --cmake-args \
@@ -77,7 +74,7 @@ Run system monitor on device:
 ```bash
 (ssh) export HOME=/opt
 (ssh) setenforce 0
-(ssh) source /usr/bin/ros_setup.sh && source /opt/qcom/qirp-sdk/qirp-setup.sh
+(ssh) source /opt/ros/humble/setup.sh && source /opt/qcom/qirp-sdk/qirp-setup.sh
 (ssh) ros2 run qrb_ros_system_monitor qrb_ros_system_monitor
 ```
 
