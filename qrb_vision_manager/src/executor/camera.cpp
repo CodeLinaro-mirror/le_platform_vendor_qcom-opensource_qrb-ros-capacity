@@ -101,6 +101,7 @@ bool CameraExecutor::enable(int height, int width, CameraStatus& cam_status)
   node_name.push_back("camera");
   topic_list.push_back(topic_name);
   cb_manager_->send_task_result(topic_list, node_name, "", true);
+  listener_ = 1;
   return true;
 }
 
@@ -109,6 +110,12 @@ bool CameraExecutor::stop(int height, int width, bool stop_camera)
   if (status_list_.size() == 0) {
     cb_manager_->send_task_result({}, {}, "please add this task first", false);
     std::cout << "[CameraExecutor]: please call enable first." << std::endl;
+    return false;
+  }
+  if (listener_ > 1) {
+    cb_manager_->send_task_result({}, {}, "", true);
+    std::cout << "[CameraExecutor]: unregister success." << std::endl;
+    listener_--;
     return false;
   }
   std::string topic_name;
@@ -209,6 +216,7 @@ void CameraExecutor::add_new_listener(int height, int width)
     node_name.push_back("camera");
     topic_name.push_back(meet_require_topic);
     cb_manager_->send_task_result(topic_name, node_name, "", true);
+    listener_++;
     return;
   }
   cb_manager_->send_task_result({}, {},
