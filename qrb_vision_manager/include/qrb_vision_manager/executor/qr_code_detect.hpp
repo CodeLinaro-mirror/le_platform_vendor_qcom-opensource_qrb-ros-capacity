@@ -25,9 +25,11 @@ public:
 
   bool execute(const std::vector<std::string>& files);
 
-  bool execute(const uint8_t camera_id);
+  bool execute(const uint8_t camera_id, CameraStatus& cam_status);
 
-  bool stop_case();
+  bool execute();
+
+  bool stop_case(bool stop_camera = false);
 
 protected:
   void detect_image(cv::Mat& image);
@@ -37,6 +39,7 @@ protected:
 private:
   bool load_image(const std::string& path, cv::Mat& mat);
 
+  bool is_stream_ = false;
   std::string camera_name_;
   std::vector<std::string> contains_;
   bool running_{ false };

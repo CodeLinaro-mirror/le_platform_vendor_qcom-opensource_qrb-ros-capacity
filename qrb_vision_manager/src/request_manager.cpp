@@ -39,20 +39,20 @@ void RequestManager::execute_task(const int type, const uint8_t camera_id, const
                                   const int width)
 {
   switch (type) {
-    case TaskCommand::START_CAMERA:
-    case TaskCommand::START_VIDEO:
-    case TaskCommand::START_OBJECT_DETECT:
-    case TaskCommand::START_IMAGE_SEGEMENT:
+    case TaskCommand::REGISTER_CAMERA:
+    case TaskCommand::REGISTER_VIDEO:
+    case TaskCommand::REGISTER_OBJECT_DETECT:
+    case TaskCommand::REGISTER_IMAGE_SEGEMENT:
       mission_manager_->start_task(type, camera_id, height, width);
       break;
-    case TaskCommand::STOP_CAMERA:
-    case TaskCommand::STOP_VIDEO:
-    case TaskCommand::STOP_OBJECT_DETECT:
-    case TaskCommand::STOP_IMAGE_SEGEMENT:
+    case TaskCommand::UNREGISTER_CAMERA:
+    case TaskCommand::UNREGISTER_VIDEO:
+    case TaskCommand::UNREGISTER_OBJECT_DETECT:
+    case TaskCommand::UNREGISTER_IMAGE_SEGEMENT:
       mission_manager_->stop_task(type, camera_id, height, width);
       break;
     default:
-      cb_manager_->send_task_result("", "do not support this command type", false);
+      cb_manager_->send_task_result({}, {}, "do not support this command type", false);
       break;
   }
 }
@@ -78,13 +78,32 @@ bool RequestManager::execute_qr_case(const int type, const uint8_t camera_id)
 {
   bool parse_success = false;
   switch (type) {
-    case TaskCommand::START_QR_CODE_CASE_STREAM:
+    case TaskCommand::REGISTER_CAMERA_QR_DETECT:
       mission_manager_->start_qr_case(type, camera_id);
       parse_success = true;
       break;
-    case TaskCommand::STOP_STREAM_CASE:
+    case TaskCommand::UNREGISTER_CAMERA_QR_DETECT:
     case TaskCommand::STOP_FILE_CASE:
       parse_success = mission_manager_->stop_qr_case(type, camera_id);
+      break;
+    default:
+      std::cout << "do not understand this qr case command" << std::endl;
+      break;
+  }
+  return parse_success;
+}
+
+bool RequestManager::execute_qr_case(const int type, const std::string& name)
+{
+  bool parse_success = false;
+  switch (type) {
+    case TaskCommand::REGISTER_TOPIC_QR_DETECT:
+      mission_manager_->start_qr_case(type, name);
+      parse_success = true;
+      break;
+    case TaskCommand::UNREGISTER_TOPIC_QR_DETECT:
+      mission_manager_->stop_qr_case(type, name);
+      parse_success = true;
       break;
     default:
       std::cout << "do not understand this qr case command" << std::endl;
