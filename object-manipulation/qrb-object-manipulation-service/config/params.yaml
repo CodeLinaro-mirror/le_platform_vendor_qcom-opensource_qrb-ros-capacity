@@ -1,0 +1,53 @@
+grasp_param:
+  x1: -0.30
+  y1: 0.0
+  z1: 0.0
+  x2: 0.137
+  y2: 0.0
+  z2: 0.0
+  x3: 0.0
+  y3: 0.0
+  z3: 0.05
+  x4: -0.24
+  y4: 0.0
+  z4: 0.0
+height_param:
+  first_floor_bottom_height: 0.185
+  second_floor_bottom_height: 0.685
+  third_floor_bottom_height: 1.3
+dbg_param:
+  save_img: true
+gripper_type: hardgripper
+obstacle_avoidance: true
+scan_times: multi
+robot_base: 
+  length: 0.62
+  width: 0.50
+  height: 0.325
+release_box:
+  length: 0.34
+  width: 0.21
+  height: 0.09
+forced_grasp_height: 0.075
+attempts:
+  max_plan_time: 3
+  max_release_times: 5
+scan_theta:
+  up_down_theta: 0.3
+  left_right_theta: 1.0
+  actual_scan_theta: 0.3
+point_cloud:
+  transform_topic_name: /arm_camera/transformed_pointcloud
+  enable_transform: false
+enable_escape: true
+distance_filter: 
+  first_floor_farthest_threshold: 1.15
+  first_floor_nearest_threshold: 0.9
+  second_floor_farthest_threshold: 1.1
+  second_floor_nearest_threshold: 0.7
+item_model_shape:
+  item_obstacle_height: 0.20
+  item_obstacle_radius: 0.02
+speed_factor:
+  scan_obstacle_speed: 0.25
+  other_speed: 0.1

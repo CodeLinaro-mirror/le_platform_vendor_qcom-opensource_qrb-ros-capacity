@@ -1,0 +1,193 @@
+product_table:
+  - diameter: 0.06499999761581421
+    height: 0.16699999570846558
+    label: whiskey
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0
+    height: 0.15000000596046448
+    label: gum
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0.06400000303983688
+    height: 0.16500000655651093
+    label: red wine
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0.057999998331069946
+    height: 0.19300000369548798
+    label: purified water
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0.06499999761581421
+    height: 0.11500000208616257
+    label: coconut water
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0
+    height: 0.15000000596046448
+    label: chocolate cookies
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0.06800000369548798
+    height: 0.16699999570846558
+    label: cola
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0
+    height: 0.15000000596046448
+    label: candy
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0.04899999871850014
+    height: 0.1850000023841858
+    label: honey
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0.06400000303983688
+    height: 0.16500000655651093
+    label: mixed juice
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0.0560000017285347
+    height: 0.1459999978542328
+    label: soda water
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0.05700000002980232
+    height: 0.1469999998807907
+    label: beer
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0.05900000035762787
+    height: 0.14000000059604645
+    label: yogurt
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0
+    height: 0.11999999731779099
+    label: muesli
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0.06499999761581421
+    height: 0.16699999570846558
+    label: green tea
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0
+    height: 0.11999999731779099
+    label: apple pie
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0.04899999871850014
+    height: 0.1850000023841858
+    label: ketchup
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0.05700000002980232
+    height: 0.1459999978542328
+    label: energy drink
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0
+    height: 0.15000000596046448
+    label: popcorn
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0
+    height: 0.11999999731779099
+    label: waffle
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0
+    height: 0.15000000596046448
+    label: mixed nuts
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0.06499999761581421
+    height: 0.1679999977350235
+    label: potato chips
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0.04899999871850014
+    height: 0.1850000023841858
+    label: salad dressing
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0
+    height: 0.11999999731779099
+    label: cracker
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0.05900000035762787
+    height: 0.14000000059604645
+    label: coffee
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0.06700000166893005
+    height: 0.16699999570846558
+    label: iced tea
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0
+    height: 0.15000000596046448
+    label: salami
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0.06199999898672104
+    height: 0.11500000208616257
+    label: milk
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0.06499999761581421
+    height: 0.11500000208616257
+    label: orange juice
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0
+    height: 0.11999999731779099
+    label: sausage
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
+  - diameter: 0.05900000035762787
+    height: 0.14000000059604645
+    label: banana milk
+    length: 0
+    shape: 1
+    width: 0
+  - diameter: 0
+    height: 0.15000000596046448
+    label: toaster pastry
+    length: 0.05999999865889549
+    shape: 2
+    width: 0.05999999865889549
