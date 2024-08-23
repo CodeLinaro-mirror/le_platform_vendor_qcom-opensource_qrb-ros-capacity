@@ -2,9 +2,9 @@
 
 ## Components
 
-| Component                 | Topic/Service   | Type                          |
-| ------------------------- | --------------- | ----------------------------- |
-| qrb_ros_imu::ImuComponent | /imu            | qrb_ros::transport::type::Imu |
+| Component                   | Topic/Service | Type                          |
+| --------------------------- | ------------- | ----------------------------- |
+| qrb_ros::imu::ImuComponent  | /imu          | qrb_ros::transport::type::Imu |
 
 ## Node and Topics
 
@@ -64,7 +64,7 @@ apt install ros-humble-desktop -y
 apt install ros-dev-tools -y
 ```
 
-### Build on the host PC and Run
+### Build IMU ROS node in QIRP SDK
 
 ```bash
 cd <qirp-workspace>
@@ -90,37 +90,16 @@ Please make sure QIRP is installed on device before you push the IMU ROS node to
 ```bash
 cd sample-code/qirp_nodes/perception_nodes/qrb_ros_imu/install/qrb_ros_imu
 tar czvf qrb_ros_imu.tar.gz include lib share
-adb push qrb_ros_imu.tar.gz /opt/
-adb shell "tar -zxf /opt/qrb_ros_imu.tar.gz -C /opt/qcom/qirp-sdk/usr/"
+scp qrb_ros_imu.tar.gz root@[ip-addr]:/opt/
+ssh root@[ip-addr]
+(ssh) tar -zxf /opt/qrb_ros_imu.tar.gz -C /opt/qcom/qirp-sdk/usr/
 ```
 
 Run imu on device:
 ```bash
-export HOME=/opt
-source /opt/ros/humble/setup.sh && source /opt/qcom/qirp-sdk/share/qirp-setup.sh
-ros2 run qrb_ros_imu imu_node
-```
-
-### Build on the device and Run
-
-Push the imu on device:
-```bash
-cd sample-code/qirp_nodes/perception_nodes
-adb push qrb_ros_imu /opt
-```
-
-Build the imu on device:
-```bash
-cd /opt/qrb_ros_imu
-source /opt/ros/humble/setup.sh
-colcon build --cmake-args -DBUILD_TESTING=FALSE
-```
-
-Run:
-```bash
-export HOME=/opt
-source /opt/ros/humble/setup.sh && source /opt/qrb_ros_imu/install/local_setup.sh
-ros2 run qrb_ros_imu imu_node
+(ssh) export HOME=/opt
+(ssh) source /opt/ros/humble/setup.sh && source /opt/qcom/qirp-sdk/qirp-setup.sh
+(ssh) ros2 run qrb_ros_imu imu_node
 ```
 
 ## Interfaces
