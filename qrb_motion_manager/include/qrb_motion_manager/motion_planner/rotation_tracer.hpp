@@ -39,6 +39,7 @@ private:
   std::shared_ptr<ConfigManager> config_manager_;
   bool running_;
   std::mutex mutex_;
+  bool log_debug_ = true;
 };
 
 }  // namespace motion_manager

@@ -16,7 +16,7 @@ namespace motion_manager
 class PathPlanner
 {
 public:
-  PathPlanner();
+  PathPlanner(bool debug);
 
   ~PathPlanner();
 
@@ -40,6 +40,8 @@ private:
                                    motion_pose& start_pose,
                                    double unit,
                                    std::vector<motion_pose>& path);
+
+  bool debug_;
 };
 
 }  // namespace motion_manager

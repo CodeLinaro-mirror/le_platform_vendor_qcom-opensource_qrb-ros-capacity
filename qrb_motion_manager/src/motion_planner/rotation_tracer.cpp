@@ -16,6 +16,7 @@ RotationTracer::RotationTracer(velocity_callback_func_t velocity_cb,
   std::cout << "RotationTracer  create" << std::endl;
   running_ = true;
   update_pose(pose);
+  log_debug_ = config_manager_->get_planner_debug();
 }
 
 RotationTracer::~RotationTracer()
@@ -56,8 +57,10 @@ bool RotationTracer::trace_rotation_motion(double target_angle,
       rotation_angle = 2.0f * PI - rotation_angle;
     }
 
-    std::cout << "RotationTracer  trace_rotation_motion, rotation_angle:" << rotation_angle
-              << ", target_angle:" << target_angle << std::endl;
+    if (log_debug_) {
+      std::cout << "RotationTracer  trace_rotation_motion, rotation_angle:" << rotation_angle
+                << ", target_angle:" << target_angle << std::endl;
+    }
     // trace end
     if (std::fabs(std::fabs(target_angle) - rotation_angle) <= 0.01f) {
       velocity.line_velocity = 0.0f;
@@ -85,6 +88,12 @@ bool RotationTracer::trace_rotation_motion(double target_angle,
     }
 
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+
+  velocity.line_velocity = 0.0f;
+  velocity.angle_velocity = 0.0f;
+  if (velocity_cb_ != nullptr) {
+    velocity_cb_(velocity);
   }
   return false;
 }

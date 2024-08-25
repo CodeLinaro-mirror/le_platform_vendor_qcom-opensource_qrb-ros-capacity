@@ -46,21 +46,23 @@ void ConfigManager::init()
 
   line_unit_ =  0.005f;
   angle_unit_ =  0.005f;
+
+  planner_debug_ = true;
 }
 
 bool ConfigManager::parse_config_file()
 {
 
   std::cout << "ConfigManager parse_config_file" << std::endl;
-  YAML::Node config = YAML::LoadFile(CONFIG_FILE_PATH);
-
-  if (!config) {
-    std::cout << "there is no motion_manager_config conf file, please check it" << std::endl;
-    std::cout << "file path: " << CONFIG_FILE_PATH << std::endl;
-    return false;
-  }
-
   try {
+    YAML::Node config = YAML::LoadFile(CONFIG_FILE_PATH);
+
+    if (!config) {
+      std::cout << "there is no motion_manager_config conf file, please check it" << std::endl;
+      std::cout << "file path: " << CONFIG_FILE_PATH << std::endl;
+      return false;
+    }
+
     if (config["robot_mode"]) {
       std::string mode = config["robot_mode"].as<std::string>();
       if ("differential_drive" == mode) {
@@ -120,6 +122,11 @@ bool ConfigManager::parse_config_file()
 
         std::cout << "line_velocity_fast_: " << line_velocity_fast_ << std::endl;
         std::cout << "angle_velocity_fast_: " << angle_velocity_fast_ << std::endl;
+    }
+
+    if (config["planner_debug"]) {
+      planner_debug_ = config["planner_debug"].as<bool>();
+      std::cout << "planner_debug_: " << planner_debug_ << std::endl;
     }
   } catch (const std::exception& e) {
     std::cerr << "parse yaml file failed" << std::endl;
@@ -197,6 +204,11 @@ double ConfigManager::get_front_distance(VELOCITY_LEVEL level)
 {
   auto line_velocity = get_line_velocity(level);
   return line_velocity * 0.6f;
+}
+
+bool ConfigManager::get_planner_debug()
+{
+  return planner_debug_;
 }
 
 }  // namespace motion_manager
