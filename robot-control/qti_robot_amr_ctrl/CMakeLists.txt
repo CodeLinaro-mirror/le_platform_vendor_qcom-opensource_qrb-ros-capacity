@@ -39,8 +39,9 @@ include_directories(
     /usr/include/unistd.h
 )
 
-add_executable(qti_amr_node src/qti_robot_amr_ctrl.cpp src/qti_robot_amr_util.cpp src/qti_qrc.cpp src/qti_mc_ipc.cpp)
+add_executable(qti_amr_node src/qti_robot_amr_ctrl.cpp src/qti_robot_amr_util.cpp src/qti_mc_ipc.cpp)
 ament_target_dependencies(qti_amr_node tf2_ros tf2 tf2_geometry_msgs rclcpp std_msgs nav_msgs std_srvs sensor_msgs)
+target_link_libraries(qti_amr_node qrc_udriver)
 
 install(TARGETS
 qti_amr_node

@@ -14,7 +14,10 @@
 #include <numeric>
 #include <cmath>
 
-#include "qti_qrc.h"
+extern "C" {
+    #include "qti_qrc_udriver.h"
+}
+
 #include "qti_mc_ipc.h"
 #include "qti_robot_amr_ctrl.h"
 #include "rclcpp/rclcpp.hpp"
@@ -23,6 +26,10 @@
 #include <functional>
 #include <memory>
 #include <thread>
+
+#define QRC_FD         ("/dev/ttyHS2")
+#define QRC_GPIOCHIP   ("/dev/gpiochip4")
+#define QRC_RESETGPIO  147
 
 using std::invalid_argument;
 using std::min;
@@ -122,7 +129,7 @@ void turn_on_robot::send_time_to_mcb_(void)
     set_time_frame.check_sum = this->ipc_check_sum_((const uint8_t*) &set_time_frame, STANDARD_FRAME_LEN-2);
 
     //send frame
-    if (this -> ipc_write_((const uint8_t *)&set_time_frame, STANDARD_FRAME_LEN) > 0)
+    if (this -> ipc_write_(fd, (const uint8_t *)&set_time_frame, STANDARD_FRAME_LEN) > 0)
     {
         //RCLCPP_INFO(this->get_logger(), "Send set_time frame\n");
     }
@@ -141,7 +148,7 @@ void turn_on_robot::send_ipc_loopback_(void)
     time_loop_frame.check_sum = this->ipc_check_sum_((const uint8_t*) &time_loop_frame, STANDARD_FRAME_LEN-2);
 
     //send frame
-    if (this -> ipc_write_((const uint8_t *)&time_loop_frame, STANDARD_FRAME_LEN) > 0)
+    if (this -> ipc_write_(fd, (const uint8_t *)&time_loop_frame, STANDARD_FRAME_LEN) > 0)
     {
         //RCLCPP_INFO(this->get_logger(), "Send time_loop_frame frame\n");
     }
@@ -204,7 +211,7 @@ void turn_on_robot::request_mcb_time_(void)
     request_time_frame.check_sum = this->ipc_check_sum_((const uint8_t*) &request_time_frame, STANDARD_FRAME_LEN-2);
 
     //send frame
-    if (this -> ipc_write_((const uint8_t *)&request_time_frame, STANDARD_FRAME_LEN) > 0)
+    if (this -> ipc_write_(fd, (const uint8_t *)&request_time_frame, STANDARD_FRAME_LEN) > 0)
     {
         //RCLCPP_INFO(this->get_logger(), "Send request_time frame\n");
     }
@@ -253,7 +260,7 @@ void turn_on_robot::send_speed_to_mcb_(float vx, float vz)
     speed_frame.data6 = speed_z & 0xff;
     speed_frame.check_sum = this->ipc_check_sum_((const uint8_t*) &speed_frame, STANDARD_FRAME_LEN-2);
 
-    if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
+    if (this -> ipc_write_(fd, (const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
     {
         //RCLCPP_INFO(this->get_logger(), "Send speed frame\n");
     }
@@ -272,7 +279,7 @@ bool turn_on_robot::send_mode_switch_to_mcb_(int mode)
     speed_frame.data1 = mode & 0xff;
     speed_frame.check_sum = this->ipc_check_sum_((const uint8_t*) &speed_frame, STANDARD_FRAME_LEN-2);
 
-    if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
+    if (this -> ipc_write_(fd, (const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
     {
         //RCLCPP_INFO(this->get_logger(), "Send control mode switch %d\n", mode);
     }
@@ -297,7 +304,7 @@ bool turn_on_robot::send_pos_distance_to_mcb_(float pos_x)
     speed_frame.data2 = p_x & 0xff;
     speed_frame.check_sum = this->ipc_check_sum_((const uint8_t*) &speed_frame, STANDARD_FRAME_LEN-2);
 
-    if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
+    if (this -> ipc_write_(fd, (const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
     {
         //RCLCPP_INFO(this->get_logger(), "Send pos x %.3f\n", pos_x);
     }
@@ -322,7 +329,7 @@ bool turn_on_robot::send_pos_angle_to_mcb_(float pos_z)
     speed_frame.data2 = p_z & 0xff;
     speed_frame.check_sum = this->ipc_check_sum_((const uint8_t*) &speed_frame, STANDARD_FRAME_LEN-2);
 
-    if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
+    if (this -> ipc_write_(fd, (const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
     {
         //RCLCPP_INFO(this->get_logger(), "Send pos z %.3f\n", pos_z);
     }
@@ -485,7 +492,7 @@ void turn_on_robot::send_parameter_to_mcb_(int subcmd, int16_t data)
     //send frame
     speed_frame.check_sum = this->ipc_check_sum_((const uint8_t*) &speed_frame, STANDARD_FRAME_LEN-2);
 
-    if (this -> ipc_write_((const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
+    if (this -> ipc_write_(fd, (const uint8_t *)&speed_frame, STANDARD_FRAME_LEN) > 0)
     {
         //RCLCPP_INFO(this->get_logger(), "Send parameter subcmd %d data %d\n", subcmd, data);
     }
@@ -600,7 +607,7 @@ void turn_on_robot::get_ipc_frame_(void)
         //RCLCPP_INFO(this->get_logger(), "Enter get_ipc_frame loop");
 
         /*  get right frame header   */
-        if (this->ipc_read_(&frame_header,1))
+        if (this->ipc_read_(fd, &frame_header,1))
         {
             frame_len = 0;
 
@@ -622,13 +629,13 @@ void turn_on_robot::get_ipc_frame_(void)
             {
                 //read the full frame;
                 buffer[0] = frame_header;
-                rec_data_len = this->ipc_read_(&buffer[1],frame_len-1);
+                rec_data_len = this->ipc_read_(fd, &buffer[1],frame_len-1);
 
                 if (rec_data_len < (frame_len -1 ))
                 {
                     RCLCPP_ERROR(this->get_logger(), "Debug receive command rec_data_len_1=%d",rec_data_len);
                     std::this_thread::sleep_for(std::chrono::microseconds(200));
-                    rec_data_len = this->ipc_read_(&buffer[1+rec_data_len],frame_len-1-rec_data_len) + rec_data_len;
+                    rec_data_len = this->ipc_read_(fd, &buffer[1+rec_data_len],frame_len-1-rec_data_len) + rec_data_len;
                 }
 
                 if ((frame_len -1 ) == rec_data_len)
@@ -703,12 +710,10 @@ void turn_on_robot::get_ipc_frame_(void)
 
 void turn_on_robot::reset_mcb(void)
 {
-    int cmd;
     int ret;
 
-	cmd = MCB_RESET_MAGIC_CMD;
-	ret = this->ipc_ioctl_(cmd);
-	RCLCPP_INFO(this->get_logger(),"qti_robot_amr reset mcb %d", ret);
+    ret = qrc_mcb_reset(QRC_GPIOCHIP, QRC_RESETGPIO);
+    RCLCPP_INFO(this->get_logger(),"qti_robot_amr reset mcb %d", ret);
 	std::this_thread::sleep_for(std::chrono::seconds(18));  // MCU loader wait 15s + delta 3s
 }
 
@@ -720,18 +725,18 @@ bool turn_on_robot::init(void)
     char *config_data;
 
     //open qrc
-    qrc_.open();
+    fd = qrc_udriver_open(QRC_FD);
 
-    if(qrc_.isOpen())
+    if(fd > 0)
     {
-        //RCLCPP_INFO(this->get_logger(),"qti_robot_amr qrc port opened");
+        RCLCPP_INFO(this->get_logger(),"qti_robot_amr qrc port opened");
     }
 
 #ifdef ODOM_DATA_TEST
     ofs_odom_f_.open("odom.txt", ios::out);
 #endif
 
-    ifs_config_f_.open("/etc/car.conf", ios::in);
+    ifs_config_f_.open("/opt/qcom/qirf-sdk/etc/car.conf", ios::in);
 
     while (ifs_config_f_.is_open()&&!ifs_config_f_.eof())
     {

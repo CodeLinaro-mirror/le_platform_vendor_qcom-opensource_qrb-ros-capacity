@@ -2,9 +2,10 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
-/** qrc interface **/
-
 #include "qti_qrc_common.h"
+#include <termios.h>
+
+#define DEFAULT_BAUDRATE 115200
 
 static int userial_to_tcio_baud(int cfg_baud)
 {
@@ -57,81 +58,96 @@ static int qrc_serial_set_baud(int fd, uint32_t serial_baud)
 	return ret;
 }
 
-struct bus_device *qrc_serial_open(const char *qrc_dev, int baudrate)
+int qrc_serial_open(const char *qrc_dev)
 {
-	struct bus_device *serial_device = (struct bus_device *)malloc(sizeof(struct bus_device));;
-
-	serial_device->fd = open(qrc_dev , O_RDWR|O_NONBLOCK);
-	if (serial_device->fd < 0) {
+	int fd = open(qrc_dev, O_RDWR|O_NONBLOCK);
+	if (fd < 0) {
 		fprintf(stderr, "Failed to open QRC tty device\n");
-		free(serial_device);
-		return NULL;
+		return fd;
 	}
 
-	int ret = qrc_serial_set_baud(serial_device->fd, baudrate);  //Set the baud rate
+	int ret = qrc_serial_set_baud(fd, DEFAULT_BAUDRATE);  //Set the baud rate
 	if (ret < 0) {
 		fprintf(stderr, "Failed to set tty device baud\n");
-		close(serial_device->fd);
-		free(serial_device);
-		return NULL;
+		close(fd);
+		return ret;
 	}
-	return serial_device;
+	return fd;
 }
 
-static ssize_t qrc_serial_write(struct bus_device *serial_device, const char *data, size_t size)
+static ssize_t qrc_serial_write(int fd, const char *data, size_t size)
 {
-	if (serial_device == NULL) {
+	if (fd < 0) {
 		fprintf(stderr, "Failed to write, No initialization\n");
 		return -1;
 	}
-	return write(serial_device->fd, data, size);
+	if (data == NULL) {
+		fprintf(stderr, "Failed to write, data is empty\n");
+		return -1;
+	}
+
+	if (size == 0) {
+		return 0;
+	}
+	return write(fd, data, size);
 }
 
-static ssize_t qrc_serial_read(struct bus_device *serial_device, char *data, size_t size)
+static ssize_t qrc_serial_read(int fd, char *data, size_t size)
 {
-	if (serial_device == NULL) {
+	if (fd < 0) {
 		fprintf(stderr, "Failed to read, No initialization\n");
 		return -1;
 	}
+
+	if (data == NULL) {
+		fprintf(stderr, "Failed to read, data is empty\n");
+		return -1;
+	}
+
+	if (size == 0) {
+		return 0;
+	}
+
 	size_t bytes_available = 0;
-	ioctl(serial_device->fd, FIONREAD, (int *)&bytes_available);
+	ioctl(fd, FIONREAD, (int *)&bytes_available);
+	if (bytes_available == 0) {
+		return 0;
+	}
 	if (bytes_available >= size) {
-		return read(serial_device->fd, data, size);
+		return read(fd, data, size);
 	} else {
-		return read(serial_device->fd, data, bytes_available);
+		return read(fd, data, bytes_available);
 	}
 }
 
-static int qrc_serial_fionread(struct bus_device *serial_device, int *arg)
+static int qrc_serial_fionread(int fd, int *arg)
 {
-	if (serial_device == NULL) {
-		fprintf(stderr, "Failed to ioctl, No initialization\n");
+	if (fd < 0) {
+		fprintf(stderr, "Failed to fionread, No initialization\n");
 		return -1;
 	}
-	return ioctl(serial_device->fd, FIONREAD, arg);
+	return ioctl(fd, FIONREAD, arg);
 }
 
-static int qrc_serial_tcflsh(struct bus_device *serial_device, unsigned long arg)
+static int qrc_serial_tcflsh(int fd)
 {
-	if (serial_device == NULL) {
-		fprintf(stderr, "Failed to ioctl, No initialization\n");
+	if (fd < 0) {
+		fprintf(stderr, "Failed to tcflsh, No initialization\n");
 		return -1;
 	}
-	return ioctl(serial_device->fd, TCFLSH, arg);
+	return ioctl(fd, TCFLSH, TCIOFLUSH);
 }
 
-static void qrc_serial_close(struct bus_device *serial_device)
+static void qrc_serial_close(int fd)
 {
-	if (serial_device == NULL) {
+	if (fd < 0) {
 		fprintf(stderr, "Warning: No initialization\n");
 		return;
 	}
-	close(serial_device->fd);
-	free(serial_device);
-	serial_device = NULL;
+	close(fd);
 }
 
-struct qrc_hal_ops qrc_uart_ops = {
+struct qrc_device_ops qrc_uart_ops = {
 	.open		= qrc_serial_open,
 	.close		= qrc_serial_close,
 	.write		= qrc_serial_write,
