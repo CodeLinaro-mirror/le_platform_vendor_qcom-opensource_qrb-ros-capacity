@@ -1,16 +1,22 @@
 cmake_minimum_required(VERSION 3.8)
-project(qti_arm_daemon)
+project(qrb_ros_manipulator)
+
+if(NOT CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 14)
+endif()
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  add_compile_options(-Wall -Wextra -Wpedantic)
+  add_compile_options(-Wall -Wextra -Wpedantic -Wno-reorder)
 endif()
 
 # find dependencies
 find_package(ament_cmake REQUIRED)
 
 find_package(rclcpp REQUIRED)
-find_package(qti_arm_interfaces REQUIRED)
-find_package(qti_arm_manager REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(qrb_manipulator_controller REQUIRED)
+find_package(qrb_ros_manipulator_msgs REQUIRED)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -26,23 +32,34 @@ endif()
 
 include_directories("${PROJECT_SOURCE_DIR}/include")
 
-add_executable(qti_arm_daemon
-  src/arm_daemon.cpp
-  src/arm_service_server_node.cpp
+add_executable(qrb_ros_manipulator
+  src/main.cpp
+  src/manipulator_controller.cpp
+  src/topic/manipulator_exception_publisher.cpp
+  src/service/manipulator_control_service_server.cpp
   )
 
-ament_target_dependencies(qti_arm_daemon
-  qti_arm_interfaces
-  qti_arm_manager
+ament_target_dependencies(qrb_ros_manipulator
+  qrb_manipulator_controller
+  qrb_ros_manipulator_msgs
   rclcpp
+  std_msgs
+  geometry_msgs
   )
+#target_link_libraries(qrb_ros_manipulator qrb_manipulator_controller)
+
+install(
+  DIRECTORY include/
+  DESTINATION include
+)
 
 install(TARGETS
-  qti_arm_daemon
+qrb_ros_manipulator
   DESTINATION lib/${PROJECT_NAME})
 
 install(DIRECTORY
   launch
+  config
   DESTINATION share/${PROJECT_NAME}/
 )
 
