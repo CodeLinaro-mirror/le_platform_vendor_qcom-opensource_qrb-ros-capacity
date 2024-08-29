@@ -109,6 +109,7 @@ protected:
   std::shared_ptr<ParameterManager> parameter_manager_;
   std::shared_ptr<CallbackManager> cb_manager_;
   std::vector<ComponentStatus> status_list_;
+  int listener_;
   uint8_t camera_id_;
   int pipeline_id_{ -1 };
 };

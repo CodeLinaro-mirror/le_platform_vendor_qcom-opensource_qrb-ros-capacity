@@ -20,15 +20,18 @@ set(LIBRARY_SOURCES
   src/executor/camera.cpp
   src/executor/executor_base.cpp
   src/executor/qr_code_detect.cpp
-  )
+  src/executor/video.cpp
+  src/executor/object_detect.cpp
+  src/executor/image_segment.cpp
+)
 
 add_library(${PROJECT_NAME} SHARED
   ${LIBRARY_SOURCES}
-  )
+)
 
 target_link_libraries(${PROJECT_NAME}
   yaml-cpp
-  )
+)
 
 set_target_properties(${PROJECT_NAME} PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION 1)
 target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -36,12 +39,12 @@ target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/in
 install(TARGETS ${PROJECT_NAME}
   LIBRARY DESTINATION lib
   ARCHIVE DESTINATION lib
-  )
+)
 
 install(DIRECTORY include/
   DESTINATION include
-  )
+)
 
 install(FILES config/vision_manager_node.conf
   DESTINATION /etc/${PROJECT_NAME}
-  )
+)

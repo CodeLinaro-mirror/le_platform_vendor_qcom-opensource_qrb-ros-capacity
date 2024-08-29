@@ -5,7 +5,10 @@
 #include <iostream>
 
 #include "qrb_vision_manager/executor/camera.hpp"
+#include "qrb_vision_manager/executor/image_segment.hpp"
+#include "qrb_vision_manager/executor/object_detect.hpp"
 #include "qrb_vision_manager/executor/qr_code_detect.hpp"
+#include "qrb_vision_manager/executor/video.hpp"
 
 namespace qrb::vision_manager
 {
@@ -30,15 +33,15 @@ void MissionManager::start_task(const int type, const uint8_t camera_id, const i
       break;
     case TaskCommand::REGISTER_VIDEO:
       task_name = ExecutorBase::VIDEO + "-" + std::to_string(camera_id);
-      // base = std::make_shared<VideoExecutor>();
+      base = std::make_shared<VideoExecutor>(cb_manager_, camera_id);
       break;
     case TaskCommand::REGISTER_OBJECT_DETECT:
       task_name = ExecutorBase::OBJECT_DETECT + "-" + std::to_string(camera_id);
-      // base = std::make_shared<ObjectDetectExecutor>();
+      base = std::make_shared<ObjectDetectExecutor>(cb_manager_, camera_id);
       break;
     case TaskCommand::REGISTER_IMAGE_SEGEMENT:
       task_name = ExecutorBase::IMAGE_SEGEMENT + "-" + std::to_string(camera_id);
-      // base = std::make_shared<ImageSegmentExecutor>();
+      base = std::make_shared<ImageSegmentExecutor>(cb_manager_, camera_id);
       break;
     default:
       break;
