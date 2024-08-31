@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
+#include "navigation_algorithm/nav_planner.hpp"
+
 #include <chrono>
 #include <cmath>
 #include <iomanip>
@@ -13,14 +15,13 @@
 #include <vector>
 
 #include "navigation_algorithm/astar.hpp"
-#include "navigation_algorithm/nav_planner.hpp"
 
 namespace qrb
 {
 namespace navigation_manager
 {
 
-NavPlanner::NavPlanner(const std::shared_ptr<tf2_ros::Buffer>& tf)
+NavPlanner::NavPlanner(const std::shared_ptr<tf2_ros::Buffer> & tf)
 {
   astar_planner_ = std::make_unique<navigation_manager::Astar>();
   plan_map_y_len_ = 0;
@@ -34,7 +35,7 @@ NavPlanner::~NavPlanner()
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "Removed NavPlanner.");
 }
 
-bool NavPlanner::world_to_map(double world_x, double world_y, uint16_t& map_x, uint16_t& map_y)
+bool NavPlanner::world_to_map(double world_x, double world_y, uint16_t & map_x, uint16_t & map_y)
 {
   // The coordinates of the point are in the first quadrant
 
@@ -42,22 +43,22 @@ bool NavPlanner::world_to_map(double world_x, double world_y, uint16_t& map_x, u
   map_y = static_cast<uint16_t>(std::round(world_y / map_resolution_));
 
   if (map_x < map_x_size_ && map_y < map_y_size_) {
-    RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "world to map success .map_x=%d,map_y=%d", map_x,
-                map_y);
+    RCLCPP_INFO(
+        rclcpp::get_logger("nav_planner"), "world to map success .map_x=%d,map_y=%d", map_x, map_y);
     return true;
   }
 
-  RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "worldToMap failed.map_x=%d,map_y=%d", map_x,
-              map_y);
+  RCLCPP_INFO(
+      rclcpp::get_logger("nav_planner"), "worldToMap failed.map_x=%d,map_y=%d", map_x, map_y);
   return false;
 }
-void NavPlanner::map_to_world(uint16_t map_x, uint16_t map_y, double& world_x, double& world_y)
+void NavPlanner::map_to_world(uint16_t map_x, uint16_t map_y, double & world_x, double & world_y)
 {
   world_x = map_x * map_resolution_;
   world_y = map_y * map_resolution_;
 }
 
-void NavPlanner::map_to_world(float map_x, float map_y, double& world_x, double& world_y)
+void NavPlanner::map_to_world(float map_x, float map_y, double & world_x, double & world_y)
 {
   world_x = map_x * map_resolution_;
   world_y = map_y * map_resolution_;
@@ -65,8 +66,8 @@ void NavPlanner::map_to_world(float map_x, float map_y, double& world_x, double&
 
 double NavPlanner::squared_distance(geometry_msgs::msg::Pose pose1, geometry_msgs::msg::Pose pose2)
 {
-  return sqrt(pow(pose1.position.x - pose2.position.x, 2) +
-              pow(pose1.position.y - pose2.position.y, 2));
+  return sqrt(
+      pow(pose1.position.x - pose2.position.x, 2) + pow(pose1.position.y - pose2.position.y, 2));
 }
 
 /*
@@ -107,17 +108,17 @@ void NavPlanner::init_plan_map(uint32_t map_x_size, uint32_t map_y_size)
   }
   delete[] plan_map_;
   // map_y represents the number of rows,
-  plan_map_ = new uint8_t*[map_y];
+  plan_map_ = new uint8_t *[map_y];
 
   for (i = 0; i < map_y; i++) {
     plan_map_[i] = new uint8_t[map_x];
   }
   plan_map_y_len_ = map_y;
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "init plan map finish x= %d,y=%d,pladd=%p.", map_x,
-              map_y, &plan_map_[0][0]);
+      map_y, &plan_map_[0][0]);
 }
 
-void NavPlanner::update_global_map(nav_msgs::msg::OccupancyGrid& global_map)
+void NavPlanner::update_global_map(nav_msgs::msg::OccupancyGrid & global_map)
 {
   map_x_size_ = global_map.info.width;
   map_y_size_ = global_map.info.height;
@@ -128,7 +129,7 @@ void NavPlanner::update_global_map(nav_msgs::msg::OccupancyGrid& global_map)
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "set map done");
 }
 
-void NavPlanner::update_narrow_area(std::vector<narrow_info>& narr_list)
+void NavPlanner::update_narrow_area(std::vector<narrow_info> & narr_list)
 {
   // Convert the arrow coordinates to map coordinates.
   if (astar_planner_.get()) {
@@ -181,8 +182,10 @@ void NavPlanner::set_plan_map(void)
 }
 
 /* Obtain the star path and convert it to a pose path in the world coordinate system */
-bool NavPlanner::make_pathplan(const point_2d& start, const point_2d& goal, double tolerance,
-                               std::vector<point_2d>& path)
+bool NavPlanner::make_pathplan(const point_2d & start,
+    const point_2d & goal,
+    double tolerance,
+    std::vector<point_2d> & path)
 {
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "make path plan.");
   double world_x, world_y;
@@ -201,12 +204,12 @@ bool NavPlanner::make_pathplan(const point_2d& start, const point_2d& goal, doub
   world_to_map(world_x, world_y, plan_goal[0], plan_goal[1]);
 
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"),
-              "Making plan from (%.2f,%.2f) to (%.2f,%.2f), resolution=%f", start.x, start.y,
-              goal.x, goal.y, map_resolution_);
+      "Making plan from (%.2f,%.2f) to (%.2f,%.2f), resolution=%f", start.x, start.y, goal.x,
+      goal.y, map_resolution_);
 
   if ((map_y_size_ == 0) || (map_x_size_ == 0)) {
-    RCLCPP_ERROR(rclcpp::get_logger("nav_planner"), "Map(%d,%d) is invalid", map_y_size_,
-                 map_x_size_);
+    RCLCPP_ERROR(
+        rclcpp::get_logger("nav_planner"), "Map(%d,%d) is invalid", map_y_size_, map_x_size_);
     return false;
   }
   // X represents the number of columns, y represents the number of rows
@@ -230,8 +233,8 @@ bool NavPlanner::make_pathplan(const point_2d& start, const point_2d& goal, doub
 
 // Convert the path in the grid map to the real path in the world.
 void NavPlanner::parse_plan_from_grid(std::vector<uint16_t> path_height,
-                                      std::vector<uint16_t> path_weight,
-                                      std::vector<point_2d>& path)
+    std::vector<uint16_t> path_weight,
+    std::vector<point_2d> & path)
 {
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "parse_plan_from_grid.");
   uint16_t grid_x;
@@ -254,7 +257,8 @@ void NavPlanner::parse_plan_from_grid(std::vector<uint16_t> path_height,
 }
 
 void NavPlanner::parse_plan_from_grid(std::vector<float> path_height,
-                                      std::vector<float> path_weight, std::vector<point_2d>& path)
+    std::vector<float> path_weight,
+    std::vector<point_2d> & path)
 {
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "parse_plan_from_grid.");
   float grid_x;
@@ -281,7 +285,7 @@ void NavPlanner::clear_plan_map_cell(uint16_t map_x, uint16_t map_y)
   // costmap_->setCost(map_x, map_y, nav2_costmap_2d::FREE_SPACE);
 }
 
-std::vector<point_2d> NavPlanner::create_plan(const point_2d& start, const point_2d& goal)
+std::vector<point_2d> NavPlanner::create_plan(const point_2d & start, const point_2d & goal)
 {
   // unsigned int max_x_start, max_y_start, max_x_goal, max_y_goal;
   std::vector<point_2d> nav_path;

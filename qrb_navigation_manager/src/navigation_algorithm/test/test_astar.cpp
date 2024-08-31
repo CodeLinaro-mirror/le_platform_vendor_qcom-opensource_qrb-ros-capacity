@@ -3,17 +3,16 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
-#include <iostream>
-#include <vector>
 #include <algorithm>
 #include <fstream>
-#include <sstream>
+#include <iostream>
 #include <opencv2/opencv.hpp>
 #include <opencv2/plot.hpp>
+#include <sstream>
+#include <vector>
 
-#include "rclcpp/rclcpp.hpp"
+//#include "rclcpp/rclcpp.hpp"
 #include "navigation_algorithm/astar.hpp"
-#include "marking_system/narrow_info.hpp"
 
 using namespace cv;
 
@@ -24,23 +23,22 @@ uint8_t grid_map[50][40] = { 0 };
             {1,1,1,5},
             {1,1,1,5}}; */
 
-uint16_t start[2] = { 125, 25 };  // height=25,width=125
-// uint16_t goal[2] ={100,165};
-uint16_t goal[2] = { 85, 100 };
-// uint16_t goal[2] ={130,135};
+// uint16_t start[2] = { 125, 25 };  // height=25,width=125
+uint16_t start[2] = { 127, 143 };
+uint16_t goal[2] = { 137, 161 };
 
 std::vector<float> path_x;
 std::vector<float> path_y;
 
-void array2Mat(cv::Mat* image, uint8_t** img_data, int height, int width);
+void array2Mat(cv::Mat * image, uint8_t ** img_data, int height, int width);
 // Draw a grid diagram
-void plot_grid(cv::Mat* image, int image_h, int image_w, int pixel, uint8_t cost);
+void plot_grid(cv::Mat * image, int image_h, int image_w, int pixel, uint8_t cost);
 
-int main(int argc, char* argv[])
+int main(int argc, char * argv[])
 {
   int i, j;
-  uint8_t** map;
-  int** cost_map;
+  uint8_t ** map;
+  int ** cost_map;
   uint32_t cost_map_height;
   uint32_t cost_map_width;
   double resolution;
@@ -50,9 +48,10 @@ int main(int argc, char* argv[])
   uint16_t map_y = 0;
 
   // narrow area
-  struct navigation_manager::narrow_info narrow_area;
-  narrow_area.marked_point1 = std::make_shared<navigation_manager::point_2d>();
-  narrow_area.marked_point2 = std::make_shared<navigation_manager::point_2d>();
+  /*
+  struct qrb::navigation_manager::narrow_info narrow_area;
+  narrow_area.marked_point1 = std::make_shared<qrb::navigation_manager::point_2d>();
+  narrow_area.marked_point2 = std::make_shared<qrb::navigation_manager::point_2d>();
 
   narrow_area.id = 0;
   narrow_area.marked_point1->x = 120;  // width
@@ -67,7 +66,7 @@ int main(int argc, char* argv[])
   narrow_area.area.point3_y = 70;
   narrow_area.area.point4_x = 100;
   narrow_area.area.point4_y = 60;
-
+*/
   // Read costmap from txt
 
   f_cost.open("src/navigation_algorithm/test/costmap.txt", std::ios::in);
@@ -84,7 +83,7 @@ int main(int argc, char* argv[])
 
     std::string tmp;
 
-    cost_map = new int*[cost_map_height];
+    cost_map = new int *[cost_map_height];
     getline(f_cost, tmp, '\n');
 
     for (i = 0; i < cost_map_height; i++) {
@@ -113,7 +112,7 @@ int main(int argc, char* argv[])
   map_x = cost_map_height;
   map_y = cost_map_width;
 
-  map = new uint8_t*[map_x];
+  map = new uint8_t *[map_x];
   for (int i = 0; i < map_x; i++) {
     map[i] = new uint8_t[map_y];
   }
@@ -127,8 +126,8 @@ int main(int argc, char* argv[])
   }
 
   std::cout << "init start \n " << std::endl;
-  std::unique_ptr<navigation_manager::Astar> astar_planner_;
-  astar_planner_ = std::make_unique<navigation_manager::Astar>();
+  std::unique_ptr<qrb::navigation_manager::Astar> astar_planner_;
+  astar_planner_ = std::make_unique<qrb::navigation_manager::Astar>();
 
   std::cout << "init map start address 2222 = " << map << std::endl;
   astar_planner_->set_gridmap(map, map_x, map_y);
@@ -137,16 +136,16 @@ int main(int argc, char* argv[])
   std::cout << "init ok \n " << std::endl;
 
   // Set up narrow areas
-  std::vector<navigation_manager::narrow_info> narrow_list;
-  narrow_list.push_back(narrow_area);
-  astar_planner_->set_narrow_info(narrow_list);
+  // std::vector<qrb::navigation_manager::narrow_info> narrow_list;
+  // narrow_list.push_back(narrow_area);
+  // astar_planner_->set_narrow_info(narrow_list);
 
   // use astar get path
   if (astar_planner_->get_astar_path(path_x, path_y)) {
     std::cout << "test astar get path \n\n " << std::endl;
     std::cout << "path_x:path_y \n " << std::endl;
     for (i = 0; i < path_x.size(); i++) {
-      std::cout << "x:" << path_x[i] << "\t y: " << path_y[i] << "\n" << std::endl;
+      std::cout << path_x[i] << "\t\t" << path_y[i] << "\n" << std::endl;
     }
 
   } else {
@@ -164,7 +163,7 @@ int main(int argc, char* argv[])
 }
 
 // Convert a two-dimensional array of unsigned char type to a Mat data class of OpenCV
-void array2Mat(cv::Mat* image, uint8_t** img_data, int height, int width)
+void array2Mat(cv::Mat * image, uint8_t ** img_data, int height, int width)
 {
   for (unsigned int i = 0; i < height; i++) {
     for (unsigned int j = 0; j < width; j++) {
@@ -174,14 +173,14 @@ void array2Mat(cv::Mat* image, uint8_t** img_data, int height, int width)
 }
 
 // Draw a grid diagram
-void plot_grid(cv::Mat* image, int image_h, int image_w, int pixel, uint8_t cost)
+void plot_grid(cv::Mat * image, int image_h, int image_w, int pixel, uint8_t cost)
 {
   int start_h = image_h;
   int start_w = image_w;
   Rect rec;
 
-  rec = cv::Rect(cv::Point(image_h + 1, image_w + 1),
-                 cv::Point(image_h + pixel - 1, image_w + pixel - 1));
+  rec = cv::Rect(
+      cv::Point(image_h + 1, image_w + 1), cv::Point(image_h + pixel - 1, image_w + pixel - 1));
   std::vector<Point> contour;
   contour.push_back(rec.tl());
   contour.push_back(Point(rec.tl().x + rec.width, rec.tl().y));
