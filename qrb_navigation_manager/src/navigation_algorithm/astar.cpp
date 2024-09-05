@@ -23,6 +23,9 @@ namespace qrb
 namespace navigation_manager
 {
 
+#define CHECK_CIRCLE_1 (3)
+#define CHECK_CIRCLE_2 (5)
+
 //从大到小排序。
 bool node_cmp(navigation_manager::Astar::AstarNode * node1,
     navigation_manager::Astar::AstarNode * node2)
@@ -369,14 +372,65 @@ bool Astar::get_astar_path(std::vector<float> & path_height, std::vector<float> 
     init_gridmap_narrow_area(grid_map_, map_height_max_, map_width_max_, narrow_list_, 0.5);
   }
 
+  uint16_t start_backup[2];
+  uint16_t goal_backup[2];
+  std::vector<uint16_t> start_free;
+  std::vector<uint16_t> goal_free;
+  bool start_in_obstacle = false;
+  bool goal_in_obstacle = false;
+
   init_costmap();
   init_priority_buff(true);
+
+  if (costarr_[start_index_[0]][start_index_[1]] >= (COST_OBS - 1)) {
+    if (!check_point_obstacle(start_index_, start_free, CHECK_CIRCLE_1)) {
+      if (!check_point_obstacle(start_index_, start_free, CHECK_CIRCLE_2)) {
+        printf("get_astar_path: start is invalid \n");
+        return false;
+      }
+    }
+    //
+    start_backup[0] = start_index_[0];
+    start_backup[1] = start_index_[1];
+    start_index_[0] = start_free[0];
+    start_index_[1] = start_free[1];
+    start_in_obstacle = true;
+  }
+
+  // check goal if in obstacle.
+  if (costarr_[goal_index_[0]][goal_index_[1]] >= (COST_OBS - 1)) {
+    if (!check_point_obstacle(goal_index_, goal_free, CHECK_CIRCLE_1)) {
+      if (!check_point_obstacle(goal_index_, goal_free, CHECK_CIRCLE_2)) {
+        printf("get_astar_path: goal is invalid \n");
+        return false;
+      }
+    }
+    //
+    goal_backup[0] = goal_index_[0];
+    goal_backup[1] = goal_index_[1];
+    goal_index_[0] = goal_free[0];
+    goal_index_[1] = goal_free[1];
+    goal_in_obstacle = true;
+  }
+
+  init_cost(goal_index_[0], goal_index_[1], 0);
 
   bool res = calculate_potential_map(cycle);
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "calculate_potential_map result= %d ,cycle = %d.",
       res, cycle);
   calc_path(cycle);
   get_pot_path(path_height, path_width);
+
+  // add the obstacle point
+  if (start_in_obstacle) {
+    path_height.insert(path_height.begin(), start_backup[0]);
+    path_width.insert(path_width.begin(), start_backup[1]);
+  }
+  if (goal_in_obstacle) {
+    path_height.push_back(goal_backup[0]);
+    path_width.push_back(goal_backup[1]);
+  }
+
   // smooth
   path_smooth(path_height, path_width);
 
@@ -607,7 +661,7 @@ void Astar::init_priority_buff(bool keepit)
   }
 
   // set goal potential as 0.
-  init_cost(goal_index_[0], goal_index_[1], 0);
+  // init_cost(goal_index_[0], goal_index_[1], 0);
 }
 
 // Use A* method for setting priorities
@@ -1258,6 +1312,83 @@ double Astar::get_path_angle(float x1, float y1, float x2, float y2)
   }
   angle = acos(dot / (normal_1 * normal_2));
   return (angle * (180 / 3.1416));
+}
+
+// check point if in obstacle.
+// if return true, the point in obstacle and output the fake point which not in obstacle.
+bool Astar::check_point_obstacle(uint16_t point_index[2],
+    std::vector<uint16_t> & no_obs_index,
+    int step)
+{
+  int x = point_index[0];
+  int y = point_index[1];
+  std::vector<int> avai_index;  // available point index
+  int i = 0;
+  printf("jiong debug check_point_obstacle\n");
+  std::array<std::array<int, 8>, 2> index_eight = { { { 1, 1, 0, -1, -1, -1, 0, 1 },
+      { 0, 1, 1, 1, 0, -1, -1, -1 } } };
+
+  if (costarr_[x][y] >= (COST_OBS - 1) && step > 0) {
+    // point in obstacle
+    std::array<int, 8> x_list;
+    std::array<int, 8> y_list;
+    for (i = 0; i < 8; i++) {
+      x_list[i] = x + index_eight[0][i] * step;
+      y_list[i] = y + index_eight[1][i] * step;
+    }
+
+    int count = 0;
+
+    int pre_x, pre_y, pre_index;
+    int present_x, present_y;
+
+    for (i = 0; i < 8; i++) {
+      // check node if available
+      if (i == 0) {
+        pre_x = x_list[7];
+        pre_y = y_list[7];
+        pre_index = 7;
+      } else {
+        pre_x = x_list[i - 1];
+        pre_y = y_list[i - 1];
+        pre_index = i - 1;
+      }
+      present_x = x_list[i];
+      present_y = y_list[i];
+
+      if (present_x < map_height_max_ && present_y < map_width_max_ && pre_x < map_height_max_ &&
+          pre_y < map_width_max_) {
+        if (costarr_[pre_x][pre_y] >= (COST_OBS - 1) &&
+            costarr_[present_x][present_y] < (COST_OBS - 1)) {
+          avai_index.push_back(i);
+          count = count + 1;
+        } else if (costarr_[pre_x][pre_y] < (COST_OBS - 1) &&
+                   costarr_[present_x][present_y] >= (COST_OBS - 1)) {
+          avai_index.push_back(pre_index);
+          count = count + 1;
+        }
+        if (count == 2) {
+          printf("jiong get two valid point \n");
+          break;
+        }
+      } else {
+        continue;
+      }
+    }
+    // calculate the best node.
+    if (count == 2) {
+      no_obs_index.clear();
+      no_obs_index.push_back(std::round((x_list[avai_index[0]] + x_list[avai_index[1]]) / 2));
+      no_obs_index.push_back(std::round((y_list[avai_index[0]] + y_list[avai_index[1]]) / 2));
+      return true;
+    } else if (count == 1) {
+      no_obs_index.push_back(x_list[avai_index[0]]);
+      no_obs_index.push_back(y_list[avai_index[0]]);
+      return true;
+    }
+    printf("jiong get count =%d \n", count);
+  }
+  return false;
 }
 
 }  // namespace navigation_manager
