@@ -3,17 +3,18 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
-#include <iostream>
-#include <vector>
-#include <algorithm>
-#include <opencv2/opencv.hpp>
 #include <stdio.h>
-#include <cmath>
 
-#include "rclcpp/rclcpp.hpp"
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <opencv2/opencv.hpp>
+#include <vector>
+
+#include "marking_system/narrow_info.hpp"
 #include "navigation_algorithm/astar.hpp"
 #include "navigation_algorithm/nav_planner.hpp"
-#include "marking_system/narrow_info.hpp"
+#include "rclcpp/rclcpp.hpp"
 
 namespace qrb
 {
@@ -28,8 +29,11 @@ namespace navigation_manager
 // Function 2, traverse whether the path is in a narrow area.
 
 // Update the cost value of the arrow section in the map to a specific cost.
-bool init_gridmap_narrow_area(uint8_t** grid_map, int map_height_size, int map_width_size,
-                              const std::vector<narrow_info> narrow_list, float resolution)
+bool init_gridmap_narrow_area(uint8_t ** grid_map,
+    int map_height_size,
+    int map_width_size,
+    const std::vector<narrow_info> narrow_list,
+    float resolution)
 {
   float R[2][2] = { 0.0, 0.0, 0.0, 0.0 };
   double t[2];
@@ -65,8 +69,8 @@ bool init_gridmap_narrow_area(uint8_t** grid_map, int map_height_size, int map_w
     // Calculate the length and width of the rectangular area
     double weight = hypot(delta_x, delta_y);  // p1 & p2
 
-    double height = hypot(narrow.area.point4_x - narrow.area.point1_x,
-                          narrow.area.point4_x - narrow.area.point1_x);
+    double height = hypot(
+        narrow.area.point4_x - narrow.area.point1_x, narrow.area.point4_x - narrow.area.point1_x);
     // Mark the corresponding points as specific cost values, rasterize them through resolution,
     // and round them to the nearest whole number.
     for (double i = 0; i < height; i = i + resolution) {
@@ -103,8 +107,9 @@ bool init_gridmap_narrow_area(uint8_t** grid_map, int map_height_size, int map_w
 }
 
 // The function determines whether the path has passed through a narrow area.
-bool check_path_in_narrow_area(std::vector<float>& pathx, std::vector<float>& pathy,
-                               const std::vector<narrow_info> narrow_list)
+bool check_path_in_narrow_area(std::vector<float> & pathx,
+    std::vector<float> & pathy,
+    const std::vector<narrow_info> narrow_list)
 {
   narrow_area narr_area;
   point_2d point;
@@ -226,7 +231,7 @@ bool check_path_in_narrow_area(std::vector<float>& pathx, std::vector<float>& pa
 }
 
 // Function judgment for narrow areas
-bool check_point_in_narrow_area(const narrow_area& area, point_2d& point)
+bool check_point_in_narrow_area(const narrow_area & area, point_2d & point)
 {
   std::vector<cv::Point2f> contour;
   contour.emplace_back(area.point1_x, area.point1_y);

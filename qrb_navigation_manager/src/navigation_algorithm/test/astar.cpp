@@ -3,12 +3,13 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
+#include "navigation_algorithm/astar.hpp"
+
+#include <algorithm>
 #include <iostream>
 #include <vector>
-#include <algorithm>
 
 #include "rclcpp/rclcpp.hpp"
-#include "navigation_algorithm/astar.hpp"
 
 namespace qrb
 {
@@ -16,8 +17,8 @@ namespace navigation_manager
 {
 
 // Sort from large to small.
-bool node_cmp(navigation_manager::Astar::AstarNode* node1,
-              navigation_manager::Astar::AstarNode* node2)
+bool node_cmp(navigation_manager::Astar::AstarNode * node1,
+    navigation_manager::Astar::AstarNode * node2)
 {
   return node1->f_cost > node2->f_cost;
 }
@@ -48,7 +49,7 @@ Astar::~Astar(void)
   }
 }
 
-void Astar::init_gridmap(uint8_t** map, uint16_t map_x, uint16_t map_y)
+void Astar::init_gridmap(uint8_t ** map, uint16_t map_x, uint16_t map_y)
 {
   int i, j;
 
@@ -59,7 +60,7 @@ void Astar::init_gridmap(uint8_t** map, uint16_t map_x, uint16_t map_y)
   }
   delete[] grid_map_;
 
-  grid_map_ = new uint8_t*[map_x];
+  grid_map_ = new uint8_t *[map_x];
   for (i = 0; i < map_x; i++) {
     grid_map_[i] = new uint8_t[map_y];
   }
@@ -71,14 +72,14 @@ void Astar::init_gridmap(uint8_t** map, uint16_t map_x, uint16_t map_y)
   }
 }
 
-void Astar::set_gridmap(uint8_t** map, uint16_t map_x, uint16_t map_y)
+void Astar::set_gridmap(uint8_t ** map, uint16_t map_x, uint16_t map_y)
 {
   // init_gridmap(map,map_x, map_y);
   grid_map_ = map;
   x_axis_max = map_x;
   y_axis_max = map_y;
 }
-void Astar::set_map_start_goal_vertex(uint16_t* start, uint16_t* goal)
+void Astar::set_map_start_goal_vertex(uint16_t * start, uint16_t * goal)
 {
   start_index_[0] = start[0];
   start_index_[1] = start[1];
@@ -88,8 +89,10 @@ void Astar::set_map_start_goal_vertex(uint16_t* start, uint16_t* goal)
 
 // Search for the surrounding points of the current center point in a cross direction,
 // so there are a maximum of four points. Returns the number of points found during the search.
-uint8_t Astar::get_next_node_index(uint16_t center_x, uint16_t center_y, uint16_t* x_axis,
-                                   uint16_t* y_axis)
+uint8_t Astar::get_next_node_index(uint16_t center_x,
+    uint16_t center_y,
+    uint16_t * x_axis,
+    uint16_t * y_axis)
 {
   uint16_t x;
   uint16_t y;
@@ -175,12 +178,12 @@ void Astar::set_astar_arr(void)
   memset(node_sign_, false, (x_axis_max * y_axis_max) * sizeof(bool));
 }
 
-bool Astar::get_astar_path(std::vector<uint16_t>& path_x, std::vector<uint16_t>& path_y)
+bool Astar::get_astar_path(std::vector<uint16_t> & path_x, std::vector<uint16_t> & path_y)
 {
   uint16_t cycle = std::max(x_axis_max * y_axis_max, x_axis_max + y_axis_max);
-  AstarNode* node;
-  AstarNode* present_node;
-  AstarNode* father_node;
+  AstarNode * node;
+  AstarNode * present_node;
+  AstarNode * father_node;
   uint16_t goal_x = goal_index_[0];
   uint16_t goal_y = goal_index_[1];
   uint16_t start_x = start_index_[0];
@@ -208,7 +211,7 @@ bool Astar::get_astar_path(std::vector<uint16_t>& path_x, std::vector<uint16_t>&
       return false;
     }
     RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "astar running  open=%d cycle = %d.",
-                openlist_.size(), cycle);
+        openlist_.size(), cycle);
     // openlist Perform F cost sorting
     sort(openlist_.begin(), openlist_.end(), node_cmp);
 
@@ -234,7 +237,7 @@ bool Astar::get_astar_path(std::vector<uint16_t>& path_x, std::vector<uint16_t>&
 
     for (i = 0; i < node_num; i++) {
       RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "astar running  map_value=%d,node_num=%d",
-                  grid_map_[node_x_list[i]][node_y_list[i]], node_num);
+          grid_map_[node_x_list[i]][node_y_list[i]], node_num);
       if (grid_map_[node_x_list[i]][node_y_list[i]] < COST_THRESHOLD) {
         // add new node.
         node = new AstarNode(node_y_list[i], node_x_list[i]);
@@ -255,8 +258,9 @@ bool Astar::get_astar_path(std::vector<uint16_t>& path_x, std::vector<uint16_t>&
 
 // After finding the endpoint, backtrack the entire path through the node of the endpoint
 // and save the coordinates of x and y
-int Astar::calculate_path_from_node(Astar::AstarNode* node, std::vector<uint16_t>& path_x,
-                                    std::vector<uint16_t>& path_y)
+int Astar::calculate_path_from_node(Astar::AstarNode * node,
+    std::vector<uint16_t> & path_x,
+    std::vector<uint16_t> & path_y)
 {
   uint16_t len = 0;
 
