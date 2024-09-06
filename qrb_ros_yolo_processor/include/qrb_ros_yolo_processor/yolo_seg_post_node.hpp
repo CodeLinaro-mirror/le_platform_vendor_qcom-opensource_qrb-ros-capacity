@@ -44,6 +44,9 @@ private:
   rclcpp::Publisher<qrb_ros_vision_msgs::msg::Detection2DWithMaskArray>::SharedPtr pub_{
     nullptr
   };
+
+  // Yolo TFlite model output 5 tensors
+  static constexpr int tensor_size_ = 5;
 };
 
 }  // namespace qrb_ros::yolo_processor

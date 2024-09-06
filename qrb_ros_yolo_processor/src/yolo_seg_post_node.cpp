@@ -27,8 +27,8 @@ YoloSegPostProcessNode::YoloSegPostProcessNode(const rclcpp::NodeOptions & optio
   RCLCPP_INFO(this->get_logger(), "iou_thres: %f", iou_thres);
   RCLCPP_INFO(this->get_logger(), "score_thres: %f", score_thres);
 
-  if (label_file.empty()) {
-    RCLCPP_ERROR(this->get_logger(), "label file not specified.");
+  if (label_file == "" || access(label_file.c_str(), F_OK) != 0) {
+    throw std::invalid_argument("Invalid YOLO label_file..");
   }
 
   // topic publisher & subscriber
@@ -103,9 +103,13 @@ void YoloSegPostProcessNode::msg_callback(
     const qrb_ros_tensor_list_msgs::msg::TensorList::SharedPtr msg)
 {
   uint32_t tensor_size = msg->tensor_list.size();
-  if (tensor_size != 5) {
-    RCLCPP_ERROR(this->get_logger(), "bad input, expect tensor size %d but got %d", 5, tensor_size);
+  if (tensor_size != tensor_size_) {
+    RCLCPP_ERROR(this->get_logger(), "bad input, expect tensor size %d but got %d", tensor_size_, tensor_size);
     return;
+  }
+
+  if (msg->header.stamp == rclcpp::Time(0, 0)) {
+    RCLCPP_WARN(this->get_logger(), "timestamp not set in msg.");
   }
 
   // populate tensor from ros msg

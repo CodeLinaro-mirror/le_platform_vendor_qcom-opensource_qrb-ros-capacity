@@ -26,6 +26,11 @@ private:
   rclcpp::Publisher<custom_msg::TensorList>::SharedPtr pub_{ nullptr };
   custom_msg::Tensor msg_ts_;
 
+  static constexpr int input_batch_ = 1;
+  static constexpr int input_width_ = 640;
+  static constexpr int input_height_ = 640;
+  static constexpr int input_channel_ = 3;
+
   void msg_callback(const sensor_msgs::msg::Image::ConstSharedPtr msg_img);
 };
 }  // namespace qrb_ros::yolo_processor

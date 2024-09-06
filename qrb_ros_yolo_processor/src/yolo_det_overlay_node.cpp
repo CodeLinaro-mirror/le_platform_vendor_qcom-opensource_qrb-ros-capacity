@@ -30,8 +30,6 @@ void YoloDetOverlayNode::msg_callback(sensor_msgs::msg::Image::ConstSharedPtr im
     return;
   }
 
-  // RCLCPP_INFO(this->get_logger(), "Received image~~");
-
   cv_bridge::CvImagePtr cv_ptr;
   try {
     cv_ptr = cv_bridge::toCvCopy(img_msg, sensor_msgs::image_encodings::BGR8);

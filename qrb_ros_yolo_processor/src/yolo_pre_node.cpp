@@ -25,21 +25,31 @@ YoloPreProcessNode::YoloPreProcessNode(const rclcpp::NodeOptions & options)
   pub_ = this->create_publisher<custom_msg::TensorList>("yolo_raw_img", 10);
 
   // fixed params reuqired by model
-  std::array<int, 4> shape = { 1, 640, 640, 3 };
+  std::array<int, 4> shape = { input_batch_, input_width_, input_height_, input_channel_ };
   processor_ = std::make_unique<qrb::yolo_processor::YoloPreProcessor>(
       shape, qrb::yolo_processor::DataType::FLOAT32);
 
   // fill msg body, also alloc buf in advance
   msg_ts_.name = "image";
   msg_ts_.data_type = static_cast<int>(TensorDtype::FLOAT32);
-  msg_ts_.shape = { 1, 640, 640, 3 };
+  msg_ts_.shape = { input_batch_, input_width_, input_height_, input_channel_ };
 
-  msg_ts_.data.resize(1 * 640 * 640 * 3 * sizeof(float));
+  msg_ts_.data.resize(input_batch_ * input_width_ * input_height_ * input_channel_ * sizeof(float));
   RCLCPP_INFO(this->get_logger(), "init done~");
 }
 
 void YoloPreProcessNode::msg_callback(const sensor_msgs::msg::Image::ConstSharedPtr msg_img)
 {
+  if (msg_img->width != input_width_ || msg_img->height != input_height_) {
+    RCLCPP_ERROR(this->get_logger(), "expect %dx%d input res but %dx%d is got, skip", input_width_,
+        input_height_, msg_img->width, msg_img->height);
+    return;
+  }
+
+  if (msg_img->header.stamp == rclcpp::Time(0, 0)) {
+    RCLCPP_WARN(this->get_logger(), "timestamp not set in msg.");
+  }
+
   cv_bridge::CvImageConstPtr cv_ptr =
       cv_bridge::toCvShare(msg_img, sensor_msgs::image_encodings::BGR8);
 

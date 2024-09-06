@@ -42,6 +42,9 @@ private:
    */
   void populate_pub_msg(vision_msgs::msg::Detection2DArray & det_2d_arr,
       std::vector<qrb::yolo_processor::YoloInstance> & instances);
+
+  // Yolo TFlite model output 3 tensors
+  static constexpr int tensor_size_ = 3;
 };
 }  // namespace qrb_ros::yolo_processor
 
