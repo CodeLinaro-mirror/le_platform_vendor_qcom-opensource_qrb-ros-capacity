@@ -5,22 +5,20 @@
 
 #include "velocity_space_iterator.hpp"
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 VelocitySpaceIterator::VelocitySpaceIterator(double min_vel, double max_vel,
                                              uint32_t number_samples)
-  : current_sample_index_(0)
-{
+    : current_sample_index_(0) {
   if (min_vel == max_vel) {
     velocity_samples_.push_back(min_vel);
   } else {
     number_samples = std::max(2, (int)number_samples);
 
     // For 3 samples, split distance in 2 parts
-    double velocity_step = (max_vel - min_vel) / double(std::max(1, int(number_samples - 1)));
+    double velocity_step =
+        (max_vel - min_vel) / double(std::max(1, int(number_samples - 1)));
 
     double current_vel;
     double next_vel = min_vel;
@@ -39,19 +37,14 @@ VelocitySpaceIterator::VelocitySpaceIterator(double min_vel, double max_vel,
 
 VelocitySpaceIterator::~VelocitySpaceIterator() {}
 
-double VelocitySpaceIterator::get_velocity()
-{
+double VelocitySpaceIterator::get_velocity() {
   return velocity_samples_.at(current_sample_index_);
 }
 
-void VelocitySpaceIterator::reset()
-{
-  current_sample_index_ = 0;
-}
+void VelocitySpaceIterator::reset() { current_sample_index_ = 0; }
 
-bool VelocitySpaceIterator::is_finished()
-{
+bool VelocitySpaceIterator::is_finished() {
   return current_sample_index_ >= velocity_samples_.size();
 }
-}  // namespace navigation_manager
-}  // namespace qrb
+} // namespace navigation_manager
+} // namespace qrb

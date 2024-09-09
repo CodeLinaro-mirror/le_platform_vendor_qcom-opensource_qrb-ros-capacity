@@ -6,8 +6,7 @@
 #include "obstacleMap.h"
 #define DEBUG
 
-ObstacleMap::ObstacleMap(ObstacleLayer param, CombinationMethod m)
-{
+ObstacleMap::ObstacleMap(ObstacleLayer param, CombinationMethod m) {
   obstacleParam.clearing = param.clearing;
   obstacleParam.integrationMethod = param.integrationMethod;
   obstacleParam.marking = param.marking;
@@ -16,32 +15,31 @@ ObstacleMap::ObstacleMap(ObstacleLayer param, CombinationMethod m)
   method = m;
 }
 
-void ObstacleMap::updateCostFromObstacle(MapInfo& tmp, cv::Mat& obsMap)
-{
+void ObstacleMap::updateCostFromObstacle(MapInfo &tmp, cv::Mat &obsMap) {
   switch (method) {
-    case ADD:
-      updateCostAddition(tmp, obsMap);
-      break;
-    case TRUEOVERWRITE:
-      updateCostOverwrite(tmp, obsMap);
-      break;
-    case OVERWRITE:
-      updateCostOverwrite(tmp, obsMap);
-      break;
-    case MAX:
-      updateCostMax(tmp, obsMap);
-      break;
-    default:
-      printf("No such method for updateCostFromObstacle!\n");
-      break;
+  case ADD:
+    updateCostAddition(tmp, obsMap);
+    break;
+  case TRUEOVERWRITE:
+    updateCostOverwrite(tmp, obsMap);
+    break;
+  case OVERWRITE:
+    updateCostOverwrite(tmp, obsMap);
+    break;
+  case MAX:
+    updateCostMax(tmp, obsMap);
+    break;
+  default:
+    printf("No such method for updateCostFromObstacle!\n");
+    break;
   }
 }
 
-void ObstacleMap::buildObstacleMap(std::vector<Pointcloud2D>& pointCloud, MapInfo& tmp,
-                                   cv::Mat& outputMap)
-{
+void ObstacleMap::buildObstacleMap(std::vector<Pointcloud2D> &pointCloud,
+                                   MapInfo &tmp, cv::Mat &outputMap) {
   if (pointCloud.size() <= 0) {
-    printf("Warning: there is not any pointcloud during buildObstacleMap and will return!\n");
+    printf("Warning: there is not any pointcloud during buildObstacleMap and "
+           "will return!\n");
     return;
   }
 
@@ -54,16 +52,17 @@ void ObstacleMap::buildObstacleMap(std::vector<Pointcloud2D>& pointCloud, MapInf
   cv::waitKey(2);
 #endif
 
-  unsigned int maxLength = (unsigned int)(obstacleParam.raytraceRange / tmp.mapResolution);
+  unsigned int maxLength =
+      (unsigned int)(obstacleParam.raytraceRange / tmp.mapResolution);
 
   for (unsigned char i = 0; i < pointCloud.size(); i++) {
     unsigned int x0, y0;
     double ox = pointCloud[i].origin.postion[0];
     double oy = pointCloud[i].origin.postion[1];
     if (!world2map(ox, oy, x0, y0, tmp)) {
-      printf(
-          "The origin of the sensor is outside the map and could not do the raytrace for it!, will "
-          "try next one\n");
+      printf("The origin of the sensor is outside the map and could not do the "
+             "raytrace for it!, will "
+             "try next one\n");
       continue;
     }
 
@@ -101,7 +100,8 @@ void ObstacleMap::buildObstacleMap(std::vector<Pointcloud2D>& pointCloud, MapInf
 
         unsigned int mx, my;
         if (!world2map(wx, wy, mx, my, tmp)) {
-          // printf("Failed to compute the map coordinate for wx wy : %f %f\n", wx, wy);
+          // printf("Failed to compute the map coordinate for wx wy : %f %f\n",
+          // wx, wy);
           continue;
         }
 
@@ -110,15 +110,16 @@ void ObstacleMap::buildObstacleMap(std::vector<Pointcloud2D>& pointCloud, MapInf
     }
 
 #ifdef DEBUG1
-    printf("pointCloud misses size is %d and return size is %d\n", pointCloud[i].misses.size(),
-           pointCloud[i].returns.size());
+    printf("pointCloud misses size is %d and return size is %d\n",
+           pointCloud[i].misses.size(), pointCloud[i].returns.size());
     for (unsigned int cnt = 0; cnt < pointCloud[i].returns.size(); cnt++) {
       double wx = pointCloud[i].returns[cnt].x;
       double wy = pointCloud[i].returns[cnt].y;
 
       unsigned int mx, my;
       if (!world2map(wx, wy, mx, my, tmp)) {
-        printf("Failed to compute the map coordinate for wx wy : %f %f\n", wx, wy);
+        printf("Failed to compute the map coordinate for wx wy : %f %f\n", wx,
+               wy);
         continue;
       }
 

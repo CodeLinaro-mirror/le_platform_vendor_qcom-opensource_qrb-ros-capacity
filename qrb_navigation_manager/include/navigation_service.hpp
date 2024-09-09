@@ -28,76 +28,84 @@ using PoseStamped = geometry_msgs::msg::PoseStamped;
 using NavigateToPose = nav2_msgs::action::NavigateToPose;
 using GoalHandleNavigate = rclcpp_action::ServerGoalHandle<NavigateToPose>;
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 /**
  * @class navigation_controller::NavigationService
  * @desc The NavigationService create nodes to control the Navigation.
  */
-class NavigationService
-{
+class NavigationService {
 public:
   /**
    * @desc A constructor for NavigationService
    */
-  NavigationService(std::string& local_conf_path, std::string& global_conf_path);
+  NavigationService(std::string &local_conf_path,
+                    std::string &global_conf_path);
 
   /**
    * @desc A destructor for NavigationService
    */
   ~NavigationService();
 
-  //VirtualPathServiceServer
-  uint32_t add_waypoint(point_2d& point);
+  // VirtualPathServiceServer
+  uint32_t add_waypoint(point_2d &point);
   bool remove_waypoint(uint32_t id);
-  bool get_waypoint_id_list(std::vector<uint32_t>& list);
-  bool get_waypoint(uint32_t id, point_2d& point);
-  bool add_virtual_path(uint32_t id, std::vector<uint32_t>& ids);
-  bool remove_virtual_path(uint32_t id, std::vector<uint32_t>& ids);
-  bool get_virtual_path(uint32_t id, std::vector<uint32_t>& ids);
-  uint32_t add_target_waypoint(point_2d& point);
+  bool get_waypoint_id_list(std::vector<uint32_t> &list);
+  bool get_waypoint(uint32_t id, point_2d &point);
+  bool add_virtual_path(uint32_t id, std::vector<uint32_t> &ids);
+  bool remove_virtual_path(uint32_t id, std::vector<uint32_t> &ids);
+  bool get_virtual_path(uint32_t id, std::vector<uint32_t> &ids);
+  uint32_t add_target_waypoint(point_2d &point);
   void set_bypassing_obstacle(bool val);
+  bool remove_waypoint_and_virtual_path();
 
-  //FollowPathActionServer
-  void handle_amr_exception(bool exception);
-  bool arrive_final_target_point_scope(point_2d& current_point, point_2d& final_point);
+  // FollowPathActionServer
   uint64_t request_follow_path(Path path);
-  uint64_t request_follow_path(uint32_t goal, vector<uint32_t>& passing_ids);
-  uint32_t get_passing_waypoint_id(point_2d& current_point);
+  uint64_t request_follow_path(uint32_t goal, vector<uint32_t> &passing_ids);
+  uint32_t get_passing_waypoint_id(point_2d &current_point);
   bool request_stop_follow_path_navigation();
   void register_navigation_callback(navigation_completed_func_t cb);
-  bool update_current_pose(PoseStamped& pose);
+  bool update_current_pose(PoseStamped &pose);
   void request_pause_follow_path();
   void request_resume_follow_path();
 
-  //NavigationActionServer
-  uint64_t request_navigation(geometry_msgs::msg::PoseStamped& pose1,
-                              geometry_msgs::msg::PoseStamped& pose2,
+  // NavigationActionServer
+  uint64_t request_navigation(geometry_msgs::msg::PoseStamped &pose1,
+                              geometry_msgs::msg::PoseStamped &pose2,
                               uint8_t type);
-  void add_node(std::shared_ptr<rclcpp::executors::MultiThreadedExecutor>& executor);
+  void
+  add_node(std::shared_ptr<rclcpp::executors::MultiThreadedExecutor> &executor);
   bool request_stop_p2p_navigation();
 
-  //PathPublisher
+  // PathPublisher
   void register_publish_real_path_callback(publish_real_path_func_t cb);
   void register_publish_global_path_callback(publish_global_path_func_t cb);
   void register_publish_local_path_callback(publish_local_path_func_t cb);
+  void register_publish_local_shape_path_callback(publish_local_path_func_t cb);
 
-  //TwistPublisher
+  // TwistPublisher
   void register_publish_twist_callback(publish_twist_func_t cb);
+  void register_get_current_point_callback(get_current_point_func_t cb);
 
-  //OdomSubscriber
+  // OdomSubscriber
   void register_get_robot_velocity_callback(get_robot_velocity_func_t cb);
 
-  //NavigationPathServiceServer
+  // ExceptionSubscriber
+  void handle_amr_exception(bool exception);
+  void handle_emergency(bool enter);
+
+  // NavigationPathServiceServer
   bool compute_follow_path(bool use_start, uint32_t start, uint32_t goal,
-      vector<uint32_t>& list, vector<point_2d>& point_list);
+                           vector<uint32_t> &list,
+                           vector<point_2d> &point_list);
   bool compute_follow_path(bool use_start, uint32_t start, uint32_t goal,
-      std::vector<uint32_t>& passing_ids, vector<uint32_t>& list, vector<point_2d>& point_list);
-  bool compute_p2p_path(bool use_start, geometry_msgs::msg::PoseStamped& start,
-       geometry_msgs::msg::PoseStamped& goal, nav_msgs::msg::Path& path);
+                           std::vector<uint32_t> &passing_ids,
+                           vector<uint32_t> &list,
+                           vector<point_2d> &point_list);
+  bool compute_p2p_path(bool use_start, geometry_msgs::msg::PoseStamped &start,
+                        geometry_msgs::msg::PoseStamped &goal,
+                        nav_msgs::msg::Path &path);
 
 private:
   void init();
@@ -113,12 +121,13 @@ private:
   std::shared_ptr<NavPlanner> algorithm_;
   std::shared_ptr<CostMap2DROS> local_cost_map_generator_;
   std::shared_ptr<CostMap2DROS> global_cost_map_generator_;
+  std::shared_ptr<CostMap2DROS> global_static_cost_map_generator_;
   std::shared_ptr<PidController> robot_ctrl_;
   std::shared_ptr<VirtualPathManager> manager_;
   std::shared_ptr<ReducedTwistServiceClient> twist_client_;
 
-  rclcpp::Logger logger_{ rclcpp::get_logger("navigation_service") };
+  rclcpp::Logger logger_{rclcpp::get_logger("navigation_service")};
 };
-}  // namespace navigation_manager
-}  // namespace qrb
-#endif  // NAVIGATION_SERVICE_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // NAVIGATION_SERVICE_HPP_

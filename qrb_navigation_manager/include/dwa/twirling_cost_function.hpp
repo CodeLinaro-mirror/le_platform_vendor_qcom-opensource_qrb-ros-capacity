@@ -10,18 +10,15 @@
 
 #include "trajectory.hpp"
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 /**
  * @class navigation_manager::TwirlingCostFunction
- * @desc Evaluate the cost of sample points in trajectory that angle is the smallest
- * data
+ * @desc Evaluate the cost of sample points in trajectory that angle is the
+ * smallest data
  */
-class TwirlingCostFunction : public TrajectoryCostFunction
-{
+class TwirlingCostFunction : public TrajectoryCostFunction {
 public:
   /**
    * @desc A constructor for navigation_manager::TwirlingCostFunction
@@ -37,13 +34,10 @@ public:
    * @desc Score the trajectory
    * @param trajectory The trajectory
    */
-  double score_trajectory(Trajectory& trajectory);
+  double score_trajectory(Trajectory &trajectory, bool is_last);
 
-  bool prepare()
-  {
-    return true;
-  };
+  bool prepare() { return true; };
 };
-}  // namespace navigation_manager
-}  // namespace qrb
-#endif  // NAVIGATION_MANAGER_TWIRLING_COST_FUNCTION_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // NAVIGATION_MANAGER_TWIRLING_COST_FUNCTION_HPP_

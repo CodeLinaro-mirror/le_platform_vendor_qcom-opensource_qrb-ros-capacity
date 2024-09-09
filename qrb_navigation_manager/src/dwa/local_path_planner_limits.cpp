@@ -5,13 +5,10 @@
 
 #include "local_path_planner_limits.hpp"
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
-LocalPathPlannerLimits::LocalPathPlannerLimits()
-{
+LocalPathPlannerLimits::LocalPathPlannerLimits() {
   max_velocity_x = 0.2;
   max_velocity_y = 0;
   max_velocity_theta = 0.5;
@@ -26,5 +23,5 @@ LocalPathPlannerLimits::LocalPathPlannerLimits()
 
 LocalPathPlannerLimits::~LocalPathPlannerLimits() {}
 
-}  // namespace navigation_manager
-}  // namespace qrb
+} // namespace navigation_manager
+} // namespace qrb

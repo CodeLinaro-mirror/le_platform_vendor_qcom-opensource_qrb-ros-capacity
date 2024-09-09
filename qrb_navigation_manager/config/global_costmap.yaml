@@ -6,8 +6,8 @@ raytraceRange: 15
 marking: 1
 clearing: 1
 costScalingFactor: 5.0
-inflationRadius: 0.25
-inscribedRadius: 0.125
+inflationRadius: 0.36
+inscribedRadius: 0.18
 inflateUnknown: 1
 mapResolution: 0.05
 #global costmap must set 0

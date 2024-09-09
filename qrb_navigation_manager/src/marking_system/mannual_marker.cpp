@@ -7,26 +7,22 @@
 
 #include <opencv2/opencv.hpp>
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
-MannualMarker::MannualMarker()
-{
-  storage_helper_ = std::make_shared<StorageHelper>(SAVE_FILE_PATH, BAKEUP_FILE_PATH);
+MannualMarker::MannualMarker() {
+  storage_helper_ =
+      std::make_shared<StorageHelper>(SAVE_FILE_PATH, BAKEUP_FILE_PATH);
   storage_helper_->load(narrow_info_list_);
   publish_marked_narrow_info();
 }
 
-MannualMarker::~MannualMarker()
-{
+MannualMarker::~MannualMarker() {
   RCLCPP_INFO(logger_, "Destory MannualMarker");
   storage_helper_->save(narrow_info_list_);
 }
 
-uint8_t MannualMarker::add_marked_narrow_area(narrow_area area)
-{
+uint8_t MannualMarker::add_marked_narrow_area(narrow_area area) {
   uint8_t index;
   if (narrow_area_exist(area, index)) {
     RCLCPP_WARN(logger_, "Narrow area already exists(id=%d)", index);
@@ -35,7 +31,8 @@ uint8_t MannualMarker::add_marked_narrow_area(narrow_area area)
 
   index = get_new_narrow_area_index();
   if (index == 0) {
-    RCLCPP_WARN(logger_, "Add narrow area failed because the narrow area index is 0");
+    RCLCPP_WARN(logger_,
+                "Add narrow area failed because the narrow area index is 0");
     return 0;
   }
 
@@ -51,8 +48,8 @@ uint8_t MannualMarker::add_marked_narrow_area(narrow_area area)
   return index;
 }
 
-bool MannualMarker::add_marked_point(uint8_t id, point_2d point1, point_2d point2)
-{
+bool MannualMarker::add_marked_point(uint8_t id, point_2d point1,
+                                     point_2d point2) {
   auto area = narrow_info_list_.find(id);
   if (area == narrow_info_list_.end()) {
     return false;
@@ -69,15 +66,14 @@ bool MannualMarker::add_marked_point(uint8_t id, point_2d point1, point_2d point
   return true;
 }
 
-uint8_t MannualMarker::add_marked_point(point_2d point)
-{
+uint8_t MannualMarker::add_marked_point(point_2d point) {
   auto id = is_point_in_narrow_area(point);
   if (id == 0) {
     RCLCPP_ERROR(logger_, "Point is not in the narrow area");
     return 0;
   }
 
-  narrow_info* info = get_marked_narrow_info(id);
+  narrow_info *info = get_marked_narrow_info(id);
   if (info == nullptr) {
     RCLCPP_INFO(logger_, "Add point failed because narrow_info is nullptr");
     return 0;
@@ -98,8 +94,7 @@ uint8_t MannualMarker::add_marked_point(point_2d point)
   return 0;
 }
 
-narrow_info* MannualMarker::get_marked_narrow_info(uint8_t id)
-{
+narrow_info *MannualMarker::get_marked_narrow_info(uint8_t id) {
   auto info = narrow_info_list_.find(id);
   if (info == narrow_info_list_.end()) {
     return nullptr;
@@ -107,8 +102,8 @@ narrow_info* MannualMarker::get_marked_narrow_info(uint8_t id)
   return &(info->second);
 }
 
-std::shared_ptr<narrow_info> MannualMarker::get_marked_narrow_info(uint8_t id) const
-{
+std::shared_ptr<narrow_info>
+MannualMarker::get_marked_narrow_info(uint8_t id) const {
   auto info = narrow_info_list_.find(id);
   if (info == narrow_info_list_.end()) {
     return nullptr;
@@ -116,31 +111,34 @@ std::shared_ptr<narrow_info> MannualMarker::get_marked_narrow_info(uint8_t id) c
   return std::make_shared<narrow_info>(info->second);
 }
 
-uint8_t MannualMarker::add_marked_narrow_area_and_point(narrow_area area, point_2d point1,
-                                                        point_2d point2)
-{
-  if (!is_point_in_narrow_area(area, point1) || !is_point_in_narrow_area(area, point2)) {
+uint8_t MannualMarker::add_marked_narrow_area_and_point(narrow_area area,
+                                                        point_2d point1,
+                                                        point_2d point2) {
+  if (!is_point_in_narrow_area(area, point1) ||
+      !is_point_in_narrow_area(area, point2)) {
     return 0;
   }
   auto id = this->add_marked_narrow_area(area);
   if (id == 0) {
     return 0;
   }
-  this->narrow_info_list_.at(id).marked_point1 = std::make_shared<point_2d>(point1);
-  this->narrow_info_list_.at(id).marked_point2 = std::make_shared<point_2d>(point2);
+  this->narrow_info_list_.at(id).marked_point1 =
+      std::make_shared<point_2d>(point1);
+  this->narrow_info_list_.at(id).marked_point2 =
+      std::make_shared<point_2d>(point2);
 
   save_narrow_area();
 
   return id;
 }
 
-std::map<uint8_t, narrow_info> MannualMarker::get_marked_narrow_info_list() const
-{
+std::map<uint8_t, narrow_info>
+MannualMarker::get_marked_narrow_info_list() const {
   return narrow_info_list_;
 }
 
-std::shared_ptr<narrow_area> MannualMarker::get_marked_narrow_area(uint8_t id) const
-{
+std::shared_ptr<narrow_area>
+MannualMarker::get_marked_narrow_area(uint8_t id) const {
   auto info = get_marked_narrow_info(id);
   if (info == nullptr) {
     return nullptr;
@@ -148,8 +146,7 @@ std::shared_ptr<narrow_area> MannualMarker::get_marked_narrow_area(uint8_t id) c
   return std::make_shared<narrow_area>(info->area);
 }
 
-std::vector<point_2d> MannualMarker::get_marked_point_list(uint8_t id) const
-{
+std::vector<point_2d> MannualMarker::get_marked_point_list(uint8_t id) const {
   std::vector<point_2d> points;
   auto info = get_marked_narrow_info(id);
   if (info == nullptr) {
@@ -164,19 +161,17 @@ std::vector<point_2d> MannualMarker::get_marked_point_list(uint8_t id) const
   return points;
 }
 
-std::vector<uint8_t> MannualMarker::get_marked_narrow_area_id_list() const
-{
+std::vector<uint8_t> MannualMarker::get_marked_narrow_area_id_list() const {
   std::vector<uint8_t> ids;
   ids.reserve(narrow_info_list_.size());
-  for (const auto& it : narrow_info_list_) {
+  for (const auto &it : narrow_info_list_) {
     ids.emplace_back(it.first);
   }
   return ids;
 }
 
-uint8_t MannualMarker::is_point_in_narrow_area(point_2d point) const
-{
-  for (auto& info : narrow_info_list_) {
+uint8_t MannualMarker::is_point_in_narrow_area(point_2d point) const {
+  for (auto &info : narrow_info_list_) {
     if (is_point_in_narrow_area(info.second.area, point)) {
       return info.first;
     }
@@ -184,8 +179,8 @@ uint8_t MannualMarker::is_point_in_narrow_area(point_2d point) const
   return 0;
 }
 
-bool MannualMarker::is_narrow_path(point_2d start_point, point_2d end_point) const
-{
+bool MannualMarker::is_narrow_path(point_2d start_point,
+                                   point_2d end_point) const {
   auto id = is_point_in_narrow_area(start_point);
   if (id > 0 && is_point_in_narrow_area(end_point)) {
     return true;
@@ -193,10 +188,9 @@ bool MannualMarker::is_narrow_path(point_2d start_point, point_2d end_point) con
   return false;
 }
 
-uint8_t MannualMarker::get_new_narrow_area_index()
-{
-  uint8_t tmp[NARROW_AREA_ID_MAX_INDEX + 1] = { 0 };
-  for (auto& info : narrow_info_list_) {
+uint8_t MannualMarker::get_new_narrow_area_index() {
+  uint8_t tmp[NARROW_AREA_ID_MAX_INDEX + 1] = {0};
+  for (auto &info : narrow_info_list_) {
     uint8_t id = info.first;
     tmp[id] = id;
   }
@@ -208,8 +202,7 @@ uint8_t MannualMarker::get_new_narrow_area_index()
   return 0;
 }
 
-bool MannualMarker::delete_marked_narrow_area(uint8_t id)
-{
+bool MannualMarker::delete_marked_narrow_area(uint8_t id) {
   int count = this->narrow_info_list_.erase(id);
   if (count > 0) {
     save_narrow_area();
@@ -218,14 +211,12 @@ bool MannualMarker::delete_marked_narrow_area(uint8_t id)
   return false;
 }
 
-void MannualMarker::delete_all_marked_narrow_area()
-{
+void MannualMarker::delete_all_marked_narrow_area() {
   narrow_info_list_.clear();
   save_narrow_area();
 }
 
-bool MannualMarker::delete_all_marked_point(uint8_t id)
-{
+bool MannualMarker::delete_all_marked_point(uint8_t id) {
   auto info = get_marked_narrow_info(id);
   if (info == nullptr) {
     return false;
@@ -236,19 +227,20 @@ bool MannualMarker::delete_all_marked_point(uint8_t id)
   return true;
 }
 
-bool MannualMarker::delete_marked_point(point_2d point)
-{
+bool MannualMarker::delete_marked_point(point_2d point) {
   std::vector<point_2d> points;
-  for (auto& info : narrow_info_list_) {
+  for (auto &info : narrow_info_list_) {
     if (info.second.marked_point1 != nullptr) {
-      if (point.x == info.second.marked_point1->x && point.y == info.second.marked_point1->y) {
+      if (point.x == info.second.marked_point1->x &&
+          point.y == info.second.marked_point1->y) {
         info.second.marked_point1 = nullptr;
         save_narrow_area();
         return true;
       }
     }
     if (info.second.marked_point2 != nullptr) {
-      if (point.x == info.second.marked_point2->x && point.y == info.second.marked_point2->y) {
+      if (point.x == info.second.marked_point2->x &&
+          point.y == info.second.marked_point2->y) {
         info.second.marked_point2 = nullptr;
         save_narrow_area();
         return true;
@@ -258,10 +250,9 @@ bool MannualMarker::delete_marked_point(point_2d point)
   return false;
 }
 
-std::vector<point_2d> MannualMarker::get_all_marked_point_list() const
-{
+std::vector<point_2d> MannualMarker::get_all_marked_point_list() const {
   std::vector<point_2d> points;
-  for (const auto& info : narrow_info_list_) {
+  for (const auto &info : narrow_info_list_) {
     if (info.second.marked_point1 != nullptr) {
       points.emplace_back(*(info.second.marked_point1));
     }
@@ -272,14 +263,13 @@ std::vector<point_2d> MannualMarker::get_all_marked_point_list() const
   return points;
 }
 
-bool MannualMarker::is_marked_point(point_2d& point)
-{
+bool MannualMarker::is_marked_point(point_2d &point) {
   std::vector<point_2d> points = get_all_marked_point_list();
   uint32_t len = points.size();
   for (uint32_t i = 0; i < len; i++) {
     point_2d p = points[i];
-    RCLCPP_INFO(logger_, "marked point(%f,%f,%f) = point(%f,%f,%f)?", p.x, p.y, p.angle, point.x,
-                point.y, point.angle);
+    RCLCPP_INFO(logger_, "marked point(%f,%f,%f) = point(%f,%f,%f)?", p.x, p.y,
+                p.angle, point.x, point.y, point.angle);
     if ((p.x == point.x) && (p.y == point.y)) {
       return true;
     }
@@ -287,23 +277,23 @@ bool MannualMarker::is_marked_point(point_2d& point)
   return false;
 }
 
-bool MannualMarker::is_point_in_narrow_area(const narrow_area& area, point_2d& point) const
-{
+bool MannualMarker::is_point_in_narrow_area(const narrow_area &area,
+                                            point_2d &point) const {
   std::vector<cv::Point2f> contour;
   contour.emplace_back(area.point1_x, area.point1_y);
   contour.emplace_back(area.point2_x, area.point2_y);
   contour.emplace_back(area.point3_x, area.point3_y);
   contour.emplace_back(area.point4_x, area.point4_y);
 
-  if (cv::pointPolygonTest(contour, { float(point.x), float(point.y) }, false) >= 0) {
+  if (cv::pointPolygonTest(contour, {float(point.x), float(point.y)}, false) >=
+      0) {
     return true;
   }
   return false;
 }
 
-bool MannualMarker::narrow_area_exist(narrow_area& area, uint8_t& index)
-{
-  for (const auto& it : narrow_info_list_) {
+bool MannualMarker::narrow_area_exist(narrow_area &area, uint8_t &index) {
+  for (const auto &it : narrow_info_list_) {
     narrow_info info = it.second;
     index = info.id;
     if (is_narrow_area_same(info.area, area)) {
@@ -313,8 +303,7 @@ bool MannualMarker::narrow_area_exist(narrow_area& area, uint8_t& index)
   return false;
 }
 
-bool MannualMarker::is_narrow_area_same(narrow_area& src, narrow_area& des)
-{
+bool MannualMarker::is_narrow_area_same(narrow_area &src, narrow_area &des) {
   if ((src.point1_x == des.point1_x) && (src.point1_y == des.point1_y) &&
       (src.point2_x == des.point2_x) && (src.point2_y == des.point2_y) &&
       (src.point3_x == des.point3_x) && (src.point3_y == des.point3_y) &&
@@ -324,14 +313,13 @@ bool MannualMarker::is_narrow_area_same(narrow_area& src, narrow_area& des)
   return false;
 }
 
-void MannualMarker::save_narrow_area()
-{
+void MannualMarker::save_narrow_area() {
   bool result = storage_helper_->save(narrow_info_list_);
-  RCLCPP_INFO(logger_, "Save narrow area info %s", result ? "seccussfully" : "failed");
+  RCLCPP_INFO(logger_, "Save narrow area info %s",
+              result ? "seccussfully" : "failed");
 }
 
-bool MannualMarker::is_marked_point_invalid(std::shared_ptr<point_2d> point)
-{
+bool MannualMarker::is_marked_point_invalid(std::shared_ptr<point_2d> point) {
   if (point == nullptr) {
     return true;
   }
@@ -345,12 +333,12 @@ bool MannualMarker::is_marked_point_invalid(std::shared_ptr<point_2d> point)
   return false;
 }
 
-void MannualMarker::publish_marked_narrow_info()
-{
+void MannualMarker::publish_marked_narrow_info() {
   auto fun = [this]() -> void {
     while (1) {
       std::unique_lock<std::mutex> lck(timer_mtx_);
-      if (timer_cv_.wait_for(lck, std::chrono::seconds(10)) == std::cv_status::timeout) {
+      if (timer_cv_.wait_for(lck, std::chrono::seconds(10)) ==
+          std::cv_status::timeout) {
         publish_narrow_info();
       }
     }
@@ -359,12 +347,11 @@ void MannualMarker::publish_marked_narrow_info()
   thread_timer_ = std::make_shared<std::thread>(fun);
 }
 
-void MannualMarker::publish_narrow_info()
-{
+void MannualMarker::publish_narrow_info() {
   narrow_area area;
   std::shared_ptr<point_2d> p1;
   std::shared_ptr<point_2d> p2;
-  for (const auto& it : narrow_info_list_) {
+  for (const auto &it : narrow_info_list_) {
     narrow_info info = it.second;
     area = info.area;
     p1 = info.marked_point1;
@@ -375,22 +362,22 @@ void MannualMarker::publish_narrow_info()
   }
 }
 
-void MannualMarker::publish_info(std::shared_ptr<point_2d> p1, std::shared_ptr<point_2d> p2,
-                                 narrow_area& area)
-{
+void MannualMarker::publish_info(std::shared_ptr<point_2d> p1,
+                                 std::shared_ptr<point_2d> p2,
+                                 narrow_area &area) {
   if ((p1 == nullptr) || (p2 == nullptr)) {
     RCLCPP_DEBUG(logger_, "Ingore to publish narrow info due to no narrow");
     return;
   }
 
-  RCLCPP_DEBUG(logger_, "P1(%f,%f), P2(%f,%f), P3(%f,%f), P4(%f,%f)", area.point1_x, area.point1_y,
-               area.point2_x, area.point2_y, area.point3_x, area.point3_y, area.point4_x,
-               area.point4_y);
+  RCLCPP_DEBUG(logger_, "P1(%f,%f), P2(%f,%f), P3(%f,%f), P4(%f,%f)",
+               area.point1_x, area.point1_y, area.point2_x, area.point2_y,
+               area.point3_x, area.point3_y, area.point4_x, area.point4_y);
 
   std::vector<point_2d> list;
-  point_2d p = { p1->x, p1->y, p1->angle };
+  point_2d p = {p1->x, p1->y, p1->angle};
   list.push_back(p);
-  p = { p2->x, p2->y, p1->angle };
+  p = {p2->x, p2->y, p1->angle};
   list.push_back(p);
   // narrow_path_pub_->publish_narrow_info(list, false);
 
@@ -421,22 +408,23 @@ void MannualMarker::publish_info(std::shared_ptr<point_2d> p1, std::shared_ptr<p
     list.push_back(p);
     RCLCPP_INFO(logger_, "L4=(%f,%f)", p.x, p.y);
   }*/
-  p = { area.point1_x, area.point1_y, 0 };
+  p = {area.point1_x, area.point1_y, 0};
   list.push_back(p);
-  p = { area.point2_x, area.point2_y, 0 };
+  p = {area.point2_x, area.point2_y, 0};
   list.push_back(p);
-  p = { area.point3_x, area.point3_y, 0 };
+  p = {area.point3_x, area.point3_y, 0};
   list.push_back(p);
-  p = { area.point4_x, area.point4_y, 0 };
+  p = {area.point4_x, area.point4_y, 0};
   list.push_back(p);
-  p = { area.point1_x, area.point1_y, 0 };
+  p = {area.point1_x, area.point1_y, 0};
   list.push_back(p);
   // narrow_path_pub_->publish_narrow_info(list, true);
 }
 
-// TODO: there are some issues for this algorithm, it should be fixed if using it.
-std::vector<point_2d> MannualMarker::get_linear_points(double x1, double y1, double x2, double y2)
-{
+// TODO: there are some issues for this algorithm, it should be fixed if using
+// it.
+std::vector<point_2d> MannualMarker::get_linear_points(double x1, double y1,
+                                                       double x2, double y2) {
   std::vector<point_2d> list;
   double interval = 0.05 * sqrt(2);
 
@@ -450,7 +438,8 @@ std::vector<point_2d> MannualMarker::get_linear_points(double x1, double y1, dou
     } else if (x2 < x1) {
       theta = M_PI;
     } else {
-      RCLCPP_ERROR(logger_, "P1(%f, %f) and P2(%f, %f) are the same point", x1, y1, x2, y2);
+      RCLCPP_ERROR(logger_, "P1(%f, %f) and P2(%f, %f) are the same point", x1,
+                   y1, x2, y2);
       return list;
     }
   }
@@ -467,5 +456,5 @@ std::vector<point_2d> MannualMarker::get_linear_points(double x1, double y1, dou
   list.push_back(p2);
   return list;
 }
-}  // namespace navigation_manager
-}  // namespace qrb
+} // namespace navigation_manager
+} // namespace qrb

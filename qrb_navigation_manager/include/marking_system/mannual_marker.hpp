@@ -24,13 +24,10 @@
 #define NARROW_AREA_ID_START_INDEX 1
 #define NARROW_AREA_ID_MAX_INDEX 255
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
-class MannualMarker
-{
+class MannualMarker {
 public:
   MannualMarker();
   ~MannualMarker();
@@ -54,7 +51,8 @@ public:
 
   uint8_t add_marked_point(point_2d point);
 
-  uint8_t add_marked_narrow_area_and_point(narrow_area area, point_2d point1, point_2d point2);
+  uint8_t add_marked_narrow_area_and_point(narrow_area area, point_2d point1,
+                                           point_2d point2);
 
   std::map<uint8_t, narrow_info> get_marked_narrow_info_list() const;
   std::shared_ptr<narrow_info> get_marked_narrow_info(uint8_t id) const;
@@ -73,41 +71,41 @@ public:
   bool delete_marked_point(point_2d point);
   bool delete_all_marked_point(uint8_t id);
 
-  bool is_marked_point(point_2d& point);
+  bool is_marked_point(point_2d &point);
 
 private:
-
   uint8_t get_new_narrow_area_index();
 
-  bool is_point_in_narrow_area(const narrow_area& area, point_2d& point) const;
+  bool is_point_in_narrow_area(const narrow_area &area, point_2d &point) const;
 
-  bool narrow_area_exist(narrow_area& area, uint8_t& index);
+  bool narrow_area_exist(narrow_area &area, uint8_t &index);
 
-  bool is_narrow_area_same(narrow_area& src, narrow_area& des);
+  bool is_narrow_area_same(narrow_area &src, narrow_area &des);
 
   void save_narrow_area();
 
   bool is_marked_point_invalid(std::shared_ptr<point_2d> point);
 
-  narrow_info* get_marked_narrow_info(uint8_t id);
+  narrow_info *get_marked_narrow_info(uint8_t id);
 
   void publish_marked_narrow_info();
 
   void publish_narrow_info();
 
-  void publish_info(
-    std::shared_ptr<point_2d> p1, std::shared_ptr<point_2d> p2, narrow_area& area);
+  void publish_info(std::shared_ptr<point_2d> p1, std::shared_ptr<point_2d> p2,
+                    narrow_area &area);
 
-  std::vector<point_2d> get_linear_points(double x1, double y1, double x2, double y2);
+  std::vector<point_2d> get_linear_points(double x1, double y1, double x2,
+                                          double y2);
 
   std::map<uint8_t, narrow_info> narrow_info_list_;
-  std::shared_ptr<StorageHelper> storage_helper_{ nullptr };
+  std::shared_ptr<StorageHelper> storage_helper_{nullptr};
   std::shared_ptr<std::thread> thread_timer_;
   std::mutex timer_mtx_;
   std::condition_variable timer_cv_;
-  rclcpp::Logger logger_{ rclcpp::get_logger("mannual_marker") };
+  rclcpp::Logger logger_{rclcpp::get_logger("mannual_marker")};
 };
 
-}  // namespace navigation_manager
-}  // namespace qrb
-#endif  // MANNUAL_MARKING_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // MANNUAL_MARKING_HPP_

@@ -19,28 +19,24 @@ using namespace std;
 
 #define DEBUG_TRAJECTORY false
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 /**
  * @class navigation_manager::TrajectoryScorer
  * @desc Score the simulation trajectory
  * data
  */
-class TrajectoryScorer
-{
+class TrajectoryScorer {
 public:
   /**
    * @desc A constructor for navigation_manager::TrajectoryScorer
    */
   TrajectoryScorer();
 
-  TrajectoryScorer(
-                 TrajectoryGenerator* generator,
-                 std::vector<TrajectoryCostFunction*>& scorers,
-                 DWAUtil* dwa_util);
+  TrajectoryScorer(TrajectoryGenerator *generator,
+                   std::vector<TrajectoryCostFunction *> &scorers,
+                   DWAUtil *dwa_util);
 
   /**
    * @desc A destructor for navigation_manager::TrajectoryScorer class
@@ -53,10 +49,9 @@ public:
    * @param traj The best trajectory
    * @param all_explored  NULL or a container to collect all trajectories
    */
-  bool find_best_trajectory(
-                 const Eigen::Vector3f& rebot_vel,
-                 Trajectory& traj,
-                 std::vector<Trajectory>* all_explored);
+  bool find_best_trajectory(const Eigen::Vector3f &rebot_vel, Trajectory &traj,
+                            std::vector<Trajectory> *all_explored,
+                            bool is_last);
 
 private:
   /**
@@ -64,12 +59,11 @@ private:
    * @param traj one trajectory of simulation trajectories
    * @param traj The socre of trajectory
    */
-  double score_trajectory(Trajectory& loop_traj, double& loop_traj_cost);
+  double score_trajectory(Trajectory &loop_traj, double &loop_traj_cost,
+                          bool is_last);
 
-  void get_best_trajectory(
-                 const Eigen::Vector3f& rebot_vel,
-                 Trajectory& traj,
-                 std::vector<Trajectory>& trajs);
+  void get_best_trajectory(const Eigen::Vector3f &rebot_vel, Trajectory &traj,
+                           std::vector<Trajectory> &trajs);
 
   /**
    * @desc Convert the cost function to string
@@ -77,17 +71,19 @@ private:
    */
   std::string function_id_to_string(uint8_t id);
 
-  void print_best_trajectory(Trajectory& traj);
-  void find_best_trajectory_again(vector<Trajectory>& all_explored, Trajectory& best);
-  void copy_trajectory(Trajectory& src, Trajectory& dest);
-  void print_cost(vector<Trajectory>& all_explored);
+  void print_best_trajectory(Trajectory &traj);
+  void find_best_trajectory_again(vector<Trajectory> &all_explored,
+                                  Trajectory &best);
+  void copy_trajectory(Trajectory &src, Trajectory &dest);
+  void print_cost(vector<Trajectory> &all_explored);
 
-  TrajectoryGenerator* generator_;
-  std::vector<TrajectoryCostFunction*> scorers_;
-  DWAUtil* dwa_util_;
+  TrajectoryGenerator *generator_;
+  std::vector<TrajectoryCostFunction *> scorers_;
+  DWAUtil *dwa_util_;
+  uint32_t traj_id_;
 
-  rclcpp::Logger logger_{ rclcpp::get_logger("trajectory_scorer") };
+  rclcpp::Logger logger_{rclcpp::get_logger("trajectory_scorer")};
 };
-}  // namespace navigation_manager
-}  // namespace qrb
-#endif  // NAVIGATION_MANAGER_TRAJECTORY_SCORER_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // NAVIGATION_MANAGER_TRAJECTORY_SCORER_HPP_

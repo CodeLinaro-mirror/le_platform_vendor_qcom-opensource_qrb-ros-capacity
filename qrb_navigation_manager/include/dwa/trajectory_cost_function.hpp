@@ -11,21 +11,19 @@
 
 using namespace std;
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 /**
  * @enum navigation_manager::Invalid_Trajectory
  * @desc Enum class representing the reason of invalid trajectory.
  */
-enum class Invalid_Trajectory
-{
-  OSCILLATION = -5,  // trajectory is oscillation
-  OUT_OF_MAP = -4,   // trajectory is out of the map
-  OBSTACLE = -3,     // there are obstacles on the trajectory
-  UNREACHABLE = -2,  // trajectory is unreachable
+enum class Invalid_Trajectory {
+  OSCILLATION = -5, // trajectory is oscillation
+  OUT_OF_MAP = -4,  // trajectory is out of the map
+  OBSTACLE = -3,    // there are obstacles on the trajectory
+  UNREACHABLE = -2, // trajectory is unreachable
+  UNKNOWN = -1,     // trajectory is unknown
 };
 
 /**
@@ -33,8 +31,7 @@ enum class Invalid_Trajectory
  * @desc Provides an interface for scoring trajectories
  * data
  */
-class TrajectoryCostFunction
-{
+class TrajectoryCostFunction {
 public:
   /**
    * @desc A constructor for navigation_manager::TrajectoryCostFunction
@@ -56,7 +53,7 @@ public:
    * @desc Return a score of trajectory
    * @param trajectory Simulation trajectory from velocity space samples
    */
-  virtual double score_trajectory(Trajectory& trajectory) = 0;
+  virtual double score_trajectory(Trajectory &trajectory, bool is_last) = 0;
 
   /**
    * @desc Get the scale of cost function
@@ -77,6 +74,6 @@ private:
   double scale_;
   std::string name_;
 };
-}  // namespace navigation_manager
-}  // namespace qrb
-#endif  // NAVIGATION_MANAGER_TRAJECTORY_COST_FUNCTION_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // NAVIGATION_MANAGER_TRAJECTORY_COST_FUNCTION_HPP_

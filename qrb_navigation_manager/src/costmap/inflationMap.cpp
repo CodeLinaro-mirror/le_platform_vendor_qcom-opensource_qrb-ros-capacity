@@ -9,8 +9,7 @@
 #define DEBUG_VIEWER
 #endif
 
-InflationMap::InflationMap(InflationLayer param, float mapResolutionInput)
-{
+InflationMap::InflationMap(InflationLayer param, float mapResolutionInput) {
   inflationParam.costScalingFactor = param.costScalingFactor;
   inflationParam.inflationRadius = param.inflationRadius;
   inflationParam.inscribedRadius = param.inscribedRadius;
@@ -18,7 +17,8 @@ InflationMap::InflationMap(InflationLayer param, float mapResolutionInput)
 
   mapResolution = mapResolutionInput;
 
-  cellInflationRdius = (unsigned int)(inflationParam.inflationRadius / mapResolution + 0.5f);
+  cellInflationRdius =
+      (unsigned int)(inflationParam.inflationRadius / mapResolution + 0.5f);
 
   computeCaches();
 
@@ -26,8 +26,7 @@ InflationMap::InflationMap(InflationLayer param, float mapResolutionInput)
   inflationCells.clear();
 }
 
-InflationMap::~InflationMap()
-{
+InflationMap::~InflationMap() {
   deleteCaches();
 
   if (seen != NULL) {
@@ -36,8 +35,7 @@ InflationMap::~InflationMap()
   }
 }
 
-void InflationMap::deleteCaches()
-{
+void InflationMap::deleteCaches() {
   if (cachedDistances != NULL) {
     for (unsigned int i = 0; i <= cellInflationRdius + 1; ++i) {
       if (cachedDistances[i])
@@ -60,8 +58,7 @@ void InflationMap::deleteCaches()
   }
 }
 
-unsigned char InflationMap::computeCost(double distance)
-{
+unsigned char InflationMap::computeCost(double distance) {
   unsigned char cost = 0;
   if (distance == 0)
     cost = LETHAL_OBSTACLE;
@@ -77,14 +74,13 @@ unsigned char InflationMap::computeCost(double distance)
   return cost;
 }
 
-void InflationMap::computeCaches()
-{
+void InflationMap::computeCaches() {
   if (cellInflationRdius == 0) {
     return;
   }
 
-  cachedCosts = new unsigned char*[cellInflationRdius + 2];
-  cachedDistances = new double*[cellInflationRdius + 2];
+  cachedCosts = new unsigned char *[cellInflationRdius + 2];
+  cachedDistances = new double *[cellInflationRdius + 2];
 
   for (unsigned int i = 0; i <= cellInflationRdius + 1; ++i) {
     cachedCosts[i] = new unsigned char[cellInflationRdius + 2];
@@ -96,14 +92,14 @@ void InflationMap::computeCaches()
   }
 }
 
-void InflationMap::updateCosts(MapInfo& tmp)
-{
+void InflationMap::updateCosts(MapInfo &tmp) {
   if (!inflationCells.empty()) {
-    printf("ERROR: inflationCells should be zero at the beginning of the inflation processing!\n");
+    printf("ERROR: inflationCells should be zero at the beginning of the "
+           "inflation processing!\n");
   }
 
   // set the visit flag for the map area
-  unsigned char* master_array = &(tmp.map.data[0]);
+  unsigned char *master_array = &(tmp.map.data[0]);
   unsigned int size_x = tmp.mapWidth, size_y = tmp.mapHeight;
 
   if (seen == NULL) {
@@ -121,26 +117,28 @@ void InflationMap::updateCosts(MapInfo& tmp)
   // Start w/ obstacle area
   int min_i = 0, max_i = tmp.mapWidth - 1;
   int min_j = 0, max_j = tmp.mapHeight - 1;
-  std::vector<CellData>& obs_bin = inflationCells[0.0];
+  std::vector<CellData> &obs_bin = inflationCells[0.0];
   for (int j = min_j; j < max_j; j++) {
     for (int i = min_i; i < max_i; i++) {
       int index = j * tmp.mapWidth + i;
       unsigned char cost = master_array[index];
       if (cost == LETHAL_OBSTACLE || cost == LETHAL_OBSTACLE_OPT) {
         master_array[index] =
-            LETHAL_OBSTACLE;  // some input map's obstacle value is 100, set it as 253 for aligment
+            LETHAL_OBSTACLE; // some input map's obstacle value is 100, set it
+                             // as 253 for aligment
         obs_bin.push_back(CellData(index, i, j, i, j));
       }
     }
   }
 
-  // Process cells by increasing distance; new cells are appended to the corresponding distance bin,
-  // so they can overtake previously inserted but farther away cells
-  std::map<double, std::vector<CellData> >::iterator bin;
+  // Process cells by increasing distance; new cells are appended to the
+  // corresponding distance bin, so they can overtake previously inserted but
+  // farther away cells
+  std::map<double, std::vector<CellData>>::iterator bin;
   for (bin = inflationCells.begin(); bin != inflationCells.end(); ++bin) {
     for (int i = 0; i < bin->second.size(); ++i) {
       // process all cells at distance dist_bin.first
-      const CellData& cell = bin->second[i];
+      const CellData &cell = bin->second[i];
 
       unsigned int index = cell.index_;
 
@@ -160,17 +158,20 @@ void InflationMap::updateCosts(MapInfo& tmp)
       unsigned int sx = cell.src_x_;
       unsigned int sy = cell.src_y_;
 
-      // assign the cost associated with the distance from an obstacle to the cell
+      // assign the cost associated with the distance from an obstacle to the
+      // cell
       unsigned char cost = costLookup(mx, my, sx, sy);
       unsigned char old_cost = master_array[index];
       if (old_cost == NO_INFORMATION &&
-          (inflationParam.inflateUnknown ? (cost > FREE_SPACE) :
-                                           (cost >= INSCRIBED_INFLATED_OBSTACLE)))
+          (inflationParam.inflateUnknown
+               ? (cost > FREE_SPACE)
+               : (cost >= INSCRIBED_INFLATED_OBSTACLE)))
         master_array[index] = cost;
       else
         master_array[index] = std::max(old_cost, cost);
 
-      // attempt to put the neighbors of the current cell onto the inflation list
+      // attempt to put the neighbors of the current cell onto the inflation
+      // list
       if (mx > 0)
         enqueue(index - 1, mx - 1, my, sx, sy);
       if (my > 0)
@@ -185,8 +186,7 @@ void InflationMap::updateCosts(MapInfo& tmp)
   inflationCells.clear();
 }
 
-void InflationMap::updateCostFromInflation(MapInfo& tmp)
-{
+void InflationMap::updateCostFromInflation(MapInfo &tmp) {
 #ifdef DEBUG_VIEWER1
   cv::imshow("beforeInflation", tmp.map);
   cv::waitKey(2);
