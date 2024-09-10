@@ -63,7 +63,7 @@ namespace navigation_manager
 
     ~PidController();
 
-    void request_pid_control(const std::vector<Eigen::Vector2d> &planner_final_path);
+    void request_pid_control(const std::vector<Eigen::Vector3d> &planner_final_path);
 
     void update_state(const Eigen::Vector3d Ps, const Eigen::Vector2d V_W);
 
@@ -95,10 +95,6 @@ namespace navigation_manager
 
     void set_zero_speed();
 
-    void write_path_to_file(const std::vector<Eigen::Vector2d> path);
-
-    void write_states_to_file(const RobotState& robot_state);
-
     void send_event(int event);
 
     void update_controller_state_machine(int event);
@@ -119,7 +115,12 @@ namespace navigation_manager
 
     double calculate_angle_deviation();
 
-    std::vector<Eigen::Vector2d> narrow_path_points_;
+    void print_state_machine(const CtrlStateMachine& last_state,
+                            const CtrlStateMachine& current_state);
+
+    std::string ctrl_state_to_string(const CtrlStateMachine& state);
+
+    std::vector<Eigen::Vector3d> narrow_path_points_;
     RobotState state_{0, 0, 0, 0,0};
 
     int path_last_id_{-1};
@@ -137,7 +138,6 @@ namespace navigation_manager
 
     std::shared_ptr<pidAngular> pid_w_;
 
-
     double cmd_v_{0.0};
     double cmd_v_max_{0.2};
     double cmd_v_min_{0.0};  // backward
@@ -147,14 +147,10 @@ namespace navigation_manager
     double stabilizing_distance_{0.10};
     double stabilizing_angle_{ 5 }; // angle
 
-
-    std::string PATH_RESULT_PATH_{"/home/xiaohui/log_for_debug/controller/path.csv"};
     int path_line_index_{0};
-    std::string STATES_RESULT_PATH_{"/home/xiaohui/log_for_debug/controller/states.csv"};
     int state_line_index_{0};
 
     CtrlStateMachine curr_ctrl_state_machine_{ idle };
-
 
   };
 }  // namespace navigation_manager

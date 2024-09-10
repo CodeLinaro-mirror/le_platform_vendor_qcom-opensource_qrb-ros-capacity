@@ -762,14 +762,15 @@ void FollowPathPlanner::handle_msg() {
       return;
     }
 
-    vector<Eigen::Vector2d> path;
+    vector<Eigen::Vector3d> path;
     sub_path_info sub_info = sub_path_list_[sub_path_id];
     vector<point_2d> sub_path = sub_info.path;
     uint32_t point_len = sub_path.size();
-    for (uint32_t i = 0; i < point_len; i++) {
-      Eigen::Vector2d p;
+    for(uint32_t i = 0; i < point_len; i++) {
+      Eigen::Vector3d p;
       p[0] = sub_path[i].x;
       p[1] = sub_path[i].y;
+      p[2] = sub_path[i].angle;
       path.push_back(p);
     }
 
