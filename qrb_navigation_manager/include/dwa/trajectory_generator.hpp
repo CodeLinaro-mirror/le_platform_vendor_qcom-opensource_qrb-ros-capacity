@@ -16,18 +16,15 @@
 
 using namespace std;
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 /**
  * @class navigation_manager::TrajectoryGenerator
  * @desc Generates trajectories based on equi-distance
  * data
  */
-class TrajectoryGenerator
-{
+class TrajectoryGenerator {
 public:
   /**
    * @desc A constructor for navigation_manager::TrajectoryGenerator
@@ -39,7 +36,7 @@ public:
    */
   ~TrajectoryGenerator();
 
-  LocalPathPlannerLimits* get_limits();
+  LocalPathPlannerLimits *get_limits();
 
   /**
    * @desc Set parameters
@@ -49,13 +46,11 @@ public:
    * @param vsamples The velocity sample parameters
    * @param limits The limitation hardware parameters of robot
    */
-  void set_parameters(double& sim_time,
-                      double& sim_granularity,
-                      double& angular_sim_granularity,
-                      uint32_t& sim_sample_number,
-                      double& sim_distance,
-                      const Eigen::Vector3f& vsamples,
-                      LocalPathPlannerLimits* limits);
+  void set_parameters(double &sim_time, double &sim_granularity,
+                      double &angular_sim_granularity,
+                      uint32_t &sim_sample_number, double &sim_distance,
+                      const Eigen::Vector3f &vsamples,
+                      LocalPathPlannerLimits *limits);
 
   /**
    * @desc Initialize the state of robot
@@ -63,8 +58,9 @@ public:
    * @param rebot_vel The current velocity of robot
    * @param local_plan_path The local plan path
    */
-  void initialize(const point_2d& current_point, const Eigen::Vector3f& rebot_vel,
-                  std::vector<point_2d>& local_plan_path);
+  void initialize(const point_2d &current_point,
+                  const Eigen::Vector3f &rebot_vel,
+                  std::vector<point_2d> &local_plan_path, bool is_last);
 
   /**
    * @desc Whether the trajectory generator can create more trajectories
@@ -75,13 +71,13 @@ public:
    * @desc Create and return the next sample trajectory
    * @param trajectory The simulation trajectory
    */
-  bool generate_next_trajectory(Trajectory& traj);
+  bool generate_next_trajectory(Trajectory &traj);
 
 private:
   /**
    * @desc Compute the velocity space sample
    */
-  void compute_sample_space();
+  void compute_sample_space(bool is_last);
 
   /**
    * @desc Compute the next point of simulation trajectory
@@ -89,7 +85,8 @@ private:
    * @param velocity The velocity from sample space
    * @param dt The duration of simulation
    */
-  point_2d compute_next_point(point_2d& current_point, const Eigen::Vector3f& velocity, double dt);
+  point_2d compute_next_point(point_2d &current_point,
+                              const Eigen::Vector3f &velocity, double dt);
 
   /**
    * @desc Create an simulation trajectory
@@ -97,10 +94,11 @@ private:
    * @param sample_target_velocity The velocity from sample space
    * @param traj The simulation trajectory
    */
-  bool generate_trajectory(point_2d current_point, Eigen::Vector3f sample_target_velocity,
-                           Trajectory& traj);
+  bool generate_trajectory(point_2d current_point,
+                           Eigen::Vector3f sample_target_velocity,
+                           Trajectory &traj);
 
-  void print_trajectory(Trajectory& traj);
+  void print_trajectory(Trajectory &traj);
   void debug_assert();
 
   double simulation_time_;
@@ -108,7 +106,7 @@ private:
   double simulation_angle_granularity_;
   uint32_t simulation_sample_number_;
   double simulation_distance_;
-  LocalPathPlannerLimits* limits_;
+  LocalPathPlannerLimits *limits_;
   Eigen::Vector3f vsamples_;
 
   // to store velocity sample params of each sample
@@ -120,8 +118,8 @@ private:
 
   std::vector<point_2d> local_plan_path_;
 
-  rclcpp::Logger logger_{ rclcpp::get_logger("trajectory_generator") };
+  rclcpp::Logger logger_{rclcpp::get_logger("trajectory_generator")};
 };
-}  // namespace navigation_manager
-}  // namespace qrb
-#endif  // NAVIGATION_MANAGER_TRAJECTORY_GENERATOR_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // NAVIGATION_MANAGER_TRAJECTORY_GENERATOR_HPP_

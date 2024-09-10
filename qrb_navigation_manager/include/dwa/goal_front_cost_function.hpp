@@ -11,23 +11,20 @@
 #include "binary_cost_map.hpp"
 #include "grid_map_cost_function.hpp"
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 /**
  * @class navigation_manager::GoalFrontCostFunction
- * @desc Evaluate the cost of sample front points in trajectory that towards the goal of local path
- * data
+ * @desc Evaluate the cost of sample front points in trajectory that towards the
+ * goal of local path data
  */
-class GoalFrontCostFunction : public navigation_manager::GridMapCostFunction
-{
+class GoalFrontCostFunction : public navigation_manager::GridMapCostFunction {
 public:
   /**
    * @desc A constructor for navigation_manager::GoalFrontCostFunction
    */
-  explicit GoalFrontCostFunction(DWAUtil* dwa_util);
+  explicit GoalFrontCostFunction(DWAUtil *dwa_util);
 
   GoalFrontCostFunction();
 
@@ -49,9 +46,9 @@ private:
   bool prepare();
 
   std::vector<point_2d> target_points_;
-  DWAUtil* dwa_util_;
-  rclcpp::Logger logger_{ rclcpp::get_logger("goal_front_cost_function") };
+  DWAUtil *dwa_util_;
+  rclcpp::Logger logger_{rclcpp::get_logger("goal_front_cost_function")};
 };
-}  // namespace navigation_manager
-}  // namespace qrb
-#endif  // NAVIGATION_MANAGER_GOAL_FRONT_COST_FUNCTION_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // NAVIGATION_MANAGER_GOAL_FRONT_COST_FUNCTION_HPP_

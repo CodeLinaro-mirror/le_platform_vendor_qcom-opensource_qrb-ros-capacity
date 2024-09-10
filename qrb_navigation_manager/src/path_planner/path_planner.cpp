@@ -13,35 +13,27 @@
 
 #include <iostream>
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
-PathPlanner::PathPlanner(char* thread_name, std::shared_ptr<NarrowPathPlanner>& narrow_path_planner,
-                         std::shared_ptr<LocalPathPlanner>& local_path_planner,
-                         std::shared_ptr<MannualMarker>& manual_marker,
-                         std::shared_ptr<NavPlanner>& algorithm,
-                         std::shared_ptr<CostMap2DROS>& cost_map_generator)
-  : thread_name(thread_name)
-  , narrow_path_planner_(narrow_path_planner)
-  , local_path_planner_(local_path_planner)
-  , manual_marker_(manual_marker)
-  , algorithm_(algorithm)
-  , cost_map_generator_(cost_map_generator)
-  , update_type_(UPDATE_TYPE_TIMER)
-{
-}
+PathPlanner::PathPlanner(
+    char *thread_name, std::shared_ptr<NarrowPathPlanner> &narrow_path_planner,
+    std::shared_ptr<LocalPathPlanner> &local_path_planner,
+    std::shared_ptr<MannualMarker> &manual_marker,
+    std::shared_ptr<NavPlanner> &algorithm,
+    std::shared_ptr<CostMap2DROS> &cost_map_generator)
+    : thread_name(thread_name), narrow_path_planner_(narrow_path_planner),
+      local_path_planner_(local_path_planner), manual_marker_(manual_marker),
+      algorithm_(algorithm), cost_map_generator_(cost_map_generator),
+      update_type_(UPDATE_TYPE_DEMAND) {}
 
-PathPlanner::~PathPlanner()
-{
+PathPlanner::~PathPlanner() {
   destroy_path_planner_thread();
   destroy_timer();
   stop_navigation();
 }
 
-void PathPlanner::stop_navigation()
-{
+void PathPlanner::stop_navigation() {
   if (executing_path_is_p2p_) {
     RCLCPP_INFO(logger_, "stop p2p navigation");
     local_path_planner_->stop_p2p_path_navigation();
@@ -52,13 +44,9 @@ void PathPlanner::stop_navigation()
   }
 }
 
-void PathPlanner::set_update_type(int type)
-{
-  update_type_ = type;
-}
+void PathPlanner::set_update_type(int type) { update_type_ = type; }
 
-bool PathPlanner::update_current_pose(Pose& pose)
-{
+bool PathPlanner::update_current_pose(Pose &pose) {
   RCLCPP_DEBUG(logger_, "update current pose");
   point_2d current_point;
   convert_pose_to_2d_point(pose, current_point);
@@ -66,7 +54,8 @@ bool PathPlanner::update_current_pose(Pose& pose)
 
   narrow_path_planner_->update_current_point(current_point_);
   local_path_planner_->update_current_point(current_point_);
-  RCLCPP_DEBUG(logger_, "final point x: %f, y: %f", final_point_.x, final_point_.y);
+  RCLCPP_DEBUG(logger_, "final point x: %f, y: %f", final_point_.x,
+               final_point_.y);
   bool result = arrive_final_target_point_scope(current_point_, final_point_);
   if (result) {
     return true;
@@ -74,14 +63,13 @@ bool PathPlanner::update_current_pose(Pose& pose)
   return false;
 }
 
-void PathPlanner::register_publish_global_path_callback(publish_global_path_func_t cb)
-{
+void PathPlanner::register_publish_global_path_callback(
+    publish_global_path_func_t cb) {
   RCLCPP_INFO(logger_, "register_publish_global_path_callback");
   publish_global_path_cb_ = cb;
 }
 
-void PathPlanner::destroy_path_planner_thread()
-{
+void PathPlanner::destroy_path_planner_thread() {
   RCLCPP_INFO(logger_, "destroy path planner thread");
   thread_running_ = false;
   notify_current_path_navigation_completed();
@@ -91,9 +79,9 @@ void PathPlanner::destroy_path_planner_thread()
   }
 }
 
-std::vector<point_2d> PathPlanner::get_navigation_global_path(point_2d& start_point,
-                                                              point_2d& end_point)
-{
+std::vector<point_2d>
+PathPlanner::get_navigation_global_path(point_2d &start_point,
+                                        point_2d &end_point) {
   map_update_to_algorithm();
   point_2d tmp_start_point;
   tmp_start_point.x = start_point.x;
@@ -105,7 +93,8 @@ std::vector<point_2d> PathPlanner::get_navigation_global_path(point_2d& start_po
   tmp_end_point.angle = end_point.angle;
   convert_2d_point_from_world_map_to_cost_map(tmp_start_point);
   convert_2d_point_from_world_map_to_cost_map(tmp_end_point);
-  std::vector<point_2d> point_list = algorithm_->create_plan(tmp_start_point, tmp_end_point);
+  std::vector<point_2d> point_list =
+      algorithm_->create_plan(tmp_start_point, tmp_end_point);
   std::vector<point_2d> tmp_point_list;
   tmp_point_list.reserve(point_list.size());
   // transfor point from global cost map to world map
@@ -115,7 +104,11 @@ std::vector<point_2d> PathPlanner::get_navigation_global_path(point_2d& start_po
     tmp_point_list.push_back(point);
   }
 
-  RCLCPP_DEBUG(logger_, "publish global path, size=%ld", tmp_point_list.size());
+  RCLCPP_INFO(logger_,
+              "publish global path, size=%ld, from (%.2f,%.2f,%.2f) to "
+              "(%.2f,%.2f,%.2f)",
+              tmp_point_list.size(), start_point.x, start_point.y,
+              start_point.angle, end_point.x, end_point.y, end_point.angle);
   // TODO: origin point may be not used, fix it later
   if (publish_global_path_cb_ != nullptr) {
     publish_global_path_cb_(tmp_point_list, origin_x, origin_y);
@@ -125,8 +118,7 @@ std::vector<point_2d> PathPlanner::get_navigation_global_path(point_2d& start_po
   return tmp_point_list;
 }
 
-void PathPlanner::publish_follow_path(std::vector<point_2d>& path)
-{
+void PathPlanner::publish_follow_path(std::vector<point_2d> &path) {
   double x, y;
   if (publish_global_path_cb_ != nullptr) {
     publish_global_path_cb_(path, x, y);
@@ -135,22 +127,20 @@ void PathPlanner::publish_follow_path(std::vector<point_2d>& path)
   }
 }
 
-void PathPlanner::map_update_to_algorithm()
-{
+void PathPlanner::map_update_to_algorithm() {
   RCLCPP_INFO(logger_, "get_cost_map finish");
   auto global_costmap = cost_map_generator_->getCostmap();
-  // TODO: debug code
-  // save_global_map(global_costmap);
   origin_x = global_costmap.info.origin.position.x;
   origin_y = global_costmap.info.origin.position.y;
   RCLCPP_INFO(logger_, "convert costmap finish");
   algorithm_->update_global_map(global_costmap);
 
   std::vector<narrow_info> narrow_infos;
-  std::map<uint8_t, narrow_info> infos = manual_marker_->get_marked_narrow_info_list();
+  std::map<uint8_t, narrow_info> infos =
+      manual_marker_->get_marked_narrow_info_list();
 
   RCLCPP_INFO(logger_, "get_marked_narrow_info_list size: %ld", infos.size());
-  for (const auto& it : infos) {
+  for (const auto &it : infos) {
     narrow_info info;
     narrow_info src_info = it.second;
     deep_copy(src_info, info);
@@ -160,9 +150,9 @@ void PathPlanner::map_update_to_algorithm()
   algorithm_->update_narrow_area(narrow_infos);
 }
 
-void PathPlanner::path_classification(std::vector<point_2d>& point_list,
-                                      std::vector<std::vector<point_2d>>& path_list)
-{
+void PathPlanner::path_classification(
+    std::vector<point_2d> &point_list,
+    std::vector<std::vector<point_2d>> &path_list) {
   std::vector<point_2d> p2p_path_list;
   std::vector<point_2d> narrow_path_list;
   bool already_add_narrow_path = false;
@@ -175,7 +165,8 @@ void PathPlanner::path_classification(std::vector<point_2d>& point_list,
     uint8_t area_id = manual_marker_->is_point_in_narrow_area(point);
     // add point out of narrow to p2p path
     if (area_id == 0) {
-      RCLCPP_DEBUG(logger_, "point(%.2f,%.2f) is added p2p path", point.x, point.y);
+      RCLCPP_DEBUG(logger_, "point(%.2f,%.2f) is added p2p path", point.x,
+                   point.y);
       p2p_path_list.push_back(point);
       already_add_narrow_path = false;
       first_narrow_point = false;
@@ -194,10 +185,12 @@ void PathPlanner::path_classification(std::vector<point_2d>& point_list,
       }
 
       double distance_point1 = point_distance(point, marker_points.at(0));
-      double distance_point2 = point_distance(point, marker_points.at(marker_points.size() - 1));
-      RCLCPP_INFO(logger_, "distance_point1: %f, distance_point2: %f", distance_point1,
-                  distance_point2);
-      // the shorter distance to the marked points is the start point of narrow path
+      double distance_point2 =
+          point_distance(point, marker_points.at(marker_points.size() - 1));
+      RCLCPP_INFO(logger_, "distance_point1: %f, distance_point2: %f",
+                  distance_point1, distance_point2);
+      // the shorter distance to the marked points is the start point of narrow
+      // path
       if (distance_point1 > distance_point2) {
         RCLCPP_INFO(logger_, "Switch the points of narrow area");
         reverse(marker_points.begin(), marker_points.end());
@@ -214,7 +207,8 @@ void PathPlanner::path_classification(std::vector<point_2d>& point_list,
       double distance_2_end_point = point_distance(point, end_point);
       // confirm the current point is the scope of start point of narrow area
       if (distance_2_start_point < distance_2_end_point) {
-        RCLCPP_INFO(logger_, "point(%.2f,%.2f) is added p2p path", point.x, point.y);
+        RCLCPP_INFO(logger_, "point(%.2f,%.2f) is added p2p path", point.x,
+                    point.y);
         p2p_path_list.push_back(point);
         continue;
       }
@@ -226,9 +220,11 @@ void PathPlanner::path_classification(std::vector<point_2d>& point_list,
       // when current point is the first point after narrow path
       RCLCPP_INFO(logger_, "======p2p path to narrow path=====");
       narrow_path_list.push_back(start_point);
-      RCLCPP_INFO(logger_, "point(%.2f,%.2f) is added narrow path", start_point.x, start_point.y);
+      RCLCPP_INFO(logger_, "point(%.2f,%.2f) is added narrow path",
+                  start_point.x, start_point.y);
       narrow_path_list.push_back(end_point);
-      RCLCPP_INFO(logger_, "point(%.2f,%.2f) is added narrow path", end_point.x, end_point.y);
+      RCLCPP_INFO(logger_, "point(%.2f,%.2f) is added narrow path", end_point.x,
+                  end_point.y);
       // add narrow path to list
       path_list.push_back(narrow_path_list);
       narrow_path_list.clear();
@@ -236,7 +232,8 @@ void PathPlanner::path_classification(std::vector<point_2d>& point_list,
       RCLCPP_INFO(logger_, "======narrow path to p2p path======");
     }
     // push the other points in narrow area
-    RCLCPP_INFO(logger_, "point(%.2f,%.2f) is added p2p path", point.x, point.y);
+    RCLCPP_INFO(logger_, "point(%.2f,%.2f) is added p2p path", point.x,
+                point.y);
     p2p_path_list.push_back(point);
   }
 
@@ -247,57 +244,43 @@ void PathPlanner::path_classification(std::vector<point_2d>& point_list,
   }
 }
 
-int PathPlanner::get_update_type()
-{
-  return update_type_;
-}
+int PathPlanner::get_update_type() { return update_type_; }
 
-void PathPlanner::update_current_point(const point_2d point)
-{
+void PathPlanner::update_current_point(const point_2d point) {
   current_point_.x = point.x;
   current_point_.y = point.y;
   current_point_.angle = point.angle;
 }
 
-void PathPlanner::notify_current_path_navigation_completed()
-{
+void PathPlanner::notify_current_path_navigation_completed() {
   execution_cv_.notify_one();
 }
 
-void PathPlanner::wait_for_current_path_navigation_finished()
-{
+void PathPlanner::wait_for_current_path_navigation_finished() {
   std::unique_lock<std::mutex> lck(execution_mtx_);
   execution_cv_.wait(lck);
 }
 
-void PathPlanner::acquire_ondemand_lock()
-{
-  ondemand_mtx_.lock();
-}
+void PathPlanner::acquire_ondemand_lock() { ondemand_mtx_.lock(); }
 
-void PathPlanner::release_ondemand_lock()
-{
-  ondemand_mtx_.unlock();
-}
+void PathPlanner::release_ondemand_lock() { ondemand_mtx_.unlock(); }
 
-void PathPlanner::convert_pose_to_2d_point(Pose pose, point_2d& point)
-{
+void PathPlanner::convert_pose_to_2d_point(Pose pose, point_2d &point) {
   point.x = pose.pose.position.x;
   point.y = pose.pose.position.y;
-  tf2::Quaternion quat(pose.pose.orientation.x, pose.pose.orientation.y, pose.pose.orientation.z,
-                       pose.pose.orientation.w);
+  tf2::Quaternion quat(pose.pose.orientation.x, pose.pose.orientation.y,
+                       pose.pose.orientation.z, pose.pose.orientation.w);
   double roll, pitch, yaw;
   tf2::Matrix3x3 m(quat);
   m.getRPY(roll, pitch, yaw);
   // dwa uses radians
   point.angle = yaw;
 
-  RCLCPP_DEBUG(logger_, "Convert pose to position(%lf, %lf, %lf) on world map", point.x, point.y,
-               point.angle);
+  RCLCPP_DEBUG(logger_, "Convert pose to position(%lf, %lf, %lf) on world map",
+               point.x, point.y, point.angle);
 }
 
-void PathPlanner::convert_2d_point_from_world_map_to_cost_map(point_2d& point)
-{
+void PathPlanner::convert_2d_point_from_world_map_to_cost_map(point_2d &point) {
   double x = point.x;
   double y = point.y;
 
@@ -305,12 +288,12 @@ void PathPlanner::convert_2d_point_from_world_map_to_cost_map(point_2d& point)
   point.x = x - origin_x;
   point.y = y - origin_y;
 
-  RCLCPP_DEBUG(logger_, "Convert to position(%lf, %lf, %lf) on image map", point.x, point.y,
-               point.angle);
+  RCLCPP_DEBUG(logger_, "Convert to position(%lf, %lf, %lf) on image map",
+               point.x, point.y, point.angle);
 }
 
-void PathPlanner::convert_2d_point_from_world_map_to_cost_map(narrow_info& info)
-{
+void PathPlanner::convert_2d_point_from_world_map_to_cost_map(
+    narrow_info &info) {
   point_2d p;
 
   p.x = info.marked_point1->x;
@@ -350,8 +333,7 @@ void PathPlanner::convert_2d_point_from_world_map_to_cost_map(narrow_info& info)
   info.area.point4_y = p.y;
 }
 
-void PathPlanner::deep_copy(narrow_info& src, narrow_info& des)
-{
+void PathPlanner::deep_copy(narrow_info &src, narrow_info &des) {
   des.id = src.id;
 
   point_2d p;
@@ -375,90 +357,85 @@ void PathPlanner::deep_copy(narrow_info& src, narrow_info& des)
   des.area.point4_y = src.area.point4_y;
 }
 
-bool PathPlanner::is_out_of_path_range(point_2d& current_point, std::vector<point_2d>& current_path,
-                                       int& next_point_index)
-{
+bool PathPlanner::is_out_of_path_range(point_2d &current_point,
+                                       std::vector<point_2d> &current_path) {
   RCLCPP_DEBUG(logger_, "is out of path range invoke!");
-  RCLCPP_INFO(logger_, "current point x: %f, y: %f", current_point.x, current_point.y);
+  RCLCPP_DEBUG(logger_, "current point x: %f, y: %f", current_point.x,
+               current_point.y);
   double distance = -1;
   double temp_distance;
   auto size = current_path.size();
   for (std::size_t i = 0; i < size; i++) {
-    if (i < size - 1 &&
-        ((current_point.x >= current_path.at(i).x && current_point.x < current_path.at(i + 1).x) ||
-         (current_point.x < current_path.at(i).x && current_point.x >= current_path.at(i + 1).x) ||
-         (current_point.y >= current_path.at(i).y && current_point.y < current_path.at(i + 1).y) ||
-         (current_point.y < current_path.at(i).y && current_point.y >= current_path.at(i + 1).y))) {
+    if (i < size - 1 && ((current_point.x >= current_path.at(i).x &&
+                          current_point.x < current_path.at(i + 1).x) ||
+                         (current_point.x < current_path.at(i).x &&
+                          current_point.x >= current_path.at(i + 1).x) ||
+                         (current_point.y >= current_path.at(i).y &&
+                          current_point.y < current_path.at(i + 1).y) ||
+                         (current_point.y < current_path.at(i).y &&
+                          current_point.y >= current_path.at(i + 1).y))) {
       //当前点在这个十字范围内
       RCLCPP_DEBUG(logger_, "zy temp point x: %f, y: %f", current_path.at(i).x,
                    current_path.at(i).y);
       temp_distance = point_distance(current_path.at(i), current_point);
       if (distance < 0 || temp_distance < distance) {
         distance = temp_distance;
-        next_point_index = i + 1;
       }
       temp_distance = point_distance(current_path.at(i + 1), current_point);
       if (distance < 0 || temp_distance < distance) {
         distance = temp_distance;
-        next_point_index = i + 2;
       }
       continue;
     }
     if (i < size - 1 && i > 0) {
       continue;
     }
-    RCLCPP_DEBUG(logger_, "temp point x: %f, y: %f", current_path.at(i).x, current_path.at(i).y);
+    RCLCPP_DEBUG(logger_, "temp point x: %f, y: %f", current_path.at(i).x,
+                 current_path.at(i).y);
     temp_distance = point_distance(current_path.at(i), current_point);
     if (distance < 0 || temp_distance < distance) {
       distance = temp_distance;
-      next_point_index = i;
     }
   }
   RCLCPP_DEBUG(logger_, "path range distance: %f", distance);
   return distance >= PATH_DISTANCE_TOLERANCE;
 }
 
-double PathPlanner::point_distance(point_2d start_point, point_2d end_point)
-{
+double PathPlanner::point_distance(point_2d start_point, point_2d end_point) {
   return hypot(start_point.x - end_point.x, start_point.y - end_point.y);
 }
 
-void PathPlanner::get_current_point(point_2d& point)
-{
+void PathPlanner::get_current_point(point_2d &point) {
   point.x = current_point_.x;
   point.y = current_point_.y;
   point.angle = current_point_.angle;
 }
 
-void PathPlanner::get_final_point(point_2d& point)
-{
+void PathPlanner::get_final_point(point_2d &point) {
   point.x = final_point_.x;
   point.y = final_point_.y;
   point.angle = final_point_.angle;
 }
 
-int PathPlanner::get_path_update_duration()
-{
-  return MINI_UPDATE_INTERVAL;
-}
+int PathPlanner::get_path_update_duration() { return MINI_UPDATE_INTERVAL; }
 
 // aviod ondemand update too frequently
-bool PathPlanner::is_demand_to_update()
-{
+bool PathPlanner::is_demand_to_update() {
   return update_type_ == UPDATE_TYPE_DEMAND &&
-         ((rclcpp::Clock().now().seconds() - last_demand_update_time_) > MINI_UPDATE_INTERVAL);
+         ((rclcpp::Clock().now().seconds() - last_demand_update_time_) >
+          MINI_UPDATE_INTERVAL);
 }
 
-bool PathPlanner::arrive_path_end_point(point_2d& current_point,
-                                        std::vector<point_2d>& executing_path)
-{
+bool PathPlanner::arrive_path_end_point(point_2d &current_point,
+                                        std::vector<point_2d> &executing_path) {
   point_2d end_point = executing_path.at(executing_path.size() - 1);
   double dist = point_distance(current_point, end_point);
-  RCLCPP_INFO(logger_,
-              "The distance from current point(%.2f,%.2f,%.2f) to the end point(%.2f,%.2f,%.2f) is "
-              "%f",
-              current_point.x, current_point.y, current_point.angle, end_point.x, end_point.y,
-              end_point.angle, dist);
+  RCLCPP_DEBUG(logger_,
+               "The distance from current point(%.2f,%.2f,%.2f) to the end "
+               "point(%.2f,%.2f,%.2f) is "
+               "%f",
+               current_point.x, current_point.y, current_point.angle,
+               end_point.x, end_point.y, end_point.angle, dist);
   bool result = dist < POSITION_TOLERANCE;
   if (result) {
     RCLCPP_INFO(logger_, "path include narrow navigation stage finished!");
@@ -467,8 +444,7 @@ bool PathPlanner::arrive_path_end_point(point_2d& current_point,
   return false;
 }
 
-void PathPlanner::set_timer(long duration)
-{
+void PathPlanner::set_timer(long duration) {
   RCLCPP_INFO(logger_, "set timer invoke duration: %ld", duration);
   timer_duration_ = duration;
   thread_running_ = true;
@@ -486,8 +462,7 @@ void PathPlanner::set_timer(long duration)
   // thread_timer_ = std::make_shared<std::thread>(fun);
 }
 
-void PathPlanner::destroy_timer()
-{
+void PathPlanner::destroy_timer() {
   RCLCPP_INFO(logger_, "destroy timer!");
   if (thread_timer_ && thread_timer_->joinable()) {
     timer_cv_.notify_one();
@@ -496,9 +471,9 @@ void PathPlanner::destroy_timer()
   }
 }
 
-void PathPlanner::convert_constmap_to_binary_map(nav_msgs::msg::OccupancyGrid& global_map,
-                                                 std::shared_ptr<BinaryCostMap> costmap)
-{
+void PathPlanner::convert_constmap_to_binary_map(
+    nav_msgs::msg::OccupancyGrid &global_map,
+    std::shared_ptr<BinaryCostMap> costmap) {
   costmap->resolution = global_map.info.resolution;
   costmap->width = global_map.info.width;
   costmap->height = global_map.info.height;
@@ -521,8 +496,7 @@ void PathPlanner::convert_constmap_to_binary_map(nav_msgs::msg::OccupancyGrid& g
   }
 }
 
-uint8_t PathPlanner::binarization(const int8_t value)
-{
+uint8_t PathPlanner::binarization(const int8_t value) {
   if (value >= threshold_) {
     return (uint8_t)CostMap::OBSTACLE;
   } else {
@@ -530,19 +504,15 @@ uint8_t PathPlanner::binarization(const int8_t value)
   }
 }
 
-void PathPlanner::set_executing_path_is_p2p()
-{
-  executing_path_is_p2p_ = true;
-}
+void PathPlanner::set_executing_path_is_p2p() { executing_path_is_p2p_ = true; }
 
-void PathPlanner::set_executing_path_is_narrow()
-{
+void PathPlanner::set_executing_path_is_narrow() {
   executing_path_is_p2p_ = false;
 }
 
-void PathPlanner::execute_segement_navigation(std::vector<point_2d> path, bool& p2p_navigating,
-                                              bool& narrow_navigating)
-{
+void PathPlanner::execute_segement_navigation(std::vector<point_2d> path,
+                                              bool &p2p_navigating,
+                                              bool &narrow_navigating) {
   uint8_t narrow_id = manual_marker_->is_point_in_narrow_area(path.at(0));
   uint32_t len = path.size();
   if ((narrow_id == 0) || (len > 2)) {
@@ -563,17 +533,17 @@ void PathPlanner::execute_segement_navigation(std::vector<point_2d> path, bool& 
     RCLCPP_INFO(logger_, "Start narrow navigationt of segement");
     narrow_path_planner_->start_narrow_path_navigation(path.at(0), path.at(1));
   } else {
-    RCLCPP_INFO(logger_, "Path is invalid because the size of points is %d", len);
+    RCLCPP_INFO(logger_, "Path is invalid because the size of points is %d",
+                len);
   }
 }
 
-void PathPlanner::save_global_map(nav_msgs::msg::OccupancyGrid& global_map)
-{
+void PathPlanner::save_global_map(nav_msgs::msg::OccupancyGrid &global_map) {
   uint32_t map_x_size = global_map.info.width;
   uint32_t map_y_size = global_map.info.height;
   std::vector<int8_t> costmap = global_map.data;
   float map_resolution = global_map.info.resolution;
-  char* file = "costmap.txt";
+  char *file = "costmap.txt";
   if (remove(file) != 0) {
     RCLCPP_INFO(logger_, "Delete file failed");
   } else {
@@ -612,13 +582,13 @@ void PathPlanner::save_global_map(nav_msgs::msg::OccupancyGrid& global_map)
 
 // Position mode
 // If the value is positive, counterclockwise rotation, unit: radian
-void PathPlanner::adjust_angle_before_navigation(std::vector<std::vector<point_2d>>& path_list)
-{
+void PathPlanner::adjust_angle_before_navigation(
+    std::vector<std::vector<point_2d>> &path_list) {
   if (path_list.size() == 0) {
     RCLCPP_ERROR(logger_, "Adjust angle failed due to no path list");
     return;
   }
-  std::vector<point_2d>& path = path_list.at(0);
+  std::vector<point_2d> &path = path_list.at(0);
   if (path.size() < 2) {
     RCLCPP_ERROR(logger_, "Adjust angle failed due to invalid path");
     return;
@@ -640,8 +610,7 @@ void PathPlanner::adjust_angle_before_navigation(std::vector<std::vector<point_2
   change_mode(VELOCITY_MODE);
 }
 
-void PathPlanner::adjust_angle(point_2d& first_point, point_2d& second_point)
-{
+void PathPlanner::adjust_angle(point_2d &first_point, point_2d &second_point) {
   double target_angle;
   double val;
   double current_angle = current_point_.angle;
@@ -650,10 +619,11 @@ void PathPlanner::adjust_angle(point_2d& first_point, point_2d& second_point)
 
   double delta_xy = hypot(delta_x, delta_y);
   RCLCPP_INFO(logger_,
-              "point1(%.2f,%.2f,%.2f), point2(%.2f,%.2f,%.2f), delta_x=%.2f, delta_y=%.2f, "
+              "point1(%.2f,%.2f,%.2f), point2(%.2f,%.2f,%.2f), delta_x=%.2f, "
+              "delta_y=%.2f, "
               "delta_xy=%.2f",
-              first_point.x, first_point.y, first_point.angle, second_point.x, second_point.y,
-              second_point.angle, delta_x, delta_y, delta_xy);
+              first_point.x, first_point.y, first_point.angle, second_point.x,
+              second_point.y, second_point.angle, delta_x, delta_y, delta_xy);
   if (delta_xy != 0) {
     val = asin(delta_y / delta_xy);
   } else {
@@ -685,12 +655,12 @@ void PathPlanner::adjust_angle(point_2d& first_point, point_2d& second_point)
 
   if (delta_angle != 0) {
     if (fabs(adjust_angle) <= M_PI) {
-      RCLCPP_INFO(logger_, "Adjust angle from %f to %f(delta=%f)", current_angle, target_angle,
-                  adjust_angle);
+      RCLCPP_INFO(logger_, "Adjust angle from %f to %f(delta=%f)",
+                  current_angle, target_angle, adjust_angle);
     } else {
       RCLCPP_ERROR(logger_,
-                   "======Adjust angle from %f to %f(delta=%f) is mistake!!!======", current_angle,
-                   target_angle, adjust_angle);
+                   "Adjust angle from %f to %f(delta=%f) is mistake!!!",
+                   current_angle, target_angle, adjust_angle);
     }
     narrow_path_planner_->adjust_angle(adjust_angle, target_angle);
   }
@@ -698,8 +668,7 @@ void PathPlanner::adjust_angle(point_2d& first_point, point_2d& second_point)
 
 // Position mode
 // If the value is positive, forward moving, unit: meter
-void PathPlanner::adjust_odom_after_navigation(point_2d& final_point)
-{
+void PathPlanner::adjust_odom_after_navigation(point_2d &final_point) {
   bool res = change_mode(POSITION_MODE);
   if (!res) {
     return;
@@ -715,8 +684,9 @@ void PathPlanner::adjust_odom_after_navigation(point_2d& final_point)
 
   if (distance > MAX_DISTANCE_TO_TARGET) {
     narrow_path_planner_->adjust_linear_odom(distance, final_point);
-    RCLCPP_INFO(logger_, "Adjust linear odom(%f) from (%f,%f) to (%f,%f)", distance,
-                current_point.x, current_point.y, final_point.x, final_point.y);
+    RCLCPP_INFO(logger_, "Adjust linear odom(%f) from (%f,%f) to (%f,%f)",
+                distance, current_point.x, current_point.y, final_point.x,
+                final_point.y);
   }
 
   get_lastest_point(current_point);
@@ -725,8 +695,9 @@ void PathPlanner::adjust_odom_after_navigation(point_2d& final_point)
   double delta_angle = target_angle - current_angle;
   if (delta_angle != 0) {
     narrow_path_planner_->adjust_angle(delta_angle, target_angle);
-    RCLCPP_INFO(logger_, "Adjust angle of target position from %f to %f(delta=%f)", current_angle,
-                target_angle, delta_angle);
+    RCLCPP_INFO(logger_,
+                "Adjust angle of target position from %f to %f(delta=%f)",
+                current_angle, target_angle, delta_angle);
   }
 
   change_mode(VELOCITY_MODE);
@@ -734,42 +705,38 @@ void PathPlanner::adjust_odom_after_navigation(point_2d& final_point)
 
 // Position mode
 // change amr mode, 1: position mode, 2: velocity mode
-bool PathPlanner::change_mode(uint8_t mode)
-{
+bool PathPlanner::change_mode(uint8_t mode) {
   bool res = narrow_path_planner_->change_mode(mode);
   RCLCPP_INFO(logger_, "Change to %s mode %s", mode_to_string(mode).c_str(),
               res ? "success" : "failed");
   return res;
 }
 
-std::string PathPlanner::mode_to_string(uint8_t mode)
-{
+std::string PathPlanner::mode_to_string(uint8_t mode) {
   std::string str;
   switch (mode) {
-    case POSITION_MODE:
-      str = "postion";
-      break;
-    case VELOCITY_MODE:
-      str = "velocity";
-      break;
-    default:
-      str = "invalid";
+  case POSITION_MODE:
+    str = "postion";
+    break;
+  case VELOCITY_MODE:
+    str = "velocity";
+    break;
+  default:
+    str = "invalid";
   }
   return str;
 }
 
-void PathPlanner::get_lastest_point(point_2d& current_point)
-{
+void PathPlanner::get_lastest_point(point_2d &current_point) {
   // wait 1s until the pose does not move
-  usleep(1000 * 1000);  // sleep 1s
+  usleep(1000 * 1000); // sleep 1s
 
   get_current_point(current_point);
-  RCLCPP_INFO(logger_, "get_lastest_point(%.2f, %.2f, %.2f)", current_point.x, current_point.y,
-              current_point.angle);
+  RCLCPP_INFO(logger_, "get_lastest_point(%.2f, %.2f, %.2f)", current_point.x,
+              current_point.y, current_point.angle);
 }
 
-bool PathPlanner::confirm_goal_valid(point_2d& goal)
-{
+bool PathPlanner::confirm_goal_valid(point_2d &goal) {
   auto global_costmap = cost_map_generator_->getCostmap();
   origin_x = global_costmap.info.origin.position.x;
   origin_y = global_costmap.info.origin.position.y;
@@ -785,14 +752,14 @@ bool PathPlanner::confirm_goal_valid(point_2d& goal)
 
   double map_width = resolution * width;
   double map_height = resolution * height;
-  if ((tmp_goal.x > map_width) || (tmp_goal.y > map_height) || (tmp_goal.x <= 0) ||
-      (tmp_goal.y <= 0)) {
-    RCLCPP_ERROR(logger_, "goal(%.2f, %.2f, %.2f) is not within map", tmp_goal.x, tmp_goal.y,
-                 tmp_goal.angle);
+  if ((tmp_goal.x > map_width) || (tmp_goal.y > map_height) ||
+      (tmp_goal.x <= 0) || (tmp_goal.y <= 0)) {
+    RCLCPP_ERROR(logger_, "goal(%.2f, %.2f, %.2f) is not within map",
+                 tmp_goal.x, tmp_goal.y, tmp_goal.angle);
     return false;
   }
 
   return true;
 }
-}  // namespace navigation_manager
-}  // namespace qrb
+} // namespace navigation_manager
+} // namespace qrb

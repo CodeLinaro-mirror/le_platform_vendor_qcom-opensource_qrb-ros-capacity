@@ -6,16 +6,13 @@
 #ifndef NAVIGATION_MANAGER_LOCAL_PATH_PLANNER_LIMITS_HPP_
 #define NAVIGATION_MANAGER_LOCAL_PATH_PLANNER_LIMITS_HPP_
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 /**
  * @class navigation_manager::LocalPathPlannerLimits
  * @desc This class describes the limitation parameters of robot
  */
-class LocalPathPlannerLimits
-{
+class LocalPathPlannerLimits {
 public:
   /**
    * @desc A constructor for navigation_manager::LocalPathPlannerLimits
@@ -38,6 +35,6 @@ public:
   double acceleration_limit_theta;
   double min_velocity_trans;
 };
-}  // namespace navigation_manager
-}  // namespace qrb
-#endif  // NAVIGATION_MANAGER_LOCAL_PATH_PLANNER_LIMITS_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // NAVIGATION_MANAGER_LOCAL_PATH_PLANNER_LIMITS_HPP_

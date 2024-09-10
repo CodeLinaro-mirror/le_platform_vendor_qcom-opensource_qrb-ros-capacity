@@ -9,23 +9,20 @@
 #include "binary_cost_map.hpp"
 #include "grid_map_cost_function.hpp"
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 /**
  * @class navigation_manager::GoalCostFunction
- * @desc Evaluate the cost of sample points in trajectory that towards the goal of local path
- * data
+ * @desc Evaluate the cost of sample points in trajectory that towards the goal
+ * of local path data
  */
-class GoalCostFunction : public navigation_manager::GridMapCostFunction
-{
+class GoalCostFunction : public navigation_manager::GridMapCostFunction {
 public:
   /**
    * @desc A constructor for navigation_manager::GoalCostFunction
    */
-  explicit GoalCostFunction(DWAUtil* dwa_util);
+  explicit GoalCostFunction(DWAUtil *dwa_util);
 
   GoalCostFunction();
 
@@ -47,9 +44,9 @@ private:
   bool prepare();
 
   std::vector<point_2d> target_points_;
-  DWAUtil* dwa_util_;
-  rclcpp::Logger logger_{ rclcpp::get_logger("goal_cost_function") };
+  DWAUtil *dwa_util_;
+  rclcpp::Logger logger_{rclcpp::get_logger("goal_cost_function")};
 };
-}  // namespace navigation_manager
-}  // namesapce qrb
-#endif  // NAVIGATION_MANAGER_GOAL_COST_FUNCTION_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // NAVIGATION_MANAGER_GOAL_COST_FUNCTION_HPP_

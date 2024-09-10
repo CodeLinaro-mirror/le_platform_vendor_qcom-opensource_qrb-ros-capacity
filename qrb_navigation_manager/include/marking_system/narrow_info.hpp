@@ -11,13 +11,10 @@
 
 #include "common/common.hpp"
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
-struct narrow_area
-{
+struct narrow_area {
   double point1_x;
   double point1_y;
   double point2_x;
@@ -28,14 +25,13 @@ struct narrow_area
   double point4_y;
 };
 
-struct narrow_info
-{
+struct narrow_info {
   uint8_t id;
   narrow_area area;
   std::shared_ptr<point_2d> marked_point1;
   std::shared_ptr<point_2d> marked_point2;
 };
-}  // namespace navigation_manager
-}  // namespace qrb
+} // namespace navigation_manager
+} // namespace qrb
 
-#endif  // NARROW_INFO_HPP_
+#endif // NARROW_INFO_HPP_

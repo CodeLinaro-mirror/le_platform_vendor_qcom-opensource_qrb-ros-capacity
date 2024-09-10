@@ -59,6 +59,13 @@ public:
     // s0: load parameters for initialization
     RCLCPP_INFO(this->get_logger(), "root configuration path is : %s\n", confPath.c_str());
     isStaticMapReceived = false;
+    if (name == "global_static_costmap") {
+      RCLCPP_INFO(this->get_logger(), "current configuration is %s", name.c_str());
+      static_ = true;
+    } else {
+      RCLCPP_INFO(this->get_logger(), "current configuration is %s", name.c_str());
+      static_ = false;
+    }
     name_ = name;
     bool initFlag = initParameter(confPath);
     rvCostMapObj = rvCOSTMAP_Initialize(confPath.c_str());
@@ -75,8 +82,15 @@ public:
     conversionTableGeneration();
 
     // s2: publisher definition
-    this->costmapPub =
+    if (static_) {
+      RCLCPP_INFO(this->get_logger(), "create global static costmap publisher");
+      this->costmapPub =
+        this->create_publisher<nav_msgs::msg::OccupancyGrid>("/global_costmap/static_costmap", 10);
+    } else {
+      RCLCPP_INFO(this->get_logger(), "create global or local costmap publisher");
+      this->costmapPub =
         this->create_publisher<nav_msgs::msg::OccupancyGrid>(costmapTopicName, costmapPublishFreq);
+    }
 
     // s3: callback function to process map
     tfBuffer = std::make_shared<tf2_ros::Buffer>(get_clock());
@@ -85,21 +99,42 @@ public:
     tfBuffer->setCreateTimerInterface(timerInterface);
     tfListener = std::make_shared<tf2_ros::TransformListener>(*tfBuffer);
 
-    mapSubscription = this->create_subscription<nav_msgs::msg::OccupancyGrid>(
+    if (static_) {
+      RCLCPP_INFO(this->get_logger(), "create static map subscriber");
+      mapSubscription = this->create_subscription<nav_msgs::msg::OccupancyGrid>(
+        "/static_map", 10, std::bind(&CostMap2DROS::staticMapCallback, this, _1));
+    } else {
+      RCLCPP_INFO(this->get_logger(), "create map subscriber");
+      mapSubscription = this->create_subscription<nav_msgs::msg::OccupancyGrid>(
         "/map", 10, std::bind(&CostMap2DROS::mapCallback, this, _1));
+    }
 
     // s4: callback function to process laser scan and tf
-    laserSubscription = this->create_subscription<sensor_msgs::msg::LaserScan>(
+    if (!static_) {
+      RCLCPP_INFO(this->get_logger(), "create laser subscriber");
+      laserSubscription = this->create_subscription<sensor_msgs::msg::LaserScan>(
         "/scan", rclcpp::SensorDataQoS(), std::bind(&CostMap2DROS::laserCallback, this, _1));
+    }
 
     // s5: timer to triggle costmap generation
-    std::chrono::milliseconds timer1(timeDuration1);
-    timer4costmapGeneration =
+    if (!static_) {
+      RCLCPP_INFO(this->get_logger(), "create %d ms timer to generate the costmap", timeDuration1);
+      std::chrono::milliseconds timer1(timeDuration1);
+      timer4costmapGeneration =
         this->create_wall_timer(timer1, std::bind(&CostMap2DROS::costmapGenerationCallback, this));
+    }
 
-    std::chrono::milliseconds timer2(timeDuration2);
-    costmapPublisherTimer =
+    if (static_) {
+      RCLCPP_INFO(this->get_logger(), "create 5000 ms timer to publish static costmap");
+      std::chrono::milliseconds timer3(5000);
+      costmapPublisherTimer =
+        this->create_wall_timer(timer3, std::bind(&CostMap2DROS::costmapPublisher, this));
+    } else {
+      RCLCPP_INFO(this->get_logger(), "create %d ms timer to publish static costmap", timeDuration2);
+      std::chrono::milliseconds timer2(timeDuration2);
+      costmapPublisherTimer =
         this->create_wall_timer(timer2, std::bind(&CostMap2DROS::costmapPublisher, this));
+    }
   }
 
   ~CostMap2DROS()
@@ -168,6 +203,7 @@ private:
   bool transform2MapInfo(StaticData& staticData, MapInfo& gridMap);
   void costmapGenerationCallback();
   void mapCallback(nav_msgs::msg::OccupancyGrid::ConstSharedPtr map);
+  void staticMapCallback(nav_msgs::msg::OccupancyGrid::ConstSharedPtr map);
   void laserCallback(sensor_msgs::msg::LaserScan::ConstSharedPtr scan);
 
   // conversion map table from unsigned char to int8_t
@@ -176,5 +212,6 @@ private:
   uint64_t print_map_count_;
   uint64_t print_laser_count_;
   std::string name_;
+  bool static_;
 };
 #endif  // NAVIGATION_MANAGER_COST_MAP_2D_ROS_H_

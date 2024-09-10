@@ -12,22 +12,17 @@
 #include <chrono>
 #include <cstdio>
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
-StorageHelper::StorageHelper(std::string save_file_path, std::string backup_file_path)
-  : save_file_path_(save_file_path)
-  , backup_file_path_(backup_file_path)
-  , logger_(rclcpp::get_logger("storage_helper"))
-{
-}
+StorageHelper::StorageHelper(std::string save_file_path,
+                             std::string backup_file_path)
+    : save_file_path_(save_file_path), backup_file_path_(backup_file_path),
+      logger_(rclcpp::get_logger("storage_helper")) {}
 
 StorageHelper::~StorageHelper() {}
 
-bool StorageHelper::save(std::map<uint8_t, narrow_info>& narrow_info_list)
-{
+bool StorageHelper::save(std::map<uint8_t, narrow_info> &narrow_info_list) {
   if (!backup()) {
     return false;
   }
@@ -38,14 +33,14 @@ bool StorageHelper::save(std::map<uint8_t, narrow_info>& narrow_info_list)
   createXMLDocument(doc, narrow_info_list);
   uint8_t res = doc.SaveFile(save_file_path_.c_str());
   if (res != 0) {
-    RCLCPP_ERROR(logger_, "save %s failed, res = %d", save_file_path_.c_str(), res);
+    RCLCPP_ERROR(logger_, "save %s failed, res = %d", save_file_path_.c_str(),
+                 res);
     return false;
   }
   return true;
 }
 
-bool StorageHelper::load(std::map<uint8_t, narrow_info>& narrow_info_list)
-{
+bool StorageHelper::load(std::map<uint8_t, narrow_info> &narrow_info_list) {
   if (!path_exits(save_file_path_)) {
     return true;
   }
@@ -57,12 +52,12 @@ bool StorageHelper::load(std::map<uint8_t, narrow_info>& narrow_info_list)
   return parseXMLDocument(doc, narrow_info_list);
 }
 
-bool StorageHelper::backup()
-{
+bool StorageHelper::backup() {
   if (!path_exits(save_file_path_)) {
     return true;
   }
-  if (path_exits(backup_file_path_) && std::remove(backup_file_path_.c_str()) != 0) {
+  if (path_exits(backup_file_path_) &&
+      std::remove(backup_file_path_.c_str()) != 0) {
     RCLCPP_ERROR(logger_, "remove %s failed", backup_file_path_.c_str());
     return false;
   }
@@ -75,13 +70,11 @@ bool StorageHelper::backup()
   return true;
 }
 
-bool StorageHelper::path_exits(std::string path)
-{
+bool StorageHelper::path_exits(std::string path) {
   return access(path.c_str(), F_OK) == 0;
 }
 
-bool StorageHelper::create_parent_dir(std::string file_path)
-{
+bool StorageHelper::create_parent_dir(std::string file_path) {
   if (file_path.empty()) {
     return true;
   }
@@ -101,49 +94,58 @@ bool StorageHelper::create_parent_dir(std::string file_path)
   return true;
 }
 
-void StorageHelper::createXMLDocument(tinyxml2::XMLDocument& doc,
-                                      std::map<uint8_t, narrow_info>& narrow_info_list)
-{
+void StorageHelper::createXMLDocument(
+    tinyxml2::XMLDocument &doc,
+    std::map<uint8_t, narrow_info> &narrow_info_list) {
   doc.InsertFirstChild(doc.NewDeclaration());
 
-  tinyxml2::XMLElement* root = doc.NewElement("narrow");
+  tinyxml2::XMLElement *root = doc.NewElement("narrow");
   doc.InsertEndChild(root);
 
   auto narrow_path = doc.NewElement("narrow_path");
   auto now = std::chrono::system_clock::now();
-  narrow_path->SetAttribute("update_timestamp", std::chrono::system_clock::to_time_t(now));
+  narrow_path->SetAttribute("update_timestamp",
+                            std::chrono::system_clock::to_time_t(now));
   root->InsertEndChild(narrow_path);
 
-  auto make_double_element = [&](const char* name, double value) {
+  auto make_double_element = [&](const char *name, double value) {
     auto e = doc.NewElement(name);
     e->SetText(value);
     return e;
   };
 
-  auto make_empty_element = [&](const char* name) {
+  auto make_empty_element = [&](const char *name) {
     auto e = doc.NewElement(name);
     e->SetText("");
     return e;
   };
 
-  for (const auto& info : narrow_info_list) {
+  for (const auto &info : narrow_info_list) {
     auto narrow_info = doc.NewElement("narrow_info");
     narrow_info->SetAttribute("id", info.second.id);
-    narrow_info->InsertEndChild(make_double_element("point1_x", info.second.area.point1_x));
-    narrow_info->InsertEndChild(make_double_element("point1_y", info.second.area.point1_y));
-    narrow_info->InsertEndChild(make_double_element("point2_x", info.second.area.point2_x));
-    narrow_info->InsertEndChild(make_double_element("point2_y", info.second.area.point2_y));
-    narrow_info->InsertEndChild(make_double_element("point3_x", info.second.area.point3_x));
-    narrow_info->InsertEndChild(make_double_element("point3_y", info.second.area.point3_y));
-    narrow_info->InsertEndChild(make_double_element("point4_x", info.second.area.point4_x));
-    narrow_info->InsertEndChild(make_double_element("point4_y", info.second.area.point4_y));
+    narrow_info->InsertEndChild(
+        make_double_element("point1_x", info.second.area.point1_x));
+    narrow_info->InsertEndChild(
+        make_double_element("point1_y", info.second.area.point1_y));
+    narrow_info->InsertEndChild(
+        make_double_element("point2_x", info.second.area.point2_x));
+    narrow_info->InsertEndChild(
+        make_double_element("point2_y", info.second.area.point2_y));
+    narrow_info->InsertEndChild(
+        make_double_element("point3_x", info.second.area.point3_x));
+    narrow_info->InsertEndChild(
+        make_double_element("point3_y", info.second.area.point3_y));
+    narrow_info->InsertEndChild(
+        make_double_element("point4_x", info.second.area.point4_x));
+    narrow_info->InsertEndChild(
+        make_double_element("point4_y", info.second.area.point4_y));
     if (info.second.marked_point1 != nullptr) {
       narrow_info->InsertEndChild(
           make_double_element("marked_point1_x", info.second.marked_point1->x));
       narrow_info->InsertEndChild(
           make_double_element("marked_point1_y", info.second.marked_point1->y));
-      narrow_info->InsertEndChild(
-          make_double_element("marked_point1_angle", info.second.marked_point1->angle));
+      narrow_info->InsertEndChild(make_double_element(
+          "marked_point1_angle", info.second.marked_point1->angle));
     } else {
       narrow_info->InsertEndChild(make_empty_element("marked_point1_x"));
       narrow_info->InsertEndChild(make_empty_element("marked_point1_y"));
@@ -154,8 +156,8 @@ void StorageHelper::createXMLDocument(tinyxml2::XMLDocument& doc,
           make_double_element("marked_point2_x", info.second.marked_point2->x));
       narrow_info->InsertEndChild(
           make_double_element("marked_point2_y", info.second.marked_point2->y));
-      narrow_info->InsertEndChild(
-          make_double_element("marked_point2_angle", info.second.marked_point2->angle));
+      narrow_info->InsertEndChild(make_double_element(
+          "marked_point2_angle", info.second.marked_point2->angle));
     } else {
       narrow_info->InsertEndChild(make_empty_element("marked_point2_x"));
       narrow_info->InsertEndChild(make_empty_element("marked_point2_y"));
@@ -165,21 +167,23 @@ void StorageHelper::createXMLDocument(tinyxml2::XMLDocument& doc,
   }
 }
 
-bool StorageHelper::parseXMLDocument(tinyxml2::XMLDocument& doc,
-                                     std::map<uint8_t, narrow_info>& narrow_info_list)
-{
-  tinyxml2::XMLElement* root_element = doc.RootElement();
+bool StorageHelper::parseXMLDocument(
+    tinyxml2::XMLDocument &doc,
+    std::map<uint8_t, narrow_info> &narrow_info_list) {
+  tinyxml2::XMLElement *root_element = doc.RootElement();
   auto narrow_path = root_element->FirstChildElement("narrow_path");
   if (narrow_path == nullptr) {
-    RCLCPP_ERROR(logger_, "can not found <narrow_path> in %s", save_file_path_.c_str());
+    RCLCPP_ERROR(logger_, "can not found <narrow_path> in %s",
+                 save_file_path_.c_str());
     return false;
   }
 
-  tinyxml2::XMLElement* e_info = nullptr;
+  tinyxml2::XMLElement *e_info = nullptr;
 
-  auto read_double_element = [&](tinyxml2::XMLElement* root, int root_id, const char* name,
-                                 double* value, bool can_empty = false) -> bool {
-    tinyxml2::XMLElement* e = root->FirstChildElement(name);
+  auto read_double_element = [&](tinyxml2::XMLElement *root, int root_id,
+                                 const char *name, double *value,
+                                 bool can_empty = false) -> bool {
+    tinyxml2::XMLElement *e = root->FirstChildElement(name);
     if (e->GetText() == nullptr) {
       if (can_empty) {
         return true;
@@ -188,7 +192,8 @@ bool StorageHelper::parseXMLDocument(tinyxml2::XMLDocument& doc,
       return false;
     }
     if (e->QueryDoubleText(value) != tinyxml2::XMLError::XML_SUCCESS) {
-      RCLCPP_ERROR(logger_, "read double value: %s failed for narrow id: %d", name, root_id);
+      RCLCPP_ERROR(logger_, "read double value: %s failed for narrow id: %d",
+                   name, root_id);
       return false;
     }
     return true;
@@ -211,24 +216,29 @@ bool StorageHelper::parseXMLDocument(tinyxml2::XMLDocument& doc,
         !read_double_element(e_info, id, "point4_y", &info.area.point4_y) ||
         !read_double_element(e_info, id, "marked_point1_x", &point1->x, true) ||
         !read_double_element(e_info, id, "marked_point1_y", &point1->y, true) ||
-        !read_double_element(e_info, id, "marked_point1_angle", &point1->angle, true) ||
+        !read_double_element(e_info, id, "marked_point1_angle", &point1->angle,
+                             true) ||
         !read_double_element(e_info, id, "marked_point2_x", &point2->x, true) ||
         !read_double_element(e_info, id, "marked_point2_y", &point2->y, true) ||
-        !read_double_element(e_info, id, "marked_point2_angle", &point2->angle, true)) {
+        !read_double_element(e_info, id, "marked_point2_angle", &point2->angle,
+                             true)) {
       return false;
     }
     info.marked_point1 = point1;
     info.marked_point2 = point2;
     narrow_info_list.emplace(id, info);
-    RCLCPP_INFO(logger_,
-                "Load narrow info:id=%d,narrow_info(%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f),"
-                "marked_point1(%.2f,%.2f,%.2f),marked_point2(%.2f,%.2f,%.2f)",
-                id, info.area.point1_x, info.area.point1_y, info.area.point2_x, info.area.point2_y,
-                info.area.point3_x, info.area.point3_y, info.area.point4_x, info.area.point4_y,
-                info.marked_point1->x, info.marked_point1->y, info.marked_point1->angle,
-                info.marked_point2->x, info.marked_point2->y, info.marked_point2->angle);
+    RCLCPP_INFO(
+        logger_,
+        "Load narrow "
+        "info:id=%d,narrow_info(%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f),"
+        "marked_point1(%.2f,%.2f,%.2f),marked_point2(%.2f,%.2f,%.2f)",
+        id, info.area.point1_x, info.area.point1_y, info.area.point2_x,
+        info.area.point2_y, info.area.point3_x, info.area.point3_y,
+        info.area.point4_x, info.area.point4_y, info.marked_point1->x,
+        info.marked_point1->y, info.marked_point1->angle, info.marked_point2->x,
+        info.marked_point2->y, info.marked_point2->angle);
   }
   return true;
 }
-}  // namespace navigation_manager
-}  // namespace qrb
+} // namespace navigation_manager
+} // namespace qrb
