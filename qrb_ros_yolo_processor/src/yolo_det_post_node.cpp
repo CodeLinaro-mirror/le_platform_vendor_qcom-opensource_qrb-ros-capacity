@@ -27,8 +27,8 @@ YoloDetPostProcessNode::YoloDetPostProcessNode(const rclcpp::NodeOptions & optio
   RCLCPP_INFO(this->get_logger(), "iou_thres: %f", iou_thres);
   RCLCPP_INFO(this->get_logger(), "score_thres: %f", score_thres);
 
-  if (label_file.empty()) {
-    throw std::invalid_argument("label_file not specified.");
+  if (label_file == "" || access(label_file.c_str(), F_OK) != 0) {
+    throw std::invalid_argument("Invalid YOLO label_file..");
   }
 
   // topic publisher & subscriber
@@ -88,10 +88,13 @@ void YoloDetPostProcessNode::msg_callback(const custom_msg::TensorList::SharedPt
 {
   uint32_t tensor_size = msg->tensor_list.size();
 
-  // Yolo TFlite model output 3 tensors
-  if (tensor_size != 3) {
+  if (tensor_size != tensor_size_) {
     RCLCPP_ERROR(this->get_logger(), "got invalid tensor size %d", tensor_size);
     return;
+  }
+
+  if (msg->header.stamp == rclcpp::Time(0, 0)) {
+    RCLCPP_WARN(this->get_logger(), "timestamp not set in msg.");
   }
 
   // create tensor structure recognized by hal-lib
