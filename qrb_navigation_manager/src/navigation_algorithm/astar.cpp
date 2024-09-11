@@ -3,16 +3,18 @@
  * SPDX-License-Identifier: BSD-3-Clause-Clear
  */
 
-#include <iostream>
-#include <vector>
-#include <algorithm>
-#include <opencv2/opencv.hpp>
-#include <stdio.h>
-#include <cmath>
-
-#include "rclcpp/rclcpp.hpp"
 #include "navigation_algorithm/astar.hpp"
+
+#include <stdio.h>
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <opencv2/opencv.hpp>
+#include <vector>
+
 #include "navigation_algorithm/nav_planner.hpp"
+#include "rclcpp/rclcpp.hpp"
 
 using namespace cv;
 
@@ -22,8 +24,8 @@ namespace navigation_manager
 {
 
 //从大到小排序。
-bool node_cmp(navigation_manager::Astar::AstarNode* node1,
-              navigation_manager::Astar::AstarNode* node2)
+bool node_cmp(navigation_manager::Astar::AstarNode * node1,
+    navigation_manager::Astar::AstarNode * node2)
 {
   return node1->f_cost > node2->f_cost;
 }
@@ -109,7 +111,7 @@ Astar::~Astar(void)
 
 void Astar::init_2d_array(uint16_t map_height, uint16_t map_width)
 {
-  int i, j;
+  int i;
 
   if (arr_height_ > 0) {
     for (i = 0; i < arr_height_; i++) {
@@ -128,12 +130,12 @@ void Astar::init_2d_array(uint16_t map_height, uint16_t map_width)
     delete[] grady_;
   }
 
-  node_sign_ = new uint8_t*[map_height];
-  pending_ = new bool*[map_height];
-  potarr_ = new float*[map_height];
-  costarr_ = new COSTTYPE*[map_height];
-  gradx_ = new float*[map_height];
-  grady_ = new float*[map_height];
+  node_sign_ = new uint8_t *[map_height];
+  pending_ = new bool *[map_height];
+  potarr_ = new float *[map_height];
+  costarr_ = new COSTTYPE *[map_height];
+  gradx_ = new float *[map_height];
+  grady_ = new float *[map_height];
 
   for (i = 0; i < map_height; i++) {
     node_sign_[i] = new uint8_t[map_width];
@@ -150,14 +152,14 @@ void Astar::init_2d_array(uint16_t map_height, uint16_t map_width)
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "init 2d array x=%d y=%d", map_height, map_width);
 }
 
-void Astar::set_gridmap(uint8_t** map, uint16_t map_x, uint16_t map_y)
+void Astar::set_gridmap(uint8_t ** map, uint16_t map_x, uint16_t map_y)
 {
   grid_map_ = map;
   map_height_max_ = map_x;
   map_width_max_ = map_y;
   init_2d_array(map_height_max_, map_width_max_);
 }
-void Astar::set_map_start_goal_vertex(uint16_t* start, uint16_t* goal)
+void Astar::set_map_start_goal_vertex(uint16_t * start, uint16_t * goal)
 {
   start_index_[0] = start[1];  // high
   start_index_[1] = start[0];  // width
@@ -165,16 +167,17 @@ void Astar::set_map_start_goal_vertex(uint16_t* start, uint16_t* goal)
   goal_index_[1] = goal[0];    // width
 
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "start(%d, %d), goal(%d, %d)", start_index_[0],
-              start_index_[1], goal_index_[0], goal_index_[1]);
+      start_index_[1], goal_index_[0], goal_index_[1]);
 }
 
-uint8_t Astar::get_next_node_index(uint16_t center_x, uint16_t center_y, uint16_t* x_axis,
-                                   uint16_t* y_axis)
+uint8_t Astar::get_next_node_index(uint16_t center_x,
+    uint16_t center_y,
+    uint16_t * x_axis,
+    uint16_t * y_axis)
 {
   uint16_t x;
   uint16_t y;
   uint8_t offset = 0;
-  uint16_t index = 0;
 
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "center x=%d,y=%d ", center_x, center_y);
   node_sign_[center_x][center_y] = 0x1;
@@ -274,7 +277,7 @@ void Astar::set_astar_arr(void)
   }
 }
 
-float Astar::get_node_g_cost(uint16_t* node_1_axis, uint16_t* node_2_axis)
+float Astar::get_node_g_cost(uint16_t * node_1_axis, uint16_t * node_2_axis)
 {
   float g_cost = 1.0;
   g_cost = hypot(node_1_axis[0] - node_2_axis[0], node_1_axis[1] - node_2_axis[1]);
@@ -282,12 +285,12 @@ float Astar::get_node_g_cost(uint16_t* node_1_axis, uint16_t* node_2_axis)
 }
 
 /* interface to get astar global path */
-bool Astar::get_astar_path(std::vector<uint16_t>& path_x, std::vector<uint16_t>& path_y)
+bool Astar::get_astar_path(std::vector<uint16_t> & path_x, std::vector<uint16_t> & path_y)
 {
-  uint16_t cycle = std::max(map_height_max_ * map_width_max_, map_height_max_ + map_width_max_);
-  AstarNode* node;
-  AstarNode* present_node;
-  AstarNode* father_node;
+  int cycle = std::max(map_height_max_ * map_width_max_, map_height_max_ + map_width_max_);
+  AstarNode * node;
+  AstarNode * present_node;
+  AstarNode * father_node;
   uint16_t goal_x = goal_index_[0];
   uint16_t goal_y = goal_index_[1];
   uint16_t start_x = start_index_[0];
@@ -295,7 +298,7 @@ bool Astar::get_astar_path(std::vector<uint16_t>& path_x, std::vector<uint16_t>&
   uint8_t node_num;
   uint16_t node_x_list[8];
   uint16_t node_y_list[8];
-  uint16_t i, j;
+  uint16_t i;
   float node_g_cost;
 
   set_astar_arr();
@@ -338,7 +341,7 @@ bool Astar::get_astar_path(std::vector<uint16_t>& path_x, std::vector<uint16_t>&
         // add new node.
         node = new AstarNode(node_x_list[i], node_y_list[i]);
         node->g_cost = father_node->g_cost + hypot(father_node->x_axis - node_x_list[i],
-                                                   father_node->y_axis - node_y_list[i]);
+                                                 father_node->y_axis - node_y_list[i]);
         ;
         node->h_cost = hypot(goal_x - node->x_axis, goal_y - node->y_axis);
         node->f_cost = node->h_cost + node->g_cost;
@@ -356,15 +359,14 @@ bool Astar::get_astar_path(std::vector<uint16_t>& path_x, std::vector<uint16_t>&
 }
 
 /* interface to get astar global path */
-bool Astar::get_astar_path(std::vector<float>& path_height, std::vector<float>& path_width)
+bool Astar::get_astar_path(std::vector<float> & path_height, std::vector<float> & path_width)
 {
-  uint16_t cycle = std::max(map_height_max_ * map_width_max_, map_height_max_ + map_width_max_);
+  int cycle = std::max(map_height_max_ * map_width_max_, map_height_max_ + map_width_max_);
 
 #ifdef USE_POTENTIAL  // Use potential cost to get path
 
   if (have_narrow_area_) {
-    init_gridmap_narrow_area(grid_map_, map_height_max_, map_width_max_, narrow_list_,
-                             0.5);
+    init_gridmap_narrow_area(grid_map_, map_height_max_, map_width_max_, narrow_list_, 0.5);
   }
 
   init_costmap();
@@ -372,14 +374,16 @@ bool Astar::get_astar_path(std::vector<float>& path_height, std::vector<float>& 
 
   bool res = calculate_potential_map(cycle);
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "calculate_potential_map result= %d ,cycle = %d.",
-              res, cycle);
+      res, cycle);
   calc_path(cycle);
   get_pot_path(path_height, path_width);
+  // smooth
+  path_smooth(path_height, path_width);
 
   // draw global path without narrow
   int pixel2 = 5;
-  Mat image_costmap2(map_height_max_ * pixel2, map_width_max_ * pixel2, CV_8UC3,
-                     Scalar(125, 125, 125));
+  Mat image_costmap2(
+      map_height_max_ * pixel2, map_width_max_ * pixel2, CV_8UC3, Scalar(125, 125, 125));
 
   for (int i = 0; i < map_height_max_ - 1; i++) {
     for (int j = 0; j < map_width_max_ - 1; j++) {
@@ -387,7 +391,7 @@ bool Astar::get_astar_path(std::vector<float>& path_height, std::vector<float>& 
     }
   }
   if (npath_ > 0 && npath_ < cycle)
-    debug_plot_path(&image_costmap2, pathx_, pathy_, pathx_.size(), pixel2);
+    debug_plot_path(&image_costmap2, path_width, path_height, path_height.size(), pixel2);
 
   // Need to remove this line, otherwise build failed with recipe
   imwrite("test_without_narrow.png", image_costmap2);  // build failed
@@ -400,9 +404,9 @@ bool Astar::get_astar_path(std::vector<float>& path_height, std::vector<float>& 
   }
 
   //#ifdef DEBUG
-  FILE* file3 = fopen("costarr_map.txt", "w");
-  FILE* file2 = fopen("pot_map.txt", "w");
-  FILE* file = fopen("grid_map.txt", "w");
+  FILE * file3 = fopen("costarr_map.txt", "w");
+  FILE * file2 = fopen("pot_map.txt", "w");
+  FILE * file = fopen("grid_map.txt", "w");
   if (file2 == NULL || file3 == NULL) {
     printf("error open file");
   }
@@ -423,8 +427,8 @@ bool Astar::get_astar_path(std::vector<float>& path_height, std::vector<float>& 
   fclose(file);
 
   int pixel = 5;
-  Mat image_costmap(map_height_max_ * pixel, map_width_max_ * pixel, CV_8UC3,
-                    Scalar(125, 125, 125));
+  Mat image_costmap(
+      map_height_max_ * pixel, map_width_max_ * pixel, CV_8UC3, Scalar(125, 125, 125));
 
   for (int i = 0; i < map_height_max_ - 1; i++) {
     for (int j = 0; j < map_width_max_ - 1; j++) {
@@ -432,7 +436,7 @@ bool Astar::get_astar_path(std::vector<float>& path_height, std::vector<float>& 
     }
   }
   if (npath_ > 0 && npath_ < cycle)
-    debug_plot_path(&image_costmap, pathx_, pathy_, pathx_.size(), pixel);
+    debug_plot_path(&image_costmap, path_width, path_height, path_width.size(), pixel);
 
   // draw narrow area
   debug_narrow_area(&image_costmap, pixel, narrow_list_);
@@ -447,8 +451,9 @@ bool Astar::get_astar_path(std::vector<float>& path_height, std::vector<float>& 
 
 // After finding the end point, trace back the entire path through the node of the end point
 // and save the coordinates of x and y
-int Astar::calculate_path_from_node(Astar::AstarNode* node, std::vector<uint16_t>& path_x,
-                                    std::vector<uint16_t>& path_y)
+int Astar::calculate_path_from_node(Astar::AstarNode * node,
+    std::vector<uint16_t> & path_x,
+    std::vector<uint16_t> & path_y)
 {
   uint16_t len = 0;
 
@@ -476,7 +481,7 @@ int Astar::calculate_path_from_node(Astar::AstarNode* node, std::vector<uint16_t
 // get cost map.
 void Astar::init_costmap(void)
 {
-  COSTTYPE** cm = costarr_;
+  COSTTYPE ** cm = costarr_;
 
   if (grid_map_ == NULL)
     return;
@@ -526,7 +531,7 @@ void Astar::init_costmap(void)
   }
 
 // inserting onto the priority blocks
-inline void Astar::push_priority(int** pbuff, int* point_index, int h, int w)
+inline void Astar::push_priority(int ** pbuff, int * point_index, int h, int w)
 {
   int index = *point_index;
 
@@ -536,12 +541,13 @@ inline void Astar::push_priority(int** pbuff, int* point_index, int h, int w)
   }
 
   RCLCPP_DEBUG(rclcpp::get_logger("nav_planner"),
-               "h=%d,w=%d,map_height_max_=%d,pending_[h][w]=%d,grid_map_[h][w]=%d,index=%d", h, w,
-               map_height_max_, pending_[h][w], grid_map_[h][w], index);
+      "h=%d,w=%d,map_height_max_=%d,pending_[h][w]=%d,grid_map_[h][w]=%d,index=%d", h, w,
+      map_height_max_, pending_[h][w], grid_map_[h][w], index);
+
   if (h >= 0 && w >= 0 && h < map_height_max_ && w < map_width_max_ && !pending_[h][w] &&
       costarr_[h][w] < COST_OBS && index < PRIORITYBUFSIZE) {
     // std::cout << "push_priority:h: " <<h<<"w:"<<w<<"index"<<index << std::endl;
-    RCLCPP_DEBUG(rclcpp::get_logger("nav_planner"), "push_priority.......");
+    // RCLCPP_DEBUG(rclcpp::get_logger("nav_planner"), "push_priority.......");
     pbuff[index][0] = h;
     pbuff[index][1] = w;
     pending_[h][w] = true;
@@ -566,8 +572,8 @@ void Astar::init_priority_buff(bool keepit)
   int i, j;
 
   // reset values in propagation arrays
-  for (int i = 0; i < map_height_max_; i++) {
-    for (int j = 0; j < map_width_max_; j++) {
+  for (i = 0; i < map_height_max_; i++) {
+    for (j = 0; j < map_width_max_; j++) {
       potarr_[i][j] = POT_HIGH;
       if (!keepit)
         costarr_[i][j] = COST_NEUTRAL;
@@ -577,9 +583,9 @@ void Astar::init_priority_buff(bool keepit)
   }
 
   // priority buffers
-  pb1_ = new int*[PRIORITYBUFSIZE];
-  pb2_ = new int*[PRIORITYBUFSIZE];
-  pb3_ = new int*[PRIORITYBUFSIZE];
+  pb1_ = new int *[PRIORITYBUFSIZE];
+  pb2_ = new int *[PRIORITYBUFSIZE];
+  pb3_ = new int *[PRIORITYBUFSIZE];
 
   for (i = 0; i < PRIORITYBUFSIZE; i++) {
     pb1_[i] = new int[2];
@@ -588,11 +594,11 @@ void Astar::init_priority_buff(bool keepit)
   }
 
   curT = COST_OBS;
-  curp_ = (int**)pb1_;
+  curp_ = (int **)pb1_;
   curpe_ = 0;
-  nextp_ = (int**)pb2_;
+  nextp_ = (int **)pb2_;
   nextpe_ = 0;
-  overp_ = (int**)pb3_;
+  overp_ = (int **)pb3_;
   overpe_ = 0;
 
   // init pending.
@@ -745,7 +751,7 @@ bool Astar::calculate_potential_map(int cycles)
     }
 
     // reset pending flags on current priority buffer
-    int** pb = curp_;
+    int ** pb = curp_;
     int i = curpe_;
     while (i-- > 0) {
       pending_[pb[i][0]][pb[i][1]] = false;
@@ -778,7 +784,7 @@ bool Astar::calculate_potential_map(int cycles)
     // check if we've hit the Start cell
     if (potarr_[start_index_[0]][start_index_[1]] < POT_HIGH) {
       RCLCPP_INFO(rclcpp::get_logger("nav_planner"),
-                  "update pot map done, got start & goal point in pot map.");
+          "update pot map done, got start & goal point in pot map.");
       break;
     }
   }
@@ -833,7 +839,7 @@ int Astar::calc_path(int cycles)
       pathy_.push_back(static_cast<float>(goal_index_[0]));
 
       printf("calculate path done Pot: %0.1f   pos: %0.1f,%0.1f\n", potarr_[start_h][start_w],
-             pathx_[npath_], pathy_[npath_]);
+          pathx_[npath_], pathy_[npath_]);
 
       return ++npath_;  // done!
     }
@@ -849,18 +855,18 @@ int Astar::calc_path(int cycles)
     pathy_.push_back(start_h + dy);
     npath_++;
 
-/*
-      bool oscillation_detected = false;
-      if (npath_ > 2 &&
-        pathx_[npath_ - 1] == pathx_[npath_ - 3] &&
-        pathy_[npath_ - 1] == pathy_[npath_ - 3])
-      {
-        RCLCPP_DEBUG(
-          rclcpp::get_logger("rclcpp"),
-          "[PathCalc] oscillation detected, attempting fix.");
-        oscillation_detected = true;
-      }
-*/
+    /*
+          bool oscillation_detected = false;
+          if (npath_ > 2 &&
+            pathx_[npath_ - 1] == pathx_[npath_ - 3] &&
+            pathy_[npath_ - 1] == pathy_[npath_ - 3])
+          {
+            RCLCPP_DEBUG(
+              rclcpp::get_logger("rclcpp"),
+              "[PathCalc] oscillation detected, attempting fix.");
+            oscillation_detected = true;
+          }
+    */
 
     // int stcnx = stc + nx;
     // int stcpx = stc - nx;
@@ -874,8 +880,7 @@ int Astar::calc_path(int cycles)
         potarr_[start_h + 1][start_w - 1] >= POT_HIGH ||
         potarr_[start_h + 1][start_w + 1] >= POT_HIGH) {
       RCLCPP_INFO(rclcpp::get_logger("nav_planner"),
-                  "[Path] Pot fn boundary, following grid (%0.1f/%d)", potarr_[start_h][start_w],
-                  npath_);
+          "[Path] Pot fn boundary, following grid (%0.1f/%d)", potarr_[start_h][start_w], npath_);
 
       // check eight neighbors to find the lowest
       int minc_h = start_h;
@@ -940,7 +945,7 @@ int Astar::calc_path(int cycles)
       dy = 0;
 
       RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "[Path] Pot: %0.1f  pos: %0.1f,%0.1f",
-                  potarr_[st_h][st_w], pathx_[npath_ - 1], pathy_[npath_ - 1]);
+          potarr_[st_h][st_w], pathx_[npath_ - 1], pathy_[npath_ - 1]);
 
       if (potarr_[start_h][start_w] >= POT_HIGH) {
         RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "[calc_path] No path found, high potential");
@@ -1012,11 +1017,10 @@ int Astar::calc_path(int cycles)
     //    "[Path] Pot: %0.1f  grad: %0.1f,%0.1f  pos: %0.1f,%0.1f\n",
     //    potarr_[start_h][start_w], x, y, pathx_[npath_-1], pathy_[npath_-1]);
     printf("calculate path Pot: %0.1f   pos: %0.1f,%0.1f\n", potarr_[start_h][start_w],
-           pathx_[npath_ - 1], pathy_[npath_ - 1]);
+        pathx_[npath_ - 1], pathy_[npath_ - 1]);
   }
 
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "[calc_path] No path found, path too long");
-
   return 0;  // out of cycles, return failure
 }
 
@@ -1076,7 +1080,7 @@ float Astar::grad_cell(int h, int w)
   return norm;
 }
 
-void Astar::get_pot_path(std::vector<float>& path_h, std::vector<float>& path_w)
+void Astar::get_pot_path(std::vector<float> & path_h, std::vector<float> & path_w)
 {
   // clear old path
   if (!path_h.empty()) {
@@ -1109,21 +1113,21 @@ void Astar::set_narrow_info(const std::vector<narrow_info> list)
   for (uint32_t i = 0; i < len; i++) {
     narrow_info info = narrow_list_[i];
     RCLCPP_INFO(rclcpp::get_logger("nav_planner"),
-                "narrow p1(%f,%f),p2(%f,%f),area(%f,%f,%f,%f,%f,%f,%f,%f)", info.marked_point1->x,
-                info.marked_point1->y, info.marked_point2->x, info.marked_point2->y,
-                info.area.point1_x, info.area.point1_y, info.area.point2_x, info.area.point2_y,
-                info.area.point3_x, info.area.point3_y, info.area.point4_x, info.area.point4_y);
+        "narrow p1(%f,%f),p2(%f,%f),area(%f,%f,%f,%f,%f,%f,%f,%f)", info.marked_point1->x,
+        info.marked_point1->y, info.marked_point2->x, info.marked_point2->y, info.area.point1_x,
+        info.area.point1_y, info.area.point2_x, info.area.point2_y, info.area.point3_x,
+        info.area.point3_y, info.area.point4_x, info.area.point4_y);
   }
 }
 
-void Astar::debug_plot_costmap(cv::Mat* image, int image_h, int image_w, int pixel, uint8_t cost)
+void Astar::debug_plot_costmap(cv::Mat * image, int image_h, int image_w, int pixel, uint8_t cost)
 {
   int start_h = image_h;
   int start_w = image_w;
   Rect rec;
 
-  rec = cv::Rect(cv::Point(image_h + 1, image_w + 1),
-                 cv::Point(image_h + pixel - 1, image_w + pixel - 1));
+  rec = cv::Rect(
+      cv::Point(image_h + 1, image_w + 1), cv::Point(image_h + pixel - 1, image_w + pixel - 1));
   std::vector<Point> contour;
   contour.push_back(rec.tl());
   contour.push_back(Point(rec.tl().x + rec.width, rec.tl().y));
@@ -1140,8 +1144,11 @@ void Astar::debug_plot_costmap(cv::Mat* image, int image_h, int image_w, int pix
   cv::fillConvexPoly(*image, contour, cv::Scalar(0, cost, cost));
 }
 
-void Astar::debug_plot_path(cv::Mat* image, std::vector<float>& pathx, std::vector<float>& pathy,
-                            int path_len, int pixel)
+void Astar::debug_plot_path(cv::Mat * image,
+    std::vector<float> & pathx,
+    std::vector<float> & pathy,
+    int path_len,
+    int pixel)
 {
   int i;
   Scalar green = Scalar(0, 255, 0);  // BGR
@@ -1154,7 +1161,7 @@ void Astar::debug_plot_path(cv::Mat* image, std::vector<float>& pathx, std::vect
   }
 }
 
-void Astar::debug_narrow_area(cv::Mat* image, int pixel, std::vector<narrow_info>& narrow_list)
+void Astar::debug_narrow_area(cv::Mat * image, int pixel, std::vector<narrow_info> & narrow_list)
 {
   Scalar red = Scalar(0, 0, 255);   // BGR
   Scalar blue = Scalar(255, 0, 0);  // BGR
@@ -1183,5 +1190,75 @@ void Astar::debug_narrow_area(cv::Mat* image, int pixel, std::vector<narrow_info
     line(*image, np4, np1, red, 1, 8);
   }
 }
+
+/* smooth for path */
+
+void Astar::path_smooth(std::vector<float> & path_x, std::vector<float> & path_y)
+{
+  std::vector<float> path_x_result;
+  std::vector<float> path_y_result;
+  unsigned int i = 0;
+  double angle = 0.0;
+
+  if (path_x.size() < 3)
+    return;
+
+  path_x_result.push_back(path_x[0]);
+  path_y_result.push_back(path_y[0]);
+
+  for (i = 1; i < path_x.size() - 1; i++) {
+    angle = this->get_path_angle(path_x[i + 1] - path_x[i], path_y[i + 1] - path_y[i],
+        path_x[i - 1] - path_x[i], path_y[i - 1] - path_y[i]);
+    // remove angle min than 100 points
+    if (angle >= 100) {
+      path_x_result.push_back(path_x[i]);
+      path_y_result.push_back(path_y[i]);
+    }
+  }
+  path_x_result.push_back(path_x.back());
+  path_y_result.push_back(path_y.back());
+
+  // smooth the path again
+  path_x.clear();
+  path_y.clear();
+  path_x.push_back(path_x_result[0]);
+  path_y.push_back(path_y_result[0]);
+  if (path_x_result.size() < 3)
+    return;
+
+  for (i = 1; i < path_x_result.size() - 1; i++) {
+    angle = this->get_path_angle(path_x_result[i + 1] - path_x_result[i],
+        path_y_result[i + 1] - path_y_result[i], path_x_result[i - 1] - path_x_result[i],
+        path_y_result[i - 1] - path_y_result[i]);
+    // smooth the angle min 150
+    if (angle <= 150) {
+      double x = (path_x_result[i + 1] + path_x_result[i - 1]) / 2;
+      double y = (path_y_result[i + 1] + path_y_result[i - 1]) / 2;
+      path_x.push_back(x);
+      path_y.push_back(y);
+    } else {
+      path_x.push_back(path_x_result[i]);
+      path_y.push_back(path_y_result[i]);
+    }
+  }
+  path_x.push_back(path_x_result.back());
+  path_y.push_back(path_y_result.back());
+}
+
+double Astar::get_path_angle(float x1, float y1, float x2, float y2)
+{
+  double dot = (x1 * x2) + (y1 * y2);
+  double normal_1 = std::sqrt(x1 * x1 + y1 * y1);
+  double normal_2 = std::sqrt(x2 * x2 + y2 * y2);
+  double angle = 0.0;
+
+  if ((normal_1 * normal_1) == 0.0) {
+    std::cout << "get_path_angle error" << std::endl;
+    return 0.0;
+  }
+  angle = acos(dot / (normal_1 * normal_2));
+  return (angle * (180 / 3.1416));
+}
+
 }  // namespace navigation_manager
 }  // namespace qrb

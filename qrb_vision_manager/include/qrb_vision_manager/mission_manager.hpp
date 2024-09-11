@@ -25,7 +25,10 @@ public:
 
   void start_qr_case(const int type, const std::vector<std::string>& names);
   void start_qr_case(const int type, const uint8_t camera_id);
+  void start_qr_case(const int type, const std::string& name);
+
   bool stop_qr_case(const int type, const uint8_t camera_id);
+  bool stop_qr_case(const int type, const std::string& name);
 
 private:
   void remove_executor(const std::string& name);

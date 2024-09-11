@@ -1,0 +1,5 @@
+int32 item_num                                        # number of item to search
+string[] item_names                                   # name of item to search
+---
+int32 item_num 0                                       # number of item goal to navigate
+semantic_navigation_service_msgs/ItemNav[] nav_pos     # navigation goal in grid map, item pose in semantic map and item name

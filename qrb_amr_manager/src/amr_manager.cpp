@@ -94,7 +94,7 @@ void AMRManager::process_event(int event, int error_code)
 
 bool AMRManager::check_potential_state(int cmd)
 {
-  state_machine_->check_potential_state(cmd);
+  return state_machine_->check_potential_state(cmd);
 }
 
 void AMRManager::process_cmd(int cmd, void* buffer, size_t len)
@@ -140,6 +140,11 @@ void AMRManager::notify_battery_changed(float battery_vol)
 void AMRManager::notify_charging_state_changed(uint8_t state)
 {
   low_power_->notify_charging_state_changed(state);
+}
+
+bool AMRManager::load_map()
+{
+  return state_machine_->load_map();
 }
 
 bool AMRManager::start_mapping()

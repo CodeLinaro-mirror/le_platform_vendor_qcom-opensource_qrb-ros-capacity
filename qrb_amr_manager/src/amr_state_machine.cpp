@@ -94,17 +94,6 @@ void AMRStateMachine::init_amr()
   Message msg;
   msg.type = Message::INIT_AMR;
   queue_.push(msg);
-
-  if (slam_command_cb_ != nullptr) {
-    bool result;
-    slam_command_cb_((uint8_t)Slam_Command::LoadMap, result);
-    if (!result) {
-      RCLCPP_INFO(logger_, "Load map failed");
-      return;
-    }
-
-    send_me_finish_message();
-  }
 }
 
 void AMRStateMachine::release_amr()
@@ -114,37 +103,42 @@ void AMRStateMachine::release_amr()
   queue_.push(msg);
 }
 
-bool AMRStateMachine::start_mapping()
+bool AMRStateMachine::load_map()
 {
-  if (slam_command_cb_ != nullptr) {
-    bool result;
-    slam_command_cb_((uint8_t)Slam_Command::StartMapping, result);
-    if (!result) {
-      RCLCPP_INFO(logger_, "Start mapping failed");
-      return false;
-    }
+  bool result;
+  slam_command_cb_((uint8_t)Slam_Command::LoadMap, result);
+  if (!result) {
+    RCLCPP_INFO(logger_, "Load map failed");
+    return false;
   }
 
-  Message msg;
-  msg.type = Message::ME;
-  queue_.push(msg);
+  send_me_finish_message();
+  return true;
+}
+
+bool AMRStateMachine::start_mapping()
+{
+  bool result;
+  slam_command_cb_((uint8_t)Slam_Command::StartMapping, result);
+  if (!result) {
+    RCLCPP_INFO(logger_, "Start mapping failed");
+    return false;
+  }
+
+  send_me_message();
   return true;
 }
 
 bool AMRStateMachine::stop_mapping()
 {
-  if (slam_command_cb_ != nullptr) {
-    bool result;
-    slam_command_cb_((uint8_t)Slam_Command::StopMapping, result);
-    if (!result) {
-      RCLCPP_INFO(logger_, "Stop mapping failed");
-      return false;
-    }
+  bool result;
+  slam_command_cb_((uint8_t)Slam_Command::StopMapping, result);
+  if (!result) {
+    RCLCPP_INFO(logger_, "Stop mapping failed");
+    return false;
   }
 
-  Message msg;
-  msg.type = Message::ME_COMPLETED;
-  queue_.push(msg);
+  send_me_completed_message();
   return true;
 }
 
@@ -282,8 +276,8 @@ bool AMRStateMachine::update_state(const Message& msg)
       }
       break;
     case Message::ME_FINISH:
-      if (current_state_ == AMRStateMachine::ME_DONE ||
-          current_state_ == AMRStateMachine::IDLE) {
+      if ((current_state_ == AMRStateMachine::IDLE) ||
+          (current_state_ == AMRStateMachine::ME_DONE)) {
 	      current_state_ = AMRStateMachine::LOCALIZATION;
         has_map_ = true;
         enter_localization_state();
@@ -607,7 +601,7 @@ bool AMRStateMachine::check_potential_state(int cmd)
 
 void AMRStateMachine::save_map()
 {
-  if (slam_command_cb_ != nullptr) {
+  if (slam_command_cb_ == nullptr) {
     RCLCPP_ERROR(logger_, "slam_command_cb_ is nullptr");
     return;
   }
@@ -623,12 +617,14 @@ void AMRStateMachine::enter_localization_state()
 {
   bool result = enter_localization_mode();
   if (!result) {
+    RCLCPP_ERROR(logger_, "Enter localization mode failed");
     return;
   }
 
   result = get_relocalization_state();
   if (result) {
     RCLCPP_INFO(logger_, "Current localization is ready");
+    send_relocalization_pass_message();
     return;
   }
 
@@ -641,6 +637,7 @@ void AMRStateMachine::enter_localization_state()
     if (result) {
       RCLCPP_INFO(logger_, "Current localization is ready");
       stop_rotation();
+      send_relocalization_pass_message();
       return;
     }
   }
@@ -648,7 +645,7 @@ void AMRStateMachine::enter_localization_state()
 
 bool AMRStateMachine::enter_localization_mode()
 {
-  if (slam_command_cb_ != nullptr) {
+  if (slam_command_cb_ == nullptr) {
     RCLCPP_ERROR(logger_, "slam_command_cb_ is nullptr");
     return false;
   }
@@ -656,16 +653,16 @@ bool AMRStateMachine::enter_localization_mode()
   bool result;
   slam_command_cb_((uint8_t)Slam_Command::StartLocalization, result);
   if (result) {
-    RCLCPP_ERROR(logger_, "Enter localization mode success");
+    RCLCPP_INFO(logger_, "Enter localization mode success");
   } else {
-    RCLCPP_INFO(logger_, "Enter localization mode failed");
+    RCLCPP_ERROR(logger_, "Enter localization mode failed");
   }
   return result;
 }
 
 bool AMRStateMachine::get_relocalization_state()
 {
-  if (slam_command_cb_ != nullptr) {
+  if (slam_command_cb_ == nullptr) {
     RCLCPP_ERROR(logger_, "slam_command_cb_ is nullptr");
     return false;
   }
@@ -673,9 +670,9 @@ bool AMRStateMachine::get_relocalization_state()
   bool result;
   slam_command_cb_((uint8_t)Slam_Command::Relocalization, result);
   if (result) {
-    RCLCPP_ERROR(logger_, "relocalization is pass");
+    RCLCPP_INFO(logger_, "relocalization is pass");
   } else {
-    RCLCPP_INFO(logger_, "relocalization is failed");
+    RCLCPP_ERROR(logger_, "relocalization is failed");
   }
   return result;
 }
@@ -716,6 +713,27 @@ void AMRStateMachine::send_me_finish_message()
 {
   Message msg;
   msg.type = Message::ME_FINISH;
+  queue_.push(msg);
+}
+
+void AMRStateMachine::send_me_message()
+{
+  Message msg;
+  msg.type = Message::ME;
+  queue_.push(msg);
+}
+
+void AMRStateMachine::send_me_completed_message()
+{
+  Message msg;
+  msg.type = Message::ME_COMPLETED;
+  queue_.push(msg);
+}
+
+void AMRStateMachine::send_relocalization_pass_message()
+{
+  Message msg;
+  msg.type = Message::RELOCALIZATION_PASS;
   queue_.push(msg);
 }
 }  // namespace amr_manager

@@ -177,8 +177,11 @@ private:
   void stop_rotation();
   void switch_charger_mode();
   void switch_navigation_mode();
-  void send_me_finish_message();
   void notify_state_machine_changed();
+  void send_me_finish_message();
+  void send_me_message();
+  void send_me_completed_message();
+  void send_relocalization_pass_message();
 
 public:
 
@@ -216,6 +219,7 @@ public:
 
   void init_amr();
   void release_amr();
+  bool load_map();
   bool start_mapping();
   bool stop_mapping();
   bool check_potential_state(int cmd);
