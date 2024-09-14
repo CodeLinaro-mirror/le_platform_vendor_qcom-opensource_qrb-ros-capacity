@@ -1,0 +1,102 @@
+%YAML:1.0
+---
+
+
+
+thresZ: 0.2
+scoreThresh: 10
+scoreThreshB: 5
+halfChannelWidth: 0.60
+
+#fit line
+fitLineSigmaOrdinay: 0.08   #0.05
+fitLineSigmaAccuracy: 0.01
+fitLineIterationNum: 1000
+intersecThreshforMergeLine: 0.1
+intersecThreshforTrackLine: 0.3
+oriShelfDisMin: 5
+oriShelfDisMax: 15
+additionLengthforXyz: 0.2
+showAisle: 1
+showShelf: 1
+refineShelfDisInterval: 0.6
+refindItemAreaDisInterval: 1.0
+aisleMergeThresh: 1.2
+disofIntersecShelfPointsThresh: 0.20
+intersecShelfCheckNumber: 15
+intersecShelfItemNumforAdd: 5
+isYaxis: 0
+discardObjectNumInArea: 4
+cosValueforAisle: 0.9
+controlPtDisToAisle: 0.5
+objectDisforMergeShelf: 0.4
+cosValueforMergeShelf: 0.9
+
+#save_map_path: "/home/shixiaolong/program/RobotVisionSDK/app/ros2_ws/src/hierarchical_constructing/222.json"
+save_map_path: "/root/super_market.json"
+
+world_frame: "map"
+camera_frame: "fixed_arm_camera_link"
+base_link_frame: "base_link"
+
+show_flag: 1
+
+#color of object type r g b a
+color:
+    shelf1:
+       r: 1.0
+       g: 1.0
+       b: 1.0
+       a: 0.3
+    shelf2:
+       r: 0.0
+       g: 0.0
+       b: 1.0
+       a: 0.3
+    shelf3:
+       r: 1.0
+       g: 0.0
+       b: 0.0
+       a: 0.3
+    shelf4:
+       r: 1.0
+       g: 1.0
+       b: 0.0
+       a: 0.3
+    shelf5:
+       r: 0.45
+       g: 0.25
+       b: 0.0
+       a: 0.3
+    shelf6:
+       r: 0.5
+       g: 0.5
+       b: 0.5
+       a: 0.3
+    shelf7:
+       r: 0.75
+       g: 1.0
+       b: 1.0
+       a: 0.3
+    shelf8:
+       r: 1.0
+       g: 0.0
+       b: 1.0
+       a: 0.3
+    shelf9:
+       r: 0.75
+       g: 0.25
+       b: 0.5
+       a: 0.3
+    shelf10:
+       r: 0.25
+       g: 0.5
+       b: 0.4
+       a: 0.3
+    shelf11:
+       r: 0.55
+       g: 0.2
+       b: 0.3
+       a: 0.3
+
+
