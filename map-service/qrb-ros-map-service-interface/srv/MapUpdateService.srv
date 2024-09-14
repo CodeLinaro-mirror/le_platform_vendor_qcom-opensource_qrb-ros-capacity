@@ -1,0 +1,13 @@
+#Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+#SPDX-License-Identifier: BSD-3-Clause-Clear
+int32                   operation       #0: add, 1: delete, 2: save, 3: add node from mapping, 4: add edge from mapping
+int32                   item_num        #how many items
+string[]                item_place      #where to operate like room, apartment or building
+string[]                item_list       #item list
+int32[]                 quantity_list   #specify quantity of each item
+Nodes                   nodes           #nodes
+Edges                   edges           #all edges
+---
+int32                   operation       #0: add, 1: delete, 2: save
+string[]                item_place      #where to operate like room, apartment or building
+bool[]                  results         #operation results of each item
