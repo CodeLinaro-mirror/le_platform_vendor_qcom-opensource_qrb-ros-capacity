@@ -330,31 +330,6 @@ bool VirtualPathManager::get_virtual_path(uint32_t id, vector<uint32_t> &ids) {
   return true;
 }
 
-uint32_t VirtualPathManager::add_target_waypoint(point_2d &point) {
-  if (is_waypoint(point)) {
-    return get_waypoint_id(point);
-  }
-
-  uint32_t id = get_new_waypoint_id();
-  if (id == 0) {
-    RCLCPP_WARN(logger_, "Add target waypoint failed because the id is 0");
-    return 0;
-  }
-
-  RCLCPP_INFO(logger_, "Create target waypoint(%f,%f,%f) id=%d", point.x,
-              point.y, point.angle, id);
-
-  waypoint info;
-  info.id = id;
-  info.is_target = true;
-  info.point.x = point.x;
-  info.point.y = point.y;
-  info.point.angle = point.angle;
-  virtual_path_.emplace(id, std::move(info));
-  save_virtual_path();
-  return id;
-}
-
 void VirtualPathManager::set_bypassing_obstacle(bool val) {
   if (!map_exist()) {
     RCLCPP_WARN(logger_,

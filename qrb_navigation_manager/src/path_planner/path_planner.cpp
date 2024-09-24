@@ -104,6 +104,21 @@ PathPlanner::get_navigation_global_path(point_2d &start_point,
     tmp_point_list.push_back(point);
   }
 
+  // a star algorithm forget add the end point to global path
+  // TODO: move this code to algorithm
+  point_2d last_point = tmp_point_list[tmp_point_list.size() - 1];
+  if ((end_point.x != last_point.x) ||
+      (end_point.y != last_point.y) ||
+      (end_point.angle != last_point.angle)) {
+    point_2d goal;
+    goal.x = end_point.x;
+    goal.y = end_point.y;
+    goal.angle = end_point.angle;
+    tmp_point_list.push_back(goal);
+    RCLCPP_INFO(logger_, "add goal(%.2f,%.2f,%.2f) to global path,last point(%.2f,%.2f,%.2f)",
+      goal.x, goal.y, goal.angle, last_point.x, last_point.y, last_point.angle);
+  }
+
   RCLCPP_INFO(logger_,
               "publish global path, size=%ld, from (%.2f,%.2f,%.2f) to "
               "(%.2f,%.2f,%.2f)",
@@ -584,13 +599,15 @@ void PathPlanner::save_global_map(nav_msgs::msg::OccupancyGrid &global_map) {
 // If the value is positive, counterclockwise rotation, unit: radian
 void PathPlanner::adjust_angle_before_navigation(
     std::vector<std::vector<point_2d>> &path_list) {
+  RCLCPP_INFO(logger_, "adjust_angle_before_navigation");
+
   if (path_list.size() == 0) {
     RCLCPP_ERROR(logger_, "Adjust angle failed due to no path list");
     return;
   }
   std::vector<point_2d> &path = path_list.at(0);
   if (path.size() < 2) {
-    RCLCPP_ERROR(logger_, "Adjust angle failed due to invalid path");
+    RCLCPP_ERROR(logger_, "Adjust angle failed due to invalid path(size=%d)", path.size());
     return;
   }
   point_2d first_point = path.at(0);
@@ -715,14 +732,14 @@ bool PathPlanner::change_mode(uint8_t mode) {
 std::string PathPlanner::mode_to_string(uint8_t mode) {
   std::string str;
   switch (mode) {
-  case POSITION_MODE:
-    str = "postion";
-    break;
-  case VELOCITY_MODE:
-    str = "velocity";
-    break;
-  default:
-    str = "invalid";
+    case POSITION_MODE:
+      str = "postion";
+      break;
+    case VELOCITY_MODE:
+      str = "velocity";
+      break;
+    default:
+      str = "invalid";
   }
   return str;
 }

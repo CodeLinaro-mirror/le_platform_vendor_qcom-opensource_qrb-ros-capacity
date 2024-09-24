@@ -8,6 +8,10 @@
 
 #include <string>
 
+#define COSTMAP_UNKNOWN -1
+#define COSTMAP_FREE 0
+#define COSTMAP_OBSTACLE 100
+
 namespace qrb {
 namespace navigation_manager {
 
@@ -121,6 +125,11 @@ enum class BoolValue {
   TRUE = 1,
 };
 
+struct coordinate
+{
+  uint32_t x;
+  uint32_t y;
+};
 } // namespace navigation_manager
 } // namespace qrb
 

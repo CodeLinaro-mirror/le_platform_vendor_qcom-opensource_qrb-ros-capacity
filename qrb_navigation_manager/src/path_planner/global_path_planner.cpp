@@ -27,7 +27,12 @@ GlobalPathPlanner::GlobalPathPlanner(
   is_doing_path_planner = false;
   disable_global_path_update_ = false;
   emergency_ = false;
+  update_global_path_count_ = 0;
+  cost_map_generator_ = cost_map_generator;
   last_time_ = 0;
+  navigation_timeout_duration_ = 0;
+  base_stop_moving_duration_ = 0;
+  last_update_time_out_of_path_= 0;
   create_path_planner_msg_thread("STATE_MACHINE_WORKING");
 }
 
@@ -90,7 +95,7 @@ bool GlobalPathPlanner::update_current_pose(Pose &pose) {
   convert_pose_to_2d_point(pose, current_point);
   update_current_point(current_point);
   if (is_doing_path_planner) {
-    RCLCPP_INFO(logger_, "update current point(%lf,%lf,%lf)", current_point.x,
+    RCLCPP_INFO(logger_, "update current point(%.2f,%.2f,%.2f)", current_point.x,
                 current_point.y, current_point.angle);
   }
   narrow_path_planner_->update_current_point(current_point);
@@ -115,6 +120,12 @@ void GlobalPathPlanner::finish_narrow_navigation() {
   // stop current segement navigation
   stop_navigation();
   notify_current_path_navigation_completed();
+}
+
+void GlobalPathPlanner::register_get_current_point_callback(get_current_point_func_t cb)
+{
+  RCLCPP_INFO(logger_, "register_get_current_point_callback");
+  get_current_point_cb_ = cb;
 }
 
 uint64_t
@@ -182,7 +193,6 @@ bool GlobalPathPlanner::start_path_navigation_without_narrow_area(
   executing_path_is_p2p_ = true;
   set_executing_path_is_p2p();
   local_path_planner_->stop_p2p_path_navigation();
-  usleep(2 * 1000 * 1000); // sleep 2s
   local_path_planner_->start_p2p_path_navigation(path_list.at(0));
   return true;
 }
@@ -249,102 +259,108 @@ void GlobalPathPlanner::handle_message_inner() {
 }
 
 void GlobalPathPlanner::update_state(NavigationMsg msg) {
+  if (!is_doing_path_planner && (msg.type == NavigationMsg::UPDATE_NAVIGATION)) {
+    RCLCPP_INFO(logger_, "Ignore %s state because current is not navigating",
+              NavigationMsg::msg_to_string(msg.type).c_str());
+    return;
+  }
   RCLCPP_INFO(logger_,
               "==================================Handle navigation state due "
               "to receviing:%s",
               NavigationMsg::msg_to_string(msg.type).c_str());
   switch (msg.type) {
-  case NavigationMsg::REQUEST_NAVIGATION:
-    if (current_state_ == NavigationState::IDLE) {
-      nav_type_ = msg.nav_type;
-      start_point_.x = current_point_.x;
-      start_point_.y = current_point_.y;
-      start_point_.angle = current_point_.angle;
-      final_point_.x = msg.end_point.x;
-      final_point_.y = msg.end_point.y;
-      final_point_.angle = msg.end_point.angle;
-      RCLCPP_INFO(logger_,
-                  "recevie REQUEST_NAVIGATION, start point(%lf,%lf,%lf), "
-                  "goal(%lf,%lf,%lf)",
-                  start_point_.x, start_point_.y, start_point_.angle,
-                  final_point_.x, final_point_.y, final_point_.angle);
+    case NavigationMsg::REQUEST_NAVIGATION:
+      if (current_state_ == NavigationState::IDLE) {
+        nav_type_ = msg.nav_type;
+        start_point_.x = current_point_.x;
+        start_point_.y = current_point_.y;
+        start_point_.angle = current_point_.angle;
+        final_point_.x = msg.end_point.x;
+        final_point_.y = msg.end_point.y;
+        final_point_.angle = msg.end_point.angle;
+        RCLCPP_INFO(logger_, "recevie REQUEST_NAVIGATION, start point(%lf,%lf,%lf), goal(%lf,%lf,%lf)",
+              start_point_.x, start_point_.y, start_point_.angle,
+              final_point_.x, final_point_.y, final_point_.angle);
 
-      if (is_nearby(start_point_, final_point_)) {
-        RCLCPP_INFO(logger_,
-                    "Current point is nearby the goal and complete navigation");
+        if (is_nearby(start_point_, final_point_)) {
+          RCLCPP_INFO(logger_, "Current point is nearby the goal and complete navigation");
+          current_navigation_msg_id_ = msg.id;
+          usleep(2 * 1000 * 1000);
+          notify_current_path_navigation_complete(true);
+          return;
+        }
+
+        enter_state(NavigationState::PLANNING);
+
+        // update current navigation id
         current_navigation_msg_id_ = msg.id;
-        usleep(2 * 1000 * 1000);
+        planning_path();
+      } else if (current_state_ == NavigationState::NAVIGATING) {
+        enter_state(NavigationState::PLANNING);
+        stop_global_path_navigation();
+        notify_current_path_navigation_complete(false);
+        RCLCPP_INFO(logger_, "Stop P2P naviagtion due to a new naviagtion");
+
+        nav_type_ = msg.nav_type;
+
+        start_point_.x = current_point_.x;
+        start_point_.y = current_point_.y;
+        start_point_.angle = current_point_.angle;
+        RCLCPP_INFO(logger_, "start point(%lf,%lf,%lf)", start_point_.x, start_point_.y,
+                    start_point_.angle);
+
+        final_point_.x = msg.end_point.x;
+        final_point_.y = msg.end_point.y;
+        final_point_.angle = msg.end_point.angle;
+
+        // update current navigation id
+        current_navigation_msg_id_ = msg.id;
+        planning_path();
+      }
+      break;
+    case NavigationMsg::STOP_NAVIGATION:
+      if (current_state_ == NavigationState::NAVIGATING) {
+        enter_state(NavigationState::IDLE);
+        stop_global_path_navigation();
+        notify_current_path_navigation_complete(false);
+        RCLCPP_INFO(logger_, "Stop P2P naviagtion due to sub cmd");
+      } else if (current_state_ == NavigationState::IDLE ||
+                 current_state_ == NavigationState::PLANNING) {
+        RCLCPP_INFO(logger_, "STOP_NAVIGATION error, current state is IDLE");
+      }
+      break;
+    case NavigationMsg::AMR_EXCEPTION:
+      narrow_path_planner_->notify_amr_exception(msg.exception);
+      if (current_state_ == NavigationState::NAVIGATING) {
+        enter_state(NavigationState::IDLE);
+        stop_global_path_navigation();
+        notify_current_path_navigation_complete(false);
+        RCLCPP_INFO(logger_, "Stop P2P naviagtion due to amr exception");
+      } else if (current_state_ == NavigationState::IDLE ||
+                 current_state_ == NavigationState::PLANNING) {
+        RCLCPP_INFO(logger_, "AMR_EXCEPTION error, current state is IDLE or PLANNING");
+      }
+      break;
+    case NavigationMsg::ARRIVE_TAEGET:
+      if (current_state_ == NavigationState::NAVIGATING) {
+        local_path_planner_->stop_p2p_path_navigation();
+        if (nav_type_ != (uint8_t)Navigation_Type::AE) {
+          adjust_odom_after_navigation(final_point_);
+        }
+        enter_state(NavigationState::IDLE);
+        stop_global_path_navigation();
         notify_current_path_navigation_complete(true);
-        return;
+        RCLCPP_INFO(logger_, "Stop P2P naviagtion due to arriving target position");
       }
-
-      enter_state(NavigationState::PLANNING);
-
-      // update current navigation id
-      current_navigation_msg_id_ = msg.id;
-      planning_path();
-    } else if (current_state_ == NavigationState::NAVIGATING) {
-      enter_state(NavigationState::PLANNING);
-      stop_global_path_navigation();
-      notify_current_path_navigation_complete(false);
-      RCLCPP_INFO(logger_, "Stop P2P naviagtion due to a new naviagtion");
-
-      nav_type_ = msg.nav_type;
-
-      start_point_.x = current_point_.x;
-      start_point_.y = current_point_.y;
-      start_point_.angle = current_point_.angle;
-      RCLCPP_INFO(logger_, "start point(%lf,%lf,%lf)", start_point_.x,
-                  start_point_.y, start_point_.angle);
-
-      final_point_.x = msg.end_point.x;
-      final_point_.y = msg.end_point.y;
-      final_point_.angle = msg.end_point.angle;
-
-      // update current navigation id
-      current_navigation_msg_id_ = msg.id;
-      planning_path();
-    }
-    break;
-  case NavigationMsg::STOP_NAVIGATION:
-    if (current_state_ == NavigationState::NAVIGATING) {
-      enter_state(NavigationState::IDLE);
-      stop_global_path_navigation();
-      notify_current_path_navigation_complete(false);
-      RCLCPP_INFO(logger_, "Stop P2P naviagtion due to sub cmd");
-    } else if (current_state_ == NavigationState::IDLE ||
-               current_state_ == NavigationState::PLANNING) {
-      RCLCPP_INFO(logger_, "STOP_NAVIGATION error, current state is IDLE");
-    }
-    break;
-  case NavigationMsg::AMR_EXCEPTION:
-    narrow_path_planner_->notify_amr_exception(msg.exception);
-    if (current_state_ == NavigationState::NAVIGATING) {
-      enter_state(NavigationState::IDLE);
-      stop_global_path_navigation();
-      notify_current_path_navigation_complete(false);
-      RCLCPP_INFO(logger_, "Stop P2P naviagtion due to amr exception");
-    } else if (current_state_ == NavigationState::IDLE ||
-               current_state_ == NavigationState::PLANNING) {
-      RCLCPP_INFO(logger_,
-                  "AMR_EXCEPTION error, current state is IDLE or PLANNING");
-    }
-    break;
-  case NavigationMsg::ARRIVE_TAEGET:
-    if (current_state_ == NavigationState::NAVIGATING) {
-      local_path_planner_->stop_p2p_path_navigation();
-      if (nav_type_ != (uint8_t)Navigation_Type::AE) {
-        adjust_odom_after_navigation(final_point_);
+      break;
+    case NavigationMsg::UPDATE_NAVIGATION:
+      if (current_state_ == NavigationState::NAVIGATING) {
+        update_navigation();
+        RCLCPP_INFO(logger_, "Update P2P global path and continue navigation");
       }
-      enter_state(NavigationState::IDLE);
-      stop_global_path_navigation();
-      notify_current_path_navigation_complete(true);
-      RCLCPP_INFO(logger_,
-                  "Stop P2P naviagtion due to arriving target position");
-    }
-    break;
-  default:
-    break;
+      break;
+    default:
+      break;
   }
 }
 
@@ -377,7 +393,7 @@ void GlobalPathPlanner::planning_path() {
   std::vector<point_2d> path =
       get_navigation_global_path(start_point_, final_point_);
 
-  // check navigation is valid
+  // check global path is valid
   if (!is_valid_navigation_global_path(path)) {
     RCLCPP_ERROR(logger_, "navigation global path is not valid");
     enter_state(NavigationState::IDLE);
@@ -433,6 +449,12 @@ void GlobalPathPlanner::register_publish_real_path_callback(
   publish_real_path_cb_ = cb;
 }
 
+void GlobalPathPlanner::register_publish_backward_shape_path_callback(publish_local_path_func_t cb)
+{
+  RCLCPP_INFO(logger_, "register_publish_backward_shape_path_callback");
+  publish_backward_shape_path_cb_ = cb;
+}
+
 void GlobalPathPlanner::notify_current_path_navigation_complete(
     bool is_arrive_target) {
   for (auto it : navigation_cb_) {
@@ -457,6 +479,8 @@ bool GlobalPathPlanner::is_valid_navigation_global_path(
   return true;
 }
 
+//TODO: this function must be exceuted in state machine thread
+//otherwise there is a thread security issue
 void GlobalPathPlanner::timer_update() {
   if (!is_doing_path_planner) {
     return;
@@ -504,11 +528,29 @@ void GlobalPathPlanner::ondemand_update(std::vector<point_2d> executing_path) {
 
   std::vector<point_2d> correction_point_list =
       get_navigation_global_path(current_point_, final_point_);
+
+  // check new global path is valid
+  if (!is_valid_navigation_global_path(correction_point_list)) {
+    //TODO: Remove first and then change to configurable
+    /*if (ondemand_update_again()) {
+      RCLCPP_INFO(logger_, "Waiting for the next update of global path, even if current path is invalid");
+      release_ondemand_lock();
+      return;
+    }*/
+    RCLCPP_ERROR(logger_, "new global path is not valid");
+    is_doing_path_planner = false;
+    enter_state(NavigationState::IDLE);
+    stop_global_path_navigation();
+    notify_current_path_navigation_complete(false);
+    RCLCPP_INFO(logger_, "Stop P2P naviagtion because new global path is invalid");
+    release_ondemand_lock();
+    return;
+  }
+
   global_path_ = correction_point_list;
   global_path_distance_ = compute_path_distance(correction_point_list);
 
   local_path_planner_->stop_p2p_path_navigation();
-  usleep(2 * 1000 * 1000); // sleep 2s
 
   reset_navigating_state();
   execute_path_list_.clear();
@@ -550,8 +592,8 @@ bool GlobalPathPlanner::arrive_final_target_point_scope(point_2d &current_point,
 
     if (!arrived_goal) {
       arrived_goal = true;
-      local_path_planner_->stop_p2p_path_navigation();
-      RCLCPP_INFO(logger_, "Arrived final goal and stop navigation");
+      local_path_planner_->stop_moving();
+      RCLCPP_INFO(logger_, "Arrived final goal and stop moving");
     }
     is_doing_path_planner = false;
     return true;
@@ -562,41 +604,62 @@ bool GlobalPathPlanner::arrive_final_target_point_scope(point_2d &current_point,
   uint32_t target_point_id = global_path_.size() - 1;
   uint32_t nearest_point_id = get_nearest_point_id(current_point, global_path_);
   if (nearest_point_id == target_point_id) {
-    if (!arrived_goal) {
-      arrived_goal = true;
-      local_path_planner_->stop_p2p_path_navigation();
-      RCLCPP_INFO(logger_, "Current point is the nearest point to global path "
-                           "and stop navigation");
+    if (distance < POSITION_TOLERANCE) {
+      if (!arrived_goal) {
+        arrived_goal = true;
+        local_path_planner_->stop_moving();
+        RCLCPP_INFO(logger_, "Current is the nearest point to goal, stop navigation, dist=%.2f", distance);
+      }
+      is_doing_path_planner = false;
+      return true;
+    } else {
+      if (!is_time_for_update()) {
+        RCLCPP_DEBUG(logger_, "It is not time for the update yet");
+        return false;
+      }
+      last_update_time_out_of_path_ = rclcpp::Clock().now().seconds();
+      RCLCPP_INFO(logger_, "Update global path because robot maybe far away from the goal");
+      request_update_navigation();
+      return false;
     }
-    is_doing_path_planner = false;
-    return true;
   }
-
-  // ondemand update and check the current point is out of global path range
-  std::vector<point_2d> executing_path;
-  get_current_executing_path(executing_path);
 
   // update the global path when base is blocked
   // base is blocked when the pose is not changed for a long time
   if (confirm_base_block(current_point)) {
     break_emergency();
-    if (close_target_point(nearest_point_id, target_point_id)) {
+    if (close_target_point(nearest_point_id, target_point_id) && (distance < POSITION_TOLERANCE)) {
       if (!arrived_goal) {
         arrived_goal = true;
-        local_path_planner_->stop_p2p_path_navigation();
-        RCLCPP_INFO(
-            logger_,
-            "Current point is nearby the target point and stop navigation");
+        local_path_planner_->stop_moving();
+        RCLCPP_INFO(logger_, "Current is nearby the goal, stop navigation, dist=%.2f", distance);
       }
       is_doing_path_planner = false;
       return true;
     } else {
-      RCLCPP_INFO(logger_, "Update global path because robot can not find the "
-                           "best trajectory for a long time");
-      ondemand_update(executing_path);
+      if (!is_time_for_update()) {
+        RCLCPP_DEBUG(logger_, "It is not time for the update yet");
+        return false;
+      }
+      last_update_time_out_of_path_ = rclcpp::Clock().now().seconds();
+      RCLCPP_INFO(logger_, "Update global path because robot can not find the best trajectory for a long time");
+      request_update_navigation();
       return false;
     }
   }
+
+  //stop navigation when when the pose is not changed for a very long time
+  if (confirm_navigation_timeout()) {
+    RCLCPP_INFO(logger_, "Request stop navigation because the base is blocked a very long time");
+    is_doing_path_planner = false;
+    request_stop_navigation();
+    return false;
+  }
+
+
+  // ondemand update and check the current point is out of global path range
+  std::vector<point_2d> executing_path;
+  get_current_executing_path(executing_path);
 
   if (executing_path_is_p2p_ && (get_update_type() == UPDATE_TYPE_DEMAND) &&
       is_out_of_path_range(current_point, executing_path)) {
@@ -605,25 +668,25 @@ bool GlobalPathPlanner::arrive_final_target_point_scope(point_2d &current_point,
       return false;
     }
     if (disable_global_path_update_) {
-      RCLCPP_DEBUG(logger_,
-                   "Ignore update global path due to the current setting");
+      RCLCPP_DEBUG(logger_, "Ignore update global path due to the current setting");
       return false;
     }
-    RCLCPP_INFO(logger_,
-                "Update global path because robot is out of global path range");
-    ondemand_update(executing_path);
+    if (!is_time_for_update()) {
+      RCLCPP_DEBUG(logger_, "It is not time for the update yet");
+      return false;
+    }
+    last_update_time_out_of_path_ = rclcpp::Clock().now().seconds();
+    RCLCPP_INFO(logger_, "Update global path because robot is out of global path range");
+    request_update_navigation();
   }
   return false;
 }
 
-void GlobalPathPlanner::get_current_executing_path(
-    std::vector<point_2d> &path) {
+void GlobalPathPlanner::get_current_executing_path(std::vector<point_2d>& path)
+{
   int path_list_size = execute_path_list_.size();
   if (path_list_size != 1) {
-    RCLCPP_ERROR(
-        logger_,
-        "Get current path failed because path list size is %d ??????????????",
-        path_list_size);
+    RCLCPP_ERROR(logger_, "Get current path failed because path list size is %d", path_list_size);
     return;
   }
   path = execute_path_list_.at(0);
@@ -649,18 +712,18 @@ void GlobalPathPlanner::create_path_planner_thread(
 std::string GlobalPathPlanner::state_to_string(NavigationState state) {
   std::string state_str;
   switch (state) {
-  case NavigationState::IDLE:
-    state_str = "IDLE";
-    break;
-  case NavigationState::PLANNING:
-    state_str = "PLANNING";
-    break;
-  case NavigationState::NAVIGATING:
-    state_str = "NAVIGATING";
-    break;
-  default:
-    state_str = "INVALID";
-    break;
+    case NavigationState::IDLE:
+      state_str = "IDLE";
+      break;
+    case NavigationState::PLANNING:
+      state_str = "PLANNING";
+      break;
+    case NavigationState::NAVIGATING:
+      state_str = "NAVIGATING";
+      break;
+    default:
+      state_str = "INVALID";
+      break;
   }
   return state_str;
 }
@@ -720,11 +783,8 @@ void GlobalPathPlanner::publish_real_path(point_2d &point) {
   }
 
   if (confirm_base_lost()) {
-    RCLCPP_INFO(logger_,
-                "Update the global path because robot losts the global path");
-    std::vector<point_2d> executing_path;
-    get_current_executing_path(executing_path);
-    ondemand_update(executing_path);
+    RCLCPP_INFO(logger_, "Update the global path because robot losts the global path");
+    request_update_navigation();
     real_path_.clear();
   }
 }
@@ -834,17 +894,20 @@ bool GlobalPathPlanner::confirm_base_block(point_2d &point) {
   // base is moving
   if (base_moving(point)) {
     base_stop_moving_duration_ = 0;
+    navigation_timeout_duration_ = 0;
     RCLCPP_DEBUG(logger_, "base moving");
     return false;
   }
 
-  // base stop moving
+  //base stop moving
   base_stop_moving_duration_++;
-  RCLCPP_DEBUG(logger_, "confirm_base_block, point(%f,%f,%f), duration=%d",
-               point.x, point.y, point.angle, base_stop_moving_duration_);
+  navigation_timeout_duration_++;
+
+  RCLCPP_INFO(logger_, "confirm_base_block, point(%.2f,%.2f,%.2f), base_blocked_duration=%d, timeout=%d",
+              point.x, point.y, point.angle, base_stop_moving_duration_, navigation_timeout_duration_);
   if (base_stop_moving_duration_ > BASE_BLOCK_THRESHOLD) {
-    RCLCPP_INFO(logger_, "base_stop_moving_duration_=%d",
-                base_stop_moving_duration_);
+    RCLCPP_INFO(logger_, "base_stop_moving_duration_=%d", base_stop_moving_duration_);
+    base_stop_moving_duration_ = 0;
     return true;
   }
   return false;
@@ -853,16 +916,13 @@ bool GlobalPathPlanner::confirm_base_block(point_2d &point) {
 bool GlobalPathPlanner::base_moving(point_2d &p) {
   bool res = false;
   if (fabs(p.x - last_point_.x) > ERROR_RANGE) {
-    RCLCPP_INFO(logger_, "%lf,%lf,%lf", p.x, last_point_.x,
-                fabs(p.x - last_point_.x));
+    RCLCPP_DEBUG(logger_, "x change: %lf,%lf,%lf", p.x , last_point_.x, fabs(p.x - last_point_.x) );
     res = true;
   } else if (fabs(p.y - last_point_.y) > ERROR_RANGE) {
-    RCLCPP_INFO(logger_, "%lf,%lf,%lf", p.y, last_point_.y,
-                fabs(p.y - last_point_.y));
+    RCLCPP_DEBUG(logger_, "y change: %lf,%lf,%lf", p.y , last_point_.y, fabs(p.y - last_point_.y) );
     res = true;
   } else if (fabs(p.angle - last_point_.angle) > ERROR_RANGE) {
-    RCLCPP_INFO(logger_, "%lf,%lf,%lf", p.angle, last_point_.angle,
-                fabs(p.angle - last_point_.angle));
+    RCLCPP_DEBUG(logger_, "angle change: %lf,%lf,%lf", p.angle , last_point_.angle, fabs(p.angle - last_point_.angle) );
     res = true;
   }
   last_point_.x = p.x;
@@ -873,10 +933,8 @@ bool GlobalPathPlanner::base_moving(point_2d &p) {
 
 bool GlobalPathPlanner::confirm_base_lost() {
   double real_distance = compute_path_distance(real_path_);
-  if ((real_distance > (global_path_distance_ * 2)) &&
-      (real_distance > BASE_BLOCK_DISTANCE_THRESHOLD)) {
-    RCLCPP_INFO(logger_, "real_distance=%.2f, global_path_distance=%.2f",
-                real_distance, global_path_distance_);
+  if ((real_distance > (global_path_distance_ * 2)) && (real_distance > BASE_BLOCK_DISTANCE_THRESHOLD)) {
+    RCLCPP_INFO(logger_, "real_distance=%.2f, global_path_distance=%.2f", real_distance, global_path_distance_);
     return true;
   }
   return false;
@@ -914,10 +972,8 @@ uint32_t GlobalPathPlanner::get_nearest_point_id(point_2d &point,
 
   uint32_t unpassed_point_count = len - nearest_point_id;
   if (unpassed_point_count < 10) {
-    RCLCPP_INFO(logger_,
-                "The point(%.2f,%.2f) is nearest the point(id=%d), dist=%.2f, "
-                "target_point_id=%d",
-                point.x, point.y, nearest_point_id, shortest_dist, len - 1);
+    RCLCPP_INFO(logger_, "The point(%.2f,%.2f,%.2f) is nearest the point(id=%d), dist=%.2f, target_point_id=%d",
+      point.x, point.y, point.angle, nearest_point_id, shortest_dist, len - 1);
   }
   return nearest_point_id;
 }
@@ -951,6 +1007,7 @@ bool GlobalPathPlanner::close_target_point(uint32_t nearest, uint32_t target) {
 }
 
 void GlobalPathPlanner::reset_navigating_state() {
+  RCLCPP_INFO(logger_, "reset_navigating_state");
   is_doing_path_planner = true;
   arrived_goal = false;
   real_path_.clear();
@@ -959,14 +1016,401 @@ void GlobalPathPlanner::reset_navigating_state() {
 void GlobalPathPlanner::break_emergency() {
   long now = rclcpp::Clock().now().seconds();
   long duration = now - last_time_;
-  if (duration < BREAK_EMERGENCY_INTERVEL) {
-    return;
-  }
+
   if (emergency_) {
-    RCLCPP_INFO(logger_, "break_emergency, duration=%ld", duration);
-    narrow_path_planner_->retreat(BREAK_EMERGENCY_DISTANCE);
+    double backward_dist = compute_max_backward_distance();
+    RCLCPP_INFO(logger_, "break_emergency, duration=%ld, backward_dist=%.2f",
+                duration, backward_dist);
+    narrow_path_planner_->retreat(backward_dist);
     last_time_ = now;
   }
 }
-} // namespace navigation_manager
-} // namespace qrb
+
+void GlobalPathPlanner::request_update_navigation()
+{
+  RCLCPP_INFO(logger_, "request_update_navigation");
+  NavigationMsg msg;
+  msg.id = create_message_id();
+  msg.type = NavigationMsg::UPDATE_NAVIGATION;
+  send_message(msg);
+}
+
+void GlobalPathPlanner::update_navigation()
+{
+  std::vector<point_2d> executing_path;
+  get_current_executing_path(executing_path);
+  ondemand_update(executing_path);
+}
+
+double GlobalPathPlanner::compute_max_backward_distance()
+{
+  point_2d current_point;
+  vector<point_2d> shape;
+  double max_backward_dist = 0;
+
+  get_current_point2(current_point);
+  nav_msgs::msg::OccupancyGrid map = cost_map_generator_->getCostmap();
+  double resolution = map.info.resolution;
+  uint32_t width = map.info.width;
+  uint32_t height = map.info.height;
+  double origin_x = map.info.origin.position.x;
+  double origin_y = map.info.origin.position.y;
+  uint32_t map_size = map.data.size();
+  RCLCPP_INFO(logger_, "get_cost_map:w=%d,h=%d,size: %ld,origin(%.2f,%.2f)",
+    width, height, map_size, origin_x, origin_y);
+
+  convert_2d_point_from_world_map_to_cost_map(current_point, origin_x, origin_y);
+  uint32_t p_x, p_y;
+  get_cell_index(current_point.x, current_point.y, width, height, resolution, p_x, p_y);
+  RCLCPP_INFO(logger_, "base point(%.2f,%.2f,%.2f) is (%d, %d)",
+    current_point.x, current_point.y, current_point.angle, p_x, p_y);
+
+  vector<coordinate> debug;
+
+  while(true) {
+    shape.clear();
+    debug.clear();
+    get_base_shape(current_point.x, current_point.y, current_point.angle, max_backward_dist, shape);
+    bool risk = confirm_shape_invalid(shape, map, debug);
+    if (risk) {
+      if (max_backward_dist != 0) {
+        max_backward_dist -= BREAK_INTERVAL_DISTANCE;
+      }
+      RCLCPP_INFO(logger_, "Max backward distance is %.2f", max_backward_dist);
+      break;
+    }
+
+    max_backward_dist += BREAK_INTERVAL_DISTANCE;
+    RCLCPP_INFO(logger_, "check max_backward_dist = %.2f", max_backward_dist);
+    if (max_backward_dist >= BREAK_EMERGENCY_DISTANCE) {
+      max_backward_dist = BREAK_EMERGENCY_DISTANCE;
+      break;
+    }
+  }
+
+  //debug
+  //print_costmap(map, debug, p_x, p_y);
+
+  publish_backward_shape_path(shape);
+  return max_backward_dist;
+}
+
+void GlobalPathPlanner::get_base_shape(
+  double px, double py, double pth, double dist, vector<point_2d>& shape)
+{
+  if (BASE_SHAPE_CIRCLE) {
+    get_circle_shape(px, py, shape);
+  } else {
+    get_rect_shape(px, py, pth, dist, shape);
+  }
+}
+
+void GlobalPathPlanner::get_circle_shape(
+  double px, double py, vector<point_2d>& shape)
+{
+  double x,y;
+  double sample_angle;
+  double interval = M_PI * 2 / BREAK_BASE_SHAPE_SAMPLE_COUNT;
+  for (uint32_t i = 0; i < BREAK_BASE_SHAPE_SAMPLE_COUNT; i++) {
+    sample_angle = interval * i;
+    x = px + BASE_SHAPE_CIRCLE_R * sin(sample_angle);
+    y = py + BASE_SHAPE_CIRCLE_R * cos(sample_angle);
+    point_2d p;
+    p.x = x;
+    p.y = y;
+    shape.push_back(p);
+  }
+}
+
+void GlobalPathPlanner::get_rect_shape(
+  double px, double py, double pth, double dist, vector<point_2d>& shape)
+{
+  //robot tail is from point2 to point3
+  double x2 = -(BASE_SHAPE_LENGTH + dist * 2) / 2;
+  double y2 = BASE_SHAPE_WIDTH / 2;
+  double x3 = -(BASE_SHAPE_LENGTH + dist * 2) / 2;
+  double y3 = -BASE_SHAPE_WIDTH / 2;
+
+  point_2d p2;
+  convert_coordinate_from_base_2_map(x2, y2, px, py, pth, p2);
+  point_2d p3;
+  convert_coordinate_from_base_2_map(x3, y3, px, py, pth, p3);
+  sample_base_shape_point(p2, p3, shape);
+}
+
+void GlobalPathPlanner::convert_coordinate_from_base_2_map(
+  double x, double y, double px, double py, double pth, point_2d& p)
+{
+  p.x  = px + x * cos(pth) - y * sin(pth);
+  p.y  = py + x * sin(pth) + y * cos(pth);
+}
+
+void GlobalPathPlanner::sample_base_shape_point(
+  point_2d& start, point_2d& end, vector<point_2d>& shape)
+{
+  sample_point_count_ = 2;
+  //compute the path of two points
+  vector<point_2d> tmp;
+  tmp.push_back(start);
+  tmp.push_back(end);
+
+  if (sample_point_count_ < (BREAK_BASE_SHAPE_SAMPLE_COUNT / 4)) {
+    compute_and_insert_point(tmp);
+  }
+
+  //add points to follow path
+  uint32_t len = tmp.size();
+  for (uint32_t i = 0; i < len; i++) {
+    point_2d p;
+    p.x = tmp[i].x;
+    p.y = tmp[i].y;
+    shape.push_back(p);
+  }
+}
+
+void GlobalPathPlanner::compute_and_insert_point(
+  vector<point_2d>& points)
+{
+  vector<point_2d> tmp;
+  tmp.assign(points.begin(), points.end());
+  sample_point_count_++;
+  uint32_t len = tmp.size();
+  for (uint32_t i = 0; i < (len - 1); i++) {
+    point_2d start = tmp[i];
+    point_2d end = tmp[i + 1];
+    point_2d middle_point;
+    compute_middle_point(start, end, middle_point);
+    uint32_t index = get_insert_index(points, end);
+    if (index != 0) {
+      insert_point(middle_point, points, index);
+    } else {
+      RCLCPP_ERROR(logger_, "Index is invalid, ignore.............");
+      continue;
+    }
+  }
+
+  if (sample_point_count_ < (BREAK_BASE_SHAPE_SAMPLE_COUNT / 4)) {
+    RCLCPP_DEBUG(logger_, "sample_point_count_=%d, continue...", sample_point_count_);
+    compute_and_insert_point(points);
+  } else {
+    RCLCPP_DEBUG(logger_, "sample_point_count_=%d, complete sample", sample_point_count_);
+  }
+}
+
+void GlobalPathPlanner::compute_middle_point(
+  point_2d& start, point_2d& end, point_2d& point)
+{
+  point.x = (start.x + end.x) / 2;
+  point.y = (start.y + end.y) / 2;
+}
+
+//insert point before the index
+void GlobalPathPlanner::insert_point(
+  point_2d& point, vector<point_2d>& points, uint32_t index)
+{
+  points.insert(points.begin() + index, point);
+}
+
+uint32_t GlobalPathPlanner::get_insert_index(vector<point_2d>& points, point_2d& point)
+{
+  uint32_t len = points.size();
+  for(uint32_t i = 0; i < len; i++) {
+    point_2d p = points[i];
+    if (is_same_position(p, point)) {
+      return i;
+    }
+  }
+  return 0;
+}
+
+bool GlobalPathPlanner::is_same_position(point_2d& p1, point_2d& p2)
+{
+  RCLCPP_DEBUG(logger_, "p1(%f,%f,%f), p2(%f,%f,%f)",
+                 p1.x, p1.y, p1.angle, p2.x, p2.y, p2.angle);
+  if ((p1.x == p2.x) && (p1.y == p2.y)) {
+    return true;
+  }
+  return false;
+}
+
+void GlobalPathPlanner::get_current_point2(point_2d& current_point)
+{
+  if (get_current_point_cb_ != nullptr) {
+      get_current_point_cb_(current_point);
+    } else {
+      RCLCPP_ERROR(logger_, "get_current_point_cb_ is nullptr");
+    }
+}
+
+bool GlobalPathPlanner::confirm_shape_invalid(
+  vector<point_2d>& shape, nav_msgs::msg::OccupancyGrid& map, vector<coordinate>& debug)
+{
+  double resolution = map.info.resolution;
+  uint32_t width = map.info.width;
+  uint32_t height = map.info.height;
+  uint32_t map_size = map.data.size();
+
+  for (uint32_t i = 0; i < shape.size(); i++) {
+    point_2d p = shape[i];
+    uint32_t cell_x, cell_y;
+    bool res = get_cell_index(p.x, p.y, width, height, resolution, cell_x, cell_y);
+
+    coordinate o;
+    o.x = cell_x;
+    o.y = cell_y;
+    debug.push_back(o);
+
+    if (!res) {
+      RCLCPP_INFO(logger_, "point(%.2f,%.2f)(%d,%d) is invalid", p.x, p.y, cell_x, cell_y);
+      return true;
+    }
+
+    uint32_t index = cell_y * width + cell_x;
+    if (index >= map_size) {
+      RCLCPP_INFO(logger_, "point(%.2f,%.2f)(%d,%d) is out of map, index=%d",
+                  index, p.x, p.y, cell_x, cell_y);
+      return true;
+    }
+
+    int8_t data = map.data[index];
+    RCLCPP_DEBUG(logger_, "p(%d,%d), data=%d", cell_x, cell_y, data);
+    if (is_obstacle(data)) {
+      RCLCPP_INFO(logger_, "point(%.2f,%.2f)(%d, %d) is within obstacle(%d)",
+                  p.x, p.y, cell_x, cell_y, index);
+      return true;
+    }
+  }
+
+  RCLCPP_DEBUG(logger_, "shape is not within obstacle");
+  return false;
+}
+
+void GlobalPathPlanner::convert_2d_point_from_world_map_to_cost_map(point_2d& point, double origin_x,
+                                                                   double origin_y)
+{
+  double x = point.x;
+  double y = point.y;
+
+  // transfor point from world map to cost map
+  point.x = x - origin_x;
+  point.y = y - origin_y;
+
+  RCLCPP_DEBUG(logger_, "Convert to position(%lf, %lf, %lf) on image map", point.x, point.y,
+               point.angle);
+}
+
+bool GlobalPathPlanner::get_cell_index(
+  double px, double py, uint32_t width, uint32_t height, double resolution, uint32_t& cell_x, uint32_t& cell_y)
+{
+  if ((px < 0) || (py < 0)) {
+    return true;
+  }
+
+  cell_x = (uint32_t)(px / resolution);
+  cell_y = (uint32_t)(py / resolution);
+
+  if ((cell_x < width) && (cell_y < height)) {
+    RCLCPP_DEBUG(logger_, "get_cell_index(%d, %d)", cell_x, cell_y);
+    return true;
+  }
+  return false;
+}
+
+bool GlobalPathPlanner::is_obstacle(const int8_t value)
+{
+  if (value >= COSTMAP_OBSTACLE) {
+    return true;
+  } else {
+    return false;
+  }
+}
+
+void GlobalPathPlanner::publish_backward_shape_path(vector<point_2d>& shape)
+{
+  nav_msgs::msg::OccupancyGrid map = cost_map_generator_->getCostmap();
+  double origin_x = map.info.origin.position.x;
+  double origin_y = map.info.origin.position.y;
+
+  if (publish_backward_shape_path_cb_ != nullptr) {
+    publish_backward_shape_path_cb_(shape, origin_x, origin_y);
+  } else {
+    RCLCPP_ERROR(logger_, "publish_backward_shape_path_cb_ is nullptr");
+  }
+
+  RCLCPP_INFO(logger_, "Publish local shape path(size=%ld) to rviz", shape.size());
+}
+
+void GlobalPathPlanner::print_costmap(nav_msgs::msg::OccupancyGrid& map,
+ vector<coordinate>& shape, uint32_t px, uint32_t py)
+{
+  uint32_t width = map.info.width;
+  uint32_t height = map.info.height;
+  for (uint32_t j = 0; j < height; j++) {
+    std::string str = "";
+    for (uint32_t i = 0; i < width; i++) {
+      int8_t data = map.data[j * width + i];
+      if (is_shape(i,j,shape,px,py)) {
+        str.append("X");
+      } else if (data == -1) {
+        str.append("U");
+      } else if (data == 100) {
+        str.append("O");
+      } else if (data == 0) {
+        str.append("F");
+      } else {
+        str.append("#");
+      }
+    }
+    RCLCPP_INFO(logger_, "%s", str.c_str());
+  }
+}
+
+bool GlobalPathPlanner::is_shape(uint32_t i, uint32_t j,
+ vector<coordinate>& shape, uint32_t px, uint32_t py)
+{
+  if ((px == i) && (py == j)) {
+    return true;
+  }
+  for(uint32_t m = 0; m < shape.size(); m++) {
+    if ((i == shape[m].x) && (j == shape[m].y)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool GlobalPathPlanner::ondemand_update_again()
+{
+  if (update_global_path_count_ < UPDATE_GLOBAL_PATH_THRESHOLD) {
+    update_global_path_count_++;
+    return true;
+  }
+  update_global_path_count_ = 0;
+  return false;
+}
+
+bool GlobalPathPlanner::confirm_navigation_timeout()
+{
+  if (navigation_timeout_duration_ > NAVIGATION_TIMEOUT_THRESHOLD) {
+    navigation_timeout_duration_ = 0;
+    return true;
+  }
+
+  if ((navigation_timeout_duration_ != 0) && (navigation_timeout_duration_ % 50 == 0)) {
+    RCLCPP_INFO(logger_, "=========Base is blocked more than %d s===========",
+                navigation_timeout_duration_/5);
+  }
+  return false;
+}
+
+bool GlobalPathPlanner::is_time_for_update()
+{
+  long now = rclcpp::Clock().now().seconds();
+  long duration = now - last_update_time_out_of_path_;
+  if (duration > UPDATE_PATH_INTERVAL_DURATION) {
+    return true;
+  }
+  return false;
+}
+}  // namespace navigation_manager
+}  // namespace qrb

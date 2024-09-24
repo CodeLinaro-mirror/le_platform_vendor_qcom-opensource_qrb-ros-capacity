@@ -24,6 +24,8 @@ namespace navigation_manager {
 typedef std::function<void(geometry_msgs::msg::Twist &velocity)>
     publish_twist_func_t;
 typedef std::function<void(point_2d &p)> get_current_point_func_t;
+typedef std::function<void(geometry_msgs::msg::Twist& velocity, uint32_t duration)>
+    publish_uninterruptable_twist_func_t;
 
 class ReducedTwistServiceClient {
 private:
@@ -60,10 +62,12 @@ private:
   bool finish_angle_adjustment(uint32_t timeout);
 
 protected:
+  publish_uninterruptable_twist_func_t publish_uninterruptable_twist_cb_;
   publish_twist_func_t publish_twist_cb_;
   get_current_point_func_t get_current_point_cb_;
 
 public:
+  void register_publish_uninterruptable_twist_callback(publish_uninterruptable_twist_func_t cb);
   void register_publish_twist_callback(publish_twist_func_t cb);
   void register_get_current_point_callback(get_current_point_func_t cb);
   void update_current_point(point_2d &current_point);
@@ -73,6 +77,8 @@ public:
   bool adjust_linear_odom(double adjusted_linear_odom, point_2d &target_point);
   bool adjust_linear_odom(double adjusted_linear_odom);
   void send_velocity(geometry_msgs::msg::Twist &velocity);
+  void send_uninterruptable_velocity(
+       geometry_msgs::msg::Twist& velocity, uint32_t duration);
   void retreat(double dist);
   explicit ReducedTwistServiceClient();
   ~ReducedTwistServiceClient();

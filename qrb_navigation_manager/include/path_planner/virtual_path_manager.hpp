@@ -18,8 +18,6 @@
 
 #define NARROW_FILE_PATH "navigator/virtual_path.xml"
 #define NARROW_BAKEUP_FILE_PATH "navigator/virtual_path_backup.xml"
-//#define NARROW_FILE_PATH "/etc/amr/navigator/virtual_path.xml"
-//#define NARROW_BAKEUP_FILE_PATH "/etc/amr/navigator/virtual_path_backup.xml"
 
 #define VIRTUAL_PATH_ID_START_INDEX 1
 #define VIRTUAL_PATH_ID_MAX_INDEX 255
@@ -33,9 +31,6 @@
 // the two points can be considered as the same point
 #define POSITION_MAX_RANGE 0.2
 
-#define COSTMAP_UNKNOWN -1
-#define COSTMAP_FREE 0
-#define COSTMAP_OBSTACLE 100
 #define DISTANCE_WAYPOINT_TO_OBSTACLE 0.4
 
 namespace qrb {
@@ -63,8 +58,6 @@ public:
   bool remove_waypoint_and_virtual_path();
 
   bool get_virtual_path(uint32_t id, std::vector<uint32_t> &ids);
-
-  uint32_t add_target_waypoint(point_2d &point);
 
   void set_bypassing_obstacle(bool val);
 

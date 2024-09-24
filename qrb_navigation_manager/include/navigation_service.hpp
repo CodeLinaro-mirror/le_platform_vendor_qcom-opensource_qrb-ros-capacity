@@ -83,9 +83,11 @@ public:
   void register_publish_global_path_callback(publish_global_path_func_t cb);
   void register_publish_local_path_callback(publish_local_path_func_t cb);
   void register_publish_local_shape_path_callback(publish_local_path_func_t cb);
+  void register_publish_backward_shape_path_callback(publish_local_path_func_t cb);
 
   // TwistPublisher
   void register_publish_twist_callback(publish_twist_func_t cb);
+  void register_publish_uninterruptable_twist_callback(publish_uninterruptable_twist_func_t cb);
   void register_get_current_point_callback(get_current_point_func_t cb);
 
   // OdomSubscriber

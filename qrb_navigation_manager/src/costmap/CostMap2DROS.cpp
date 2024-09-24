@@ -148,6 +148,12 @@ bool CostMap2DROS::trasformLaser2Pointcloud(
                                               // correct or not
         continue;
 
+      // filter points hit on robot
+      // scan scope is 200 degree
+      if ((i > LASER_SCAN_MIN_ANGLE) && (i < LASER_SCAN_MAX_ANGLE)) {
+        continue;
+      }
+
       // point in laser coordinate
       float lx = range * cosLaserAngles[i];
       float ly = range * sinLaserAngles[i];

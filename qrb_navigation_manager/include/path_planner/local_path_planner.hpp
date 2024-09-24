@@ -75,6 +75,11 @@ public:
   void pause_move();
 
   /**
+   * @desc Stop AMR moving
+   */
+  void stop_moving();
+
+  /**
    * @desc Update the position of ARM
    * @param current_point The current position of AMR
    */

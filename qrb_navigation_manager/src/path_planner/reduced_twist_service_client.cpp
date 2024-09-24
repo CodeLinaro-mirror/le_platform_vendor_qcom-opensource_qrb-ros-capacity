@@ -29,6 +29,12 @@ void ReducedTwistServiceClient::register_publish_twist_callback(
   publish_twist_cb_ = cb;
 }
 
+void ReducedTwistServiceClient::register_publish_uninterruptable_twist_callback(
+  publish_uninterruptable_twist_func_t cb)
+{
+  publish_uninterruptable_twist_cb_ = cb;
+}
+
 void ReducedTwistServiceClient::register_get_current_point_callback(
     get_current_point_func_t cb) {
   RCLCPP_INFO(logger_, "register_get_current_point_callback");
@@ -38,6 +44,7 @@ void ReducedTwistServiceClient::register_get_current_point_callback(
 void ReducedTwistServiceClient::retreat(double dist) {
   point_2d start;
   get_current_point2(start);
+  uint32_t duration = uint32_t(fabs(dist / LINEAR_VELOCITY) * 1000); //ms
 
   geometry_msgs::msg::Twist twist;
   twist.linear.x = -LINEAR_VELOCITY;
@@ -46,18 +53,7 @@ void ReducedTwistServiceClient::retreat(double dist) {
   twist.angular.x = 0;
   twist.angular.y = 0;
   twist.angular.z = 0;
-  send_velocity(twist);
-
-  uint32_t duration = uint32_t(fabs(dist / LINEAR_VELOCITY) * 1000); // ms
-  usleep(duration * 1000);
-
-  twist.linear.x = 0;
-  twist.linear.y = 0;
-  twist.linear.z = 0;
-  twist.angular.x = 0;
-  twist.angular.y = 0;
-  twist.angular.z = 0;
-  send_velocity(twist);
+  send_uninterruptable_velocity(twist, duration);
 
   point_2d end;
   get_current_point2(end);
@@ -173,8 +169,8 @@ bool ReducedTwistServiceClient::adjust_angle_for_speed_mode(
     double real_adjust_angle = end_point.angle - start_point.angle;
     RCLCPP_ERROR(logger_,
                  "Complete angle adjustment after %d ms, set adjustment "
-                 "angle=%f, real adjustment "
-                 "angle=%f",
+                 "angle=%.2f, real adjustment "
+                 "angle=%.2f",
                  adjustment_duration, adjusted_angle, real_adjust_angle);
   } else {
     auto duration = steady_clock_.now() - start_time;
@@ -183,9 +179,9 @@ bool ReducedTwistServiceClient::adjust_angle_for_speed_mode(
     double real_adjust_angle = end_point.angle - start_point.angle;
     RCLCPP_INFO(logger_,
                 "Complete angle adjustment after arriving scope, "
-                "duration=%f s,adjustment duration=%f s,set adjustment "
-                "angle=%f,real adjustment "
-                "angle=%f",
+                "duration=%.2f s,adjustment duration=%.2f s,set adjustment "
+                "angle=%.2f,real adjustment "
+                "angle=%.2f",
                 duration.seconds(), fabs(adjusted_angle / 0.1), adjusted_angle,
                 real_adjust_angle);
   }
@@ -314,6 +310,18 @@ void ReducedTwistServiceClient::send_velocity(
     publish_twist_cb_(velocity);
   } else {
     RCLCPP_ERROR(logger_, "publish_twist_cb_ is nullptr");
+  }
+}
+
+void ReducedTwistServiceClient::send_uninterruptable_velocity(
+  geometry_msgs::msg::Twist& velocity, uint32_t duration)
+{
+  RCLCPP_INFO(logger_, "send uninterruptable velocity(%.2f, %.2f, %.2f) to robot, duration=%d",
+    velocity.linear.x, velocity.linear.y, velocity.angular.z, duration);
+  if (publish_uninterruptable_twist_cb_ != nullptr) {
+    publish_uninterruptable_twist_cb_(velocity, duration);
+  } else {
+    RCLCPP_ERROR(logger_, "publish_uninterruptable_twist_cb_ is nullptr");
   }
 }
 

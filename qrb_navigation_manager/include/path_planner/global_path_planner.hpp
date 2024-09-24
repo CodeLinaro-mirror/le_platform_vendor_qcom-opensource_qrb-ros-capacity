@@ -19,13 +19,16 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
 
-#define BASE_BLOCK_THRESHOLD 50
-#define BASE_BLOCK_DISTANCE_THRESHOLD 3 // meters
+#define BASE_BLOCK_THRESHOLD 25           // 5s = 25 * 200ms
+#define BASE_BLOCK_DISTANCE_THRESHOLD 3   //meters
 #define GOAL_SCOPE 0.2
-#define NEARBY_GAOL_SCOPE_COUNT 15
 #define ERROR_RANGE 0.01
-#define BREAK_EMERGENCY_INTERVEL 30  // second
-#define BREAK_EMERGENCY_DISTANCE 0.2 // meter
+#define BREAK_EMERGENCY_DISTANCE 0.2     //meter
+#define BREAK_INTERVAL_DISTANCE 0.02     //meter
+#define BREAK_BASE_SHAPE_SAMPLE_COUNT 32
+#define UPDATE_GLOBAL_PATH_THRESHOLD 10   //return navigation failed exceed 5*10 seconds
+#define NAVIGATION_TIMEOUT_THRESHOLD 300  //return navigation failed exceed 0.2*25*12 seconds
+#define UPDATE_PATH_INTERVAL_DURATION 10  //the interval between two updates needs to exceed 10 s
 
 namespace qrb {
 namespace navigation_manager {
@@ -58,6 +61,7 @@ public:
   const static int AMR_EXCEPTION = 3;
   const static int ARRIVE_TAEGET = 4;
   const static int NAVIGATION_BY_SUB_PATH = 5;
+  const static int UPDATE_NAVIGATION = 6;
 
   int type;
   uint8_t nav_type;
@@ -71,24 +75,27 @@ public:
   static std::string msg_to_string(int msg) {
     std::string message;
     switch (msg) {
-    case REQUEST_NAVIGATION:
-      message = "REQUEST_NAVIGATION";
-      break;
-    case STOP_NAVIGATION:
-      message = "STOP_NAVIGATION";
-      break;
-    case AMR_EXCEPTION:
-      message = "AMR_EXCEPTION";
-      break;
-    case ARRIVE_TAEGET:
-      message = "ARRIVE_TAEGET";
-      break;
-    case NAVIGATION_BY_SUB_PATH:
-      message = "NAVIGATION_BY_SUB_PATH";
-      break;
-    default:
-      message = "INVALID";
-      break;
+      case REQUEST_NAVIGATION:
+        message = "REQUEST_NAVIGATION";
+        break;
+      case STOP_NAVIGATION:
+        message = "STOP_NAVIGATION";
+        break;
+      case AMR_EXCEPTION:
+        message = "AMR_EXCEPTION";
+        break;
+      case ARRIVE_TAEGET:
+        message = "ARRIVE_TAEGET";
+        break;
+      case NAVIGATION_BY_SUB_PATH:
+        message = "NAVIGATION_BY_SUB_PATH";
+        break;
+      case UPDATE_NAVIGATION:
+        message = "UPDATE_NAVIGATION";
+        break;
+      default:
+        message = "INVALID";
+        break;
     }
     return message;
   }
@@ -165,6 +172,8 @@ public:
   bool request_stop_navigation();
   void register_navigation_callback(navigation_completed_func_t cb);
   void register_publish_real_path_callback(publish_real_path_func_t cb);
+  void register_publish_backward_shape_path_callback(publish_local_path_func_t cb);
+  void register_get_current_point_callback(get_current_point_func_t cb);
 
   void handle_amr_exception(bool exception) override;
   void handle_emergency(bool enter);
@@ -267,11 +276,36 @@ private:
   bool base_moving(point_2d &p);
   bool is_nearby(point_2d &start, point_2d &goal);
   bool close_target_point(uint32_t current, uint32_t target);
-  bool keep_away_from_target_point(point_2d &point, uint32_t nearest,
-                                   uint32_t target,
-                                   std::vector<point_2d> &path);
   void reset_navigating_state();
   void break_emergency();
+  void request_update_navigation();
+  void update_navigation();
+  double compute_max_backward_distance();
+  void get_base_shape(double px, double py, double pth, double dist, vector<point_2d>& shape);
+  void get_circle_shape(double px, double py, vector<point_2d>& shape);
+  void get_rect_shape(double px, double py, double pth, double dist, vector<point_2d>& shape);
+  void convert_coordinate_from_base_2_map(
+       double x, double y, double px, double py, double pth, point_2d& p);
+  void sample_base_shape_point(point_2d& start, point_2d& end, vector<point_2d>& shape);
+  void compute_and_insert_point(vector<point_2d>& points);
+  void compute_middle_point(point_2d& start, point_2d& end, point_2d& point);
+  void insert_point(point_2d& point, vector<point_2d>& points, uint32_t index);
+  uint32_t get_insert_index(vector<point_2d>& points, point_2d& point);
+  bool is_same_position(point_2d& p1, point_2d& p2);
+  void get_current_point2(point_2d& current_point);
+  bool confirm_shape_invalid(
+       vector<point_2d>& shape, nav_msgs::msg::OccupancyGrid& map, vector<coordinate>& debug);
+  void publish_backward_shape_path(vector<point_2d>& shape);
+  void convert_2d_point_from_world_map_to_cost_map(
+       point_2d& point, double origin_x, double origin_y);
+  bool get_cell_index(double px, double py, uint32_t width, uint32_t height,
+       double resolution, uint32_t& cell_x, uint32_t& cell_y);
+  bool is_obstacle(const int8_t value);
+  void print_costmap(nav_msgs::msg::OccupancyGrid& map, vector<coordinate>& shape, uint32_t px, uint32_t py);
+  bool is_shape(uint32_t i, uint32_t j, vector<coordinate>& shape, uint32_t px, uint32_t py);
+  bool ondemand_update_again();
+  bool confirm_navigation_timeout();
+  bool is_time_for_update();
 
   MessageQueue queue_;
 
@@ -286,9 +320,10 @@ private:
   point_2d last_point_;
   std::vector<navigation_completed_func_t> navigation_cb_;
   publish_real_path_func_t publish_real_path_cb_;
+  get_current_point_func_t get_current_point_cb_;
+  publish_local_path_func_t publish_backward_shape_path_cb_;
 
   uint64_t current_navigation_msg_id_ = 0;
-  rclcpp::Logger logger_{rclcpp::get_logger("global_path_planner")};
   bool executing_path_is_p2p_;
   bool executing_path_is_narrow_;
   char *thread_name_;
@@ -300,12 +335,16 @@ private:
   bool arrived_goal;
   bool disable_global_path_update_;
   uint32_t base_stop_moving_duration_;
+  uint32_t navigation_timeout_duration_;
   double global_path_distance_;
-  uint32_t last_nearest_id_;
-  double last_target_dist_;
-  double last_closest_dist_;
   bool emergency_;
   long last_time_;
+  uint32_t sample_point_count_;
+  std::shared_ptr<BinaryCostMap> binary_costmap_;
+  std::shared_ptr<CostMap2DROS> cost_map_generator_;
+  uint32_t update_global_path_count_;
+  long last_update_time_out_of_path_;
+  rclcpp::Logger logger_{ rclcpp::get_logger("global_path_planner") };
 };
 
 } // namespace navigation_manager

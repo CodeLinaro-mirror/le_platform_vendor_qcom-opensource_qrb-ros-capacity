@@ -34,6 +34,10 @@
 
 #define DEBUG_VIEWER
 #define DEBUG_LOGGING
+//these values are decided by base structure and laser
+//for a3 laser, 1800 dots in a cricle scan
+#define LASER_SCAN_MIN_ANGLE 500  //80 degree
+#define LASER_SCAN_MAX_ANGLE 1300 //280 degree
 
 using namespace std::chrono_literals;
 

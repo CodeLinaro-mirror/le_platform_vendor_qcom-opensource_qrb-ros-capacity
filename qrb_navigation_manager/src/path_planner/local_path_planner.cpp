@@ -49,6 +49,14 @@ void LocalPathPlanner::stop_p2p_path_navigation() {
   release_ondemand_lock();
 }
 
+void LocalPathPlanner::stop_moving()
+{
+  running_ = false;
+  geometry_msgs::msg::Twist stop_twist;
+  create_stop_twist_object(stop_twist);
+  publish_twist(stop_twist);
+}
+
 void LocalPathPlanner::update_global_path(
     std::vector<nav_2d_path_t> &p2p_global_path) {
   acquire_timer_lock();
@@ -126,6 +134,7 @@ void LocalPathPlanner::create_path_planner_thread() {
     pthread_setname_np(pthread_self(), "local_planner");
   };
   local_path_planner_thread_ = std::make_shared<std::thread>(fun);
+  RCLCPP_INFO(logger_, "Create local path planner thread successfully");
 }
 
 void LocalPathPlanner::local_path_planner_function(void *arg) {
@@ -295,8 +304,10 @@ void LocalPathPlanner::destory_path_planner_thread() {
   running_ = false;
   if (local_path_planner_thread_ && local_path_planner_thread_->joinable()) {
     local_path_planner_thread_->join();
+    RCLCPP_INFO(logger_, "local path planner thread end");
     local_path_planner_thread_ = nullptr;
   }
+  RCLCPP_INFO(logger_, "finish destory local path planner thread");
 }
 
 void LocalPathPlanner::set_global_path(
