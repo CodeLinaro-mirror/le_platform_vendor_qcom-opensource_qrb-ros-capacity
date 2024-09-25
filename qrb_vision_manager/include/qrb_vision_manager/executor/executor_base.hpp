@@ -92,7 +92,7 @@ protected:
 
   bool get_nn_node_info(ComponentInfo& component_info, int require_type);
 
-  bool get_video_node_info(ComponentInfo& component_info);
+  bool get_video_node_info(ComponentInfo& component_info, int require_height, int require_width);
 
   bool get_parameter_from_node_info(const std::vector<std::string>& param_name_list,
                                     const std::string& parameter_name, int& index);

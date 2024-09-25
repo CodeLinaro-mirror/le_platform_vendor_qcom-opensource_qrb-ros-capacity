@@ -48,7 +48,7 @@ bool VideoExecutor::enable(int height, int width, CameraStatus& cam_status)
   }
 
   ComponentInfo video_info;
-  ret = get_video_node_info(video_info);
+  ret = get_video_node_info(video_info, height, width);
   if (!ret) {
     cb_manager_->send_task_result({}, {},
                                   "please add video_info config in config file due to can not meet "
