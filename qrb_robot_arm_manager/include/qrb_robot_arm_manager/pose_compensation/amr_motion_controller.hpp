@@ -4,7 +4,7 @@
 #ifndef QRB_ARM_MANAGER__AMR_MOTION_CONTROLLER_HPP_
 #define QRB_ARM_MANAGER__AMR_MOTION_CONTROLLER_HPP_
 
-#include "qrb_arm_manager/pose_compensation/pose_compensation_data_type.hpp"
+#include "qrb_robot_arm_manager/pose_compensation/pose_compensation_interface.hpp"
 
 namespace qrb
 {

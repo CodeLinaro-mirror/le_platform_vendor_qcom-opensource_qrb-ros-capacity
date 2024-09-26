@@ -2,19 +2,22 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
+#include <filesystem>
 #include "arm_record_playback/arm_record_executor.hpp"
-#include "base/timer.hpp"
-#include "qrb_arm_manager/base/common.hpp"
+#include "utils/timer.hpp"
+#include "qrb_robot_arm_manager/utils/common.hpp"
 #include "glog/logging.h"
 
 namespace qrb
 {
 namespace arm_manager
 {
+constexpr std::chrono::milliseconds default_record_wait_ms(30);
+
 class ArmRecordTimerHandler
 {
 public:
-  static void timer_handler_(int signo)
+  static void timer_handler(int signo)
   {
     if (signo == SIGUSR1 && ArmRecordTimerHandler::callback) {
       ArmRecordTimerHandler::callback();
@@ -25,145 +28,144 @@ public:
 std::function<void()> ArmRecordTimerHandler::callback = nullptr;
 
 inline void ArmRecordExecutor::publish_feedback_(
+    ArmRecordPlaybackFeedback& feedback,
     std::chrono::time_point<std::chrono::high_resolution_clock> start)
 {
   auto end = std::chrono::high_resolution_clock::now();
-  this->feedback_.elapsed_time = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-  this->action_response_callback_->publish_feedback(this->feedback_);
+  feedback.elapsed_time = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+  this->action_response_callback_->publish_feedback(feedback);
 }
 
-inline void ArmRecordExecutor::stop_action_(bool& done)
+inline void ArmRecordExecutor::stop_action_()
 {
-  done = true;
-  this->state_machine_instance.handle_state_machine_action_event(
-      qrb::arm_manager::ArmServiceStateMachineEvent::ACTION_STOP,
-      ActionCallback{ this->uuid_, nullptr });
+  memset(&this->uuid_, 0, sizeof(this->uuid_));
+  this->action_response_callback_ = nullptr;
+  this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_ACTION_END, nullptr);
 }
 
-inline void ArmRecordExecutor::handle_result_(bool& done, bool result)
-{
-  this->file_ << "pose_size" << std::to_string(this->pose_size_);
-  this->file_.release();
-  if (result) {
-    if (!this->file_manager_->save_id_file(this->record_id_)) {
-      LOG(ERROR) << "save record file failed.";
-      result = false;
-    }
-  }
-  this->action_response_callback_->publish_result(result);
-  this->stop_action_(done);
-}
-
-inline void ArmRecordExecutor::handle_error_(bool& done)
+inline void ArmRecordExecutor::handle_error_()
 {
   this->action_response_callback_->publish_result(false);
-  this->stop_action_(done);
+  this->stop_action_();
 }
 
-inline void ArmRecordExecutor::notify_thread_()
+void ArmRecordExecutor::timer_handler_()
 {
-  this->timer_.stop_timer();
   {
     std::lock_guard<std::mutex> lock(this->cv_mutex_);
   }
   this->cv_.notify_one();
 }
 
-void ArmRecordExecutor::timer_handler_()
+void ArmRecordExecutor::start_arm_record(std::shared_ptr<StartArmRecordArg> arg)
 {
-  if (!(*(this->stop_ptr_))) {
-    if (!this->manipulator_control_manager_instance_.get_joint_pose(this->get_joint_pose_) ||
-        !this->get_joint_pose_.result) {
-      LOG(ERROR) << "get joint pose failed.";
-      this->result_ = false;
-      this->notify_thread_();
-      return;
-    }
-    this->file_ << this->arm_pose_name_prefix_ + std::to_string(this->pose_size_++) << "[";
-    for (const auto& pose : this->get_joint_pose_.joints_pose) {
-      this->file_ << pose;
-      // LOG(INFO) << "joint pose: " << pose;
-    }
-    this->file_ << "]";
-    this->publish_feedback_(this->start_time_);
-  } else {
-    this->result_ = true;
-    this->notify_thread_();
-  }
+  this->uuid_ = arg->uuid;
+  this->action_response_callback_ = arg->action_response_callback;
+  this->stop_ = false;
 
-  return;
-}
-
-void ArmRecordExecutor::start_arm_record(bool& stop, bool& done)
-{
-  ManipulatorSetControlMode set_control_mode;
-  if (this->commond_ == RECORD_CMD_CONTROLLING) {
-    set_control_mode = { DEFAULT_MANIPULATOR_ID, (int32_t)ManipulatorControlMode::CONTROLLING,
-                         false };
-  } else if (this->commond_ == RECORD_CMD_TEACHING) {
-    set_control_mode = { DEFAULT_MANIPULATOR_ID, (int32_t)ManipulatorControlMode::TEACHING, false };
-  } else {
-    LOG(ERROR) << "invalid commond of starting arm record.";
-    this->handle_error_(done);
-    return;
-  }
-  if (!this->manipulator_control_manager_instance_.set_control_mode(set_control_mode) ||
-      !set_control_mode.result) {
-    LOG(ERROR) << "set control mode to controlling failed.";
-    this->handle_error_(done);
-    return;
-  }
-
-  if (this->sample_rate_ <= 0 || this->sample_rate_ > MAX_RECORD_SAMPLE_RATE) {
-    LOG(ERROR) << "invalid sample rate.";
-    this->handle_error_(done);
+  if (arg->record_id <= 0 || arg->sample_rate <= 0 || arg->sample_rate > MAX_RECORD_SAMPLE_RATE) {
+    LOG(ERROR) << "invalid record id or sample rate.";
+    this->handle_error_();
     return;
   }
 
   std::vector<uint8_t> valid_ids;
-  bool result = this->file_manager_->check_id_file(this->record_id_, valid_ids);
-  if (!result || !valid_ids.empty()) {
+  if (!this->file_manager_->check_id_file(arg->record_id, valid_ids) || !valid_ids.empty()) {
     LOG(ERROR) << "check record id file failed or the id file has been saved.";
-    this->handle_error_(done);
+    this->handle_error_();
     return;
   }
 
-  if (!this->file_manager_) {
-    LOG(ERROR) << "pointer of file manager is nullptr.";
-    this->handle_error_(done);
+  ManipulatorSetControlMode set_control_mode;
+  if (arg->command == (uint8_t)ArmRecordCommand::CMD_CONTROLLING_RECORD) {
+    set_control_mode = { DEFAULT_MANIPULATOR_ID, (int32_t)ManipulatorControlMode::CONTROLLING,
+                         false };
+  } else if (arg->command == (uint8_t)ArmRecordCommand::CMD_TEACHING_RECORD) {
+    set_control_mode = { DEFAULT_MANIPULATOR_ID, (int32_t)ManipulatorControlMode::TEACHING, false };
+  } else {
+    LOG(ERROR) << "invalid command of starting arm record.";
+    this->handle_error_();
     return;
   }
-  auto file_path =
-      this->file_manager_->get_file_path(this->arm_pose_file_suffix_, this->record_id_);
+
+  if (!this->manipulator_control_manager_instance_.set_control_mode(set_control_mode) ||
+      !set_control_mode.result) {
+    LOG(ERROR) << "set control mode to controlling failed.";
+    this->handle_error_();
+    return;
+  }
+
+  auto file_path = this->file_manager_->get_file_path(this->arm_pose_file_suffix_, arg->record_id);
+  if (std::filesystem::exists(file_path)) {
+    std::filesystem::remove(file_path);
+  }
   cv::FileStorage file(file_path, cv::FileStorage::WRITE);
   if (!file.isOpened()) {
     LOG(ERROR) << "open record file failed.";
-    this->handle_error_(done);
+    this->handle_error_();
     return;
   }
-  this->file_ = file;
-  this->file_ << "sample_rate" << std::to_string(this->sample_rate_);
+  file << "sample_rate" << std::to_string(arg->sample_rate);
 
-  this->stop_ptr_ = &stop;
-  this->get_joint_pose_.manipulator_id = DEFAULT_MANIPULATOR_ID;
-
-  uint32_t period_ns = SECOND_TO_NANO_CNT / this->sample_rate_;
+  uint32_t period_ns = SECOND_TO_NANO_CNT / arg->sample_rate;
 
   std::unique_lock<std::mutex> lock(this->cv_mutex_);
   ArmRecordTimerHandler::callback = std::bind(&ArmRecordExecutor::timer_handler_, this);
-  this->start_time_ = std::chrono::high_resolution_clock::now();
   Timer timer;
-  if (!timer.start_timer(1, period_ns, ArmRecordTimerHandler::timer_handler_)) {
+  if (!timer.start_timer(1, period_ns, ArmRecordTimerHandler::timer_handler)) {
     LOG(ERROR) << "start timer failed.";
-    this->file_.release();
-    this->handle_error_(done);
+    file.release();
+    this->handle_error_();
     return;
   }
 
-  this->cv_.wait(lock);
-  this->handle_result_(done, this->result_);
+  uint32_t pose_size = 0;
+  bool result = true;
+  ArmRecordPlaybackFeedback feedback;
+  ManipulatorGetJointPose get_joint_pose;
+  get_joint_pose.manipulator_id = DEFAULT_MANIPULATOR_ID;
+  auto start_time = std::chrono::high_resolution_clock::now();
+  while (!this->stop_) {
+    this->cv_.wait(lock);
+    if (!this->manipulator_control_manager_instance_.get_joint_pose(get_joint_pose,
+                                                                    default_record_wait_ms) ||
+        !get_joint_pose.result) {
+      LOG(ERROR) << "get joint pose timeout or failed.";
+      result = false;
+      break;
+    }
+    file << this->arm_pose_name_prefix_ + std::to_string(pose_size++) << "[";
+    for (const auto& pose : get_joint_pose.joints_pose) {
+      file << pose;
+    }
+    file << "]";
+    this->publish_feedback_(feedback, start_time);
+  }
+
+  timer.stop_timer();
+  file << "pose_size" << std::to_string(pose_size);
+  file.release();
+  if (result) {
+    if (!this->file_manager_->save_id_file(arg->record_id)) {
+      LOG(ERROR) << "save record file failed.";
+      result = false;
+    }
+  }
+  this->action_response_callback_->publish_result(result);
+  this->stop_action_();
 
   return;
 }
+
+void ArmRecordExecutor::stop_arm_record()
+{
+  this->stop_ = true;
+}
+
+ActionUuid ArmRecordExecutor::get_action_uuid()
+{
+  return this->uuid_;
+}
+
 }  // namespace arm_manager
 }  // namespace qrb

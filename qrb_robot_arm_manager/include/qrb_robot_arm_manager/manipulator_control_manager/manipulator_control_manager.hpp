@@ -15,7 +15,8 @@ namespace qrb
 {
 namespace arm_manager
 {
-#define DEFAULT_WAIT_TIME_MS 1000
+
+constexpr std::chrono::milliseconds default_wait_ms(5000);
 
 class ManipulatorControlManager : public ManipulatorControlManagerBase
 {
@@ -24,23 +25,32 @@ private:
   ManipulatorControlManager(const ManipulatorControlManager&) = delete;
   ManipulatorControlManager& operator=(const ManipulatorControlManager&) = delete;
 
-  std::mutex state_machine_lock_;
-  ManipulatorControlMode manipulator_mode_{ ManipulatorControlMode::OFFLINE };
+  std::mutex mode_lock_;
+  ManipulatorControlMode manipulator_mode_{ ManipulatorControlMode::CONTROLLING };
   ManipulatorControlCallback manipulator_control_callback_;
 
 public:
   bool register_manipulator_control_callback(const ManipulatorControlCallback callback);
   ManipulatorControlMode get_manipulator_control_manager_mode();
 
-  bool get_control_mode(ManipulatorGetControlMode&);
-  bool set_control_mode(ManipulatorSetControlMode&);
-  bool get_joint_pose(ManipulatorGetJointPose&);
-  bool move_joint_pose(ManipulatorMoveJointPose&);
-  bool get_tcp_pose(ManipulatorGetTcpPose&);
-  bool move_tcp_pose(ManipulatorMoveTcpPose&);
-  bool check_target_reachable(ManipulatorTargetReachable&);
-  bool get_claw_status(ManipulatorClawGetStatus&);
-  bool control_claw(ManipulatorClawControl&);
+  bool get_control_mode(ManipulatorGetControlMode& data,
+                        std::chrono::milliseconds wait_ms = default_wait_ms);
+  bool set_control_mode(ManipulatorSetControlMode& data,
+                        std::chrono::milliseconds wait_ms = default_wait_ms);
+  bool get_joint_pose(ManipulatorGetJointPose& data,
+                      std::chrono::milliseconds wait_ms = default_wait_ms);
+  bool move_joint_pose(ManipulatorMoveJointPose& data,
+                       std::chrono::milliseconds wait_ms = default_wait_ms);
+  bool get_tcp_pose(ManipulatorGetTcpPose& data,
+                    std::chrono::milliseconds wait_ms = default_wait_ms);
+  bool move_tcp_pose(ManipulatorMoveTcpPose& data,
+                     std::chrono::milliseconds wait_ms = default_wait_ms);
+  bool check_target_reachable(ManipulatorTargetReachable& data,
+                              std::chrono::milliseconds wait_ms = default_wait_ms);
+  bool get_claw_status(ManipulatorClawGetStatus& data,
+                       std::chrono::milliseconds wait_ms = default_wait_ms);
+  bool control_claw(ManipulatorClawControl& data,
+                    std::chrono::milliseconds wait_ms = default_wait_ms);
 
   void handle_manipulator_error();
   static ManipulatorControlManager& get_instance();

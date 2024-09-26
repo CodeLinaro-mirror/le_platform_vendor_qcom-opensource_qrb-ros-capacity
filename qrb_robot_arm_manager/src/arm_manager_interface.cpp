@@ -2,17 +2,28 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
 #include <assert.h>
+#include <filesystem>
 #include "arm_manager_interface.hpp"
 #include "manipulator_control_manager/manipulator_control_manager.hpp"
 #include "arm_manual_control/arm_manual_control.hpp"
 #include "arm_record_playback/arm_record_playback.hpp"
 #include "pose_compensation/pose_compensation.hpp"
 #include "system_status_monitor/system_status_monitor.hpp"
+#include "glog/logging.h"
 
 namespace qrb
 {
 namespace arm_manager
 {
+ArmManager::ArmManager()
+{
+  this->init_glog();
+  this->arm_manual_control_instance_ = std::make_shared<ArmManualControl>();
+  this->arm_record_playback_instance_ = std::make_shared<ArmRecordPlayback>();
+  this->pose_compensation_instance_ = std::make_shared<PoseCompensation>();
+  this->system_status_monitor_instance_ = std::make_shared<SystemStatusMonitor>();
+}
+
 ArmManager& ArmManager::get_instance()
 {
   static ArmManager instance;
@@ -36,31 +47,60 @@ void ArmManager::register_manipulator_control_callback(
     ManipulatorControlManager::get_instance()
   };
   manipulator_control_manager.register_manipulator_control_callback(manipulator_control_callback);
-  this->init_flag = true;
 }
 
-std::shared_ptr<ArmManualControlBase> ArmManager::create_arm_manual_control_instance()
+std::shared_ptr<ArmManualControlBase> ArmManager::get_arm_manual_control_instance()
 {
-  assert(this->init_flag == true);
-  return std::make_shared<ArmManualControl>();
+  return this->arm_manual_control_instance_;
 }
 
-std::shared_ptr<ArmRecordPlaybackBase> ArmManager::create_arm_record_playback_instance()
+std::shared_ptr<ArmRecordPlaybackBase> ArmManager::get_arm_record_playback_instance()
 {
-  assert(this->init_flag == true);
-  return std::make_shared<ArmRecordPlayback>();
+  return this->arm_record_playback_instance_;
 }
 
-std::shared_ptr<PoseCompensationBase>
-ArmManager::create_pose_compensation_instance(PoseCompensationExecutorCallback callback)
+void ArmManager::register_point_cloud_subscriber_callback(
+    std::function<bool(pcl::PointCloud<pcl::PointXYZ>&)> callback)
 {
-  assert(this->init_flag == true);
-  return std::make_shared<PoseCompensation>(callback);
+  assert(callback != nullptr);
+  this->pose_compensation_instance_->register_point_cloud_subscriber(callback);
 }
 
-std::shared_ptr<SystemStatusMonitorBase> ArmManager::create_system_status_monitor_instance()
+void ArmManager::register_amr_motion_controller_callback(
+    std::function<bool(const AmrMotionMsg&)> callback)
 {
-  return std::make_shared<SystemStatusMonitor>();
+  assert(callback != nullptr);
+  this->pose_compensation_instance_->register_amr_motion_controller(callback);
 }
+
+std::shared_ptr<PoseCompensationBase> ArmManager::get_pose_compensation_instance()
+{
+  return this->pose_compensation_instance_;
+}
+
+std::shared_ptr<SystemStatusMonitorBase> ArmManager::get_system_status_monitor_instance()
+{
+  return this->system_status_monitor_instance_;
+}
+
+void ArmManager::init_glog()
+{
+  google::InitGoogleLogging("");
+  google::SetStderrLogging(google::INFO);
+  std::string glog_path = std::getenv("HOME");
+  glog_path += default_data_path;
+  glog_path += "/.glog";
+  if (!std::filesystem::exists(glog_path) || !std::filesystem::is_directory(glog_path)) {
+    LOG(INFO) << glog_path << " directory is not existed, creating...";
+    if (!std::filesystem::create_directories(glog_path)) {
+      std::cerr << "create directories failed." << std::endl;
+    } else {
+      std::string glog_prefix = glog_path + "/glog_";
+      google::SetLogDestination(google::INFO, glog_prefix.c_str());
+    }
+    FLAGS_colorlogtostderr = true;
+  }
+}
+
 }  // namespace arm_manager
 }  // namespace qrb

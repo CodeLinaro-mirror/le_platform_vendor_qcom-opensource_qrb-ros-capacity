@@ -4,37 +4,44 @@
 #include "arm_manual_control/arm_manual_control.hpp"
 #include "glog/logging.h"
 
+using namespace std::placeholders;
+
 namespace qrb
 {
 namespace arm_manager
 {
 ArmManualControl::ArmManualControl()
 {
-  this->set_control_mode_callback_ = std::bind(&ArmManualControl::set_control_mode_func_, this);
-  this->move_tcp_pose_callback_ = std::bind(&ArmManualControl::move_tcp_pose_func_, this);
-  this->move_joint_pose_callback_ = std::bind(&ArmManualControl::move_joint_pose_func_, this);
-  this->control_claw_callback_ = std::bind(&ArmManualControl::control_claw_func_, this);
+  ArmManualCtlEvtHandler handler;
+  handler.set_control_mode = std::bind(&ArmManualControl::set_control_mode_func_, this, _1);
+  handler.move_tcp_pose = std::bind(&ArmManualControl::move_tcp_pose_func_, this, _1);
+  handler.move_joint_pose = std::bind(&ArmManualControl::move_joint_pose_func_, this, _1);
+  handler.control_claw = std::bind(&ArmManualControl::control_claw_func_, this, _1);
+  this->state_machine_instance_.register_arm_manual_control_evt_handler(handler);
 }
 
-bool ArmManualControl::set_control_mode_func_()
+bool ArmManualControl::set_control_mode_func_(std::any data)
 {
   return this->manipulator_control_manager_instance.set_control_mode(
-      *(this->set_control_mode_data_));
+      std::any_cast<std::reference_wrapper<ManipulatorSetControlMode>>(data));
 }
 
-bool ArmManualControl::move_tcp_pose_func_()
+bool ArmManualControl::move_tcp_pose_func_(std::any data)
 {
-  return this->manipulator_control_manager_instance.move_tcp_pose(*(this->move_tcp_pose_data_));
+  return this->manipulator_control_manager_instance.move_tcp_pose(
+      std::any_cast<std::reference_wrapper<ManipulatorMoveTcpPose>>(data));
 }
 
-bool ArmManualControl::move_joint_pose_func_()
+bool ArmManualControl::move_joint_pose_func_(std::any data)
 {
-  return this->manipulator_control_manager_instance.move_joint_pose(*(this->move_joint_pose_data_));
+  return this->manipulator_control_manager_instance.move_joint_pose(
+      std::any_cast<std::reference_wrapper<ManipulatorMoveJointPose>>(data));
 }
 
-bool ArmManualControl::control_claw_func_()
+bool ArmManualControl::control_claw_func_(std::any data)
 {
-  return this->manipulator_control_manager_instance.control_claw(*(this->control_claw_data_));
+  return this->manipulator_control_manager_instance.control_claw(
+      std::any_cast<std::reference_wrapper<ManipulatorClawControl>>(data));
 }
 
 bool ArmManualControl::get_control_mode(ManipulatorGetControlMode& data)
@@ -44,10 +51,8 @@ bool ArmManualControl::get_control_mode(ManipulatorGetControlMode& data)
 
 bool ArmManualControl::set_control_mode(ManipulatorSetControlMode& data)
 {
-  this->set_control_mode_data_ = &data;
-  return this->state_machine_instance.handle_state_machine_service_event(
-      ArmServiceStateMachineEvent::SERVICE_ARM_MANUAL_CONTROL,
-      ServiceCallback({ this->set_control_mode_callback_ }));
+  return this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_SET_CTL_MODE,
+                                                    std::ref(data));
 }
 
 bool ArmManualControl::get_tcp_pose(ManipulatorGetTcpPose& data)
@@ -57,10 +62,8 @@ bool ArmManualControl::get_tcp_pose(ManipulatorGetTcpPose& data)
 
 bool ArmManualControl::move_tcp_pose(ManipulatorMoveTcpPose& data)
 {
-  this->move_tcp_pose_data_ = &data;
-  return this->state_machine_instance.handle_state_machine_service_event(
-      ArmServiceStateMachineEvent::SERVICE_ARM_MANUAL_CONTROL,
-      ServiceCallback({ this->move_tcp_pose_callback_ }));
+  return this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_MOVE_TCP_POSE,
+                                                    std::ref(data));
 }
 
 bool ArmManualControl::get_joint_pose(ManipulatorGetJointPose& data)
@@ -70,10 +73,8 @@ bool ArmManualControl::get_joint_pose(ManipulatorGetJointPose& data)
 
 bool ArmManualControl::move_joint_pose(ManipulatorMoveJointPose& data)
 {
-  this->move_joint_pose_data_ = &data;
-  return this->state_machine_instance.handle_state_machine_service_event(
-      ArmServiceStateMachineEvent::SERVICE_ARM_MANUAL_CONTROL,
-      ServiceCallback({ this->move_joint_pose_callback_ }));
+  return this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_MOVE_JOINT_POSE,
+                                                    std::ref(data));
 }
 
 bool ArmManualControl::check_target_reachable(ManipulatorTargetReachable& data)
@@ -88,10 +89,8 @@ bool ArmManualControl::get_claw_status(ManipulatorClawGetStatus& data)
 
 bool ArmManualControl::control_claw(ManipulatorClawControl& data)
 {
-  this->control_claw_data_ = &data;
-  return this->state_machine_instance.handle_state_machine_service_event(
-      ArmServiceStateMachineEvent::SERVICE_ARM_MANUAL_CONTROL,
-      ServiceCallback({ this->control_claw_callback_ }));
+  return this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_CONTROL_CLAW,
+                                                    std::ref(data));
 }
 }  // namespace arm_manager
 }  // namespace qrb

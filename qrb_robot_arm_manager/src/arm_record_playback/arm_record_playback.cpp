@@ -4,6 +4,8 @@
 #include "arm_record_playback/arm_record_playback.hpp"
 #include "glog/logging.h"
 
+using namespace std::placeholders;
+
 namespace qrb
 {
 namespace arm_manager
@@ -11,65 +13,83 @@ namespace arm_manager
 ArmRecordPlayback::ArmRecordPlayback()
 {
   this->file_manager_ = std::make_shared<FileManager>(this->folder_name_);
+  this->arm_record_executor_ = std::make_shared<ArmRecordExecutor>(
+      this->file_manager_, this->arm_pose_file_suffix_, this->arm_pose_name_prefix_);
+  this->arm_playback_executor_ = std::make_shared<ArmPlaybackExecutor>(
+      this->file_manager_, this->arm_pose_file_suffix_, this->arm_pose_name_prefix_);
+
+  ArmRecordPlaybackEvtHandler handler;
+  handler.start_arm_record = std::bind(&ArmRecordPlayback::start_arm_record_evt_handler_, this, _1);
+  handler.start_arm_playback =
+      std::bind(&ArmRecordPlayback::start_arm_playback_evt_handler_, this, _1);
+  handler.stop_record_playback =
+      std::bind(&ArmRecordPlayback::stop_record_playback_evt_handler, this);
+  this->state_machine_instance_.register_arm_record_playback_evt_handler(handler);
 }
 
-bool ArmRecordPlayback::start_arm_record(
-    uint8_t commond, ActionUuid uuid, uint8_t record_id, uint32_t sample_rate,
-    std::shared_ptr<ArmRecordPlaybackActionCallback> action_response_callback)
+bool ArmRecordPlayback::start_arm_record_evt_handler_(std::any data)
 {
-  auto arm_record_executor = std::make_shared<ArmRecordExecutor>(
-      commond, record_id, sample_rate, uuid, this->file_manager_, this->arm_pose_file_suffix_,
-      this->arm_pose_name_prefix_, action_response_callback);
-  auto callback = std::bind(&ArmRecordExecutor::start_arm_record, arm_record_executor,
-                            std::placeholders::_1, std::placeholders::_2);
-  if (commond == RECORD_CMD_CONTROLLING) {
-    return this->state_machine_instance.handle_state_machine_action_event(
-        ArmServiceStateMachineEvent::ACTION_CLOSED_CONTROL_START,
-        ActionCallback({ uuid, callback }));
-  } else if (commond == RECORD_CMD_TEACHING) {
-    return this->state_machine_instance.handle_state_machine_action_event(
-        ArmServiceStateMachineEvent::ACTION_OPEN_CONTROL_START, ActionCallback({ uuid, callback }));
+  std::thread{ &ArmRecordExecutor::start_arm_record, this->arm_record_executor_,
+               std::any_cast<std::shared_ptr<StartArmRecordArg>>(data) }
+      .detach();
+  return true;
+}
+
+bool ArmRecordPlayback::start_arm_playback_evt_handler_(std::any data)
+{
+  std::thread{ &ArmPlaybackExecutor::start_arm_playback, this->arm_playback_executor_,
+               std::any_cast<std::shared_ptr<StartArmPlaybackArg>>(data) }
+      .detach();
+  return true;
+}
+
+void ArmRecordPlayback::stop_record_playback_evt_handler()
+{
+  this->arm_record_executor_->stop_arm_record();
+  this->arm_playback_executor_->stop_arm_playback();
+}
+
+bool ArmRecordPlayback::start_arm_record(std::shared_ptr<StartArmRecordArg> arg)
+{
+  if (arg->command == (uint8_t)ArmRecordCommand::CMD_CONTROLLING_RECORD) {
+    return this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_START_ARM_CTL_RECORD,
+                                                      arg);
+  } else if (arg->command == (uint8_t)ArmRecordCommand::CMD_TEACHING_RECORD) {
+    return this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_START_ARM_TEACH_RECORD,
+                                                      arg);
   }
 
-  LOG(ERROR) << "invalid commond of starting arm record.";
+  LOG(ERROR) << "invalid command of starting arm record.";
   return false;
 }
 
-bool ArmRecordPlayback::start_arm_playback(
-    ActionUuid uuid, uint8_t record_id,
-    std::shared_ptr<ArmRecordPlaybackActionCallback> action_response_callback)
+bool ArmRecordPlayback::start_arm_playback(std::shared_ptr<StartArmPlaybackArg> arg)
 {
-  auto arm_playback_executor = std::make_shared<ArmPlaybackExecutor>(
-      record_id, uuid, this->file_manager_, this->arm_pose_file_suffix_,
-      this->arm_pose_name_prefix_, action_response_callback);
-  auto callback = std::bind(&ArmPlaybackExecutor::start_arm_playback, arm_playback_executor,
-                            std::placeholders::_1, std::placeholders::_2);
-  return this->state_machine_instance.handle_state_machine_action_event(
-      ArmServiceStateMachineEvent::ACTION_CLOSED_CONTROL_START, ActionCallback({ uuid, callback }));
+  return this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_START_ARM_PLAYBACK, arg);
 }
 
 bool ArmRecordPlayback::delete_record_file(uint8_t record_id)
 {
-  auto record_file_deleter = std::make_shared<RecordFileDeleter>(record_id, this->file_manager_,
-                                                                 this->arm_pose_file_suffix_);
-  auto callback = std::bind(&RecordFileDeleter::delete_record_file, record_file_deleter);
-  return this->state_machine_instance.handle_state_machine_service_event(
-      ArmServiceStateMachineEvent::SERVICE_FILE_CHANGE, ServiceCallback({ callback }));
+  return this->file_manager_->delete_id_file(record_id);
 }
 
 bool ArmRecordPlayback::check_record_file(uint8_t record_id, std::vector<uint8_t>& valid_ids)
 {
-  auto record_file_checker =
-      std::make_shared<RecordFileChecker>(record_id, this->file_manager_, valid_ids);
-  auto callback = std::bind(&RecordFileChecker::check_record_file, record_file_checker);
-  return this->state_machine_instance.handle_state_machine_service_event(
-      ArmServiceStateMachineEvent::SERVICE_FILE_CHECK, ServiceCallback({ callback }));
+  return this->file_manager_->check_id_file(record_id, valid_ids);
 }
 
 bool ArmRecordPlayback::stop_record_playback(ActionUuid uuid)
 {
-  return this->state_machine_instance.handle_state_machine_action_event(
-      ArmServiceStateMachineEvent::ACTION_STOP, ActionCallback({ uuid, nullptr }));
+  bool result = false;
+  if (ACTION_UUID_EQUAL(uuid, this->arm_record_executor_->get_action_uuid())) {
+    this->arm_record_executor_->stop_arm_record();
+    result = true;
+  }
+  if (ACTION_UUID_EQUAL(uuid, this->arm_playback_executor_->get_action_uuid())) {
+    this->arm_playback_executor_->stop_arm_playback();
+    result = true;
+  }
+  return result;
 }
 }  // namespace arm_manager
 }  // namespace qrb

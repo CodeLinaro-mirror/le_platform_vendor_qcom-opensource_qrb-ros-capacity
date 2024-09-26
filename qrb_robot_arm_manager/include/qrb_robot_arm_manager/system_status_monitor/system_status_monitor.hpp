@@ -6,7 +6,7 @@
 
 #include "state_machine_manager/state_machine_manager.hpp"
 #include "manipulator_control_manager/manipulator_control_manager.hpp"
-#include "qrb_arm_manager/system_status_monitor/system_status_monitor_interface.hpp"
+#include "qrb_robot_arm_manager/system_status_monitor/system_status_monitor_interface.hpp"
 
 namespace qrb
 {
@@ -14,26 +14,30 @@ namespace arm_manager
 {
 enum class AmrStatus
 {
-  INACTIVE,
-  IDLE,
-  READY,
-  ON_AE,
-  ON_P2P_NAV,
-  P2P_NAV_WAIT,
-  ON_FOLLOWPATH,
-  FOLLOWPATH_WAIT,
-  ON_RETURN_CHARGING,
-  ON_ERROR
+  IN_ACTIVE = 1,
+  IDLE = 2,
+  READY = 3,
+  ON_AE = 4,
+  ON_FOLLOW_PATH = 5,
+  FOLLOW_PATH_WAIT = 6,
+  ON_P2PNAV = 7,
+  P2PNAV_WAIT = 8,
+  ON_RETURN_CHARGING = 9,
+  LOW_POWER_CHARGING = 10,
+  ON_ERROR = 11,
+  ON_ME = 12,
+  ME_DONE = 13,
+  LOCALIZATION = 14
 };
 
 class SystemStatusMonitor : public SystemStatusMonitorBase
 {
 public:
-  bool handle_amr_status(int state);
+  bool handle_amr_status(int amr_status);
   bool handle_manipulator_exception(ManipulatorException exception);
 
 private:
-  StateMachineManager& state_machine_instance{ StateMachineManager::get_instance() };
+  StateMachineManager& state_machine_instance_{ StateMachineManager::get_instance() };
   ManipulatorControlManager& manipulator_control_manager_instance_{
     ManipulatorControlManager::get_instance()
   };

@@ -6,7 +6,7 @@
 
 #include "state_machine_manager/state_machine_manager.hpp"
 #include "manipulator_control_manager/manipulator_control_manager.hpp"
-#include "qrb_arm_manager/arm_manual_control/arm_manual_control_interface.hpp"
+#include "qrb_robot_arm_manager/arm_manual_control/arm_manual_control_interface.hpp"
 
 namespace qrb
 {
@@ -16,25 +16,15 @@ namespace arm_manager
 class ArmManualControl : public ArmManualControlBase
 {
 private:
-  StateMachineManager& state_machine_instance{ StateMachineManager::get_instance() };
+  StateMachineManager& state_machine_instance_{ StateMachineManager::get_instance() };
   ManipulatorControlManager& manipulator_control_manager_instance{
     ManipulatorControlManager::get_instance()
   };
 
-  ManipulatorSetControlMode* set_control_mode_data_;
-  ManipulatorMoveTcpPose* move_tcp_pose_data_;
-  ManipulatorMoveJointPose* move_joint_pose_data_;
-  ManipulatorClawControl* control_claw_data_;
-
-  bool set_control_mode_func_();
-  bool move_tcp_pose_func_();
-  bool move_joint_pose_func_();
-  bool control_claw_func_();
-
-  std::function<bool()> set_control_mode_callback_;
-  std::function<bool()> move_tcp_pose_callback_;
-  std::function<bool()> move_joint_pose_callback_;
-  std::function<bool()> control_claw_callback_;
+  bool set_control_mode_func_(std::any data);
+  bool move_tcp_pose_func_(std::any data);
+  bool move_joint_pose_func_(std::any data);
+  bool control_claw_func_(std::any data);
 
 public:
   ArmManualControl();

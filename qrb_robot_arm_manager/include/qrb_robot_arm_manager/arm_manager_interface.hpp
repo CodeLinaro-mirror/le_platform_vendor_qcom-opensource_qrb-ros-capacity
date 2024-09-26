@@ -4,12 +4,12 @@
 #ifndef QRB_ARM_MANAGER__ARM_MANAGER_INTERFACE_HPP_
 #define QRB_ARM_MANAGER__ARM_MANAGER_INTERFACE_HPP_
 
-#include "qrb_arm_manager/base/common.hpp"
-#include "qrb_arm_manager/manipulator_control_manager/manipulator_control_manager_interface.hpp"
-#include "qrb_arm_manager/arm_manual_control/arm_manual_control_interface.hpp"
-#include "qrb_arm_manager/arm_record_playback/arm_record_playback_interface.hpp"
-#include "qrb_arm_manager/pose_compensation/pose_compensation_interface.hpp"
-#include "qrb_arm_manager/system_status_monitor/system_status_monitor_interface.hpp"
+#include "qrb_robot_arm_manager/utils/common.hpp"
+#include "qrb_robot_arm_manager/manipulator_control_manager/manipulator_control_manager_interface.hpp"
+#include "qrb_robot_arm_manager/arm_manual_control/arm_manual_control_interface.hpp"
+#include "qrb_robot_arm_manager/arm_record_playback/arm_record_playback_interface.hpp"
+#include "qrb_robot_arm_manager/pose_compensation/pose_compensation_interface.hpp"
+#include "qrb_robot_arm_manager/system_status_monitor/system_status_monitor_interface.hpp"
 
 namespace qrb
 {
@@ -21,17 +21,25 @@ public:
   static ArmManager& get_instance();
   void
   register_manipulator_control_callback(ManipulatorControlCallback manipulator_control_callback);
-  std::shared_ptr<ArmManualControlBase> create_arm_manual_control_instance();
-  std::shared_ptr<ArmRecordPlaybackBase> create_arm_record_playback_instance();
-  std::shared_ptr<PoseCompensationBase>
-  create_pose_compensation_instance(PoseCompensationExecutorCallback callback);
-  std::shared_ptr<SystemStatusMonitorBase> create_system_status_monitor_instance();
+  std::shared_ptr<ArmManualControlBase> get_arm_manual_control_instance();
+  std::shared_ptr<ArmRecordPlaybackBase> get_arm_record_playback_instance();
+  void register_point_cloud_subscriber_callback(
+      std::function<bool(pcl::PointCloud<pcl::PointXYZ>&)> callback);
+  void register_amr_motion_controller_callback(std::function<bool(const AmrMotionMsg&)> callback);
+  std::shared_ptr<PoseCompensationBase> get_pose_compensation_instance();
+  std::shared_ptr<SystemStatusMonitorBase> get_system_status_monitor_instance();
 
 private:
-  ArmManager() {}
+  ArmManager();
   ArmManager(const ArmManager&) = delete;
   ArmManager& operator=(const ArmManager&) = delete;
-  bool init_flag{ false };
+
+  std::shared_ptr<ArmManualControlBase> arm_manual_control_instance_{ nullptr };
+  std::shared_ptr<ArmRecordPlaybackBase> arm_record_playback_instance_{ nullptr };
+  std::shared_ptr<PoseCompensationBase> pose_compensation_instance_{ nullptr };
+  std::shared_ptr<SystemStatusMonitorBase> system_status_monitor_instance_{ nullptr };
+
+  void init_glog();
 };
 }  // namespace arm_manager
 }  // namespace qrb

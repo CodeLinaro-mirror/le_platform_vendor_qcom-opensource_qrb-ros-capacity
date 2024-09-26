@@ -15,24 +15,24 @@ namespace arm_manager
 class StringUtil
 {
 public:
-  static std::string state_machine_state_to_string(StateMachineManager::ArmServiceStateMachine type)
+  static std::string state_machine_state_to_string(StateMachineManager::ArmManagerSmState type)
   {
     std::string message;
     switch (type) {
-      case StateMachineManager::ArmServiceStateMachine::READY:
-        message = "READY";
+      case StateMachineManager::ArmManagerSmState::ST_READY:
+        message = "ST_READY";
         break;
-      case StateMachineManager::ArmServiceStateMachine::ON_OPEN_CONTROL_ACTION:
-        message = "ON_OPEN_CONTROL_ACTION";
+      case StateMachineManager::ArmManagerSmState::ST_OPEN_CTL_ACTION:
+        message = "ST_OPEN_CTL_ACTION";
         break;
-      case StateMachineManager::ArmServiceStateMachine::ON_CLOSED_CONTROL_ACTION:
-        message = "ON_CLOSED_CONTROL_ACTION";
+      case StateMachineManager::ArmManagerSmState::ST_CLOSED_CTL_ACTION:
+        message = "ST_CLOSED_CTL_ACTION";
         break;
-      case StateMachineManager::ArmServiceStateMachine::YIELD:
-        message = "YIELD";
+      case StateMachineManager::ArmManagerSmState::ST_YIELD:
+        message = "ST_YIELD";
         break;
-      case StateMachineManager::ArmServiceStateMachine::ERROR:
-        message = "ERROR";
+      case StateMachineManager::ArmManagerSmState::ST_ERROR:
+        message = "ST_ERROR";
         break;
       default:
         message = "INVAILD";
@@ -41,39 +41,48 @@ public:
     return message;
   }
 
-  static std::string state_machine_event_to_string(ArmServiceStateMachineEvent type)
+  static std::string state_machine_event_to_string(ArmManagerSmEvt type)
   {
     std::string message;
     switch (type) {
-      case ArmServiceStateMachineEvent::SERVICE_ARM_MANUAL_CONTROL:
-        message = "SERVICE_ARM_MANUAL_CONTROL";
+      case ArmManagerSmEvt::EV_SET_CTL_MODE:
+        message = "EV_SET_CTL_MODE";
         break;
-      case ArmServiceStateMachineEvent::SERVICE_FILE_CHECK:
-        message = "SERVICE_FILE_CHECK";
+      case ArmManagerSmEvt::EV_MOVE_TCP_POSE:
+        message = "EV_MOVE_TCP_POSE";
         break;
-      case ArmServiceStateMachineEvent::SERVICE_FILE_CHANGE:
-        message = "SERVICE_FILE_CHANGE";
+      case ArmManagerSmEvt::EV_MOVE_JOINT_POSE:
+        message = "EV_MOVE_JOINT_POSE";
         break;
-      case ArmServiceStateMachineEvent::ACTION_OPEN_CONTROL_START:
-        message = "ACTION_OPEN_CONTROL_START";
+      case ArmManagerSmEvt::EV_CONTROL_CLAW:
+        message = "EV_CONTROL_CLAW";
         break;
-      case ArmServiceStateMachineEvent::ACTION_CLOSED_CONTROL_START:
-        message = "ACTION_CLOSED_CONTROL_START";
+      case ArmManagerSmEvt::EV_START_ARM_CTL_RECORD:
+        message = "EV_START_ARM_CTL_RECORD";
         break;
-      case ArmServiceStateMachineEvent::ACTION_STOP:
-        message = "ACTION_STOP";
+      case ArmManagerSmEvt::EV_START_ARM_TEACH_RECORD:
+        message = "EV_START_ARM_TEACH_RECORD";
         break;
-      case ArmServiceStateMachineEvent::YIELD_START:
-        message = "YIELD_START";
+      case ArmManagerSmEvt::EV_START_ARM_PLAYBACK:
+        message = "EV_START_ARM_PLAYBACK";
         break;
-      case ArmServiceStateMachineEvent::YIELD_STOP:
-        message = "YIELD_STOP";
+      case ArmManagerSmEvt::EV_SAVE_POSE_FILE:
+        message = "EV_SAVE_POSE_FILE";
         break;
-      case ArmServiceStateMachineEvent::ERROR_IN:
-        message = "ERROR_IN";
+      case ArmManagerSmEvt::EV_START_POSE_COMPENSATION:
+        message = "EV_START_POSE_COMPENSATION";
         break;
-      case ArmServiceStateMachineEvent::ERROR_EXIT:
-        message = "ERROR_EXIT";
+      case ArmManagerSmEvt::EV_ACTION_END:
+        message = "EV_ACTION_END";
+        break;
+      case ArmManagerSmEvt::EV_YIELD_START:
+        message = "EV_YIELD_START";
+        break;
+      case ArmManagerSmEvt::EV_YIELD_STOP:
+        message = "EV_YIELD_STOP";
+        break;
+      case ArmManagerSmEvt::EV_ERROR_IN:
+        message = "EV_ERROR_IN";
         break;
       default:
         message = "INVAILD";

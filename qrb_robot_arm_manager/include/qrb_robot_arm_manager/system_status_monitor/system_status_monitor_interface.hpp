@@ -5,7 +5,7 @@
 #define QRB_ARM_MANAGER__SYSTEM_STATUS_INTERFACE_HPP_
 
 #include <memory>
-#include "qrb_arm_manager/manipulator_control_manager/manipulator_control_manager_data_type.hpp"
+#include "qrb_robot_arm_manager/manipulator_control_manager/manipulator_control_manager_interface.hpp"
 
 namespace qrb
 {

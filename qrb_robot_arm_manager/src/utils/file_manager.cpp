@@ -4,7 +4,8 @@
 #include <filesystem>
 #include <algorithm>
 
-#include "base/file_manager.hpp"
+#include "utils/common.hpp"
+#include "utils/file_manager.hpp"
 #include "opencv2/core.hpp"
 #include "glog/logging.h"
 
@@ -16,7 +17,8 @@ namespace arm_manager
 {
 FileManager::FileManager(const std::string& folder_name)
 {
-  this->file_root_path = std::filesystem::current_path();  // TODO: change to a default path
+  this->file_root_path = std::getenv("HOME");
+  this->file_root_path += default_data_path;  // default path
   this->folder_path = this->file_root_path + "/" + folder_name + "/";
   if (!fs::exists(this->folder_path) || !fs::is_directory(this->folder_path)) {
     LOG(INFO) << "directory is not existed, creating...";
@@ -75,7 +77,7 @@ bool FileManager::save_id_file(uint8_t id)
   result = this->load_sequence_data_(this->hash_file_path, this->hash_file_name, hash);
   if (result) {
     if (hash.find(std::to_string(id)) != hash.end()) {
-      LOG(WARNING) << "id file: " << id << " has been saved.";
+      LOG(WARNING) << "id file: " << (int)id << " has been saved.";
       result = false;
     } else {
       hash.insert(std::to_string(id));
@@ -93,7 +95,7 @@ bool FileManager::delete_id_file(uint8_t id)
   result = load_sequence_data_(this->hash_file_path, this->hash_file_name, hash);
   if (result) {
     if (hash.find(std::to_string(id)) == hash.end()) {
-      LOG(WARNING) << "id file: " << id << " is not found.";
+      LOG(WARNING) << "id file: " << (int)id << " is not found.";
       result = false;
     } else {
       hash.erase(std::to_string(id));

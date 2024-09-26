@@ -11,11 +11,16 @@ namespace qrb
 {
 namespace arm_manager
 {
-#define UUID_SIZE 16
+constexpr const char* default_data_path = "/.robot_arm_service_data";
+
 struct ActionUuid
 {
-  std::array<uint8_t, UUID_SIZE> uuid;
+  std::array<uint8_t, 16> uuid;
 };
+
+#define ACTION_UUID_EQUAL(uuid1, uuid2)                                                            \
+  (std::equal((uuid1).uuid.begin(), (uuid1).uuid.end(), (uuid2).uuid.begin()))
+
 }  // namespace arm_manager
 }  // namespace qrb
 #endif  // QRB_ARM_MANAGER__COMMON_HPP_

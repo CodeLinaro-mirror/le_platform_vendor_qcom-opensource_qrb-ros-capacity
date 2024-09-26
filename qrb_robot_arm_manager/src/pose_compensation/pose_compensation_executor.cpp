@@ -20,79 +20,70 @@ inline void PoseCompensationExecutor::publish_feedback_(
   this->action_response_callback_->publish_feedback(this->feedback_);
 }
 
-inline void PoseCompensationExecutor::stop_action_(bool& done)
+inline void PoseCompensationExecutor::stop_action_()
 {
-  done = true;
-  this->state_machine_instance.handle_state_machine_action_event(
-      qrb::arm_manager::ArmServiceStateMachineEvent::ACTION_STOP,
-      ActionCallback{ this->uuid_, nullptr });
+  memset(&this->uuid_, 0, sizeof(this->uuid_));
+  this->action_response_callback_ = nullptr;
+  this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_ACTION_END, nullptr);
 }
 
 inline void PoseCompensationExecutor::handle_error_(
-    PoseCompensationState state, std::chrono::time_point<std::chrono::high_resolution_clock> start,
-    bool& done)
+    PoseCompensationState state, std::chrono::time_point<std::chrono::high_resolution_clock> start)
 {
   this->publish_feedback_(state, start);
   this->action_response_callback_->publish_result(false);
-  this->stop_action_(done);
+  this->stop_action_();
 }
 
 bool PoseCompensationExecutor::load_pose_file_(uint8_t id,
                                                pcl::PointCloud<pcl::PointXYZ>& point_cloud,
                                                ManipulatorTcpPose& pose)
 {
-  bool result = false;
-  if (id != 0) {
-    std::vector<uint8_t> valid_ids;
-    result = this->file_manager_->check_id_file(id, valid_ids);
-    if (result && !valid_ids.empty()) {
-      // load point cloud data
-      auto file_path = this->file_manager_->get_file_path(this->point_cloud_file_suffix_, id);
-      if (pcl::io::loadPCDFile<pcl::PointXYZ>(file_path, point_cloud) >= 0) {
-        // load arm pose data
-        file_path = this->file_manager_->get_file_path(this->arm_pose_file_suffix_, id);
-        cv::FileStorage file(file_path, cv::FileStorage::READ);
-        if (file.isOpened()) {
-          file["position_x"] >> pose.position_x;
-          file["position_y"] >> pose.position_y;
-          file["position_z"] >> pose.position_z;
-          file["orientation_x"] >> pose.orientation_x;
-          file["orientation_y"] >> pose.orientation_y;
-          file["orientation_z"] >> pose.orientation_z;
-          file["orientation_w"] >> pose.orientation_w;
-          file.release();
-        } else {
-          LOG(ERROR) << "open arm pose file failed.";
-          result = false;
-        }
-      } else {
-        LOG(ERROR) << "open point cloud file failed.";
-        result = false;
-      }
-    } else {
-      LOG(WARNING) << "id: " << std::to_string(id) << "pose file is not saved ";
-      result = false;
-    }
-  } else {
-    LOG(ERROR) << "id: 0 is invalid.";
+  std::vector<uint8_t> valid_ids;
+  if (!this->file_manager_->check_id_file(id, valid_ids) || valid_ids.empty()) {
+    LOG(ERROR) << "id: " << std::to_string(id) << "pose file is not saved ";
+    return false;
   }
-  return result;
+
+  // load point cloud data
+  auto file_path = this->file_manager_->get_file_path(this->point_cloud_file_suffix_, id);
+  if (pcl::io::loadPCDFile<pcl::PointXYZ>(file_path, point_cloud) < 0) {
+    LOG(ERROR) << "open point cloud file failed.";
+    return false;
+  }
+  // load arm pose data
+  file_path = this->file_manager_->get_file_path(this->arm_pose_file_suffix_, id);
+  cv::FileStorage file(file_path, cv::FileStorage::READ);
+  if (file.isOpened()) {
+    file["position_x"] >> pose.position_x;
+    file["position_y"] >> pose.position_y;
+    file["position_z"] >> pose.position_z;
+    file["orientation_x"] >> pose.orientation_x;
+    file["orientation_y"] >> pose.orientation_y;
+    file["orientation_z"] >> pose.orientation_z;
+    file["orientation_w"] >> pose.orientation_w;
+    file.release();
+  } else {
+    LOG(ERROR) << "open arm pose file failed.";
+    return false;
+  }
+
+  return true;
 }
 
-bool PoseCompensationExecutor::get_pose_error_(double& x_err, double& y_err, double& yaw,
+bool PoseCompensationExecutor::get_pose_error_(pcl::PointCloud<pcl::PointXYZ>& target_point_cloud,
+                                               double& x_err, double& y_err, double& yaw,
                                                double& score)
 {
-  if (!this->source_point_cloud_.empty()) {
-    this->source_point_cloud_.clear();
-  }
-  if (!this->point_cloud_subscriber_instance_.get_point_cloud(this->source_point_cloud_)) {
+  pcl::PointCloud<pcl::PointXYZ> source_point_cloud;
+  if (!this->point_cloud_subscriber_instance_.get_point_cloud(source_point_cloud)) {
     LOG(ERROR) << "get point cloud failed.";
     return false;
   }
   Eigen::Matrix3d rotation;
   Eigen::Vector2d translation;
-  if (!this->point_cloud_registration_.icp_estimation(
-          this->source_point_cloud_, this->target_point_cloud_, rotation, translation, score)) {
+  if (!this->point_cloud_registration_.icp_estimation(source_point_cloud, target_point_cloud,
+                                                      rotation, translation, score)) {
     LOG(ERROR) << "icp estimation failed.";
     return false;
   }
@@ -111,11 +102,9 @@ inline bool PoseCompensationExecutor::check_position_reached_(const double& x_er
     return false;
   }
 }
-inline bool PoseCompensationExecutor::check_angle_reached_(const double& x_err, const double& y_err,
-                                                           const double& yaw, const double& score)
+inline bool PoseCompensationExecutor::check_angle_reached_(const double& yaw, const double& score)
 {
-  if (Eigen::Vector2d(x_err, y_err).norm() < POSITION_REACHED_THRESHOLD ||
-      (score < REGISTRATION_SCORE_THRESHOLD &&
+  if ((score < REGISTRATION_SCORE_THRESHOLD &&
        std::abs(yaw / M_PI * 180) < ANGLE_REACHED_THRESHOLD)) {
     return true;
   } else {
@@ -179,114 +168,177 @@ void PoseCompensationExecutor::get_target_arm_pose_(const double& x_err, const d
   tcp_pose.orientation_w = quaternion[3];
 }
 
-void PoseCompensationExecutor::start_pose_compensation(bool& stop, bool& done)
+void PoseCompensationExecutor::start_pose_compensation(
+    std::shared_ptr<StartPoseCompensationArg> arg)
 {
-  if (this->action_response_callback_ && this->action_response_callback_->publish_feedback &&
-      this->action_response_callback_->publish_result) {
-    // STARTING
-    auto start = std::chrono::high_resolution_clock::now();
-    this->publish_feedback_(PoseCompensationState::STARTING, start);
-    if (!this->file_manager_) {
-      LOG(ERROR) << "pointer of file manager is nullptr.";
-      this->handle_error_(PoseCompensationState::ERROR, start, done);
-      return;
-    }
-    // set manipulator control mode
-    ManipulatorSetControlMode set_control_mode{ DEFAULT_MANIPULATOR_ID,
-                                                (int32_t)ManipulatorControlMode::CONTROLLING,
-                                                false };
-    if (!this->manipulator_control_manager_instance_.set_control_mode(set_control_mode) ||
-        !set_control_mode.result) {
-      LOG(ERROR) << "set control mode to controlling failed.";
-      this->handle_error_(PoseCompensationState::ERROR, start, done);
-      return;
-    }
+  this->uuid_ = arg->uuid;
+  this->action_response_callback_ = arg->action_response_callback;
+  this->stop_ = false;
 
-    if (!this->target_point_cloud_.empty()) {
-      this->target_point_cloud_.clear();
-    }
-    ManipulatorTcpPose tcp_pose;
-    if (!this->load_pose_file_(this->pose_id_, this->target_point_cloud_, tcp_pose)) {
-      LOG(ERROR) << "load pose file failed.";
-      this->handle_error_(PoseCompensationState::ERROR, start, done);
-      return;
-    }
-
-    double x_err;
-    double y_err;
-    double yaw;
-    double score;
-    // AMR_ANGLE_ADJUSTING
-    this->publish_feedback_(PoseCompensationState::AMR_ANGLE_ADJUSTING, start);
-    while (!stop) {
-      if (!this->get_pose_error_(x_err, y_err, yaw, score)) {
-        this->handle_error_(PoseCompensationState::ERROR, start, done);
-        return;
-      }
-      if (this->check_angle_reached_(x_err, y_err, yaw, score)) {
-        break;
-      } else {
-        this->amr_motion_msg_ = { 0, 0, { yaw } };  // TODO: specify amr motion msg definition and
-                                                    // the direction of yaw
-        this->amr_motion_controller_instance_.control_amr_motion(this->amr_motion_msg_);
-      }
-    }
-    if (stop) {
-      this->stop_action_(done);
-      return;
-    }
-    // AMR_POSITION_ADJUSTING
-    this->publish_feedback_(PoseCompensationState::AMR_POSITION_ADJUSTING, start);
-    while (!stop) {
-      if (this->check_position_reached_(x_err) || this->has_obstacle_(this->source_point_cloud_)) {
-        break;
-      } else {
-        this->amr_motion_msg_ = { 1, 0, { x_err } };  // TODO: specify amr motion msg definition
-        this->amr_motion_controller_instance_.control_amr_motion(this->amr_motion_msg_);
-      }
-      if (!this->get_pose_error_(x_err, y_err, yaw, score)) {
-        this->handle_error_(PoseCompensationState::ERROR, start, done);
-        return;
-      }
-    }
-    if (stop) {
-      this->stop_action_(done);
-      return;
-    }
-    // ARM_POSE_ADJUSTING
-    this->publish_feedback_(PoseCompensationState::ARM_POSE_ADJUSTING, start);
-    Eigen::Matrix3d R_e1b1;
-    Eigen::Vector3d T_e1b1;
-    this->get_source_arm_pose_(tcp_pose, R_e1b1, T_e1b1);
-    this->get_target_arm_pose_(x_err, y_err, yaw, this->theta_, R_e1b1, T_e1b1, tcp_pose);
-    ManipulatorTargetReachable check_pose_reachable{ DEFAULT_MANIPULATOR_ID, tcp_pose, false };
-    if (this->manipulator_control_manager_instance_.check_target_reachable(check_pose_reachable)) {
-      if (check_pose_reachable.result) {
-        ManipulatorMoveTcpPose move_tcp_pose{ DEFAULT_MANIPULATOR_ID,
-                                              DEFAULT_MANIPULATOR_CONTROL_PARAMS, tcp_pose, false };
-        if (!this->manipulator_control_manager_instance_.move_tcp_pose(move_tcp_pose) ||
-            !move_tcp_pose.result) {
-          LOG(ERROR) << "move tcp pose failed.";
-          this->handle_error_(PoseCompensationState::ERROR, start, done);
-          return;
-        }
-      } else {
-        LOG(WARNING) << "target arm tcp pose is unreachable.";
-        this->publish_feedback_(PoseCompensationState::UNREACHABLE, start);
-      }
-    } else {
-      LOG(ERROR) << "check target arm tcp pose failed.";
-      this->handle_error_(PoseCompensationState::ERROR, start, done);
-      return;
-    }
-    // DONE
-    this->publish_feedback_(PoseCompensationState::DONE, start);
-  } else {
-    LOG(ERROR) << "pointer of action response callback is nullptr.";
+  auto start = std::chrono::high_resolution_clock::now();
+  if (arg->pose_id <= 0) {
+    LOG(ERROR) << "invalid record id.";
+    this->handle_error_(PoseCompensationState::ERROR, start);
+    return;
   }
 
-  this->stop_action_(done);
+  pcl::PointCloud<pcl::PointXYZ> target_point_cloud;
+  ManipulatorTcpPose tcp_pose;
+  if (!this->load_pose_file_(arg->pose_id, target_point_cloud, tcp_pose)) {
+    LOG(ERROR) << "load pose file failed.";
+    this->handle_error_(PoseCompensationState::ERROR, start);
+    return;
+  }
+
+  // STARTING
+  LOG(INFO) << "pose compensation starting ...";
+  this->publish_feedback_(PoseCompensationState::STARTING, start);
+
+  // set manipulator control mode
+  ManipulatorSetControlMode set_control_mode{ DEFAULT_MANIPULATOR_ID,
+                                              (int32_t)ManipulatorControlMode::CONTROLLING, false };
+  if (!this->manipulator_control_manager_instance_.set_control_mode(set_control_mode) ||
+      !set_control_mode.result) {
+    LOG(ERROR) << "set control mode to controlling failed.";
+    this->handle_error_(PoseCompensationState::ERROR, start);
+    return;
+  }
+
+  double x_err;
+  double y_err;
+  double yaw;
+  double score;
+  AmrMotionMsg amr_motion_msg;
+  // AMR_ANGLE_ADJUSTING
+  LOG(INFO) << "pose compensation angle adjusting ...";
+  this->publish_feedback_(PoseCompensationState::AMR_ANGLE_ADJUSTING, start);
+  while (!this->stop_) {
+    if (!this->get_pose_error_(target_point_cloud, x_err, y_err, yaw, score)) {
+      this->handle_error_(PoseCompensationState::ERROR, start);
+      return;
+    }
+    LOG(INFO) << "x_err: " << x_err << ", y_err: " << y_err << ", yaw: " << yaw / M_PI * 180
+              << ", score: " << score;
+    if (this->check_angle_reached_(yaw, score)) {
+      break;
+    } else {
+      amr_motion_msg = { MOTION_TYPE_ROTATION, MOTION_VELOCITY_LOW, -yaw };
+      if (!this->amr_motion_controller_instance_.control_amr_motion(amr_motion_msg)) {
+        LOG(ERROR) << "control amr rotation failed.";
+        break;
+      }
+    }
+  }
+  if (this->stop_) {
+    this->stop_action_();
+    return;
+  }
+  // AMR_POSITION_ADJUSTING
+  LOG(INFO) << "pose compensation position adjusting ...";
+  this->publish_feedback_(PoseCompensationState::AMR_POSITION_ADJUSTING, start);
+  while (!this->stop_) {
+    if (this->check_position_reached_(x_err)) {
+      break;
+    } else {
+      if (x_err < 0) {
+        amr_motion_msg = { MOTION_TYPE_ROTATION, MOTION_VELOCITY_FAST, M_PI };
+        if (!this->amr_motion_controller_instance_.control_amr_motion(amr_motion_msg)) {
+          LOG(ERROR) << "control amr rotation failed.";
+          break;
+        }
+      }
+      amr_motion_msg = { MOTION_TYPE_LINE, MOTION_VELOCITY_LOW, std::abs(x_err) };
+      if (!this->amr_motion_controller_instance_.control_amr_motion(amr_motion_msg)) {
+        LOG(ERROR) << "control amr line motion failed.";
+        break;
+      }
+      if (x_err < 0) {
+        amr_motion_msg = { MOTION_TYPE_ROTATION, MOTION_VELOCITY_FAST, M_PI };
+        if (!this->amr_motion_controller_instance_.control_amr_motion(amr_motion_msg)) {
+          LOG(ERROR) << "control amr rotation failed.";
+          break;
+        }
+      }
+    }
+    if (!this->get_pose_error_(target_point_cloud, x_err, y_err, yaw, score)) {
+      this->handle_error_(PoseCompensationState::ERROR, start);
+      return;
+    }
+    LOG(INFO) << "x_err: " << x_err << ", y_err: " << y_err << ", yaw: " << yaw / M_PI * 180
+              << ", score: " << score;
+  }
+  if (this->stop_) {
+    this->stop_action_();
+    return;
+  }
+  // ARM_POSE_ADJUSTING
+  LOG(INFO) << "pose compensation arm pose adjusting ...";
+  this->publish_feedback_(PoseCompensationState::ARM_POSE_ADJUSTING, start);
+  Eigen::Matrix3d R_e1b1;
+  Eigen::Vector3d T_e1b1;
+  this->get_source_arm_pose_(tcp_pose, R_e1b1, T_e1b1);
+  this->get_target_arm_pose_(x_err, y_err, yaw, this->theta_, R_e1b1, T_e1b1, tcp_pose);
+
+  int try_cnt = 0;
+  while (try_cnt < 3) {
+    ManipulatorTargetReachable check_pose_reachable{ DEFAULT_MANIPULATOR_ID, tcp_pose, false };
+    if (!this->manipulator_control_manager_instance_.check_target_reachable(check_pose_reachable)) {
+      LOG(ERROR) << "check target arm tcp pose failed.";
+      this->handle_error_(PoseCompensationState::ERROR, start);
+      return;
+    }
+
+    if (check_pose_reachable.result) {
+      ManipulatorMoveTcpPose move_tcp_pose{ DEFAULT_MANIPULATOR_ID,
+                                            DEFAULT_MANIPULATOR_CONTROL_PARAMS, tcp_pose, false };
+      if (!this->manipulator_control_manager_instance_.move_tcp_pose(move_tcp_pose) ||
+          !move_tcp_pose.result) {
+        LOG(ERROR) << "move tcp pose failed.";
+        this->handle_error_(PoseCompensationState::ERROR, start);
+        return;
+      }
+      break;
+    } else {
+      if (fabs(tcp_pose.position_x) >= fabs(tcp_pose.position_y)) {
+        if (tcp_pose.position_x > 0) {
+          tcp_pose.position_x -= 0.01;
+        } else {
+          tcp_pose.position_x += 0.01;
+        }
+      } else {
+        if (tcp_pose.position_y > 0) {
+          tcp_pose.position_y -= 0.01;
+        } else {
+          tcp_pose.position_y += 0.01;
+        }
+      }
+    }
+    try_cnt++;
+  }
+  if (try_cnt >= 3) {
+    // UNREACHABLE
+    LOG(INFO) << "target arm tcp pose is unreachable.";
+    this->publish_feedback_(PoseCompensationState::UNREACHABLE, start);
+  } else {
+    // DONE
+    LOG(INFO) << "pose compensation done ...";
+    this->publish_feedback_(PoseCompensationState::DONE, start);
+  }
+
+  this->action_response_callback_->publish_result(true);
+  this->stop_action_();
   return;
 }
+
+void PoseCompensationExecutor::stop_pose_compensation()
+{
+  this->stop_ = true;
+}
+
+ActionUuid PoseCompensationExecutor::get_action_uuid()
+{
+  return this->uuid_;
+}
+
 }  // namespace arm_manager
 }  // namespace qrb

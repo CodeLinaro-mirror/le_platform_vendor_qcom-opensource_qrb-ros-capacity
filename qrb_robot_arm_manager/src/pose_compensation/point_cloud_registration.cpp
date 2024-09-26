@@ -42,10 +42,7 @@
  */
 
 #include "pose_compensation/point_cloud_registration.hpp"
-#define TEST
-#ifdef TEST
 #include <thread>
-#endif
 
 namespace qrb
 {
@@ -81,29 +78,8 @@ bool PointCloudRegistration::icp_estimation(const pcl::PointCloud<pcl::PointXYZ>
                                             Eigen::Matrix3d& rotation, Eigen::Vector2d& translation,
                                             double& fit_score)
 {
-#ifdef TEST
-  auto sc = source_cloud;
-  auto tc = target_cloud;
-  sc = tc;
-  static int cnt = 1;
-  double angle = M_PI_4;
-  if (cnt++ < 10) {
-    rotation << std::cos(angle), -std::sin(angle), 0, std::sin(angle), std::cos(angle), 0, 0, 0, 1;
-    translation(0) = 1;
-    translation(1) = 1;
-    fit_score = 0.1;
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
-  } else {
-    angle = 0;
-    rotation << std::cos(angle), -std::sin(angle), 0, std::sin(angle), std::cos(angle), 0, 0, 0, 1;
-    translation(0) = 0;
-    translation(1) = 0;
-  }
-  return true;
-#else
   return icp_estimation(source_cloud, target_cloud, rotation, translation, fit_score,
                         this->default_icp_params_);
-#endif
 }
 }  // namespace arm_manager
 }  // namespace qrb

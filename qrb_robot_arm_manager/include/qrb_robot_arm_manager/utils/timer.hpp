@@ -12,7 +12,8 @@ namespace qrb
 {
 namespace arm_manager
 {
-#define SECOND_TO_NANO_CNT (1000000000)
+constexpr uint32_t SECOND_TO_NANO_CNT = 1000000000;
+constexpr uint32_t SECOND_TO_MILLI_CNT = 1000;
 
 class Timer
 {
@@ -25,7 +26,7 @@ public:
   Timer();
   ~Timer();
   bool start_timer(uint32_t value_period_ns, uint32_t interval_period_ns,
-                   void (*timer_hander)(int));
+                   void (*timer_handler)(int));
   bool stop_timer();
 };
 }  // namespace arm_manager

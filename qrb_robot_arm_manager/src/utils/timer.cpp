@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
 #include <functional>
-#include "base/timer.hpp"
+#include "utils/timer.hpp"
 #include "glog/logging.h"
 
 namespace qrb
@@ -22,9 +22,9 @@ Timer::~Timer()
 }
 
 bool Timer::start_timer(uint32_t value_period_ns, uint32_t interval_period_ns,
-                        void (*timer_hander)(int))
+                        void (*timer_handler)(int))
 {
-  signal(this->event_.sigev_signo, timer_hander);
+  signal(this->event_.sigev_signo, timer_handler);
   if (timer_create(CLOCK_REALTIME, &(this->event_), &(this->timer_))) {
     LOG(ERROR) << "create timer failed.";
     return false;

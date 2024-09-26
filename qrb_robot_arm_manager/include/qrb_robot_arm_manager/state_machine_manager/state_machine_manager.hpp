@@ -8,26 +8,53 @@
 #include <functional>
 #include <mutex>
 #include <memory>
+#include <any>
+#include <unordered_map>
 
-#include "qrb_arm_manager/base/common.hpp"
+#include "utils/common.hpp"
 
 namespace qrb
 {
 namespace arm_manager
 {
 
-enum class ArmServiceStateMachineEvent
+enum class ArmManagerSmEvt
 {
-  SERVICE_ARM_MANUAL_CONTROL,
-  SERVICE_FILE_CHECK,
-  SERVICE_FILE_CHANGE,
-  ACTION_OPEN_CONTROL_START,
-  ACTION_CLOSED_CONTROL_START,
-  ACTION_STOP,
-  YIELD_START,
-  YIELD_STOP,
-  ERROR_IN,
-  ERROR_EXIT
+  EV_SET_CTL_MODE,
+  EV_MOVE_TCP_POSE,
+  EV_MOVE_JOINT_POSE,
+  EV_CONTROL_CLAW,
+  EV_START_ARM_CTL_RECORD,
+  EV_START_ARM_TEACH_RECORD,
+  EV_START_ARM_PLAYBACK,
+  EV_SAVE_POSE_FILE,
+  EV_START_POSE_COMPENSATION,
+  EV_ACTION_END,
+  EV_YIELD_START,
+  EV_YIELD_STOP,
+  EV_ERROR_IN
+};
+
+struct ArmManualCtlEvtHandler
+{
+  std::function<bool(std::any)> set_control_mode;
+  std::function<bool(std::any)> move_tcp_pose;
+  std::function<bool(std::any)> move_joint_pose;
+  std::function<bool(std::any)> control_claw;
+};
+
+struct ArmRecordPlaybackEvtHandler
+{
+  std::function<bool(std::any)> start_arm_record;
+  std::function<bool(std::any)> start_arm_playback;
+  std::function<void()> stop_record_playback;
+};
+
+struct PoseCompensationEvtHandler
+{
+  std::function<bool(std::any)> save_pose_file;
+  std::function<bool(std::any)> start_pose_compensation;
+  std::function<void()> stop_pose_compensation;
 };
 
 struct ServiceCallback
@@ -37,55 +64,67 @@ struct ServiceCallback
 struct ActionCallback
 {
   ActionUuid action_uuid;
-  std::function<void(bool&, bool&)> callback;
+  std::function<void()> start_action;
+  std::function<void()> stop_action;
 };
 
 class StateMachineManager
 {
 public:
-  enum class ArmServiceStateMachine
+  enum class ArmManagerSmState
   {
-    READY,
-    ON_OPEN_CONTROL_ACTION,
-    ON_CLOSED_CONTROL_ACTION,
-    YIELD,
-    ERROR
+    ST_READY,
+    ST_OPEN_CTL_ACTION,
+    ST_CLOSED_CTL_ACTION,
+    ST_YIELD,
+    ST_ERROR
   };
+  struct SmTransition
+  {
+    ArmManagerSmState next_state;
+    std::function<bool(std::any)>* action;
+  };
+  void register_arm_manual_control_evt_handler(const ArmManualCtlEvtHandler& handler);
+  void register_arm_record_playback_evt_handler(const ArmRecordPlaybackEvtHandler& handler);
+  void register_pose_compensation_evt_handler(const PoseCompensationEvtHandler& handler);
+  bool handle_event(ArmManagerSmEvt event, std::any data);
+
+  static StateMachineManager& get_instance();
 
 private:
-  StateMachineManager() {}
+  StateMachineManager();
   StateMachineManager(const StateMachineManager&) = delete;
   StateMachineManager& operator=(const StateMachineManager&) = delete;
+
+  struct PairHash
+  {
+    template <class T1, class T2>
+    std::size_t operator()(const std::pair<T1, T2>& p) const
+    {
+      auto first = std::hash<T1>{}(p.first);
+      auto second = std::hash<T2>{}(p.second);
+      return first ^ second;
+    }
+  };
+  std::unordered_map<std::pair<ArmManagerSmState, ArmManagerSmEvt>, SmTransition, PairHash>
+      sm_trans_table_;
 
   struct ActionThreadManager
   {
     ActionUuid action_uuid;
-    bool thread_stop;
-    bool thread_done;
-    ActionThreadManager(ActionUuid action_uuid, bool thread_stop, bool thread_done)
-      : action_uuid(action_uuid), thread_stop(thread_stop), thread_done(thread_done)
-    {
-    }
+    std::function<void()> stop_action;
   };
-
   std::shared_ptr<ActionThreadManager> action_thread_manager_{ nullptr };
+  std::function<bool(std::any)> stop_action_handler_;
+
+  ArmManualCtlEvtHandler arm_manual_ctl_evt_handler_;
+  ArmRecordPlaybackEvtHandler arm_record_playback_evt_handler_;
+  PoseCompensationEvtHandler pose_compensation_evt_handler_;
 
   std::mutex state_machine_lock_;
-  ArmServiceStateMachine arm_service_state_{ ArmServiceStateMachine::READY };
+  ArmManagerSmState arm_manager_state_{ ArmManagerSmState::ST_READY };
 
-  bool inline action_uuid_equal_(const ActionUuid& uuid1, const ActionUuid& uuid2);
-  bool inline do_service_callback_(const ServiceCallback& service_callback);
-  bool inline start_action_(const ActionCallback& action_callback);
-  bool inline stop_action_();
-
-public:
-  bool handle_state_machine_service_event(ArmServiceStateMachineEvent event,
-                                          const ServiceCallback& service_callback);
-  bool handle_state_machine_action_event(ArmServiceStateMachineEvent event,
-                                         const ActionCallback& action_callback);
-  bool handle_state_machine_exception_event(ArmServiceStateMachineEvent event);
-
-  static StateMachineManager& get_instance();
+  bool stop_all_action_(std::any);
 };
 
 }  // namespace arm_manager
