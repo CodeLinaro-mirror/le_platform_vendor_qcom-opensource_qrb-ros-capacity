@@ -32,7 +32,7 @@ public:
    */
   ~AMRManager();
 
-  // AutoMapperActionClient
+  // ExceptionSubscriber
   void process_event(int event);
   void process_event(int event, int error_code);
 
@@ -47,7 +47,7 @@ public:
   void me_completed();
 
   // SubCmdServer
-  void process_sub_cmd(int cmd);
+  void process_sub_cmd(int msg);
 
   // AMRStatusTransporter
   void notify_amr_state_changed(int state);

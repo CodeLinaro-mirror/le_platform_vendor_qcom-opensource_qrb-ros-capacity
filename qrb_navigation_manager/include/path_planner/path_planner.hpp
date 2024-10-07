@@ -24,8 +24,6 @@ using Pose = geometry_msgs::msg::PoseStamped;
 
 namespace qrb {
 namespace navigation_manager {
-typedef std::function<void(std::vector<point_2d> &path, double x, double y)>
-    publish_global_path_func_t;
 
 class PathPlanner {
 public:
@@ -100,6 +98,7 @@ private:
   long timer_duration_;
   std::mutex timer_mtx_;
   std::condition_variable timer_cv_;
+  std::string nav_path_ =  "navigator/nav_path.txt";
   rclcpp::Logger logger_{rclcpp::get_logger("path_planner")};
 
 protected:
@@ -280,7 +279,7 @@ protected:
   // test code
   void save_global_map(nav_msgs::msg::OccupancyGrid &global_map);
 
-  bool confirm_goal_valid(point_2d &goal);
+  void save_navigation_path(std::string &out);
 };
 
 } // namespace navigation_manager

@@ -16,6 +16,7 @@
 #include "geometry_msgs/msg/pose_stamped.hpp"
 #include "path_planner/path_planner.hpp"
 #include "path_planner/local_path_planner.hpp"
+#include "virtual_path_manager.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_action/rclcpp_action.hpp"
 
@@ -32,10 +33,6 @@
 
 namespace qrb {
 namespace navigation_manager {
-typedef std::function<void(uint64_t request_id, bool result)>
-    navigation_completed_func_t;
-typedef std::function<void(std::vector<point_2d> &path)>
-    publish_real_path_func_t;
 
 /**
  * @enum navigation_manager::NavigationState
@@ -158,7 +155,8 @@ public:
                     std::shared_ptr<LocalPathPlanner> &local_path_planner,
                     std::shared_ptr<MannualMarker> &mannual_marker,
                     std::shared_ptr<NavPlanner> &algorithm,
-                    std::shared_ptr<CostMap2DROS> &cost_map_generator);
+                    std::shared_ptr<CostMap2DROS> &cost_map_generator,
+                    std::shared_ptr<VirtualPathManager> &manager);
 
   ~GlobalPathPlanner();
   bool compute_p2p_path(bool use_start, geometry_msgs::msg::PoseStamped &start,
@@ -177,6 +175,7 @@ public:
 
   void handle_amr_exception(bool exception) override;
   void handle_emergency(bool enter);
+  void set_developer_mode(bool val);
   bool arrive_final_target_point_scope(point_2d &current_point,
                                        point_2d &final_point) override;
 
@@ -306,6 +305,7 @@ private:
   bool ondemand_update_again();
   bool confirm_navigation_timeout();
   bool is_time_for_update();
+  bool confirm_goal_valid(point_2d &goal);
 
   MessageQueue queue_;
 
@@ -344,6 +344,8 @@ private:
   std::shared_ptr<CostMap2DROS> cost_map_generator_;
   uint32_t update_global_path_count_;
   long last_update_time_out_of_path_;
+  bool developer_mode_;
+  std::shared_ptr<VirtualPathManager> manager_;
   rclcpp::Logger logger_{ rclcpp::get_logger("global_path_planner") };
 };
 

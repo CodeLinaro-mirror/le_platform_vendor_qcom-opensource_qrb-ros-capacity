@@ -22,18 +22,6 @@
 
 namespace qrb {
 namespace navigation_manager {
-typedef std::function<void(std::vector<point_2d> &path, double x, double y)>
-    publish_local_path_func_t;
-typedef std::function<void(geometry_msgs::msg::Twist &velocity)>
-    publish_twist_func_t;
-typedef std::function<void(nav_2d_msgs::msg::Twist2D &velocity)>
-    get_robot_velocity_func_t;
-
-enum class Navigation_Type {
-  P2P_ANGLE_ASTAR = 1, // global path from angle a star algorithm
-  P2P = 2,             // global path from a star algorithm or follow path
-  AE = 3,
-};
 
 /**
  * @class navigation_manager::LocalPathPlanner

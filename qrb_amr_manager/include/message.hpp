@@ -44,6 +44,7 @@ public:
   void *param;
   size_t len;
   uint32_t goal_id;
+  uint8_t error_code;
   std::vector<uint32_t> ids;
 
   static std::string msg_to_string(int msg) {

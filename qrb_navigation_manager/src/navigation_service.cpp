@@ -92,6 +92,11 @@ void NavigationService::handle_emergency(bool enter) {
   global_path_planner_->handle_emergency(enter);
 }
 
+void NavigationService::set_developer_mode(bool val) {
+  RCLCPP_INFO(logger_, "set_developer_mode=%d", val);
+  global_path_planner_->set_developer_mode(val);
+}
+
 void NavigationService::request_pause_follow_path() {
   RCLCPP_INFO(logger_, "request_pause_follow_path");
   follow_path_planner_->request_pause_follow_path();
@@ -103,24 +108,23 @@ void NavigationService::request_resume_follow_path() {
 }
 
 uint64_t NavigationService::request_follow_path(Path path) {
-  RCLCPP_INFO(logger_, "request_follow_path");
-  return follow_path_planner_->request_follow_path(path);
+  RCLCPP_INFO(logger_, "request_dwa_follow_path");
+  return follow_path_planner_->request_dwa_follow_path(path);
 }
 
 uint64_t NavigationService::request_follow_path(uint32_t goal,
-                                                vector<uint32_t> &passing_ids) {
-  RCLCPP_INFO(logger_, "request_qti_follow_path");
-  return follow_path_planner_->request_follow_path(goal, passing_ids);
+                                                std::vector<uint32_t> &passing_ids) {
+  RCLCPP_INFO(logger_, "request_waypoint_follow_path");
+  return follow_path_planner_->request_waypoint_follow_path(goal, passing_ids);
 }
 
 uint32_t NavigationService::get_passing_waypoint_id(point_2d &current_point) {
-  RCLCPP_INFO(logger_, "get_passing_waypoint_id");
   return follow_path_planner_->get_passing_waypoint_id(current_point);
 }
 
 bool NavigationService::request_stop_follow_path_navigation() {
   RCLCPP_INFO(logger_, "request_stop_follow_path_navigation");
-  return follow_path_planner_->request_stop_navigation();
+  return follow_path_planner_->request_stop_navigation(false);
 }
 
 bool NavigationService::request_stop_p2p_navigation() {
@@ -212,8 +216,8 @@ void NavigationService::add_node(
 
 bool NavigationService::compute_follow_path(bool use_start, uint32_t start,
                                             uint32_t goal,
-                                            vector<uint32_t> &list,
-                                            vector<point_2d> &point_list) {
+                                            std::vector<uint32_t> &list,
+                                            std::vector<point_2d> &point_list) {
   RCLCPP_INFO(logger_, "compute_follow_path");
   return follow_path_planner_->compute_follow_path(use_start, start, goal, list,
                                                    point_list);
@@ -221,9 +225,9 @@ bool NavigationService::compute_follow_path(bool use_start, uint32_t start,
 
 bool NavigationService::compute_follow_path(bool use_start, uint32_t start,
                                             uint32_t goal,
-                                            vector<uint32_t> &passing_ids,
-                                            vector<uint32_t> &list,
-                                            vector<point_2d> &point_list) {
+                                            std::vector<uint32_t> &passing_ids,
+                                            std::vector<uint32_t> &list,
+                                            std::vector<point_2d> &point_list) {
   RCLCPP_INFO(logger_, "compute_follow_path(passing waypoint)");
   return follow_path_planner_->compute_follow_path(
       use_start, start, goal, passing_ids, list, point_list);
@@ -238,8 +242,8 @@ bool NavigationService::compute_p2p_path(bool use_start,
 }
 
 void NavigationService::init() {
-  RCLCPP_INFO(logger_, "init");
-  // TODO: fix the conditon, it is wrong
+  RCLCPP_INFO(logger_, "init_nodes, local_conf_path_=%s, global_conf_path_=%s",
+              local_conf_path_.c_str(), global_conf_path_.c_str());
   if (local_conf_path_ == "" || global_conf_path_ == "") {
     RCLCPP_INFO(logger_, "init_nodes failed because of no set the conf path");
     return;
@@ -276,12 +280,12 @@ void NavigationService::init() {
   global_path_planner_ =
       std::shared_ptr<GlobalPathPlanner>(new GlobalPathPlanner(
           narrow_path_planner_, local_path_planner_, mannual_marker_,
-          algorithm_, global_cost_map_generator_));
+          algorithm_, global_cost_map_generator_, manager_));
 
   follow_path_planner_ =
       std::shared_ptr<FollowPathPlanner>(new FollowPathPlanner(
           narrow_path_planner_, local_path_planner_, mannual_marker_,
-          algorithm_, local_cost_map_generator_, manager_, robot_ctrl_));
+          algorithm_, global_cost_map_generator_, manager_, robot_ctrl_));
 }
 } // namespace navigation_manager
 } // namespace qrb

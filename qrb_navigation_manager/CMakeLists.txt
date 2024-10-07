@@ -130,4 +130,17 @@ install(DIRECTORY
   DESTINATION share/${PROJECT_NAME}/
 )
 
+file(GLOB_RECURSE HEADER_FILES
+  "${CMAKE_SOURCE_DIR}/include/*.h"
+  "${CMAKE_SOURCE_DIR}/include/*.hpp"
+)
+
+install(FILES ${HEADER_FILES}
+  DESTINATION include/${PROJECT_NAME}/
+)
+
+install(DIRECTORY
+  include
+  DESTINATION include/${PROJECT_NAME}/
+)
 ament_package()

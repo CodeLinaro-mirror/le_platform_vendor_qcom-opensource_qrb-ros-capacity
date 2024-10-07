@@ -16,6 +16,7 @@
 #include "local_path_planner.hpp"
 #include "nav_planner.hpp"
 #include "pid_controller.hpp"
+#include "common/common.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 #include "nav_msgs/msg/path.hpp"
@@ -62,7 +63,7 @@ public:
 
   // FollowPathActionServer
   uint64_t request_follow_path(Path path);
-  uint64_t request_follow_path(uint32_t goal, vector<uint32_t> &passing_ids);
+  uint64_t request_follow_path(uint32_t goal, std::vector<uint32_t> &passing_ids);
   uint32_t get_passing_waypoint_id(point_2d &current_point);
   bool request_stop_follow_path_navigation();
   void register_navigation_callback(navigation_completed_func_t cb);
@@ -96,15 +97,16 @@ public:
   // ExceptionSubscriber
   void handle_amr_exception(bool exception);
   void handle_emergency(bool enter);
+  void set_developer_mode(bool val);
 
   // NavigationPathServiceServer
   bool compute_follow_path(bool use_start, uint32_t start, uint32_t goal,
-                           vector<uint32_t> &list,
-                           vector<point_2d> &point_list);
+                           std::vector<uint32_t> &list,
+                           std::vector<point_2d> &point_list);
   bool compute_follow_path(bool use_start, uint32_t start, uint32_t goal,
                            std::vector<uint32_t> &passing_ids,
-                           vector<uint32_t> &list,
-                           vector<point_2d> &point_list);
+                           std::vector<uint32_t> &list,
+                           std::vector<point_2d> &point_list);
   bool compute_p2p_path(bool use_start, geometry_msgs::msg::PoseStamped &start,
                         geometry_msgs::msg::PoseStamped &goal,
                         nav_msgs::msg::Path &path);

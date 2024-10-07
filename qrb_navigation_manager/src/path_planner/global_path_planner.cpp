@@ -17,12 +17,14 @@ GlobalPathPlanner::GlobalPathPlanner(
     std::shared_ptr<LocalPathPlanner> &local_path_planner,
     std::shared_ptr<MannualMarker> &mannual_marker,
     std::shared_ptr<NavPlanner> &algorithm,
-    std::shared_ptr<CostMap2DROS> &cost_map_generator)
+    std::shared_ptr<CostMap2DROS> &cost_map_generator,
+    std::shared_ptr<VirtualPathManager> &manager)
     : PathPlanner((char *)"global_path", narrow_path_planner,
                   local_path_planner, mannual_marker, algorithm,
                   cost_map_generator) {
   RCLCPP_INFO(logger_, "Creating");
   thread_name_ = (char *)"global_path";
+  manager_ = manager;
   m_GlobalPathPlanner = this;
   is_doing_path_planner = false;
   disable_global_path_update_ = false;
@@ -33,6 +35,7 @@ GlobalPathPlanner::GlobalPathPlanner(
   navigation_timeout_duration_ = 0;
   base_stop_moving_duration_ = 0;
   last_update_time_out_of_path_= 0;
+  developer_mode_ = false;
   create_path_planner_msg_thread("STATE_MACHINE_WORKING");
 }
 
@@ -46,7 +49,7 @@ bool GlobalPathPlanner::compute_p2p_path(bool use_start,
                                          geometry_msgs::msg::PoseStamped &start,
                                          geometry_msgs::msg::PoseStamped &goal,
                                          nav_msgs::msg::Path &path) {
-  RCLCPP_DEBUG(logger_, "Compute p2p path");
+  RCLCPP_DEBUG(logger_, "Compute p2p path, start=%d", use_start);
   point_2d start_point, end_point;
   if (use_start) {
     convert_pose_to_2d_point(start, start_point);
@@ -56,7 +59,7 @@ bool GlobalPathPlanner::compute_p2p_path(bool use_start,
   convert_pose_to_2d_point(goal, end_point);
   RCLCPP_INFO(
       logger_,
-      "Compute p2p path from start point(%lf,%lf,%lf) to goal(%lf,%lf,%lf)",
+      "Compute p2p path from start point(%.2f,%.2f,%.2f) to goal(%.2f,%.2f,%.2f)",
       start_point.x, start_point.y, start_point.angle, end_point.x, end_point.y,
       end_point.angle);
 
@@ -141,16 +144,19 @@ GlobalPathPlanner::request_navigation(geometry_msgs::msg::PoseStamped &pose1,
   remove_requst_navigation_message(msg);
   convert_pose_to_2d_point(pose1, msg.start_point);
   size_t len = queue_.size();
-  RCLCPP_INFO(logger_,
-              "send REQUEST_NAVIGATION  start point(%lf,%lf,%lf), queue len = "
-              "%ld, type = %d",
-              msg.start_point.x, msg.start_point.y, msg.start_point.angle, len,
-              type);
   convert_pose_to_2d_point(pose2, msg.end_point);
+  RCLCPP_INFO(logger_,
+              "Start P2P navigation from(%.2f,%.2f,%.2f) to (%.2f,%.2f,%.2f),"
+              "queue len = %ld, type = %d",
+              msg.start_point.x, msg.start_point.y, msg.start_point.angle,
+              msg.end_point.x, msg.end_point.y, msg.end_point.angle,
+              len, type);
 
   if (!confirm_goal_valid(msg.end_point)) {
     RCLCPP_ERROR(logger_, "request navigation failed");
     return 0;
+  } else {
+    RCLCPP_INFO(logger_, "goal is valid");
   }
 
   send_message(msg);
@@ -178,6 +184,10 @@ void GlobalPathPlanner::handle_amr_exception(bool exception) {
 void GlobalPathPlanner::handle_emergency(bool enter) {
   RCLCPP_INFO(logger_, "handle_emergency, emergency=%d", enter);
   emergency_ = enter;
+}
+
+void GlobalPathPlanner::set_developer_mode(bool val) {
+  developer_mode_ = val;
 }
 
 bool GlobalPathPlanner::start_path_navigation_without_narrow_area(
@@ -278,7 +288,7 @@ void GlobalPathPlanner::update_state(NavigationMsg msg) {
         final_point_.x = msg.end_point.x;
         final_point_.y = msg.end_point.y;
         final_point_.angle = msg.end_point.angle;
-        RCLCPP_INFO(logger_, "recevie REQUEST_NAVIGATION, start point(%lf,%lf,%lf), goal(%lf,%lf,%lf)",
+        RCLCPP_INFO(logger_, "recevie REQUEST_NAVIGATION, start point(%.2f,%.2f,%.2f), goal(%.2f,%.2f,%.2f)",
               start_point_.x, start_point_.y, start_point_.angle,
               final_point_.x, final_point_.y, final_point_.angle);
 
@@ -306,7 +316,7 @@ void GlobalPathPlanner::update_state(NavigationMsg msg) {
         start_point_.x = current_point_.x;
         start_point_.y = current_point_.y;
         start_point_.angle = current_point_.angle;
-        RCLCPP_INFO(logger_, "start point(%lf,%lf,%lf)", start_point_.x, start_point_.y,
+        RCLCPP_INFO(logger_, "start point(%.2f,%.2f,%.2f)", start_point_.x, start_point_.y,
                     start_point_.angle);
 
         final_point_.x = msg.end_point.x;
@@ -383,10 +393,15 @@ void GlobalPathPlanner::enter_state(NavigationState state) {
 
 void GlobalPathPlanner::planning_path() {
   RCLCPP_INFO(logger_,
-              "get navigation global path from start point(%lf,%lf,%lf) to "
-              "fianl point(%lf,%lf,%lf)",
+              "get navigation global path from start point(%.2f,%.2f,%.2f) to "
+              "fianl point(%.2f,%.2f,%.2f)",
               start_point_.x, start_point_.y, start_point_.angle,
               final_point_.x, final_point_.y, final_point_.angle);
+
+  if (developer_mode_) {
+    usleep(10 * 1000 * 1000);
+    RCLCPP_INFO(logger_, "wait for 10 seconds because current is developer mode");
+  }
 
   // get narrow ino and send to algorithm
   // get nav path from algorithm, nav path is the path in world map
@@ -734,7 +749,6 @@ void GlobalPathPlanner::print_navigation_global_path(vector<point_2d> path) {
   uint32_t len = path.size();
   for (uint32_t i = 0; i < len; i++) {
     point_2d p = path[i];
-    str.append("(");
     stringstream buf;
     buf.precision(2);
     buf.setf(std::ios::fixed);
@@ -754,9 +768,10 @@ void GlobalPathPlanner::print_navigation_global_path(vector<point_2d> path) {
     buf2.setf(std::ios::fixed);
     buf2 << p.angle;
     str.append(buf2.str());
-    str.append(")");
+    str.append(",");
   }
   RCLCPP_INFO(logger_, "navigation_global_path:%s", str.c_str());
+  save_navigation_path(str);
 }
 
 void GlobalPathPlanner::stop_publish_real_path() {
@@ -835,11 +850,11 @@ void GlobalPathPlanner::draw_global_path(std::vector<point_2d> &path) {
     double start_y = path[i].y * magnification_;
     double end_x = path[i + 1].x * magnification_;
     double end_y = path[i + 1].y * magnification_;
-    RCLCPP_DEBUG(logger_, "Draw_global_path on cost map(%lf,%lf)", start_x,
+    RCLCPP_DEBUG(logger_, "Draw_global_path on cost map(%.2f,%.2f)", start_x,
                  start_y);
     convert_to_image_point(start_x, start_y);
     convert_to_image_point(end_x, end_y);
-    RCLCPP_DEBUG(logger_, "Draw_global_path(%lf,%lf)", start_x, start_y);
+    RCLCPP_DEBUG(logger_, "Draw_global_path(%.2f,%.2f)", start_x, start_y);
     Point start(start_x, start_y);
     Point end(end_x, end_y);
 
@@ -916,13 +931,13 @@ bool GlobalPathPlanner::confirm_base_block(point_2d &point) {
 bool GlobalPathPlanner::base_moving(point_2d &p) {
   bool res = false;
   if (fabs(p.x - last_point_.x) > ERROR_RANGE) {
-    RCLCPP_DEBUG(logger_, "x change: %lf,%lf,%lf", p.x , last_point_.x, fabs(p.x - last_point_.x) );
+    RCLCPP_DEBUG(logger_, "x change: %.2f,%.2f,%.2f", p.x , last_point_.x, fabs(p.x - last_point_.x) );
     res = true;
   } else if (fabs(p.y - last_point_.y) > ERROR_RANGE) {
-    RCLCPP_DEBUG(logger_, "y change: %lf,%lf,%lf", p.y , last_point_.y, fabs(p.y - last_point_.y) );
+    RCLCPP_DEBUG(logger_, "y change: %.2f,%.2f,%.2f", p.y , last_point_.y, fabs(p.y - last_point_.y) );
     res = true;
   } else if (fabs(p.angle - last_point_.angle) > ERROR_RANGE) {
-    RCLCPP_DEBUG(logger_, "angle change: %lf,%lf,%lf", p.angle , last_point_.angle, fabs(p.angle - last_point_.angle) );
+    RCLCPP_DEBUG(logger_, "angle change: %.2f,%.2f,%.2f", p.angle , last_point_.angle, fabs(p.angle - last_point_.angle) );
     res = true;
   }
   last_point_.x = p.x;
@@ -1295,7 +1310,7 @@ void GlobalPathPlanner::convert_2d_point_from_world_map_to_cost_map(point_2d& po
   point.x = x - origin_x;
   point.y = y - origin_y;
 
-  RCLCPP_DEBUG(logger_, "Convert to position(%lf, %lf, %lf) on image map", point.x, point.y,
+  RCLCPP_DEBUG(logger_, "Convert to position(%.2f, %.2f, %.2f) on image map", point.x, point.y,
                point.angle);
 }
 
@@ -1411,6 +1426,38 @@ bool GlobalPathPlanner::is_time_for_update()
     return true;
   }
   return false;
+}
+
+bool GlobalPathPlanner::confirm_goal_valid(point_2d &goal) {
+  auto global_costmap = cost_map_generator_->getCostmap();
+  origin_x = global_costmap.info.origin.position.x;
+  origin_y = global_costmap.info.origin.position.y;
+  double resolution = global_costmap.info.resolution;
+  double width = global_costmap.info.width;
+  double height = global_costmap.info.height;
+
+  point_2d tmp_goal;
+  tmp_goal.x = goal.x;
+  tmp_goal.y = goal.y;
+  tmp_goal.angle = goal.angle;
+  convert_2d_point_from_world_map_to_cost_map(tmp_goal, origin_x, origin_y);
+
+  double map_width = resolution * width;
+  double map_height = resolution * height;
+  if ((tmp_goal.x > map_width) || (tmp_goal.y > map_height) ||
+      (tmp_goal.x <= 0) || (tmp_goal.y <= 0)) {
+    RCLCPP_ERROR(logger_, "goal(%.2f, %.2f, %.2f) is not within map",
+                 tmp_goal.x, tmp_goal.y, tmp_goal.angle);
+    return false;
+  }
+
+  if (!manager_->is_valid(goal)) {
+    RCLCPP_ERROR(logger_, "goal(%.2f, %.2f, %.2f) is invalid point",
+                 goal.x, goal.y, goal.angle);
+    return false;
+  }
+
+  return true;
 }
 }  // namespace navigation_manager
 }  // namespace qrb

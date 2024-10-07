@@ -21,11 +21,6 @@
 
 namespace qrb {
 namespace navigation_manager {
-typedef std::function<void(geometry_msgs::msg::Twist &velocity)>
-    publish_twist_func_t;
-typedef std::function<void(point_2d &p)> get_current_point_func_t;
-typedef std::function<void(geometry_msgs::msg::Twist& velocity, uint32_t duration)>
-    publish_uninterruptable_twist_func_t;
 
 class ReducedTwistServiceClient {
 private:
