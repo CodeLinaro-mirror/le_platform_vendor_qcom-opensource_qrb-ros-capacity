@@ -34,11 +34,6 @@ typedef std::function<void(nav_2d_msgs::msg::Twist2D &velocity)>
 typedef std::function<void(std::vector<point_2d> &path)>
     publish_real_path_func_t;
 
-struct coordinate {
-  uint32_t x;
-  uint32_t y;
-};
-
 class FollowPathPlanner : public PathPlanner {
 protected:
   void timer_update() override;

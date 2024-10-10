@@ -65,7 +65,7 @@ bool NavigationService::get_virtual_path(uint32_t id,
 uint32_t NavigationService::add_target_waypoint(point_2d &point) {
   RCLCPP_INFO(logger_, "add_target_waypoint(%.2f,%.2f,%.2f)", point.x, point.y,
               point.angle);
-  return manager_->add_target_waypoint(point);
+  return 0;//manager_->add_target_waypoint(point);
 }
 
 void NavigationService::set_bypassing_obstacle(bool val) {
@@ -171,6 +171,11 @@ void NavigationService::register_publish_local_shape_path_callback(
   local_path_planner_->register_publish_local_shape_path_callback(cb);
 }
 
+void NavigationService::register_publish_backward_shape_path_callback(publish_local_path_func_t cb)
+{
+  global_path_planner_->register_publish_backward_shape_path_callback(cb);
+}
+
 void NavigationService::register_publish_twist_callback(
     publish_twist_func_t cb) {
   local_path_planner_->register_publish_twist_callback(cb);
@@ -178,9 +183,15 @@ void NavigationService::register_publish_twist_callback(
   follow_path_planner_->register_publish_twist_callback(cb);
 }
 
+void NavigationService::register_publish_uninterruptable_twist_callback(publish_uninterruptable_twist_func_t cb)
+{
+  twist_client_->register_publish_uninterruptable_twist_callback(cb);
+}
+
 void NavigationService::register_get_current_point_callback(
     get_current_point_func_t cb) {
   twist_client_->register_get_current_point_callback(cb);
+  global_path_planner_->register_get_current_point_callback(cb);
 }
 
 void NavigationService::register_get_robot_velocity_callback(

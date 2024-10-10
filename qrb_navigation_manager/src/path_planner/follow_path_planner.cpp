@@ -187,16 +187,13 @@ uint64_t FollowPathPlanner::request_follow_path2(Path &path) {
   current_navigation_msg_id_ = create_message_id();
 
   publish_follow_path(point_list_);
-  RCLCPP_INFO(logger_, "195");
   final_point_ = point_list_.at(point_size - 1);
-  RCLCPP_INFO(logger_, "197");
   is_doing_path_planner = true;
   current_path_ = path;
 
   if (type == TYPE_EVEN_POINT_PATH) {
     follow_path_type_ = TYPE_EVEN_POINT_PATH;
     execute_path_list_.clear();
-    RCLCPP_INFO(logger_, "201");
     path_classification(point_list_, execute_path_list_);
     RCLCPP_INFO(logger_, "path classification finished!");
     RCLCPP_INFO(logger_, "path list size: %d", execute_path_list_.size());
