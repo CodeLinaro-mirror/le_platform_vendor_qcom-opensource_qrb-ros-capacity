@@ -17,6 +17,7 @@ LocalPathTracer::LocalPathTracer(velocity_callback_func_t velocity_cb,
   std::cout << "LocalPathTracer  create" << std::endl;
   running_ = true;
   update_pose(pose);
+  log_debug_ = config_manager_->get_planner_debug();
 }
 
 LocalPathTracer::~LocalPathTracer()
@@ -45,7 +46,9 @@ bool LocalPathTracer::trace_local_path(std::vector<motion_pose>& path, bool end_
   while (running_)
   {
     velocity.line_velocity = config_manager_->get_line_velocity(velocity_level);
-    std::cout << "index:" << index << std::endl;
+    if (log_debug_) {
+      std::cout << "index:" << index << std::endl;
+    }
     // trace to end pose
     if (index == path_size -1) {
       velocity.line_velocity = 0.0f;
@@ -59,8 +62,11 @@ bool LocalPathTracer::trace_local_path(std::vector<motion_pose>& path, bool end_
 
     // trace to end index_offset_range_
     if (end_path && (index + index_offset_range_) > path_size) {
-      std::cout << "locat path to last index_offset_range_,  velocity/2.0f" << std::endl;
       velocity.line_velocity = velocity.line_velocity / 2.0f;
+      if (log_debug_) {
+        std::cout << "locat path to last index_offset_range_,  velocity = "
+                  << velocity.line_velocity << std::endl;
+      }
     }
 
     if (velocity.line_velocity < config_manager_->get_line_velocity_min()) {
@@ -69,8 +75,10 @@ bool LocalPathTracer::trace_local_path(std::vector<motion_pose>& path, bool end_
 
     // calcuate the velocity, and get the current nearest index
     index = pure_pursuit_->calculate_velocity_from_path(get_pose(), velocity, index_offset_range_);
-    std::cout << "calculate vel, index:" << index << ", line_v:" << velocity.line_velocity
-              << ", angle_v" << velocity.angle_velocity << std::endl;
+    if (log_debug_) {
+      std::cout << "calculate vel, index:" << index << ", line_v:" << velocity.line_velocity
+                << ", angle_v" << velocity.angle_velocity << std::endl;
+    }
 
     if (index == -1) {
       std::cerr << "calcute velocity error" << std::endl;
@@ -89,6 +97,12 @@ bool LocalPathTracer::trace_local_path(std::vector<motion_pose>& path, bool end_
     }
 
     std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+
+  velocity.line_velocity = 0.0f;
+  velocity.angle_velocity = 0.0f;
+  if (velocity_cb_ != nullptr) {
+    velocity_cb_(velocity);
   }
   return false;
 }

@@ -8,9 +8,10 @@ namespace qrb
 namespace motion_manager
 {
 
-PathPlanner::PathPlanner()
+PathPlanner::PathPlanner(bool debug)
 {
   std::cout << "PathPlanner  create" << std::endl;
+  debug_ = debug;
 }
 
 PathPlanner::~PathPlanner()
@@ -74,12 +75,14 @@ void PathPlanner::convert_circle_motion_to_path(std::shared_ptr<MotionInfo> moti
     target_angle = current_angle - PI * 2 * circle_motion->lap_num;
   }
 
-  std::cout << "radius:" << circle_motion->radius << ", unit:" << unit
-            << ", start_x:" << start_pose.x << ", start_y:" << start_pose.y
-            << ", start_angle:" << start_pose.angle << std::endl;
-  std::cout << "center_point_x:" << center_point_x << ", center_point_y:" << center_point_y
-            << ", current_angle:" << current_angle << ", target_angle:" << target_angle
-            << std::endl;
+  if (debug_) {
+    std::cout << "radius:" << circle_motion->radius << ", unit:" << unit
+              << ", start_x:" << start_pose.x << ", start_y:" << start_pose.y
+              << ", start_angle:" << start_pose.angle << std::endl;
+    std::cout << "center_point_x:" << center_point_x << ", center_point_y:" << center_point_y
+              << ", current_angle:" << current_angle << ", target_angle:" << target_angle
+              << std::endl;
+  }
 
   int index = 0;
   bool planning_end = false;
@@ -89,8 +92,10 @@ void PathPlanner::convert_circle_motion_to_path(std::shared_ptr<MotionInfo> moti
     pose.x = center_point_x + circle_motion->radius * cos(current_angle);
     pose.y = center_point_y + circle_motion->radius * sin(current_angle);
     pose.angle = start_pose.angle + unit * index;
-    std::cout << "convert_circle_motion_to_path index:" << index << ", x:" << pose.x
-          << ", y:" << pose.y << ", angle:" << pose.angle << std::endl;
+    if (debug_) {
+      std::cout << "convert_circle_motion_to_path index:" << index << ", x:" << pose.x
+                << ", y:" << pose.y << ", angle:" << pose.angle << std::endl;
+    }
 
     path.push_back(pose);
     if (circle_motion->direction) {
@@ -136,12 +141,14 @@ void PathPlanner::convert_arc_motion_to_path(std::shared_ptr<MotionInfo> motion,
   }
   double target_angle = current_angle + arc_motion->angle;
 
-  std::cout << "radius:" << arc_motion->radius << ", unit:" << unit
-            << ", start_x:" << start_pose.x << ", start_y:" << start_pose.y
-            << ", start_angle:" << start_pose.angle << std::endl;
-  std::cout << "center_point_x:" << center_point_x << ", center_point_y:" << center_point_y
-            << ", current_angle:" << current_angle << ", target_angle:" << target_angle
-            << std::endl;
+  if (debug_) {
+    std::cout << "radius:" << arc_motion->radius << ", unit:" << unit
+              << ", start_x:" << start_pose.x << ", start_y:" << start_pose.y
+              << ", start_angle:" << start_pose.angle << std::endl;
+    std::cout << "center_point_x:" << center_point_x << ", center_point_y:" << center_point_y
+              << ", current_angle:" << current_angle << ", target_angle:" << target_angle
+              << std::endl;
+  }
 
   int index = 0;
   bool planning_end = false;
@@ -151,8 +158,10 @@ void PathPlanner::convert_arc_motion_to_path(std::shared_ptr<MotionInfo> motion,
     pose.x = center_point_x + arc_motion->radius * cos(current_angle);
     pose.y = center_point_y + arc_motion->radius * sin(current_angle);
     pose.angle = start_pose.angle + unit * index;
-    std::cout << "convert_arc_motion_to_path index:" << index << ", x:" << pose.x
-              << ", y:" << pose.y << ", angle:" << pose.angle << std::endl;
+    if (debug_) {
+      std::cout << "convert_arc_motion_to_path index:" << index << ", x:" << pose.x
+                << ", y:" << pose.y << ", angle:" << pose.angle << std::endl;
+    }
     path.push_back(pose);
 
     if (arc_motion->angle >= 0) {
@@ -186,9 +195,11 @@ void PathPlanner::convert_line_motion_to_path(std::shared_ptr<MotionInfo> motion
 
   double current_distance = 0;
   int index = 0;
-  std::cout << "distance:" << line_motion->distance << ", unit:" << unit << ", start_x:"
-            << start_pose.x << ", start_y:" << start_pose.y << ", start_angle: "
-            << start_pose.angle << std::endl;
+  if (debug_) {
+    std::cout << "distance:" << line_motion->distance << ", unit:" << unit << ", start_x:"
+              << start_pose.x << ", start_y:" << start_pose.y << ", start_angle: "
+              << start_pose.angle << std::endl;
+  }
 
   while (current_distance <= line_motion->distance)
   {
@@ -196,8 +207,10 @@ void PathPlanner::convert_line_motion_to_path(std::shared_ptr<MotionInfo> motion
     pose.x = start_pose.x + current_distance * cos(start_pose.angle);
     pose.y = start_pose.y + current_distance * sin(start_pose.angle);
     pose.angle = start_pose.angle;
-    std::cout << "index:" << index << ", pose.x:" << pose.x << ", pose.y:" << pose.y
-              << ", pose.angle:" << pose.angle << std::endl;
+    if (debug_) {
+      std::cout << "index:" << index << ", pose.x:" << pose.x << ", pose.y:" << pose.y
+                << ", pose.angle:" << pose.angle << std::endl;
+    }
     path.push_back(pose);
     index++;
     current_distance += unit;

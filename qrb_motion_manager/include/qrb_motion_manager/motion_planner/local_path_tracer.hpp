@@ -42,6 +42,7 @@ private:
   int index_offset_range_ = 100;
   bool running_;
   std::mutex mutex_;
+  bool log_debug_ = true;
 };
 
 }  // namespace motion_manager

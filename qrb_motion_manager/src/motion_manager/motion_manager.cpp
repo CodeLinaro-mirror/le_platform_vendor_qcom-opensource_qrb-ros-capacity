@@ -59,13 +59,10 @@ void MotionManager::receive_state_change(MACHINE_STATE old_state, MACHINE_STATE 
   std::cout << "MotionManager  receive_state_change old_state:" << (int)old_state
             << ", current_state:" << (int)current_state << std::endl;
 
-  if (old_state == MACHINE_STATE::ON_MOTION &&
-    (current_state == MACHINE_STATE::IDLE || current_state == MACHINE_STATE::ABNORMAL)) {
-      on_motion_ = false;
-    }
-
-  if (old_state == MACHINE_STATE::IDLE || current_state == MACHINE_STATE::ON_MOTION) {
+  if (current_state == MACHINE_STATE::ON_MOTION) {
     on_motion_ = true;
+  } else {
+    on_motion_ = false;
   }
 
   notify_motion_status(on_motion_);

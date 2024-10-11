@@ -17,7 +17,7 @@ class PurePursuit
 {
 public:
 
-  PurePursuit();
+  PurePursuit(bool debug);
 
   ~PurePursuit();
 
@@ -40,6 +40,7 @@ private:
   std::vector<motion_pose> path_;
   int next_index_;
   double front_distance_;
+  bool debug_;
 };
 
 }  // namespace motion_manager

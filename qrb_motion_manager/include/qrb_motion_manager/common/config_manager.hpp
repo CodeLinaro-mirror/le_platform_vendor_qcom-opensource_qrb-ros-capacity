@@ -49,6 +49,8 @@ public:
 
   double get_front_distance(VELOCITY_LEVEL level);
 
+  bool get_planner_debug();
+
 private:
   void init();
   bool parse_config_file();
@@ -70,6 +72,8 @@ private:
   double angle_unit_;
 
   double purepursuit_front_distacne_;
+
+  bool planner_debug_;
 };
 
 }  // namespace motion_manager

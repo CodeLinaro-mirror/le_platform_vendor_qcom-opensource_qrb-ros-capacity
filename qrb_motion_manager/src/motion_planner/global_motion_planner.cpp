@@ -20,9 +20,10 @@ GlobalMotionPlanner::GlobalMotionPlanner(
 
   current_pose_ = pose;
   config_manager_ = config_manager;
+  bool debug = config_manager_->get_planner_debug();
   motion_splitter_ = std::shared_ptr<MotionSplitter>(new MotionSplitter());
-  path_planner_ = std::shared_ptr<PathPlanner>(new PathPlanner());
-  pure_pursuit_ = std::shared_ptr<PurePursuit>(new PurePursuit());
+  path_planner_ = std::shared_ptr<PathPlanner>(new PathPlanner(debug));
+  pure_pursuit_ = std::shared_ptr<PurePursuit>(new PurePursuit(debug));
   rotation_tracer_ = std::shared_ptr<RotationTracer>(
     new RotationTracer(velocity_cb, pose, config_manager_));
   path_tracer_ = std::shared_ptr<LocalPathTracer>(
@@ -137,6 +138,12 @@ void GlobalMotionPlanner::run_local_motions()
   // loop local motions
   for (iter = local_motions_.begin(); iter != local_motions_.end(); ++iter) {
     if (!running) {
+      motion_velocity velocity;
+      velocity.line_velocity = 0.0f;
+      velocity.angle_velocity = 0.0f;
+      if (velocity_cb_ != nullptr) {
+        velocity_cb_(velocity);
+      }
       return;
     }
 
