@@ -26,19 +26,40 @@ VirtualPathManager::~VirtualPathManager() {
   virtual_path_helper_->save(virtual_path_);
 }
 
+bool VirtualPathManager::is_valid(point_2d &point) {
+  if (!map_exist()) {
+    RCLCPP_WARN(logger_, "Current point is invalid because map does not exsit");
+    return false;
+  }
+
+  if (is_unknown_cell(point)) {
+    RCLCPP_WARN(logger_,
+                "Current point is invalid because it is unknown");
+    return false;
+  }
+
+  if (is_within_obstacle(point)) {
+    RCLCPP_WARN(logger_,
+                "Current point is invalid because it is an obstacle");
+    return false;
+  }
+
+  return true;
+}
+
 uint32_t VirtualPathManager::add_waypoint(point_2d &point) {
   if (!map_exist()) {
     RCLCPP_WARN(logger_, "Add waypoint failed because map does not exsit");
     return 0;
   }
 
-  if (!is_unknown_cell(point)) {
+  if (is_unknown_cell(point)) {
     RCLCPP_WARN(logger_,
                 "Add waypoint failed because current waypoint is unknown");
     return 0;
   }
 
-  if (!is_within_obstacle(point)) {
+  if (is_within_obstacle(point)) {
     RCLCPP_WARN(logger_,
                 "Add waypoint failed because current waypoint is an obstacle");
     return 0;
@@ -174,6 +195,49 @@ bool VirtualPathManager::add_virtual_path(uint32_t id, vector<uint32_t> &ids) {
                     add_id);
         return false;
       }
+      info->second.adjacent_waypoints.push_back(add_id);
+      RCLCPP_INFO(logger_, "add adjacent waypoint id = %d", add_id);
+      add_two_way_virtual_path(add_id, id);
+    }
+  }
+
+  save_virtual_path();
+  return true;
+}
+
+bool VirtualPathManager::force_add_virtual_path(uint32_t id, vector<uint32_t> &ids) {
+  if (!map_exist()) {
+    RCLCPP_WARN(logger_, "Force add virtual path failed because map does not exsit");
+    return false;
+  }
+
+  auto info = virtual_path_.find(id);
+  if (info == virtual_path_.end()) {
+    RCLCPP_INFO(logger_, "no waypoint id = %d", id);
+    return false;
+  }
+
+  uint32_t add_len = ids.size();
+  for (uint32_t i = 0; i < add_len; i++) {
+    uint32_t adj_id = ids[i];
+    if (!is_waypoint_id(adj_id)) {
+      RCLCPP_INFO(logger_, "no adjacent waypoint id = %d", adj_id);
+      return false;
+    }
+  }
+
+  vector<uint32_t> adjacent_waypoints = info->second.adjacent_waypoints;
+  uint32_t len = adjacent_waypoints.size();
+  for (uint32_t i = 0; i < add_len; i++) {
+    uint32_t add_id = ids[i];
+    bool add_flag = true;
+    for (uint32_t j = 0; j < len; j++) {
+      if (add_id == adjacent_waypoints[j]) {
+        add_flag = false;
+        break;
+      }
+    }
+    if (add_flag) {
       info->second.adjacent_waypoints.push_back(add_id);
       RCLCPP_INFO(logger_, "add adjacent waypoint id = %d", add_id);
       add_two_way_virtual_path(add_id, id);
@@ -444,6 +508,21 @@ uint32_t VirtualPathManager::get_waypoint_id(point_2d &point) {
   for (auto &info : virtual_path_) {
     point_2d waypoint = info.second.point;
     if (is_same_position(point, waypoint)) {
+      return info.second.id;
+    }
+  }
+  return 0;
+}
+
+uint32_t VirtualPathManager::get_nearby_waypoint(
+  point_2d &current_point, point_2d &waypoint) {
+  for (auto &info : virtual_path_) {
+    point_2d p = info.second.point;
+    double dist = compute_dist(current_point, p);
+    if (dist < NEARBY_WAYPOINT_MAX_DIST) {
+      waypoint.x = p.x;
+      waypoint.y = p.y;
+      waypoint.angle = p.angle;
       return info.second.id;
     }
   }
@@ -1273,20 +1352,20 @@ bool VirtualPathManager::is_within_obstacle(point_2d &point) {
     return true;
   }
 
-  uint32_t index = cell_x * width + cell_y;
-  if (index < map_size) {
+  uint32_t index = cell_y * width + cell_x;
+  if (index > map_size) {
     RCLCPP_INFO(logger_, "point is out of map, index=%d", index);
     return true;
   }
 
   int8_t data = map.data[index];
   if (is_obstacle(data)) {
-    RCLCPP_INFO(logger_, "waypoint(%d, %d) is within obstacle(%d)", cell_x,
-                cell_y, index);
+    RCLCPP_INFO(logger_, "waypoint(%d, %d) is within obstacle(%d,%d)", cell_x, cell_y,
+                index, data);
     return true;
   }
-  RCLCPP_INFO(logger_, "waypoint(%d, %d) is not within obstacle", cell_x,
-              cell_y);
+  RCLCPP_INFO(logger_, "waypoint(%d, %d) is not within obstacle(%d,%d)", cell_x, cell_y,
+                index, data);
   return false;
 }
 
@@ -1326,19 +1405,20 @@ bool VirtualPathManager::is_unknown_cell(point_2d &point) {
     return true;
   }
 
-  uint32_t index = cell_x * width + cell_y;
-  if (index < map_size) {
+  uint32_t index = cell_y * width + cell_x;
+  if (index > map_size) {
     RCLCPP_INFO(logger_, "point is out of map, index=%d", index);
     return true;
   }
 
   int8_t data = map.data[index];
   if (is_unknown(data)) {
-    RCLCPP_INFO(logger_, "waypoint(%d, %d) is unknown(%d)", cell_x, cell_y,
-                index);
+    RCLCPP_INFO(logger_, "waypoint(%d, %d) is unknown(%d,%d)", cell_x, cell_y,
+                index, data);
     return true;
   }
-  RCLCPP_INFO(logger_, "waypoint(%d, %d) is not unknown", cell_x, cell_y);
+  RCLCPP_INFO(logger_, "waypoint(%d, %d) is not unknown(%d,%d)", cell_x, cell_y,
+                index, data);
   return false;
 }
 

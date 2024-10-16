@@ -57,31 +57,39 @@ public:
   const static int FOLLOW_PATH = 4;
   const static int CHARGING = 5;
   const static int WAYPOINT_FOLLOW_PATH = 6;
+  const static int SUB_CMD = 7;
+  const static int OTHER = 8;
 
   static std::string cmd_to_string(int cmd) {
     std::string message;
     switch (cmd) {
-    case ME:
-      message = "ME";
-      break;
-    case AE:
-      message = "AE";
-      break;
-    case P2PNAV:
-      message = "P2PNAV";
-      break;
-    case FOLLOW_PATH:
-      message = "FOLLOW_PATH";
-      break;
-    case CHARGING:
-      message = "CHARGING";
-      break;
-    case WAYPOINT_FOLLOW_PATH:
-      message = "WAYPOINT_FOLLOW_PATH";
-      break;
-    default:
-      message = "INVAILD";
-      break;
+      case ME:
+        message = "ME";
+        break;
+      case AE:
+        message = "AE";
+        break;
+      case P2PNAV:
+        message = "P2PNAV";
+        break;
+      case FOLLOW_PATH:
+        message = "FOLLOW_PATH";
+        break;
+      case CHARGING:
+        message = "CHARGING";
+        break;
+      case WAYPOINT_FOLLOW_PATH:
+        message = "WAYPOINT_FOLLOW_PATH";
+        break;
+      case SUB_CMD:
+        message = "SUB_CMD";
+        break;
+      case OTHER:
+        message = "OTHER";
+        break;
+      default:
+        message = "INVAILD";
+        break;
     }
     return message;
   }
@@ -161,7 +169,6 @@ private:
   bool handle_message(const Message &msg);
   void handle_msg();
   void handle_failed(const Message &msg);
-  void sub_cmd_callback(bool sub_cmd_success);
 
   void save_map();
   void enter_localization_state();
@@ -211,8 +218,9 @@ public:
 
   void process_cmd(int cmd, void *buffer = nullptr, size_t len = -1);
   void process_cmd(int cmd, uint32_t goal_id, vector<uint32_t> &ids);
-  void process_sub_cmd(int cmd);
-  void process_event(int event, int error_code = -1);
+  void process_sub_cmd(int message);
+  void process_event(int event);
+  void process_event(int event, uint8_t error_code);
 
   void init_amr();
   void release_amr();

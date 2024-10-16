@@ -23,6 +23,7 @@ public:
     std::unique_lock<std::mutex> lck(mtx_);
     if (msg.type == Message::AMR_EXCEPTION) {
       is_error_ = true;
+      error_code_ = msg.error_code;
     } else if (msg.type == Message::LOW_POWER) {
       is_low_power_ = true;
     } else if (msg.type == Message::INIT_AMR) {
@@ -48,6 +49,7 @@ public:
       is_release_ = false;
     } else if (is_error_) {
       msg.type = Message::AMR_EXCEPTION;
+      msg.error_code = error_code_;
       is_error_ = false;
     } else if (is_low_power_) {
       msg.type = Message::LOW_POWER;
@@ -76,6 +78,7 @@ private:
   std::mutex mtx_;
   std::condition_variable cv_;
   bool is_error_ = false;
+  uint8_t error_code_ = 0;
   bool is_low_power_ = false;
   bool is_init_ = false;
   bool is_release_ = false;

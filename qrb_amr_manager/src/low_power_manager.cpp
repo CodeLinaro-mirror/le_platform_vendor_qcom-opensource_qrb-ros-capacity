@@ -38,36 +38,36 @@ void LowPowerManager::notify_battery_changed(float battery_vol) {
 void LowPowerManager::notify_charging_state_changed(uint8_t state) {
   charging_station_ = state;
   switch (state) {
-  case (uint8_t)ChargerState::IDLE:
-    RCLCPP_INFO(logger_, "Charger idle");
-    set_navigation_mode();
-    break;
-  case (uint8_t)ChargerState::SEARCHING:
-    RCLCPP_INFO(logger_, "Searching...");
-    break;
-  case (uint8_t)ChargerState::CONTROLLING:
-    RCLCPP_INFO(logger_, "Controlling...");
-    set_charger_mode();
-    break;
-  case (uint8_t)ChargerState::FORCE_CHARGING:
-    RCLCPP_INFO(logger_, "Attached charger pie");
-    send_event(Message::RETURN_CHARGING_FINISH);
-    break;
-  case (uint8_t)ChargerState::CHARGING:
-    RCLCPP_INFO(logger_, "Charging...");
-    send_event(Message::NORMAL_POWER);
-    set_navigation_mode();
-    break;
-  case (uint8_t)ChargerState::CHARGING_DONE:
-    RCLCPP_INFO(logger_, "Charging done");
-    set_navigation_mode();
-    break;
-  case (uint8_t)ChargerState::ERROR:
-    RCLCPP_ERROR(logger_, "Charging station is error");
-    set_navigation_mode();
-    break;
-  default:
-    break;
+    case (uint8_t)ChargerState::IDLE:
+      RCLCPP_INFO(logger_, "Charger idle");
+      set_navigation_mode();
+      break;
+    case (uint8_t)ChargerState::SEARCHING:
+      RCLCPP_INFO(logger_, "Searching...");
+      break;
+    case (uint8_t)ChargerState::CONTROLLING:
+      RCLCPP_INFO(logger_, "Controlling...");
+      set_charger_mode();
+      break;
+    case (uint8_t)ChargerState::FORCE_CHARGING:
+      RCLCPP_INFO(logger_, "Attached charger pie");
+      send_event(Message::RETURN_CHARGING_FINISH);
+      break;
+    case (uint8_t)ChargerState::CHARGING:
+      RCLCPP_INFO(logger_, "Charging...");
+      send_event(Message::NORMAL_POWER);
+      set_navigation_mode();
+      break;
+    case (uint8_t)ChargerState::CHARGING_DONE:
+      RCLCPP_INFO(logger_, "Charging done");
+      set_navigation_mode();
+      break;
+    case (uint8_t)ChargerState::ERROR:
+      RCLCPP_ERROR(logger_, "Charging station is error");
+      set_navigation_mode();
+      break;
+    default:
+      break;
   }
 }
 

@@ -20,34 +20,26 @@
 #include "pid_controller.hpp"
 #include "dwa_util.hpp"
 
+#define BASE_MIN_ANGULAR_VELOCITY 0.25  // the min rotational angular velocity by base
+
 using Path = nav_msgs::msg::Path;
 using Pose = geometry_msgs::msg::PoseStamped;
 
 namespace qrb {
 namespace navigation_manager {
-typedef std::function<void(geometry_msgs::msg::Twist &velocity)>
-    publish_twist_func_t;
-typedef std::function<void(uint64_t request_id, bool result)>
-    navigation_completed_func_t;
-typedef std::function<void(nav_2d_msgs::msg::Twist2D &velocity)>
-    get_robot_velocity_func_t;
-typedef std::function<void(std::vector<point_2d> &path)>
-    publish_real_path_func_t;
 
 class FollowPathPlanner : public PathPlanner {
 protected:
   void timer_update() override;
-
   void ondemand_update(std::vector<point_2d> executing_path) override;
+  void finish_narrow_navigation() override;
   bool start_path_navigation_without_narrow_area(
       std::vector<std::vector<point_2d>> &path_list) override;
-
   void create_path_planner_thread(
       const std::vector<std::vector<point_2d>> &path_list) override;
   void get_current_executing_path(std::vector<point_2d> &path);
   void start_path_navigation_include_narrow_area(
       std::vector<std::vector<point_2d>> &path_list) override;
-  void finish_narrow_navigation() override;
 
 private:
   void start_path_navigation_without_p2p();
@@ -65,7 +57,8 @@ private:
                                 std::vector<point_2d> &point_list);
   void get_path_start_2_goal(point_2d &start, point_2d &goal,
                              std::vector<point_2d> &path,
-                             std::vector<sub_path_info> &sub_path);
+                             std::vector<sub_path_info> &sub_path,
+                             std::vector<uint32_t> &list);
   void compute_path_start_2_goal(point_2d &start, point_2d &goal,
                                  std::vector<point_2d> &path,
                                  std::vector<uint32_t> &list);
@@ -79,30 +72,11 @@ private:
   void send_msg(uint32_t id, uint32_t count);
   void notify_current_path_navigation_complete(bool is_arrive_target);
   uint64_t create_message_id();
-
   bool confirm_sub_path_invalid(std::vector<point_2d> &path);
   void remove_all_msg();
-  void update_follow_path();
-  bool confirm_path_invalid(point_2d &start, point_2d &end);
-  void get_local_costmap(nav_msgs::msg::OccupancyGrid &map);
-  void convert_costmap_to_binary_map(nav_msgs::msg::OccupancyGrid &map,
-                                     std::shared_ptr<BinaryCostMap> costmap);
-  uint8_t binarization(const int8_t value);
-  bool is_same_coordinate(coordinate &c1, coordinate &c2);
-  void
-  convert_world_map_path_to_cost_map_path(std::vector<point_2d> &path,
-                                          std::vector<point_2d> &local_path);
-  void convert_2d_point_from_world_map_to_cost_map(point_2d &point,
-                                                   double origin_x,
-                                                   double origin_y);
-  void get_local_path(point_2d current_point,
-                      std::vector<point_2d> &local_cost_map_path,
-                      std::shared_ptr<BinaryCostMap> local_cost_map,
-                      std::vector<point_2d> &local_path);
-  bool out_of_local_window(local_window window, double px, double py);
+  void update_follow_path(vector<point_2d> &path);
   uint32_t get_current_point_waypoint_id();
   bool is_waypoint(uint32_t id);
-  bool confirm_shape_invalid(vector<point_2d> &path);
   bool confirm_path_invalid_with_base_shape(vector<point_2d> &path);
   void get_base_shape(double px, double py, double pth,
                       vector<point_2d> &shape);
@@ -115,15 +89,25 @@ private:
                                vector<point_2d> &shape);
   void compute_and_insert_point(vector<point_2d> &points);
   void compute_middle_point(point_2d &start, point_2d &end, point_2d &point);
+  void insert_point(point_2d &point, vector<point_2d> &points, uint32_t index);
   uint32_t get_insert_index(vector<point_2d> &points, point_2d &point);
   bool is_same_position(point_2d &p1, point_2d &p2);
-  void insert_point(point_2d &point, vector<point_2d> &points, uint32_t index);
+  bool confirm_shape_invalid(vector<point_2d>& shape, nav_msgs::msg::OccupancyGrid& map);
+  void convert_2d_point_from_world_map_to_cost_map(point_2d& point, double origin_x,
+                                                   double origin_y);
+  bool get_cell_index(double px, double py, uint32_t width, uint32_t height,
+       double resolution, uint32_t& cell_x, uint32_t& cell_y);
+  bool is_obstacle(const int8_t value);
+
   bool get_bypassing_obstacle();
   void generate_path_list(std::vector<point_2d> &points,
                           std::vector<waypoint_2d> &path);
   void find_cloest_point(point_2d &current_point, waypoint_2d &cloest_point);
   void pause_move();
   void print_follow_path(std::vector<waypoint_2d> &path, bool print);
+  void print_follow_path(std::vector<point_2d> &path, bool print);
+  void print_follow_path(std::vector<uint32_t> &path);
+  string get_passing_ids(std::vector<uint32_t> &ids);
 
   uint32_t follow_path_type_;
 
@@ -153,6 +137,7 @@ private:
   std::shared_ptr<CostMap2DROS> cost_map_generator_;
   uint32_t sample_point_count_;
   bool pause_;
+  bool is_waypoint_follow_path;
 
   rclcpp::Logger logger_{rclcpp::get_logger("follow_path_planner")};
 
@@ -167,11 +152,12 @@ public:
   void handle_amr_exception(bool exception) override;
   bool arrive_final_target_point_scope(point_2d &current_point,
                                        point_2d &final_point) override;
-  uint64_t request_follow_path(Path &path);
-  uint64_t request_follow_path2(Path &path);
-  uint64_t request_follow_path(uint32_t goal, vector<uint32_t> &passing_ids);
+  uint64_t request_pid_follow_path(Path &path);
+  uint64_t request_dwa_follow_path(Path &path);
+  uint64_t request_waypoint_follow_path(uint32_t goal, vector<uint32_t> &passing_ids);
   uint32_t get_passing_waypoint_id(point_2d &current_point);
   bool request_stop_navigation();
+  bool request_stop_navigation(bool result);
   void register_navigation_callback(navigation_completed_func_t cb);
   void register_publish_twist_callback(publish_twist_func_t cb);
   void register_get_robot_velocity_callback(get_robot_velocity_func_t cb);

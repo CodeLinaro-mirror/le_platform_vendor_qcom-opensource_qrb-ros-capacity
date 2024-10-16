@@ -753,30 +753,22 @@ void PathPlanner::get_lastest_point(point_2d &current_point) {
               current_point.y, current_point.angle);
 }
 
-bool PathPlanner::confirm_goal_valid(point_2d &goal) {
-  auto global_costmap = cost_map_generator_->getCostmap();
-  origin_x = global_costmap.info.origin.position.x;
-  origin_y = global_costmap.info.origin.position.y;
-  double resolution = global_costmap.info.resolution;
-  double width = global_costmap.info.width;
-  double height = global_costmap.info.height;
-
-  point_2d tmp_goal;
-  tmp_goal.x = goal.x;
-  tmp_goal.y = goal.y;
-  tmp_goal.angle = goal.angle;
-  convert_2d_point_from_world_map_to_cost_map(tmp_goal);
-
-  double map_width = resolution * width;
-  double map_height = resolution * height;
-  if ((tmp_goal.x > map_width) || (tmp_goal.y > map_height) ||
-      (tmp_goal.x <= 0) || (tmp_goal.y <= 0)) {
-    RCLCPP_ERROR(logger_, "goal(%.2f, %.2f, %.2f) is not within map",
-                 tmp_goal.x, tmp_goal.y, tmp_goal.angle);
-    return false;
+void PathPlanner::save_navigation_path(std::string &out) {
+  if ((access(nav_path_.c_str(), F_OK) == 0) && std::remove(nav_path_.c_str()) != 0) {
+    RCLCPP_ERROR(logger_, "remove %s failed", nav_path_.c_str());
+    return;
   }
 
-  return true;
+  std::ofstream os;
+  os.open(nav_path_, std::ios::out);
+  if (!os.is_open()) {
+    RCLCPP_ERROR(logger_, "open file failed");
+    return;
+  }
+  os << out << std::endl;
+  os.flush();
+  os.close();
+  RCLCPP_INFO(logger_, "finish save file");
 }
 } // namespace navigation_manager
 } // namespace qrb

@@ -146,16 +146,22 @@ void AMRStateMachine::process_cmd(int cmd, uint32_t goal_id,
   queue_.push(msg);
 }
 
-void AMRStateMachine::process_sub_cmd(int cmd) {
+void AMRStateMachine::process_sub_cmd(int message) {
   Message msg;
-  msg.type = cmd;
+  msg.type = message;
   queue_.push(msg);
 }
 
-void AMRStateMachine::process_event(int event, int error_code) {
+void AMRStateMachine::process_event(int event, uint8_t error_code) {
   Message msg;
   msg.type = event;
-  msg.param = (void *)&error_code;
+  msg.error_code = error_code;
+  queue_.push(msg);
+}
+
+void AMRStateMachine::process_event(int event) {
+  Message msg;
+  msg.type = event;
   queue_.push(msg);
 }
 
@@ -297,19 +303,20 @@ bool AMRStateMachine::handle_message(const Message &msg) {
       enter_ready_state();
     }
     break;
-  case Message::AMR_EXCEPTION: {
+  case Message::AMR_EXCEPTION:
+  {
     update_state(last_state, AMRStateMachine::ON_ERROR);
     enter_on_error_state();
-    int error_code = *reinterpret_cast<const int *>(msg.param);
+    uint8_t error_code = msg.error_code;
     notify_exception_cb_(true, error_code);
   } break;
-  case Message::AMR_NORMAL: {
+  case Message::AMR_NORMAL:
     if (current_state_ == AMRStateMachine::ON_ERROR) {
       update_state(last_state, AMRStateMachine::READY);
       enter_ready_state();
+      notify_exception_cb_(false, 0);
     }
-    notify_exception_cb_(false, 0);
-  } break;
+    break;
   case Message::CANCEL:
     if (current_state_ == AMRStateMachine::ON_AE) {
       if (!has_map_) {
@@ -329,7 +336,6 @@ bool AMRStateMachine::handle_message(const Message &msg) {
     } else {
       return false;
     }
-    sub_cmd_callback(true);
     break;
   case Message::PAUSE:
     RCLCPP_INFO(logger_, "Message::PAUSE:,current_state_=%d", current_state_);
@@ -342,7 +348,6 @@ bool AMRStateMachine::handle_message(const Message &msg) {
     } else {
       return false;
     }
-    sub_cmd_callback(true);
     break;
   case Message::RESUME:
     if (current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT) {
@@ -354,7 +359,6 @@ bool AMRStateMachine::handle_message(const Message &msg) {
     } else {
       return false;
     }
-    sub_cmd_callback(true);
     break;
   case Message::RETURN_CHARGING_FINISH:
     if (current_state_ == AMRStateMachine::ON_RETURN_CHARGING) {
@@ -389,18 +393,6 @@ void AMRStateMachine::notify_state_machine_changed() {
 }
 
 void AMRStateMachine::handle_failed(const Message &msg) {
-  switch (msg.type) {
-  case Message::CANCEL:
-  case Message::PAUSE:
-  case Message::RESUME:
-    sub_cmd_callback(false);
-    break;
-  default:
-    break;
-  }
-}
-
-void AMRStateMachine::sub_cmd_callback(bool sub_cmd_success) {
   // TODO:
 }
 
@@ -510,6 +502,17 @@ void AMRStateMachine::return_charging_station() { navigate_to_charging_cb_(); }
 bool AMRStateMachine::check_potential_state(int cmd) {
   RCLCPP_INFO(logger_, "Receive cmd: %s, current_state:%s",
               Command::cmd_to_string(cmd).c_str(), get_current_state().c_str());
+  if (current_state_ == ON_ERROR) {
+    RCLCPP_ERROR(logger_, "check_potential_state(%d,%d) return false", cmd,
+              current_state_);
+    return false;
+  }
+
+  if (cmd == Command::OTHER) {
+    RCLCPP_INFO(logger_, "check_potential_state(%d,%d) return true", cmd,
+                current_state_);
+    return true;
+  }
   if (((cmd == Command::AE) || (cmd == Command::ME)) &&
       ((current_state_ == IDLE) || (current_state_ == READY))) {
     RCLCPP_INFO(logger_, "check_potential_state(%d,%d) return true", cmd,
@@ -537,6 +540,13 @@ bool AMRStateMachine::check_potential_state(int cmd) {
                 current_state_);
     return true;
   }
+  if ((cmd == Command::SUB_CMD) &&
+      ((current_state_ == ON_P2PNAV) || (current_state_ == ON_FOLLOW_PATH))) {
+    RCLCPP_INFO(logger_, "check_potential_state(%d,%d) return true", cmd,
+                current_state_);
+    return true;
+  }
+
   RCLCPP_INFO(logger_, "check_potential_state(%d,%d) return false", cmd,
               current_state_);
   return false;

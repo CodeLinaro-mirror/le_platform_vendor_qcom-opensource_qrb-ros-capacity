@@ -76,7 +76,7 @@ void AMRManager::process_event(int event) {
 }
 
 void AMRManager::process_event(int event, int error_code) {
-  state_machine_->process_event(event, error_code);
+  state_machine_->process_event(event, (uint8_t)error_code);
 }
 
 bool AMRManager::check_potential_state(int cmd) {
@@ -99,8 +99,8 @@ void AMRManager::me_completed() {
   // TODO:
 }
 
-void AMRManager::process_sub_cmd(int cmd) {
-  state_machine_->process_sub_cmd(cmd);
+void AMRManager::process_sub_cmd(int msg) {
+  state_machine_->process_sub_cmd(msg);
 }
 
 void AMRManager::notify_amr_state_changed(int state) {

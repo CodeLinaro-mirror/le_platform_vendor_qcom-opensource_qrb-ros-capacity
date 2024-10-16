@@ -24,6 +24,7 @@
 
 #define VIRTUAL_PATH_MIN_INTERVAL_DIST 0.05 // uint:meter
 #define VIRTUAL_PATH_MAX_INTERVAL_DIST 0.1
+#define NEARBY_WAYPOINT_MAX_DIST 0.2
 
 #define VIRTUAL_PATH_DISTANCE_MAX UINT32_MAX
 
@@ -41,6 +42,8 @@ public:
   VirtualPathManager(std::shared_ptr<CostMap2DROS> &cost_map_generator);
   ~VirtualPathManager();
 
+  bool is_valid(point_2d &point);
+
   uint32_t add_waypoint(point_2d &point);
 
   bool remove_waypoint(uint32_t id);
@@ -51,7 +54,11 @@ public:
 
   uint32_t get_waypoint_id(point_2d &point);
 
+  uint32_t get_nearby_waypoint(point_2d &current_point, point_2d &waypoint);
+
   bool add_virtual_path(uint32_t id, std::vector<uint32_t> &ids);
+
+  bool force_add_virtual_path(uint32_t id, std::vector<uint32_t> &ids);
 
   bool remove_virtual_path(uint32_t id, std::vector<uint32_t> &ids);
 
