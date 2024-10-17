@@ -3,6 +3,10 @@ robotsize: 0.40
 
 robotarm: 1.0
 weight: 1.0
-searchrange: 1.0 
+searchrange: 1.0
+searchminrange: 0.5
 bfsgoal: 0
-goalmergethr: 1.0
+ispathfororder: 1
+
+goalmergethr: 0.3
+isrefinegoal: 0

@@ -14,8 +14,10 @@ SemanticNavigationNode::SemanticNavigationNode(std::string node_name)
   : Node(node_name)
 {
   // get the configuration file path
-  this->declare_parameter("config_path", "/home/robot/jiangtao/workspace2/ros2bag_senav_interface/ros2_ws/src/semantic_navigation/config/senav.yaml");
+  this->declare_parameter("config_path", "/root/senav.yaml");
   config_file_path_ = this->get_parameter("config_path").as_string();
+  this->declare_parameter( "costmap_topic", "/global_costmap/static_costmap" );
+  costmap_topic_ = this->get_parameter( "costmap_topic" ).as_string();
 
   RCLCPP_INFO(rclcpp::get_logger(node_name), "configuration file path is %s ", config_file_path_.c_str());
   node_name_ = node_name;
@@ -29,7 +31,7 @@ SemanticNavigationNode::SemanticNavigationNode(std::string node_name)
   }
 
   // subscribe the costmap
-  costmap_sub_ = this->create_subscription<nav_msgs::msg::OccupancyGrid>("/global_costmap/costmap", 10, std::bind(&SemanticNavigationNode::costmap_callback, this, std::placeholders::_1));
+  costmap_sub_ = this->create_subscription<nav_msgs::msg::OccupancyGrid>( costmap_topic_, 10, std::bind(&SemanticNavigationNode::costmap_callback, this, std::placeholders::_1));
   costmap_locker_.lock();
   costmap_.info.width = 0;
   costmap_.info.height = 0;
@@ -207,9 +209,9 @@ void SemanticNavigationNode::query(const std::shared_ptr<semantic_navigation_ser
      RCLCPP_INFO( rclcpp::get_logger( node_name_ ), "TEST LOG: TIME---END" );
      return;
   }
-   
+
   ////// determine the start ///////
-  std::vector<FeedbackSeNavGoal> item_list; 
+  std::vector<FeedbackSeNavGoal> item_list;
   rvPose6DYPRT start;
   double qx, qy, qz, qw;
   start.translation[0] = pose.transform.translation.x;
@@ -219,15 +221,16 @@ void SemanticNavigationNode::query(const std::shared_ptr<semantic_navigation_ser
   qx = pose.transform.rotation.x;
   qy = pose.transform.rotation.y;
   qz = pose.transform.rotation.z;
-  qw = pose.transform.rotation.w; 
+  qw = pose.transform.rotation.w;
   start.euler[2] = atan2( 2 * (qx * qy + qw * qz), qw * qw + qx * qx - qy * qy - qz * qz );
-  
+
   RCLCPP_INFO( rclcpp::get_logger( this->node_name_ ), "TEST DEBUG: before goal determination" );
   for(int i = 0; i < reqItemList.size(); i++)
   {
     RCLCPP_INFO( rclcpp::get_logger( this->node_name_ ), "TEST DEBUG: %s", reqItemList[i].lable.c_str() );
     RCLCPP_INFO( rclcpp::get_logger( this->node_name_ ), "TEST DEBUG: bb: %f %f %f %f %f %f", reqItemList[i].bb[0],reqItemList[i].bb[1],reqItemList[i].bb[2],reqItemList[i].bb[3],reqItemList[i].bb[4],reqItemList[i].bb[5] );
     RCLCPP_INFO( rclcpp::get_logger( this->node_name_ ), "TEST DEBUG: aisle: %f %f %f %f", reqItemList[i].aisle[0], reqItemList[i].aisle[1], reqItemList[i].aisle[2], reqItemList[i].aisle[3] );
+    RCLCPP_INFO( rclcpp::get_logger( this->node_name_ ), "TEST DEBUG: %f", reqItemList[i].virtualID );
   }
 
   RCLCPP_INFO( rclcpp::get_logger( this->node_name_ ), "TEST DEBUG: start %f %f", start.translation[0], start.translation[1] );
@@ -268,10 +271,18 @@ void SemanticNavigationNode::query(const std::shared_ptr<semantic_navigation_ser
        item_nav.item_pos.position.x = item_list[i].itemPos.translation[0];
        item_nav.item_pos.position.y = item_list[i].itemPos.translation[1];
        item_nav.item_pos.position.z = item_list[i].itemPos.translation[2];
+       item_nav.item_pos.orientation.x = 0;
+       item_nav.item_pos.orientation.y = 0;
+       item_nav.item_pos.orientation.z = sin( item_list[i].itemPos.euler[2] / 2 );
+       item_nav.item_pos.orientation.w = cos( item_list[i].itemPos.euler[2] / 2 );
 
        item_nav.nav_pos.position.x = item_list[i].navGoal.translation[0];
        item_nav.nav_pos.position.y = item_list[i].navGoal.translation[1];
        item_nav.nav_pos.position.z = item_list[i].navGoal.translation[2];
+       item_nav.nav_pos.orientation.x = 0;
+       item_nav.nav_pos.orientation.y = 0;
+       item_nav.nav_pos.orientation.z = sin( item_list[i].navGoal.euler[2] / 2 );
+       item_nav.nav_pos.orientation.w = cos( item_list[i].navGoal.euler[2] / 2 );
 
        for(unsigned int m = 0; m < item_list[i].path.size(); m++)
        {
@@ -337,10 +348,10 @@ bool SemanticNavigationNode::covert_item_name( const std::vector<std::string> in
    }
 
    for( unsigned int i = 0; i < input.size(); i++ )
-   { 
+   {
       output_area.push_back( input[i] + "_area" );
       output_asile.push_back( "aisle" );
-   } 
+   }
 
    return true;
 }
@@ -359,7 +370,7 @@ bool SemanticNavigationNode::get_item_info( const std::vector<std::string> input
    std::vector<std::string> item_name_in_map;
    std::vector<std::string> item_alise;
    covert_item_name( input_items, item_name_in_map, item_alise );
-   map_service_request->method = 1; 
+   map_service_request->method = 1;
    map_service_request->item_num = input_items.size();
    map_service_request->item_list = item_name_in_map;
    map_service_request->item_place = item_alise;
@@ -395,45 +406,69 @@ bool SemanticNavigationNode::get_item_info( const std::vector<std::string> input
       return false;
    }
 
-   // covert the result from map service for non ros  
+   // covert the result from map service for non ros
    auto map_service_response = map_query_result.get();
    //rv_ms::Node node;
-   RCLCPP_INFO( rclcpp::get_logger(this->node_name_ ), "%ld areas are found", map_service_response->nodes1.nodeid.size() );
+   RCLCPP_INFO( rclcpp::get_logger(this->node_name_ ), "%ld areas are found", map_service_response->nodes1.label.size() );
    for(size_t nodeid = 0; nodeid < map_service_response->nodes1.label.size(); ++nodeid)
    {
 
       //reqItemList.clear();
-      ReqSeNavGoal tmp; 
+      ReqSeNavGoal tmp;
 
       {
          rv_ms::Node node;
          node.layer = map_service_response->nodes1.layer[nodeid];
-         node.label = map_service_response->nodes1.label[nodeid]; 
+         node.label = map_service_response->nodes1.label[nodeid];
          map_service_interface::msg::Attributes attributes;
          attributes = map_service_response->nodes1.attributes[nodeid];
          std::list<rv_ms::Attribute> attributes_;
          for(size_t attriId = 0; attriId < attributes.description.size(); ++ attriId)
          {
-            rv_ms::Attribute attribute;
-            attribute.description = attributes.description[attriId];
-            attribute.type = attributes.type[attriId];
-            attribute.length = attributes.length[attriId];
-            map_service_interface::msg::AttributeData dataint8;
-            dataint8 = attributes.data[attriId];
-            std::vector<int8_t> dataPre;
-            for(size_t dataId = 0;dataId<dataint8.dataint8.size(); ++ dataId)
+            if( attributes.description[attriId] == "point" )
             {
-               dataPre.push_back(dataint8.dataint8[dataId]);
+               rv_ms::Attribute attribute;
+               attribute.description = attributes.description[attriId];
+               attribute.type = attributes.type[attriId];
+               attribute.length = attributes.length[attriId];
+               map_service_interface::msg::AttributeData dataint8;
+               dataint8 = attributes.data[attriId];
+               std::vector<int8_t> dataPre;
+               for( size_t dataId = 0; dataId < dataint8.dataint8.size(); ++dataId )
+               {
+                  dataPre.push_back( dataint8.dataint8[dataId] );
+               }
+               attribute.data = dataPre;
+               attributes_.push_back( attribute );
+               std::vector<float> item_area;
+               transforInt8toFloat( attribute.data, item_area, attribute.length );
+
+               tmp.aisle[0] = item_area[0];
+               tmp.aisle[1] = item_area[1];
+               tmp.aisle[2] = item_area[2];
+               tmp.aisle[3] = item_area[3];
             }
-            attribute.data = dataPre;
-            attributes_.push_back(attribute);
-            std::vector<float> item_area;
-            transforInt8toFloat(attribute.data, item_area, attribute.length); 
-            
-            tmp.aisle[0] = item_area[0];
-            tmp.aisle[1] = item_area[1];
-            tmp.aisle[2] = item_area[2];
-            tmp.aisle[3] = item_area[3];
+            else if( attributes.description[attriId] == "virtualId" )
+            {
+               rv_ms::Attribute attribute;
+               attribute.description = attributes.description[attriId];
+               attribute.type = attributes.type[attriId];
+               attribute.length = attributes.length[attriId];
+               map_service_interface::msg::AttributeData dataint8;
+               dataint8 = attributes.data[attriId];
+               std::vector<int8_t> dataPre;
+               for( size_t dataId = 0; dataId < dataint8.dataint8.size(); ++dataId )
+               {
+                  dataPre.push_back( dataint8.dataint8[dataId] );
+               }
+               attribute.data = dataPre;
+               attributes_.push_back( attribute );
+               std::vector<float> item_id;
+               transforInt8toFloat( attribute.data, item_id, attribute.length );
+
+               tmp.virtualID = (unsigned int)item_id[0];
+            }
+
          }
          node.attributes = attributes_;
       }

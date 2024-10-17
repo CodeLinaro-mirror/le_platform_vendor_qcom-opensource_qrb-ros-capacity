@@ -16,9 +16,10 @@ def generate_launch_description():
    semantic_navigation_node = Node(
           package='semantic_navigation',
           executable='semantic_navigation_service',
-          parameters=[{
-                      'config_path': semantic_navigation_conf_file
-                      }]
+          parameters=[
+              {'config_path': semantic_navigation_conf_file},
+              {'costmap_topic': "/global_costmap/static_costmap"}
+              ]
    )
 
    return LaunchDescription([semantic_navigation_node])

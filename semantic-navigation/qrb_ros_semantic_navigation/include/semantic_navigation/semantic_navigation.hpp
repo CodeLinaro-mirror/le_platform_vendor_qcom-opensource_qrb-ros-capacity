@@ -33,6 +33,7 @@ public:
 
 private:
   std::string config_file_path_;
+  std::string costmap_topic_;
   std::string node_name_;
   rvSeNav * senav_obj_ptr_;
 
