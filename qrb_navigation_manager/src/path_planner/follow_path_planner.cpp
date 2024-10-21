@@ -139,6 +139,7 @@ bool FollowPathPlanner::request_stop_navigation() {
     msg_queue_working_ = false;
   } else {
     is_doing_path_planner = false;
+    msg_queue_working_ = false;
     local_path_planner_->stop_p2p_path_navigation();
     RCLCPP_INFO(logger_, "Request stop follow path");
   }
@@ -155,6 +156,8 @@ bool FollowPathPlanner::request_stop_navigation(bool result) {
     notify_current_path_navigation_complete(result);
   } else {
     RCLCPP_INFO(logger_, "Request stop follow path, result=%d", result);
+    is_doing_path_planner = false;
+    msg_queue_working_ = false;
     local_path_planner_->stop_p2p_path_navigation();
     notify_current_path_navigation_complete(result);
   }
@@ -529,9 +532,16 @@ bool FollowPathPlanner::compute_path_by_waypoint(uint32_t start_id,
       point_2d sub_goal = goals[i + 1];
       vector<point_2d> tmp_path;
       vector<uint32_t> tmp_list;
-      RCLCPP_INFO(logger_, "get path from start to goal:%d------->%d",
+      RCLCPP_INFO(logger_, "Compute path from start to goal:%d------->%d",
                   goals_id[i], goals_id[i + 1]);
       compute_path_start_2_goal(sub_start, sub_goal, tmp_path, tmp_list);
+
+      if (tmp_path.size() == 0) {
+        RCLCPP_ERROR(logger_, "Compute sub path failed because sub path size is zero, clear...");
+        point_list.clear();
+		list.clear();
+        return false;
+      }
 
       uint32_t index = 1;
       for (auto p : tmp_path) {
@@ -639,6 +649,15 @@ uint8_t FollowPathPlanner::get_path_by_waypoint(uint32_t goal_id,
       vector<sub_path_info> tmp_sub_path;
       vector<uint32_t> tmp_list;
       get_path_start_2_goal(sub_start, sub_goal, tmp_path, tmp_sub_path, tmp_list);
+
+      if (tmp_path.size() == 0) {
+        RCLCPP_ERROR(logger_, "Get sub path failed because sub path size is zero, clear...");
+        path.clear();
+		sub_path_list_.clear();
+        point_size = 0;
+        return TYPE_INVALID_PATH;
+      }
+
       uint32_t index = 1;
       for (auto p : tmp_path) {
         if (!first_sub && (index == 1)) {

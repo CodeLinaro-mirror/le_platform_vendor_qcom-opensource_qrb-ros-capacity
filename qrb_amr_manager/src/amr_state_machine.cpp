@@ -231,6 +231,12 @@ bool AMRStateMachine::handle_message(const Message &msg) {
         current_state_ != AMRStateMachine::P2PNAV_WAIT) {
       return false;
     }
+    if (current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT) {
+      RCLCPP_INFO(logger_, "Cancel last follow path");
+      sub_cmd_cb_(false, SubCommand::CANCEL);
+      usleep(2 * 1000 * 1000);
+    }
+
     update_state(last_state, AMRStateMachine::ON_P2PNAV);
     enter_on_p2p_state(msg);
     break;
@@ -240,6 +246,12 @@ bool AMRStateMachine::handle_message(const Message &msg) {
         current_state_ != AMRStateMachine::FOLLOW_PATH_WAIT) {
       return false;
     }
+    if (current_state_ == AMRStateMachine::P2PNAV_WAIT) {
+      RCLCPP_INFO(logger_, "Cancel last p2p navigation");
+      sub_cmd_cb_(true, SubCommand::CANCEL);
+      usleep(2 * 1000 * 1000);
+    }
+
     update_state(last_state, AMRStateMachine::ON_FOLLOW_PATH);
     enter_on_follow_path_state(msg);
     break;
@@ -379,6 +391,7 @@ bool AMRStateMachine::handle_message(const Message &msg) {
   default:
     break;
   }
+  RCLCPP_INFO(logger_, "Finish handle_message");
   return true;
 }
 
@@ -541,7 +554,11 @@ bool AMRStateMachine::check_potential_state(int cmd) {
     return true;
   }
   if ((cmd == Command::SUB_CMD) &&
-      ((current_state_ == ON_P2PNAV) || (current_state_ == ON_FOLLOW_PATH))) {
+      ((current_state_ == ON_P2PNAV) ||
+       (current_state_ == ON_FOLLOW_PATH) ||
+       (current_state_ == P2PNAV_WAIT) ||
+       (current_state_ == FOLLOW_PATH_WAIT) ||
+       (current_state_ == ON_ME))) {
     RCLCPP_INFO(logger_, "check_potential_state(%d,%d) return true", cmd,
                 current_state_);
     return true;

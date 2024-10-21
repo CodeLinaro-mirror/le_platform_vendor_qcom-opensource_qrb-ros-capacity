@@ -108,8 +108,8 @@ void NavigationService::request_resume_follow_path() {
 }
 
 uint64_t NavigationService::request_follow_path(Path path) {
-  RCLCPP_INFO(logger_, "request_dwa_follow_path");
-  return follow_path_planner_->request_dwa_follow_path(path);
+  RCLCPP_INFO(logger_, "request_pid_follow_path");
+  return follow_path_planner_->request_pid_follow_path(path);
 }
 
 uint64_t NavigationService::request_follow_path(uint32_t goal,

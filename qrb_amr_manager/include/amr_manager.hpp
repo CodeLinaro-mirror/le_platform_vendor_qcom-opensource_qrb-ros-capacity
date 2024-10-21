@@ -16,6 +16,18 @@
 namespace qrb {
 namespace amr_manager {
 
+typedef std::function<void(void* buffer)> start_p2p_func_t;
+typedef std::function<void(void* path)> start_follow_path_func_t;
+typedef std::function<void(uint8_t goal, std::vector<uint32_t>& ids)> start_waypoint_follow_path_func_t;
+typedef std::function<void(bool p2p, uint8_t sub_cmd)> sub_cmd_func_t;
+typedef std::function<void(bool start)> start_charging_func_t;
+typedef std::function<void(uint8_t mode)> change_mode_func_t;
+typedef std::function<void(bool exception, int error_code)> notify_exception_func_t;
+typedef std::function<void(int state)> send_amr_state_changed_func_t;
+typedef std::function<void(void)> navigate_to_charging_func_t;
+typedef std::function<void(uint8_t cmd, bool& result)> slam_command_func_t;
+typedef std::function<void(geometry_msgs::msg::Twist& velocity)> publish_twist_func_t;
+
 /**
  * @class navigation_controller::AMRManager
  * @desc The AMRManager create nodes to control the Navigation.
@@ -39,7 +51,7 @@ public:
   // CmdActionServer
   bool check_potential_state(int cmd);
   void process_cmd(int cmd, void *buffer, size_t len);
-  void process_cmd(int cmd, uint32_t goal_id, vector<uint32_t> &ids);
+  void process_cmd(int cmd, uint32_t goal_id, std::vector<uint32_t>& ids);
 
   // APIServiceServer
   void init_amr();
