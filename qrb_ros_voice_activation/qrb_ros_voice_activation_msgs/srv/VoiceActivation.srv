@@ -1,0 +1,41 @@
+# voice activation handle, value is valid if greater than 0
+uint32 va_handle
+# oprt cmd, e.g. 'start_va' / 'stop_va'
+string oprt_cmd
+# below params used for 'start_va'
+# soundmodel file
+string sound_model_file
+# sound model type: true is 'udk' type
+bool user_defined_model
+# number of phrasess
+uint32 num_phrases
+# phrase data in hex
+string phrase_hex_data
+# stage2 config in hex
+string second_stage_conf
+# user data in hex
+string user_hex_data
+# stream sample rate
+uint32 sample_rate
+# stream channel
+uint32 channels
+# opaque enable
+bool opaque_enabled
+# look ahead buffer (LAB)
+bool lab_enabled
+uint32 lab_duration
+# pre roll duration
+uint32 pre_roll_duration
+# history bufferduration
+uint32 history_buffer_duration
+# vendor uuid for the session
+string vendor_uuid
+# if client subscribed detect event, use client's topic name to publish
+string publish_topic_name
+# client's cookie
+uint32 cookie
+---
+# valid handle if start success
+uint32 va_handle
+# returns value for this service call
+int32 ret
