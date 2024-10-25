@@ -568,6 +568,7 @@ bool AMRStateMachine::check_potential_state(int cmd) {
        (current_state_ == ON_FOLLOW_PATH) ||
        (current_state_ == P2PNAV_WAIT) ||
        (current_state_ == FOLLOW_PATH_WAIT) ||
+       (current_state_ == ON_RETURN_CHARGING) ||
        (current_state_ == ON_ME))) {
     RCLCPP_INFO(logger_, "check_potential_state(%d,%d) return true", cmd,
                 current_state_);
