@@ -295,10 +295,14 @@ bool AMRStateMachine::handle_message(const Message &msg) {
     }
     break;
   case Message::LOW_POWER:
-    if (current_state_ == AMRStateMachine::ON_AE ||
-        current_state_ == AMRStateMachine::ON_ME) {
-      update_state(last_state, AMRStateMachine::IDLE);
-      enter_idle_state();
+    if (current_state_ == AMRStateMachine::ON_ME) {
+      if (!has_map_) {
+        update_state(last_state, AMRStateMachine::IDLE);
+        enter_idle_state();
+      } else {
+        enter_ready_state();
+        update_state(last_state, AMRStateMachine::READY);
+      }
     } else if (current_state_ == AMRStateMachine::READY ||
                current_state_ == AMRStateMachine::ON_FOLLOW_PATH ||
                current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT ||
@@ -317,8 +321,8 @@ bool AMRStateMachine::handle_message(const Message &msg) {
     break;
   case Message::AMR_EXCEPTION:
   {
-    update_state(last_state, AMRStateMachine::ON_ERROR);
     enter_on_error_state();
+    update_state(last_state, AMRStateMachine::ON_ERROR);
     uint8_t error_code = msg.error_code;
     notify_exception_cb_(true, error_code);
   } break;
@@ -330,7 +334,7 @@ bool AMRStateMachine::handle_message(const Message &msg) {
     }
     break;
   case Message::CANCEL:
-    if (current_state_ == AMRStateMachine::ON_AE) {
+    if (current_state_ == AMRStateMachine::ON_ME) {
       if (!has_map_) {
         update_state(last_state, AMRStateMachine::IDLE);
         enter_idle_state();
@@ -476,17 +480,23 @@ void AMRStateMachine::enter_on_waypoint_follow_path_state(const Message &msg) {
 
 void AMRStateMachine::enter_on_error_state() {
   if (send_navigator_cmd_) {
+    RCLCPP_INFO(logger_, "Send cancel nav command when amr is error, state = %d", current_state_);
     if (current_state_ == AMRStateMachine::FOLLOW_PATH_WAIT ||
         current_state_ == AMRStateMachine::ON_FOLLOW_PATH) {
       sub_cmd_cb_(false, SubCommand::CANCEL);
     } else if (current_state_ == AMRStateMachine::ON_P2PNAV ||
                current_state_ == AMRStateMachine::P2PNAV_WAIT) {
       sub_cmd_cb_(true, SubCommand::CANCEL);
+    } else {
+      RCLCPP_INFO(logger_, "Check the nav state when amr is error");
     }
     send_navigator_cmd_ = false;
   } else if (send_mapper_cmd_) {
     // TODO:
+    RCLCPP_INFO(logger_, "Send cancel mapping command when amr is error");
     send_mapper_cmd_ = false;
+  } else {
+    RCLCPP_INFO(logger_, "Nothing to do when amr is error");
   }
 }
 

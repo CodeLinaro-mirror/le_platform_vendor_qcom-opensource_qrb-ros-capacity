@@ -96,7 +96,7 @@ void AMRManager::init_amr() { state_machine_->init_amr(); }
 void AMRManager::release_amr() { state_machine_->release_amr(); }
 
 void AMRManager::me_completed() {
-  // TODO:
+  state_machine_->process_event(Message::ME_COMPLETED, 0);
 }
 
 void AMRManager::process_sub_cmd(int msg) {
