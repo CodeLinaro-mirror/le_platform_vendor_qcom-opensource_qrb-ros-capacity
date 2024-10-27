@@ -1,0 +1,3 @@
+string response_text
+bool order_list
+inventory_manage_service_interface/Item[] inventory_list
