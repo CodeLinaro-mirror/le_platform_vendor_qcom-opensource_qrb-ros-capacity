@@ -301,9 +301,9 @@ std::string PidController::ctrl_state_to_string(const CtrlStateMachine& state) {
     state_str = "tracking_trajectory";
   } else if (state == CtrlStateMachine::angle_correction) {
     state_str = "angle_correction";
-  } else if (CtrlStateMachine::distance_stabilization) {
+  } else if (state == CtrlStateMachine::distance_stabilization) {
     state_str = "distance_stabilization";
-  } else if (CtrlStateMachine::target_stabilization) {
+  } else if (state == CtrlStateMachine::target_stabilization) {
     state_str = "target_stabilization";
   } else {
      state_str = "error state";
