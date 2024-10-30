@@ -96,6 +96,11 @@ PathPlanner::get_navigation_global_path(point_2d &start_point,
   std::vector<point_2d> point_list =
       algorithm_->create_plan(tmp_start_point, tmp_end_point);
   std::vector<point_2d> tmp_point_list;
+  if (point_list.size() == 0) {
+    RCLCPP_ERROR(logger_, "Global path is invalid");
+    return tmp_point_list;
+  }
+
   tmp_point_list.reserve(point_list.size());
   // transfor point from global cost map to world map
   for (point_2d point : point_list) {
