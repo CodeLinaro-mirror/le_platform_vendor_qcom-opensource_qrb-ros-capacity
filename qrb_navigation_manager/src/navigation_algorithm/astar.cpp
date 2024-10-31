@@ -26,7 +26,6 @@ namespace navigation_manager
 #define CHECK_CIRCLE_1 (3)
 #define CHECK_CIRCLE_2 (5)
 
-//从大到小排序。
 bool node_cmp(navigation_manager::Astar::AstarNode * node1,
     navigation_manager::Astar::AstarNode * node2)
 {
@@ -418,6 +417,10 @@ bool Astar::get_astar_path(std::vector<float> & path_height, std::vector<float> 
   bool res = calculate_potential_map(cycle);
   RCLCPP_INFO(rclcpp::get_logger("nav_planner"), "calculate_potential_map result= %d ,cycle = %d.",
       res, cycle);
+  if (!res) {
+    return false;
+  }
+
   calc_path(cycle);
   get_pot_path(path_height, path_width);
 
