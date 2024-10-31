@@ -380,6 +380,7 @@ bool AMRStateMachine::handle_message(const Message &msg) {
     if (current_state_ == AMRStateMachine::ON_RETURN_CHARGING) {
       update_state(last_state, AMRStateMachine::LOW_POWER_CHARGING);
       enter_low_power_charging_state();
+      destory_return_charging_station_thread();
     } else {
       return false;
     }
@@ -434,6 +435,10 @@ void AMRStateMachine::enter_ready_state() {
                (current_state_ == AMRStateMachine::P2PNAV_WAIT)) {
       RCLCPP_INFO(logger_, "Cancel p2p navigaiton");
       sub_cmd_cb_(true, SubCommand::CANCEL);
+    } else if (current_state_ == AMRStateMachine::ON_RETURN_CHARGING) {
+      RCLCPP_INFO(logger_, "Cancel return charging station");
+      sub_cmd_cb_(true, SubCommand::CANCEL);
+      destory_return_charging_station_thread();
     }
     send_navigator_cmd_ = false;
   } else if (send_mapper_cmd_) {
@@ -505,8 +510,36 @@ void AMRStateMachine::enter_follow_path_wait_state() {
 }
 
 void AMRStateMachine::enter_on_return_charging_state() {
+  send_navigator_cmd_ = true;
+  create_return_charging_station_thread();
+}
+
+void AMRStateMachine::create_return_charging_station_thread() {
+  // create sub thread
+  RCLCPP_INFO(logger_, "Create return charging station thread");
+  auto fun = [this]() -> void {
+    pthread_setname_np(pthread_self(), "return_charging");
+    return_charging_station_function(this);
+  };
+  return_charging_station_thread_ = std::make_shared<std::thread>(fun);
+  RCLCPP_INFO(logger_, "Create return charging station thread successfully");
+}
+
+void AMRStateMachine::return_charging_station_function(void *arg) {
+  AMRStateMachine *p = (AMRStateMachine *)arg;
+  RCLCPP_INFO(p->logger_, "return_charging_station_function");
   return_charging_station();
   start_charging_cb_(true);
+}
+
+void AMRStateMachine::destory_return_charging_station_thread() {
+  RCLCPP_INFO(logger_, "destory_return_charging_station_thread");
+  if (return_charging_station_thread_ && return_charging_station_thread_->joinable()) {
+    return_charging_station_thread_->join();
+    RCLCPP_INFO(logger_, "return charging station thread end");
+    return_charging_station_thread_ = nullptr;
+  }
+  RCLCPP_INFO(logger_, "finish destory return charging station thread");
 }
 
 void AMRStateMachine::enter_p2p_wait_state() {

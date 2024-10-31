@@ -130,8 +130,8 @@ void LocalPathPlanner::create_path_planner_thread() {
   RCLCPP_INFO(logger_, "Create local path planner thread");
   running_ = true;
   auto fun = [this]() -> void {
-    local_path_planner_function(this);
     pthread_setname_np(pthread_self(), "local_planner");
+    local_path_planner_function(this);
   };
   local_path_planner_thread_ = std::make_shared<std::thread>(fun);
   RCLCPP_INFO(logger_, "Create local path planner thread successfully");
@@ -163,7 +163,6 @@ void LocalPathPlanner::local_path_planner_function(void *arg) {
     if (running_) {
       p->publish_twist(p, twist);
     }
-    // usleep(80 * 1000);  // sleep 80ms
     p->release_ondemand_lock();
   }
 }

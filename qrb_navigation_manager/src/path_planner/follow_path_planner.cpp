@@ -539,7 +539,7 @@ bool FollowPathPlanner::compute_path_by_waypoint(uint32_t start_id,
       if (tmp_path.size() == 0) {
         RCLCPP_ERROR(logger_, "Compute sub path failed because sub path size is zero, clear...");
         point_list.clear();
-		list.clear();
+        list.clear();
         return false;
       }
 

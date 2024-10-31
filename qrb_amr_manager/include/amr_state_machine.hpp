@@ -146,6 +146,7 @@ private:
   navigate_to_charging_func_t navigate_to_charging_cb_;
   slam_command_func_t slam_command_cb_;
   publish_twist_func_t publish_twist_cb_;
+  std::shared_ptr<std::thread> return_charging_station_thread_;
 
   rclcpp::Logger logger_{rclcpp::get_logger("amr_state_machine")};
 
@@ -162,6 +163,9 @@ private:
   void enter_follow_path_wait_state();
   void enter_low_power_charging_state();
   void enter_on_return_charging_state();
+  void create_return_charging_station_thread();
+  void return_charging_station_function(void *arg);
+  void destory_return_charging_station_thread();
 
   void *get_current_path();
   void return_charging_station();
