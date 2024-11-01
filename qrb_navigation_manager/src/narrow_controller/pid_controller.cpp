@@ -261,6 +261,10 @@ void PidController::update_controller_state_machine(int event)
         curr_ctrl_state_machine_ = CtrlStateMachine::distance_stabilization;
         print_state_machine(CtrlStateMachine::angle_correction, curr_ctrl_state_machine_);
       }
+      if (curr_ctrl_state_machine_ == CtrlStateMachine::start_tracking) {
+        curr_ctrl_state_machine_ = CtrlStateMachine::distance_stabilization;
+        print_state_machine(CtrlStateMachine::start_tracking, curr_ctrl_state_machine_);
+      }
       if (curr_ctrl_state_machine_ == CtrlStateMachine::tracking_trajectory) {
         curr_ctrl_state_machine_ = CtrlStateMachine::distance_stabilization;
         print_state_machine(CtrlStateMachine::tracking_trajectory, curr_ctrl_state_machine_);
