@@ -824,11 +824,11 @@ void VirtualPathManager::find_waypoint(point_2d &point, waypoint &wp) {
   RCLCPP_INFO(logger_, "Find waypoint(%f,%f)", point.x, point.y);
   point_2d real_closest_point;
   uint32_t real_closest_start_wp_id = 0;
-  ;
   uint32_t real_closest_end_wp_id = 0;
+
   for (auto &info : virtual_path_) {
     point_2d p = info.second.point;
-    if (is_same_position(point, p) || within_range(point, p)) {
+    if (is_same_position(point, p)) {
       copy_waypoint(info.second, wp);
       RCLCPP_INFO(
           logger_,
@@ -837,7 +837,21 @@ void VirtualPathManager::find_waypoint(point_2d &point, waypoint &wp) {
       return;
     }
 
-    RCLCPP_INFO(logger_, "Finding waypoint(id=%d)", info.second.id);
+    RCLCPP_INFO(logger_, "Finding the same waypoint(id=%d)", info.second.id);
+  }
+
+  for (auto &info : virtual_path_) {
+    point_2d p = info.second.point;
+    if (within_range(point, p)) {
+      copy_waypoint(info.second, wp);
+      RCLCPP_INFO(
+          logger_,
+          "Current position is a waypoint(id=%d,is_target=%d,point=%f,%f,%f)",
+          wp.id, wp.is_target, wp.point.x, wp.point.y, wp.point.angle);
+      return;
+    }
+
+    RCLCPP_INFO(logger_, "Finding nearby waypoint(id=%d)", info.second.id);
 
     vector<uint32_t> adjacent_waypoints = info.second.adjacent_waypoints;
     point_2d closest_point;
