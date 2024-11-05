@@ -690,7 +690,7 @@ void PathPlanner::adjust_angle(point_2d &first_point, point_2d &second_point) {
 
 // Position mode
 // If the value is positive, forward moving, unit: meter
-void PathPlanner::adjust_odom_after_navigation(point_2d &final_point) {
+void PathPlanner::adjust_odom_after_navigation(point_2d &final_point, bool ignore) {
   bool res = change_mode(POSITION_MODE);
   if (!res) {
     return;
@@ -712,14 +712,18 @@ void PathPlanner::adjust_odom_after_navigation(point_2d &final_point) {
   }
 
   get_lastest_point(current_point);
-  double target_angle = final_point.angle;
-  double current_angle = current_point.angle;
-  double delta_angle = target_angle - current_angle;
-  if (delta_angle != 0) {
-    narrow_path_planner_->adjust_angle(delta_angle, target_angle);
-    RCLCPP_INFO(logger_,
+  if (!ignore) {
+    double target_angle = final_point.angle;
+    double current_angle = current_point.angle;
+    double delta_angle = target_angle - current_angle;
+    if (delta_angle != 0) {
+      narrow_path_planner_->adjust_angle(delta_angle, target_angle);
+      RCLCPP_INFO(logger_,
                 "Adjust angle of target position from %f to %f(delta=%f)",
                 current_angle, target_angle, delta_angle);
+    }
+  } else {
+    RCLCPP_INFO(logger_, "Ignore adjusting goal angle");
   }
 
   change_mode(VELOCITY_MODE);

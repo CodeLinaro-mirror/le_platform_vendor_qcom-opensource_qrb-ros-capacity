@@ -166,6 +166,9 @@ public:
   uint64_t request_navigation(geometry_msgs::msg::PoseStamped &pose1,
                               geometry_msgs::msg::PoseStamped &pose2,
                               uint8_t type);
+  uint64_t request_qrb_navigation(geometry_msgs::msg::PoseStamped &pose1,
+                              point_2d &goal,
+                              uint8_t type);
 
   bool request_stop_navigation();
   void register_navigation_callback(navigation_completed_func_t cb);
@@ -346,6 +349,7 @@ private:
   long last_update_time_out_of_path_;
   bool developer_mode_;
   std::shared_ptr<VirtualPathManager> manager_;
+  bool ignore_adjusting_goal_angle_;
   rclcpp::Logger logger_{ rclcpp::get_logger("global_path_planner") };
 };
 
