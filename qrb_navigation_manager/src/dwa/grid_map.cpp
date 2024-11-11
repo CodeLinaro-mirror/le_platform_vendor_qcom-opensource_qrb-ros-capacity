@@ -9,20 +9,17 @@
 
 using namespace std;
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 GridMap::GridMap() : size_x_(0), size_y_(0) {}
 
-GridMap::GridMap(uint32_t size_x, uint32_t size_y) : size_x_(size_x), size_y_(size_y)
-{
+GridMap::GridMap(uint32_t size_x, uint32_t size_y)
+    : size_x_(size_x), size_y_(size_y) {
   init_grid_map();
 }
 
-GridMap::GridMap(const GridMap& map)
-{
+GridMap::GridMap(const GridMap &map) {
   size_y_ = map.size_y_;
   size_x_ = map.size_x_;
   cells_ = map.cells_;
@@ -30,16 +27,17 @@ GridMap::GridMap(const GridMap& map)
 
 GridMap::~GridMap() {}
 
-void GridMap::init_grid_map()
-{
+void GridMap::init_grid_map() {
   // don't allow construction of zero size grid map
   RCLCPP_EXPORT(size_y_ != 0 && size_x_ != 0);
   if ((size_x_ == 0) || (size_y_ == 0)) {
-    RCLCPP_ERROR(logger_, "init grid map failed due to size_x_=%u, size_y_=%u", size_x_, size_y_);
+    RCLCPP_ERROR(logger_, "init grid map failed due to size_x_=%u, size_y_=%u",
+                 size_x_, size_y_);
     return;
   }
 
-  RCLCPP_DEBUG(logger_, "Init grid map,size_x_=%u, size_y_=%u", size_x_, size_y_);
+  RCLCPP_DEBUG(logger_, "Init grid map,size_x_=%u, size_y_=%u", size_x_,
+               size_y_);
   cells_.resize(size_y_ * size_x_);
 
   // make each cell aware of its location in the grid
@@ -52,21 +50,16 @@ void GridMap::init_grid_map()
   }
 }
 
-uint32_t GridMap::get_index(uint32_t x, uint32_t y)
-{
-  return size_x_ * y + x;
-}
+uint32_t GridMap::get_index(uint32_t x, uint32_t y) { return size_x_ * y + x; }
 
-GridMap& GridMap::operator=(const GridMap& map)
-{
+GridMap &GridMap::operator=(const GridMap &map) {
   size_y_ = map.size_y_;
   size_x_ = map.size_x_;
   cells_ = map.cells_;
   return *this;
 }
 
-void GridMap::check_size(uint32_t size_x, uint32_t size_y)
-{
+void GridMap::check_size(uint32_t size_x, uint32_t size_y) {
   if (cells_.size() != size_x * size_y) {
     cells_.resize(size_x * size_y);
   }
@@ -84,9 +77,8 @@ void GridMap::check_size(uint32_t size_x, uint32_t size_y)
   }
 }
 
-bool GridMap::update_path_cell(Cell* current_cell, Cell* check_cell,
-                               std::shared_ptr<BinaryCostMap>& costmap)
-{
+bool GridMap::update_path_cell(Cell *current_cell, Cell *check_cell,
+                               std::shared_ptr<BinaryCostMap> &costmap) {
   // if the cell is an obstacle set the max path distance
   uint32_t cell_x = check_cell->cell_x;
   uint32_t cell_y = check_cell->cell_y;
@@ -105,17 +97,16 @@ bool GridMap::update_path_cell(Cell* current_cell, Cell* check_cell,
 }
 
 // reset the path or goal distance fields for all cells
-void GridMap::reset_path_distance()
-{
+void GridMap::reset_path_distance() {
   for (uint32_t i = 0; i < cells_.size(); ++i) {
     cells_[i].target_distance = invalid_cell_cost();
     cells_[i].target_mark = false;
   }
 }
 
-void GridMap::adjust_plan_resolution(const std::vector<point_2d>& global_plan_in,
-                                     std::vector<point_2d>& global_plan_out, double resolution)
-{
+void GridMap::adjust_plan_resolution(
+    const std::vector<point_2d> &global_plan_in,
+    std::vector<point_2d> &global_plan_out, double resolution) {
   if (global_plan_in.size() == 0) {
     RCLCPP_ERROR(logger_, "Adjust plan failed due to global path size is zero");
     return;
@@ -128,8 +119,9 @@ void GridMap::adjust_plan_resolution(const std::vector<point_2d>& global_plan_in
   for (uint32_t i = 1; i < global_plan_in.size(); ++i) {
     double loop_point_x = global_plan_in[i].x;
     double loop_point_y = global_plan_in[i].y;
-    double sq_distance = (loop_point_x - last_point_x) * (loop_point_x - last_point_x) +
-                         (loop_point_y - last_point_y) * (loop_point_y - last_point_y);
+    double sq_distance =
+        (loop_point_x - last_point_x) * (loop_point_x - last_point_x) +
+        (loop_point_y - last_point_y) * (loop_point_y - last_point_y);
     if (sq_distance > min_sq_resolution) {
       int steps = ceil((sqrt(sq_distance)) / resolution);
       // add a point
@@ -150,17 +142,17 @@ void GridMap::adjust_plan_resolution(const std::vector<point_2d>& global_plan_in
   }
 }
 
-void GridMap::set_target_cells(std::shared_ptr<BinaryCostMap>& costmap,
-                               std::vector<point_2d>& global_path)
-{
+void GridMap::set_target_cells(std::shared_ptr<BinaryCostMap> &costmap,
+                               std::vector<point_2d> &global_path) {
   check_size(costmap->get_cell_x_size(), costmap->get_cell_y_size());
 
   bool started_path = false;
-  queue<Cell*> path_distance_queue;
+  queue<Cell *> path_distance_queue;
   std::vector<point_2d> adjusted_global_path;
   RCLCPP_DEBUG(logger_, "global_path size=%ld", global_path.size());
 
-  adjust_plan_resolution(global_path, adjusted_global_path, costmap->get_resolution());
+  adjust_plan_resolution(global_path, adjusted_global_path,
+                         costmap->get_resolution());
   if (adjusted_global_path.size() != global_path.size()) {
     RCLCPP_DEBUG(logger_, "Adjusted global plan resolution, added %zu points",
                  adjusted_global_path.size() - global_path.size());
@@ -177,10 +169,11 @@ void GridMap::set_target_cells(std::shared_ptr<BinaryCostMap>& costmap,
 
     bool con1 = costmap->get_cell_index(g_x, g_y, cell_x, cell_y);
     double cost = costmap->get_cell_cost(cell_x, cell_y);
-    RCLCPP_DEBUG(logger_, "i=%d, con1=%d, cost=%lf, g_x=%lf,g_y=%lf, c_x=%d, c_y=%d,", i, con1,
-                 cost, g_x, g_y, cell_x, cell_y);
+    RCLCPP_DEBUG(logger_,
+                 "i=%d, con1=%d, cost=%lf, g_x=%lf,g_y=%lf, c_x=%d, c_y=%d,", i,
+                 con1, cost, g_x, g_y, cell_x, cell_y);
     if (con1 && cost != (double)CostMap::UNKNOWN) {
-      Cell& current_cell = get_cell(cell_x, cell_y);
+      Cell &current_cell = get_cell(cell_x, cell_y);
       current_cell.target_distance = 0.0;
       current_cell.target_mark = true;
       path_distance_queue.push(&current_cell);
@@ -192,7 +185,8 @@ void GridMap::set_target_cells(std::shared_ptr<BinaryCostMap>& costmap,
 
   if (!started_path) {
     RCLCPP_ERROR(logger_,
-                 "None of the %d first of %zu (%zu) points of the global plan is in the local "
+                 "None of the %d first of %zu (%zu) points of the global plan "
+                 "is in the local "
                  "costmap",
                  i, adjusted_global_path.size(), global_path.size());
     return;
@@ -201,9 +195,8 @@ void GridMap::set_target_cells(std::shared_ptr<BinaryCostMap>& costmap,
   compute_target_distance(path_distance_queue, costmap);
 }
 
-void GridMap::set_local_goal(std::shared_ptr<BinaryCostMap>& costmap,
-                             std::vector<point_2d>& global_path)
-{
+void GridMap::set_local_goal(std::shared_ptr<BinaryCostMap> &costmap,
+                             std::vector<point_2d> &global_path) {
   check_size(costmap->get_cell_x_size(), costmap->get_cell_y_size());
 
   int local_goal_x = -1;
@@ -211,7 +204,8 @@ void GridMap::set_local_goal(std::shared_ptr<BinaryCostMap>& costmap,
   bool started_path = false;
 
   std::vector<point_2d> adjusted_global_path;
-  adjust_plan_resolution(global_path, adjusted_global_path, costmap->get_resolution());
+  adjust_plan_resolution(global_path, adjusted_global_path,
+                         costmap->get_resolution());
 
   // skip global path points until out of the local cost map
   for (uint32_t i = 0; i < adjusted_global_path.size(); ++i) {
@@ -231,13 +225,15 @@ void GridMap::set_local_goal(std::shared_ptr<BinaryCostMap>& costmap,
     }
   }
   if (!started_path) {
-    RCLCPP_ERROR(logger_, "None of the points of the global plan is in the local costmap");
+    RCLCPP_ERROR(
+        logger_,
+        "None of the points of the global plan is in the local costmap");
     return;
   }
 
-  queue<Cell*> path_distance_queue;
+  queue<Cell *> path_distance_queue;
   if (local_goal_x >= 0 && local_goal_y >= 0) {
-    Cell& current_cell = get_cell(local_goal_x, local_goal_y);
+    Cell &current_cell = get_cell(local_goal_x, local_goal_y);
     current_cell.target_distance = 0.0;
     current_cell.target_mark = true;
     path_distance_queue.push(&current_cell);
@@ -246,11 +242,10 @@ void GridMap::set_local_goal(std::shared_ptr<BinaryCostMap>& costmap,
   compute_target_distance(path_distance_queue, costmap);
 }
 
-void GridMap::compute_target_distance(queue<Cell*>& distance_queue,
-                                      std::shared_ptr<BinaryCostMap>& costmap)
-{
-  Cell* current_cell;
-  Cell* check_cell;
+void GridMap::compute_target_distance(queue<Cell *> &distance_queue,
+                                      std::shared_ptr<BinaryCostMap> &costmap) {
+  Cell *current_cell;
+  Cell *check_cell;
   uint32_t last_col = size_x_ - 1;
   uint32_t last_row = size_y_ - 1;
 
@@ -301,8 +296,7 @@ void GridMap::compute_target_distance(queue<Cell*>& distance_queue,
   }
 }
 
-void GridMap::print_target_distance(queue<Cell*>& distance_queue)
-{
+void GridMap::print_target_distance(queue<Cell *> &distance_queue) {
   double dist = 0;
   uint32_t x, y;
 
@@ -314,8 +308,7 @@ void GridMap::print_target_distance(queue<Cell*>& distance_queue)
   }
 }
 
-void GridMap::print_binary_map(std::shared_ptr<BinaryCostMap>& costmap)
-{
+void GridMap::print_binary_map(std::shared_ptr<BinaryCostMap> &costmap) {
   /*std::string costmap_str;
 
  for (uint32_t i = 0; i < 200; ++i) {
@@ -324,8 +317,7 @@ void GridMap::print_binary_map(std::shared_ptr<BinaryCostMap>& costmap)
  RCLCPP_WARN(logger_, "grid map binary costmap_str:%s", costmap_str.c_str());*/
 }
 
-void GridMap::print_global_path(std::vector<point_2d>& global_path)
-{
+void GridMap::print_global_path(std::vector<point_2d> &global_path) {
   /*std::string str;
   uint32_t size = global_path.size();
  for (uint32_t i = 0; i < size; ++i) {
@@ -335,5 +327,5 @@ void GridMap::print_global_path(std::vector<point_2d>& global_path)
  RCLCPP_WARN(logger_, " print_global_path str:%s", str.c_str());*/
 }
 
-}  // namespace navigation_manager
-}  // namespace qrb
+} // namespace navigation_manager
+} // namespace qrb

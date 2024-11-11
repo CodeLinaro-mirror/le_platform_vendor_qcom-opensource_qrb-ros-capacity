@@ -5,33 +5,21 @@
 
 #include "trajectory_cost_function.hpp"
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 TrajectoryCostFunction::TrajectoryCostFunction() : scale_(1.0) {}
 
 TrajectoryCostFunction::~TrajectoryCostFunction() {}
 
-double TrajectoryCostFunction::get_scale()
-{
-  return scale_;
-}
+double TrajectoryCostFunction::get_scale() { return scale_; }
 
-void TrajectoryCostFunction::set_scale(double scale)
-{
-  scale_ = scale;
-}
+void TrajectoryCostFunction::set_scale(double scale) { scale_ = scale; }
 
-std::string TrajectoryCostFunction::get_function_name()
-{
-  return name_;
-}
+std::string TrajectoryCostFunction::get_function_name() { return name_; }
 
-void TrajectoryCostFunction::set_function_name(std::string name)
-{
+void TrajectoryCostFunction::set_function_name(std::string name) {
   name_ = name;
 }
-}  // namespace navigation_manager
-}  // namespace qrb
+} // namespace navigation_manager
+} // namespace qrb

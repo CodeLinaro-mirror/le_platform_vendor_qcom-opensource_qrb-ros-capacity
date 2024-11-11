@@ -17,8 +17,7 @@ namespace navigation_manager
 PidController::PidController()
 {
   pid_v_ = std::make_shared<pidLinear>(0.15, 0.15, 0.0);
-  pid_w_ = std::make_shared<pidAngular>(0.06, 0.03, 0.00);
-  //  pid_w_ = std::make_shared<pidAngular>(0.25,0.03,0.0);
+  pid_w_ = std::make_shared<pidAngular>(0.06, 0.00, 0.00);
 }
 
 PidController::~PidController() {}
@@ -33,11 +32,9 @@ void PidController::reset_controller_flag()
   send_event(ControlEvent::RESET_CONTROLLER_EVENT);
 }
 
-void PidController::request_pid_control(const std::vector<Eigen::Vector2d>& planner_path)
+void PidController::request_pid_control(const std::vector<Eigen::Vector3d>& planner_path)
 {
   narrow_path_points_ = planner_path;
-  //  write_path_to_file(narrow_path_points_);
-  //  path_flag_ = true;
   send_event(ControlEvent::REQUEST_PID_CONTROL_EVENT);
 }
 
@@ -55,9 +52,9 @@ void PidController::update_state(const Eigen::Vector3d Ps, const Eigen::Vector2d
   send_event(ControlEvent::START_RUN_EVENT);
   double rad_deviation = this->calculate_angle_deviation();
   // 0.52 rad qual to 30 degree
-  if (abs(rad_deviation) > 0.52) {
+  if (fabs(rad_deviation) > 0.52) {
     send_event(ControlEvent::ANGLE_DEVIATION_EVENT);
-  } else if (abs(rad_deviation) < 0.2)  // 11 degree
+  } else if (fabs(rad_deviation) < 0.2)  // 11 degree
   {
     send_event(ControlEvent::CONSISTENT_ANGLE_EVENT);
   }
@@ -74,19 +71,16 @@ void PidController::update_state(const Eigen::Vector3d Ps, const Eigen::Vector2d
 
   if (path_target_id_ >= 0 && path_last_id_ == path_target_id_ &&
       curr_ctrl_state_machine_ == CtrlStateMachine::distance_stabilization) {
-    // this->calculate_anchor_point();
     Eigen::Vector2d robot_dir;
     Eigen::Vector2d goal_dir;
     robot_dir << cos(state_.yaw), sin(state_.yaw);
-    // final direction is the path direction
-    goal_dir << narrow_path_points_[path_target_id_][0] -
-                    narrow_path_points_[path_target_id_ - 1][0],
-        narrow_path_points_[path_target_id_][1] - narrow_path_points_[path_target_id_ - 1][1];
-
+    // final direction
+    goal_dir << cos(narrow_path_points_[path_last_id_][2]),
+                 sin(narrow_path_points_[path_last_id_][2]);
     double alpha;
     double angleCarToGoal;
     alpha = get_angle(robot_dir, goal_dir);
-    angleCarToGoal = abs(alpha * 180 / M_PI);
+    angleCarToGoal = fabs(alpha * 180 / M_PI);
 
     if (angleCarToGoal < stabilizing_angle_) {
       send_event(ControlEvent::APPROACH_ANGLE_EVENT);
@@ -202,11 +196,10 @@ void PidController::constrain_speed(double& velocity, double& angular)
   if (velocity > cmd_v_max_) {
     velocity = cmd_v_max_;
   }
-  if (fabs(angular) > cmd_w_max_) {  // Protection against excessive angular velocity
+  // Protection against excessive angular velocity
+  if (fabs(angular) > cmd_w_max_) {
     angular = (angular > 0) ? cmd_w_max_ : -cmd_w_max_;
   }
-  //  if (angular < -cmd_w_max_) { angular = -cmd_w_max_; }
-  //  if (angular > cmd_w_max_) { angular = cmd_w_max_; }
 }
 
 void PidController::set_zero_speed()
@@ -234,50 +227,94 @@ void PidController::update_controller_state_machine(int event)
     case ControlEvent::REQUEST_PID_CONTROL_EVENT:
       if (curr_ctrl_state_machine_ == CtrlStateMachine::idle) {
         curr_ctrl_state_machine_ = CtrlStateMachine::path_ready;
+        print_state_machine(CtrlStateMachine::idle, curr_ctrl_state_machine_);
       }
       break;
 
     case ControlEvent::START_RUN_EVENT:
       if (curr_ctrl_state_machine_ == CtrlStateMachine::path_ready) {
         curr_ctrl_state_machine_ = CtrlStateMachine::start_tracking;
+        print_state_machine(CtrlStateMachine::path_ready, curr_ctrl_state_machine_);
       }
       break;
 
     case ControlEvent::CONSISTENT_ANGLE_EVENT:
       if (curr_ctrl_state_machine_ == CtrlStateMachine::start_tracking) {
         curr_ctrl_state_machine_ = CtrlStateMachine::tracking_trajectory;
+        print_state_machine(CtrlStateMachine::start_tracking, curr_ctrl_state_machine_);
       }
       if (curr_ctrl_state_machine_ == CtrlStateMachine::angle_correction) {
         curr_ctrl_state_machine_ = CtrlStateMachine::tracking_trajectory;
+        print_state_machine(CtrlStateMachine::angle_correction, curr_ctrl_state_machine_);
       }
       break;
 
     case ControlEvent::ANGLE_DEVIATION_EVENT:
       if (curr_ctrl_state_machine_ == CtrlStateMachine::tracking_trajectory) {
         curr_ctrl_state_machine_ = CtrlStateMachine::angle_correction;
+        print_state_machine(CtrlStateMachine::tracking_trajectory, curr_ctrl_state_machine_);
       }
       break;
 
     case ControlEvent::APPROACH_DISTANCE_EVENT:
       if (curr_ctrl_state_machine_ == CtrlStateMachine::angle_correction) {
         curr_ctrl_state_machine_ = CtrlStateMachine::distance_stabilization;
+        print_state_machine(CtrlStateMachine::angle_correction, curr_ctrl_state_machine_);
+      }
+      if (curr_ctrl_state_machine_ == CtrlStateMachine::start_tracking) {
+        curr_ctrl_state_machine_ = CtrlStateMachine::distance_stabilization;
+        print_state_machine(CtrlStateMachine::start_tracking, curr_ctrl_state_machine_);
       }
       if (curr_ctrl_state_machine_ == CtrlStateMachine::tracking_trajectory) {
         curr_ctrl_state_machine_ = CtrlStateMachine::distance_stabilization;
+        print_state_machine(CtrlStateMachine::tracking_trajectory, curr_ctrl_state_machine_);
       }
       break;
 
     case ControlEvent::APPROACH_ANGLE_EVENT:
       if (curr_ctrl_state_machine_ == CtrlStateMachine::distance_stabilization) {
         curr_ctrl_state_machine_ = CtrlStateMachine::target_stabilization;
+        print_state_machine(CtrlStateMachine::distance_stabilization, curr_ctrl_state_machine_);
       }
       break;
 
     case ControlEvent::RESET_CONTROLLER_EVENT:
+      print_state_machine(curr_ctrl_state_machine_, CtrlStateMachine::idle);
       curr_ctrl_state_machine_ = CtrlStateMachine::idle;
       break;
   }
 }
+
+void PidController::print_state_machine(const CtrlStateMachine& last_state,
+                                        const CtrlStateMachine& current_state) {
+  RCLCPP_INFO_STREAM(rclcpp::get_logger("pid_controller"),
+                     "Last State: " << ctrl_state_to_string(last_state) <<
+                     "  ----->  " <<
+                     "Current State " << ctrl_state_to_string(current_state));
+}
+
+std::string PidController::ctrl_state_to_string(const CtrlStateMachine& state) {
+  std::string state_str;
+  if (state == CtrlStateMachine::idle) {
+    state_str = "idle";
+  } else if (state == CtrlStateMachine::path_ready) {
+    state_str = "path_ready";
+  } else if (state == CtrlStateMachine::start_tracking) {
+    state_str = "start_tracking";
+  } else if (state == CtrlStateMachine::tracking_trajectory) {
+    state_str = "tracking_trajectory";
+  } else if (state == CtrlStateMachine::angle_correction) {
+    state_str = "angle_correction";
+  } else if (state == CtrlStateMachine::distance_stabilization) {
+    state_str = "distance_stabilization";
+  } else if (state == CtrlStateMachine::target_stabilization) {
+    state_str = "target_stabilization";
+  } else {
+     state_str = "error state";
+  }
+  return state_str;
+}
+
 
 void PidController::enter_state(const CtrlStateMachine& state) {}
 
@@ -296,7 +333,7 @@ void PidController::enter_start_tracking()
   double alpha;
   double angleCarToGoal;
   alpha = get_angle(robot_dir, goal_dir);
-  angleCarToGoal = abs(alpha * 180 / M_PI);
+  angleCarToGoal = fabs(alpha * 180 / M_PI);
   tar = alpha * controller_freq_;
 
   // compute angular with angular PID and update cmd_w_
@@ -327,7 +364,7 @@ void PidController::enter_tracking_trajectory()
   double alpha;
   double angleCarToGoal;
   alpha = get_angle(robot_dir, goal_dir);
-  angleCarToGoal = abs(alpha * 180 / M_PI);
+  angleCarToGoal = fabs(alpha * 180 / M_PI);
   tar = alpha * controller_freq_;
   // compute angular with angular PID and update cmd_w_
   set_speed(cmd_w_, calculate_angular_speed(tar, state_.w));
@@ -362,7 +399,7 @@ void PidController::enter_angle_correction()
   double alpha;
   double angleCarToGoal;
   alpha = get_angle(robot_dir, goal_dir);
-  angleCarToGoal = abs(alpha * 180 / M_PI);
+  angleCarToGoal = fabs(alpha * 180 / M_PI);
   tar = alpha * controller_freq_;
 
   // compute angular with angular PID and update cmd_w_
@@ -382,19 +419,17 @@ void PidController::enter_angle_correction()
 void PidController::enter_distance_stabilization()
 {
   // calculate anchor point
-  // this->calculate_anchor_point();
   Eigen::Vector2d robot_dir;
   Eigen::Vector2d goal_dir;
   robot_dir << cos(state_.yaw), sin(state_.yaw);
   // final direction is the path direction
-  goal_dir << narrow_path_points_[path_target_id_][0] - narrow_path_points_[path_target_id_ - 1][0],
-      narrow_path_points_[path_target_id_][1] - narrow_path_points_[path_target_id_ - 1][1];
-
+  goal_dir << cos(narrow_path_points_[path_last_id_][2]),
+                 sin(narrow_path_points_[path_last_id_][2]);
   double tar;
   double alpha;
   double angleCarToGoal;
   alpha = get_angle(robot_dir, goal_dir);
-  angleCarToGoal = abs(alpha * 180 / M_PI);
+  angleCarToGoal = fabs(alpha * 180 / M_PI);
 
   tar = alpha * controller_freq_;
 
@@ -443,37 +478,5 @@ double PidController::calculate_angle_deviation()
   return get_angle(robot_dir, goal_dir);  // rad
 }
 
-void PidController::write_path_to_file(const std::vector<Eigen::Vector2d> path)
-{
-  // write result to file
-  using namespace std;
-  std::ofstream foutP(PATH_RESULT_PATH_, std::ios::app);
-  foutP.setf(ios::fixed, ios::floatfield);
-  for (int i = 0; i < path.size(); ++i) {
-    foutP.precision(0);
-    foutP << path_line_index_ / controller_freq_ * 1e9 << ",";
-    path_line_index_++;
-    foutP.precision(5);
-    foutP << path[i].x() << "," << path[i].y() << "," << 0.0 << ","  // z
-          << 0.0 << ","                                              // q.w
-          << 0.0 << "," << 0.0 << "," << 0.0 << "," << endl;
-    foutP.close();
-  }
-}
-
-void PidController::write_states_to_file(const RobotState& robot_state)
-{
-  using namespace std;
-  std::ofstream foutS(STATES_RESULT_PATH_, std::ios::app);
-  foutS.setf(ios::fixed, ios::floatfield);
-  foutS.precision(0);
-  foutS << state_line_index_ / controller_freq_ * 1e9 << ",";
-  state_line_index_++;
-  foutS.precision(5);
-  foutS << robot_state.x << "," << robot_state.y << "," << robot_state.yaw << ","  // z
-        << 0.0 << ","                                                              // q.w
-        << 0.0 << "," << 0.0 << "," << 0.0 << "," << endl;
-  foutS.close();
-}
 }  // namespace navigation_manager
 }  // namespace qrb

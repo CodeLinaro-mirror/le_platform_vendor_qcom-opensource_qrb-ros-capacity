@@ -12,22 +12,20 @@
 
 using namespace std;
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 /**
  * @class navigation_manager::VelocitySpaceIterator
  * @desc Obtain a uniform sample between the min and max values
  */
-class VelocitySpaceIterator
-{
+class VelocitySpaceIterator {
 public:
   /**
    * @desc A constructor for navigation_manager::VelocitySpaceIterator
    */
-  VelocitySpaceIterator(double min_vel, double max_vel, uint32_t number_samples);
+  VelocitySpaceIterator(double min_vel, double max_vel,
+                        uint32_t number_samples);
 
   /**
    * @desc A destructor for navigation_manager::VelocitySpaceIterator class
@@ -42,8 +40,7 @@ public:
   /**
    * @desc Override the ++ operator
    */
-  VelocitySpaceIterator& operator++(int)
-  {
+  VelocitySpaceIterator &operator++(int) {
     current_sample_index_++;
     return *this;
   }
@@ -62,6 +59,6 @@ private:
   std::vector<double> velocity_samples_;
   uint32_t current_sample_index_;
 };
-}  // namespace navigation_manager
-}  // namsapce qrb
-#endif  // NAVIGATION_MANAGER_VELOCITY_SPACE_ITERATOR_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // NAVIGATION_MANAGER_VELOCITY_SPACE_ITERATOR_HPP_

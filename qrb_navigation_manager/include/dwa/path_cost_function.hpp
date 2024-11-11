@@ -12,23 +12,20 @@
 #include "dwa_util.hpp"
 #include "grid_map_cost_function.hpp"
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 /**
  * @class navigation_manager::PathCostFunction
- * @desc Evaluate the cost of sample points in trajectory that approaching global plan path
- * data
+ * @desc Evaluate the cost of sample points in trajectory that approaching
+ * global plan path data
  */
-class PathCostFunction : public navigation_manager::GridMapCostFunction
-{
+class PathCostFunction : public navigation_manager::GridMapCostFunction {
 public:
   /**
    * @desc A constructor for navigation_manager::PathCostFunction
    */
-  explicit PathCostFunction(DWAUtil* dwa_util);
+  explicit PathCostFunction(DWAUtil *dwa_util);
 
   PathCostFunction();
 
@@ -50,9 +47,9 @@ private:
   bool prepare();
 
   std::vector<point_2d> target_points_;
-  DWAUtil* dwa_util_;
-  rclcpp::Logger logger_{ rclcpp::get_logger("path_cost_function") };
+  DWAUtil *dwa_util_;
+  rclcpp::Logger logger_{rclcpp::get_logger("path_cost_function")};
 };
-}  // namespace navigation_manager
-}  // namespace qrb
-#endif  // NAVIGATION_MANAGER_PATH_COST_FUNCTION_HPP_
+} // namespace navigation_manager
+} // namespace qrb
+#endif // NAVIGATION_MANAGER_PATH_COST_FUNCTION_HPP_

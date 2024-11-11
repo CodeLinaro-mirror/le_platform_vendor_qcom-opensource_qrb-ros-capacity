@@ -114,6 +114,10 @@ private:
   double get_path_angle(float x1, float y1, float x2, float y2);
   void path_smooth(std::vector<float> & path_x, std::vector<float> & path_y);
 
+  bool check_point_obstacle(uint16_t point_index[2],
+      std::vector<uint16_t> & no_obs_index,
+      int step);
+
   uint16_t arr_height_;
   uint8_t ** grid_map_;
   uint8_t ** node_sign_;  // x,y index :y*x_axis_max +x;

@@ -10,21 +10,17 @@
 
 using namespace cv;
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
-TrajectoryDrawer::TrajectoryDrawer()
-{
-  magnification_ = 150;  // magnification_ > 0
+TrajectoryDrawer::TrajectoryDrawer() {
+  magnification_ = 150; // magnification_ > 0
   last_time_stampe_ = 0;
 }
 
 TrajectoryDrawer::~TrajectoryDrawer() {}
 
-void TrajectoryDrawer::show_trajectories()
-{
+void TrajectoryDrawer::show_trajectories() {
   RCLCPP_DEBUG(logger_, "=======show simulation trajectories");
   cv::Mat src;
 
@@ -33,9 +29,9 @@ void TrajectoryDrawer::show_trajectories()
   cv::imshow("simulation trajectories", src);
 }
 
-void TrajectoryDrawer::draw_trajectories(vector<point_2d> global_path, Trajectory best_traj,
-                                         vector<Trajectory> sim_trajs)
-{
+void TrajectoryDrawer::draw_trajectories(vector<point_2d> global_path,
+                                         Trajectory best_traj,
+                                         vector<Trajectory> sim_trajs) {
   RCLCPP_DEBUG(logger_, "Draw trajectories");
   src_ = Mat(480, 640, CV_8UC3, Scalar(255, 255, 255));
   src_.setTo(255);
@@ -43,8 +39,9 @@ void TrajectoryDrawer::draw_trajectories(vector<point_2d> global_path, Trajector
   draw_global_path(global_path);
   draw_simulation_trajectories(sim_trajs);
 
-  RCLCPP_DEBUG(logger_, "Draw best trajectory, vel(%lf, %lf, %lf)", best_traj.get_x_velocity(),
-               best_traj.get_y_velocity(), best_traj.get_angular_velocity());
+  RCLCPP_DEBUG(logger_, "Draw best trajectory, vel(%lf, %lf, %lf)",
+               best_traj.get_x_velocity(), best_traj.get_y_velocity(),
+               best_traj.get_angular_velocity());
   Scalar red = Scalar(0, 0, 255);
   draw_trajectory(best_traj, red);
   draw_amr_angle(best_traj);
@@ -58,10 +55,9 @@ void TrajectoryDrawer::draw_trajectories(vector<point_2d> global_path, Trajector
   imwrite(file_name, src_);
 }
 
-void TrajectoryDrawer::draw_simulation_trajectories(vector<Trajectory> trajs)
-{
+void TrajectoryDrawer::draw_simulation_trajectories(vector<Trajectory> trajs) {
   RCLCPP_INFO(logger_, "Draw simulation trajectories");
-  Scalar grey = Scalar(192, 192, 192);  // BGR
+  Scalar grey = Scalar(192, 192, 192); // BGR
   Scalar yellow = Scalar(0, 255, 255);
   Scalar black = Scalar(0, 0, 0);
   Scalar cyan = Scalar(255, 255, 0);
@@ -79,15 +75,14 @@ void TrajectoryDrawer::draw_simulation_trajectories(vector<Trajectory> trajs)
   for (int i = 0; i < size; i++) {
     Trajectory traj = trajs[i];
     uint32_t index = i % 5;
-    RCLCPP_DEBUG(logger_, "Draw color(index = %d), vel(%lf,%lf)", index, traj.get_x_velocity(),
-                 traj.get_angular_velocity());
+    RCLCPP_DEBUG(logger_, "Draw color(index = %d), vel(%lf,%lf)", index,
+                 traj.get_x_velocity(), traj.get_angular_velocity());
     draw_trajectory(traj, colors[index]);
   }
 }
 
-void TrajectoryDrawer::draw_global_path(vector<point_2d> path)
-{
-  Scalar green = Scalar(0, 255, 0);  // BGR
+void TrajectoryDrawer::draw_global_path(vector<point_2d> path) {
+  Scalar green = Scalar(0, 255, 0); // BGR
   uint32_t size = path.size();
   RCLCPP_DEBUG(logger_, "Draw global path(size = %d)", size);
   for (int i = 0; i < (size - 1); i++) {
@@ -95,7 +90,8 @@ void TrajectoryDrawer::draw_global_path(vector<point_2d> path)
     double start_y = path[i].y * magnification_;
     double end_x = path[i + 1].x * magnification_;
     double end_y = path[i + 1].y * magnification_;
-    RCLCPP_DEBUG(logger_, "Draw_global_path on cost map(%lf,%lf)", start_x, start_y);
+    RCLCPP_DEBUG(logger_, "Draw_global_path on cost map(%lf,%lf)", start_x,
+                 start_y);
     convert_to_image_point(start_x, start_y);
     convert_to_image_point(end_x, end_y);
     RCLCPP_DEBUG(logger_, "Draw_global_path(%lf,%lf)", start_x, start_y);
@@ -106,8 +102,7 @@ void TrajectoryDrawer::draw_global_path(vector<point_2d> path)
   }
 }
 
-void TrajectoryDrawer::draw_trajectory(Trajectory traj, Scalar color)
-{
+void TrajectoryDrawer::draw_trajectory(Trajectory traj, Scalar color) {
   uint32_t size = traj.get_points_size();
   if (size <= 1) {
     return;
@@ -130,14 +125,13 @@ void TrajectoryDrawer::draw_trajectory(Trajectory traj, Scalar color)
   }
 }
 
-void TrajectoryDrawer::draw_line(Point start, Point end, Scalar color)
-{
+void TrajectoryDrawer::draw_line(Point start, Point end, Scalar color) {
   // Need to remove this line, otherwise build failed with recipe
   line(src_, start, end, color, 1, 8);
 }
 
-void TrajectoryDrawer::draw_arc(Point center, int radius, Point start, Point end, Scalar color)
-{
+void TrajectoryDrawer::draw_arc(Point center, int radius, Point start,
+                                Point end, Scalar color) {
   vector<Point> points;
   double angle_start = atan2((start.y - center.y), (start.x - center.x));
   double angle_end = atan2((end.y - center.y), (end.x - center.x));
@@ -162,8 +156,10 @@ void TrajectoryDrawer::draw_arc(Point center, int radius, Point start, Point end
     double sin_rot = sin(-(10 * (i + 1) * CV_PI) / 180);
     double cos_rot = cos(-(10 * (i + 1) * CV_PI) / 180);
 
-    int x = center.x + cos_rot * (start.x - center.x) - sin_rot * (start.y - center.y);
-    int y = center.y + sin_rot * (start.x - center.x) - cos_rot * (start.y - center.y);
+    int x = center.x + cos_rot * (start.x - center.x) -
+            sin_rot * (start.y - center.y);
+    int y = center.y + sin_rot * (start.x - center.x) -
+            cos_rot * (start.y - center.y);
 
     points.push_back(Point(x, y));
   }
@@ -176,12 +172,12 @@ void TrajectoryDrawer::draw_arc(Point center, int radius, Point start, Point end
   points.clear();
 }
 
-bool TrajectoryDrawer::get_file_name(string& file_name)
-{
+bool TrajectoryDrawer::get_file_name(string &file_name) {
   string file_header = "trajectory/";
   double current_time_stampe = rclcpp::Clock().now().seconds();
   string name;
-  RCLCPP_DEBUG(logger_, "last_time_stampe_(%s)", to_string((int)last_time_stampe_).c_str());
+  RCLCPP_DEBUG(logger_, "last_time_stampe_(%s)",
+               to_string((int)last_time_stampe_).c_str());
 
   if (last_time_stampe_ == 0) {
     last_time_stampe_ = current_time_stampe;
@@ -189,7 +185,7 @@ bool TrajectoryDrawer::get_file_name(string& file_name)
     name = to_string(nav_duration_);
     current_folder_ = to_string((int)current_time_stampe);
     string path = file_header + current_folder_;
-    const char* directory_name = path.c_str();
+    const char *directory_name = path.c_str();
     int ret = mkdir(directory_name, 0755);
     if (ret) {
       RCLCPP_INFO(logger_, "create dir failed(%d)", ret);
@@ -225,24 +221,22 @@ bool TrajectoryDrawer::get_file_name(string& file_name)
  * heigth  |    |-----|
  *       y |____|_____|
  */
-void TrajectoryDrawer::convert_to_image_point(double& x, double& y)
-{
-  double image_width = 4 * magnification_;   // resolution * local_cost_map width
-  double image_heigth = 4 * magnification_;  // resolution * local_cost_map heigth
+void TrajectoryDrawer::convert_to_image_point(double &x, double &y) {
+  double image_width = 4 * magnification_; // resolution * local_cost_map width
+  double image_heigth =
+      4 * magnification_; // resolution * local_cost_map heigth
   double tmp_x = x;
   double tmp_y = y;
   x = image_width - tmp_y;
   y = image_heigth - tmp_x;
 }
 
-void TrajectoryDrawer::magnification(double& x, double& y)
-{
+void TrajectoryDrawer::magnification(double &x, double &y) {
   x = x * magnification_;
   y = y * magnification_;
 }
 
-void TrajectoryDrawer::draw_amr_angle(Trajectory traj)
-{
+void TrajectoryDrawer::draw_amr_angle(Trajectory traj) {
   double start_x, start_y, start_theta;
   traj.get_point(0, start_x, start_y, start_theta);
 
@@ -251,13 +245,14 @@ void TrajectoryDrawer::draw_amr_angle(Trajectory traj)
   end_x = start_x + angle_dist * cos(start_theta);
   end_y = start_y + angle_dist * sin(start_theta);
 
-  RCLCPP_DEBUG(logger_, "src(%lf, %lf)(%lf)", cos(start_theta), sin(start_theta), M_PI);
+  RCLCPP_DEBUG(logger_, "src(%lf, %lf)(%lf)", cos(start_theta),
+               sin(start_theta), M_PI);
 
   RCLCPP_DEBUG(logger_, "pianyi(%lf, %lf)", angle_dist * cos(start_theta),
                angle_dist * sin(start_theta));
 
-  RCLCPP_DEBUG(logger_, "Draw current position(%lf, %lf, %lf) to  (%lf, %lf)", start_x, start_y,
-               start_theta, end_x, end_y);
+  RCLCPP_DEBUG(logger_, "Draw current position(%lf, %lf, %lf) to  (%lf, %lf)",
+               start_x, start_y, start_theta, end_x, end_y);
 
   magnification(start_x, start_y);
   magnification(end_x, end_y);
@@ -267,12 +262,12 @@ void TrajectoryDrawer::draw_amr_angle(Trajectory traj)
   Point start(start_x, start_y);
   Point end(end_x, end_y);
 
-  RCLCPP_DEBUG(logger_, "Draw current position(%lf, %lf) to  (%lf, %lf)", start_x, start_y, end_x,
-               end_y);
+  RCLCPP_DEBUG(logger_, "Draw current position(%lf, %lf) to  (%lf, %lf)",
+               start_x, start_y, end_x, end_y);
 
-  Scalar purple = Scalar(255, 128, 255);  // BGR
+  Scalar purple = Scalar(255, 128, 255); // BGR
   draw_line(start, end, purple);
 }
 
-}  // namespace navigation_manager
-}  // namespace qrb
+} // namespace navigation_manager
+} // namespace qrb

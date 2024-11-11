@@ -1,0 +1,13 @@
+#Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
+#SPDX-License-Identifier: BSD-3-Clause-Clear
+int8       method                 #search policy, 0: query node, 1: query edge
+int32      item_num               #specify how many items to search
+string[]   item_place             #which place to search the item
+string[]   item_list              #item list, array size is defined by item_num
+int32[]    quantity_list          #specify quantity of each item
+---
+int8       method                 #search policy, 0: query node, 1: query edge
+bool[]     item_found             #array of search results
+Nodes      nodes1                 #all nodes that request
+Nodes      nodes2                 #if query edges
+Edges      edges                  #all edges

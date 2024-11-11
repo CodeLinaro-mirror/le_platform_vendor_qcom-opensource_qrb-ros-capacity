@@ -7,18 +7,15 @@
 
 #include <math.h>
 
-namespace qrb
-{
-namespace navigation_manager
-{
+namespace qrb {
+namespace navigation_manager {
 
 TwirlingCostFunction::TwirlingCostFunction() {}
 
 TwirlingCostFunction::~TwirlingCostFunction() {}
 
-double TwirlingCostFunction::score_trajectory(Trajectory& traj)
-{
+double TwirlingCostFunction::score_trajectory(Trajectory &traj, bool is_last) {
   return fabs(traj.get_angular_velocity());
 }
-}  // namespace navigation_manager
-}  // namespace qrb
+} // namespace navigation_manager
+} // namespace qrb

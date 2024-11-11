@@ -335,8 +335,33 @@ bool ExecutorBase::get_parameter_to_component_info(
   return ret;
 }
 
-bool ExecutorBase::get_video_node_info(ComponentInfo& component_info)
+bool ExecutorBase::get_video_node_info(ComponentInfo& component_info, int require_height,
+                                       int require_width)
 {
+  NodeInfo info;
+  bool ret = parameter_manager_->get_node_parameter("video", info);
+  if (!ret) {
+    std::cout << "[ExecutorBase]: can not find this node parameter: video" << std::endl;
+    return false;
+  }
+  component_info.node_name = "video";
+  component_info.package_name = info.package_name;
+  component_info.plugin_name = info.plugin_name;
+  component_info.pub_topic_name = info.pub_topic_name;
+  component_info.sub_topic_name = info.sub_topic_name;
+
+  auto param_list = info.parameter_list.begin()->second;
+  std::string width_param;
+  ret = get_parameter_to_component_info(info.parameter_name_list, param_list, "width", width_param);
+  width_param += std::to_string(require_width);
+  component_info.parameters.push_back(width_param);
+
+  std::string height_param;
+  ret =
+      get_parameter_to_component_info(info.parameter_name_list, param_list, "height", height_param);
+  height_param += std::to_string(require_height);
+  component_info.parameters.push_back(height_param);
+
   return true;
 }
 

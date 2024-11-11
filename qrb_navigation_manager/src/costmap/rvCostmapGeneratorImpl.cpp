@@ -7,8 +7,7 @@
 
 #include <fstream>
 
-bool rvCostmapGeneratorImpl::initialize(const char* root_path)
-{
+bool rvCostmapGeneratorImpl::initialize(const char *root_path) {
   costmapWidthInWorld = 0.0f;
   costmapHeightInWorld = 0.0f;
 
@@ -39,25 +38,25 @@ bool rvCostmapGeneratorImpl::initialize(const char* root_path)
 
       if (itemName.compare("integrationMethod:") == 0) {
         int i;
-        iss >> i;  // obsParam.integrationMethod;
+        iss >> i; // obsParam.integrationMethod;
         // enum CombinationMethod {ADD, OVERWRITE, TRUEOVERWRITE, MAX};
         switch (i) {
-          case 1:
-            obsParam.integrationMethod = CombinationMethod::ADD;
-            break;
-          case 2:
-            obsParam.integrationMethod = CombinationMethod::OVERWRITE;
-            break;
-          case 3:
-            obsParam.integrationMethod = CombinationMethod::TRUEOVERWRITE;
-            break;
-          case 4:
-            obsParam.integrationMethod = CombinationMethod::MAX;
-            break;
-          default:
-            printf("No such integration method, will use MAX instead\n");
-            obsParam.integrationMethod = CombinationMethod::TRUEOVERWRITE;
-            break;
+        case 1:
+          obsParam.integrationMethod = CombinationMethod::ADD;
+          break;
+        case 2:
+          obsParam.integrationMethod = CombinationMethod::OVERWRITE;
+          break;
+        case 3:
+          obsParam.integrationMethod = CombinationMethod::TRUEOVERWRITE;
+          break;
+        case 4:
+          obsParam.integrationMethod = CombinationMethod::MAX;
+          break;
+        default:
+          printf("No such integration method, will use MAX instead\n");
+          obsParam.integrationMethod = CombinationMethod::TRUEOVERWRITE;
+          break;
         }
         printf("integrationMethod: %d\n", i);
       } else if (itemName.compare("raytraceRange:") == 0) {
@@ -93,7 +92,8 @@ bool rvCostmapGeneratorImpl::initialize(const char* root_path)
       }
     }
   } else {
-    printf("Failed to load the AE configuration file in %s\n", configPath.c_str());
+    printf("Failed to load the AE configuration file in %s\n",
+           configPath.c_str());
     return false;
   }
 
@@ -105,24 +105,27 @@ bool rvCostmapGeneratorImpl::initialize(const char* root_path)
     printf("Successfully initilize the objects of obstacle and inflation!\n");
     return true;
   } else {
-    printf(
-        "Failed to do obstacle object or inflation object initialization and will return false!\n");
+    printf("Failed to do obstacle object or inflation object initialization "
+           "and will return false!\n");
     return false;
   }
 }
 
-MapInfo rvCostmapGeneratorImpl::costmapGenerator(Pose2D& curRobotPose, MapInfo& gridMap,
-                                                 std::vector<Pointcloud2D>& pointCloud)
-{
+MapInfo rvCostmapGeneratorImpl::costmapGenerator(
+    Pose2D &curRobotPose, MapInfo &gridMap,
+    std::vector<Pointcloud2D> &pointCloud) {
   MapInfo tmp;
 
   // to see whether the robot pose is inside the map or not
-  if (curRobotPose.postion[0] < gridMap.origin[0] || curRobotPose.postion[1] < gridMap.origin[1] ||
-      curRobotPose.postion[0] > (gridMap.origin[0] + gridMap.mapWidth * gridMap.mapResolution) ||
-      curRobotPose.postion[1] > (gridMap.origin[1] + gridMap.mapHeight * gridMap.mapResolution)) {
-    printf(
-        "Error: current robot pose is not inside the current static map, should be wrong somewhere "
-        "and will return!\n");
+  if (curRobotPose.postion[0] < gridMap.origin[0] ||
+      curRobotPose.postion[1] < gridMap.origin[1] ||
+      curRobotPose.postion[0] >
+          (gridMap.origin[0] + gridMap.mapWidth * gridMap.mapResolution) ||
+      curRobotPose.postion[1] >
+          (gridMap.origin[1] + gridMap.mapHeight * gridMap.mapResolution)) {
+    printf("Error: current robot pose is not inside the current static map, "
+           "should be wrong somewhere "
+           "and will return!\n");
     return tmp;
   }
 
@@ -133,8 +136,8 @@ MapInfo rvCostmapGeneratorImpl::costmapGenerator(Pose2D& curRobotPose, MapInfo& 
   // cv::imshow("staticCut", tmp.map);
   // cv::waitKey(2);
 
-  // memset(&(tmp.map.data[0]),  NO_INFORMATION, sizeof(unsigned char) * tmp.mapHeight *
-  // tmp.mapWidth);
+  // memset(&(tmp.map.data[0]),  NO_INFORMATION, sizeof(unsigned char) *
+  // tmp.mapHeight * tmp.mapWidth);
 
   /*
     static int cnt = 0;
@@ -143,7 +146,8 @@ MapInfo rvCostmapGeneratorImpl::costmapGenerator(Pose2D& curRobotPose, MapInfo& 
   */
 
   if (1) {
-    // update bounds for costmap : building the obstacle layer and update the costmap ?
+    // update bounds for costmap : building the obstacle layer and update the
+    // costmap ?
     cv::Mat obstacleMap;
     objObstacle->buildObstacleMap(pointCloud, tmp, obstacleMap);
     // printf("after buildObstacleMap, %d, %d\n", tmp.mapWidth, tmp.mapHeight);
@@ -173,9 +177,11 @@ MapInfo rvCostmapGeneratorImpl::costmapGenerator(Pose2D& curRobotPose, MapInfo& 
       //cv::waitKey();
     */
 
-    // update costmap from obstacle map, this is error for simulation ,but it is ok for rb5
+    // update costmap from obstacle map, this is error for simulation ,but it is
+    // ok for rb5
     objObstacle->updateCostFromObstacle(tmp, obstacleMap);
-    // printf("after updateCostFromObstacle, %d, %d\n", tmp.mapWidth, tmp.mapHeight);
+    // printf("after updateCostFromObstacle, %d, %d\n", tmp.mapWidth,
+    // tmp.mapHeight);
     //  cv::imshow("updateCostFromObstacle", tmp.map);
     //  cv::waitKey(2);
 
@@ -188,7 +194,8 @@ MapInfo rvCostmapGeneratorImpl::costmapGenerator(Pose2D& curRobotPose, MapInfo& 
   }
   // update cost using inflation
   objInflation->updateCostFromInflation(tmp);
-  // printf("after updateCostFromInflation, %d, %d\n", tmp.mapWidth, tmp.mapHeight);
+  // printf("after updateCostFromInflation, %d, %d\n", tmp.mapWidth,
+  // tmp.mapHeight);
   //  cv::imshow("updateCostFromInflation", tmp.map);
   //  cv::waitKey(2);
 
@@ -202,8 +209,7 @@ MapInfo rvCostmapGeneratorImpl::costmapGenerator(Pose2D& curRobotPose, MapInfo& 
   return tmp;
 }
 
-void rvCostmapGeneratorImpl::deinitialize()
-{
+void rvCostmapGeneratorImpl::deinitialize() {
   if (objObstacle != NULL) {
     delete objObstacle;
     objObstacle = NULL;

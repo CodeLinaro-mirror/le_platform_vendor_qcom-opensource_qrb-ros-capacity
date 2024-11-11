@@ -8,26 +8,22 @@
 
 #include "message.hpp"
 
-#include <mutex>
 #include <condition_variable>
-#include <queue>
 #include <memory>
+#include <mutex>
+#include <queue>
 
-namespace qrb
-{
-namespace amr_manager
-{
+namespace qrb {
+namespace amr_manager {
 
-class MessageQueue
-{
+class MessageQueue {
 
 public:
-
-  void push(const Message& msg)
-  {
-    std::unique_lock<std::mutex>lck(mtx_);
+  void push(const Message &msg) {
+    std::unique_lock<std::mutex> lck(mtx_);
     if (msg.type == Message::AMR_EXCEPTION) {
       is_error_ = true;
+      error_code_ = msg.error_code;
     } else if (msg.type == Message::LOW_POWER) {
       is_low_power_ = true;
     } else if (msg.type == Message::INIT_AMR) {
@@ -40,14 +36,11 @@ public:
     cv_.notify_one();
   }
 
-  void wait(Message& msg)
-  {
-    std::unique_lock<std::mutex>lck(mtx_);
-    while (!queue_.size() &&
-           !is_error_ &&
-           !is_low_power_ &&
-           !is_init_ &&
-           !is_release_) cv_.wait(lck);
+  void wait(Message &msg) {
+    std::unique_lock<std::mutex> lck(mtx_);
+    while (!queue_.size() && !is_error_ && !is_low_power_ && !is_init_ &&
+           !is_release_)
+      cv_.wait(lck);
     if (is_init_) {
       msg.type = Message::INIT_AMR;
       is_init_ = false;
@@ -56,6 +49,7 @@ public:
       is_release_ = false;
     } else if (is_error_) {
       msg.type = Message::AMR_EXCEPTION;
+      msg.error_code = error_code_;
       is_error_ = false;
     } else if (is_low_power_) {
       msg.type = Message::LOW_POWER;
@@ -66,15 +60,13 @@ public:
     }
   }
 
-  size_t size()
-  {
-    std::unique_lock<std::mutex>lck(mtx_);
+  size_t size() {
+    std::unique_lock<std::mutex> lck(mtx_);
     return queue_.size();
   }
 
-  void notify()
-  {
-    std::unique_lock<std::mutex>lck(mtx_);
+  void notify() {
+    std::unique_lock<std::mutex> lck(mtx_);
     Message msg;
     msg.type = 0;
     queue_.push(msg);
@@ -86,10 +78,11 @@ private:
   std::mutex mtx_;
   std::condition_variable cv_;
   bool is_error_ = false;
+  uint8_t error_code_ = 0;
   bool is_low_power_ = false;
   bool is_init_ = false;
   bool is_release_ = false;
 };
-}  // namespace amr_manager
-}  // namespace qrb
+} // namespace amr_manager
+} // namespace qrb
 #endif // MESSAGE_QUEUE_HPP_
