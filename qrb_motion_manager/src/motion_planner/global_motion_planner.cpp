@@ -8,13 +8,12 @@ namespace qrb
 namespace motion_manager
 {
 
-GlobalMotionPlanner::GlobalMotionPlanner(
-    velocity_callback_func_t velocity_cb,
+GlobalMotionPlanner::GlobalMotionPlanner(velocity_callback_func_t velocity_cb,
     motion_end_callback_func_t motion_end,
     path_callback_func_t path_cb,
     motion_pose pose,
     std::shared_ptr<ConfigManager> config_manager)
-: qrb::motion_manager::Planner(velocity_cb, motion_end, path_cb)
+  : qrb::motion_manager::Planner(velocity_cb, motion_end, path_cb)
 {
   std::cout << "GlobalMotionPlanner  create" << std::endl;
 
@@ -24,10 +23,10 @@ GlobalMotionPlanner::GlobalMotionPlanner(
   motion_splitter_ = std::shared_ptr<MotionSplitter>(new MotionSplitter());
   path_planner_ = std::shared_ptr<PathPlanner>(new PathPlanner(debug));
   pure_pursuit_ = std::shared_ptr<PurePursuit>(new PurePursuit(debug));
-  rotation_tracer_ = std::shared_ptr<RotationTracer>(
-    new RotationTracer(velocity_cb, pose, config_manager_));
+  rotation_tracer_ =
+      std::shared_ptr<RotationTracer>(new RotationTracer(velocity_cb, pose, config_manager_));
   path_tracer_ = std::shared_ptr<LocalPathTracer>(
-    new LocalPathTracer(velocity_cb, pure_pursuit_, pose, config_manager_));
+      new LocalPathTracer(velocity_cb, pure_pursuit_, pose, config_manager_));
 }
 
 GlobalMotionPlanner::~GlobalMotionPlanner()
@@ -42,7 +41,7 @@ void GlobalMotionPlanner::start_motion_planning(std::shared_ptr<MotionInfo> glob
 
   running = true;
   planner_thread_ =
-        std::make_shared<std::thread>(std::mem_fn(&GlobalMotionPlanner::run_global_motion), this);
+      std::make_shared<std::thread>(std::mem_fn(&GlobalMotionPlanner::run_global_motion), this);
 }
 
 void GlobalMotionPlanner::run_global_motion()
@@ -99,29 +98,28 @@ void GlobalMotionPlanner::convert_motion_to_path()
     int index = iter->first;
     std::vector<motion_pose> path;
 
-    switch (motion->motion_type)
-    {
-    case MOTION_TYPE::ARC_MOTION:
-      path_planner_->convert_motion_to_path(
-        motion, local_start_pose_[index], config_manager_->get_angle_unit(), path);
-      local_paths_[index] = path;
-      planning_path_.insert(planning_path_.end(), path.begin(), path.end());
-      break;
-    case MOTION_TYPE::CIRCLE_MOTION:
-      path_planner_->convert_motion_to_path(
-        motion, local_start_pose_[index], config_manager_->get_angle_unit(), path);
-      local_paths_[index] = path;
-      planning_path_.insert(planning_path_.end(), path.begin(), path.end());
-      break;
-    case MOTION_TYPE::LINE_MOTION:
-      path_planner_->convert_motion_to_path(
-        motion, local_start_pose_[index], config_manager_->get_line_unit(), path);
-      local_paths_[index] = path;
-      planning_path_.insert(planning_path_.end(), path.begin(), path.end());
-      break;
-    case MOTION_TYPE::ROTATION_MOTION:
-      break;
-    default:
+    switch (motion->motion_type) {
+      case MOTION_TYPE::ARC_MOTION:
+        path_planner_->convert_motion_to_path(
+            motion, local_start_pose_[index], config_manager_->get_angle_unit(), path);
+        local_paths_[index] = path;
+        planning_path_.insert(planning_path_.end(), path.begin(), path.end());
+        break;
+      case MOTION_TYPE::CIRCLE_MOTION:
+        path_planner_->convert_motion_to_path(
+            motion, local_start_pose_[index], config_manager_->get_angle_unit(), path);
+        local_paths_[index] = path;
+        planning_path_.insert(planning_path_.end(), path.begin(), path.end());
+        break;
+      case MOTION_TYPE::LINE_MOTION:
+        path_planner_->convert_motion_to_path(
+            motion, local_start_pose_[index], config_manager_->get_line_unit(), path);
+        local_paths_[index] = path;
+        planning_path_.insert(planning_path_.end(), path.begin(), path.end());
+        break;
+      case MOTION_TYPE::ROTATION_MOTION:
+        break;
+      default:
         break;
     }
   }
@@ -149,30 +147,31 @@ void GlobalMotionPlanner::run_local_motions()
 
     index = iter->first;
     auto local_motion = iter->second;
-    std::cout << "run local motion index:" << index << ", end_indx"<< end_index_ << ", type:"
-              << StringUtil::motion_type_to_string(local_motion->motion_type) << std::endl;
+    std::cout << "run local motion index:" << index << ", end_indx" << end_index_
+              << ", type:" << StringUtil::motion_type_to_string(local_motion->motion_type)
+              << std::endl;
 
     if (index == end_index_) {
-        is_end_path = true;
+      is_end_path = true;
     } else {
-        is_end_path = false;
+      is_end_path = false;
     }
 
     if (local_motion->motion_type == MOTION_TYPE::ARC_MOTION ||
         local_motion->motion_type == MOTION_TYPE::CIRCLE_MOTION ||
         local_motion->motion_type == MOTION_TYPE::LINE_MOTION) {
       result = path_tracer_->trace_local_path(
-        local_paths_[index], is_end_path, local_motion->velocity_level);
-      if(!result) {
+          local_paths_[index], is_end_path, local_motion->velocity_level);
+      if (!result) {
         std::cout << "trace local path end by request stop" << std::endl;
         return;
       }
     } else if (local_motion->motion_type == MOTION_TYPE::ROTATION_MOTION) {
-      std::shared_ptr<RotationMotionInfo> rotation_motion
-        = std::dynamic_pointer_cast<RotationMotionInfo>(local_motion);
+      std::shared_ptr<RotationMotionInfo> rotation_motion =
+          std::dynamic_pointer_cast<RotationMotionInfo>(local_motion);
       result = rotation_tracer_->trace_rotation_motion(
-        rotation_motion->angle, is_end_path, local_motion->velocity_level);
-      if(!result) {
+          rotation_motion->angle, is_end_path, local_motion->velocity_level);
+      if (!result) {
         std::cout << "trace rotation path end by request stop" << std::endl;
         return;
       }

@@ -8,8 +8,8 @@
 
 #include "qrb_motion_manager/common/common.hpp"
 #include "qrb_motion_manager/common/config_manager.hpp"
-#include "qrb_motion_manager/motion_planner/planner.hpp"
 #include "qrb_motion_manager/motion_planner/global_motion_planner.hpp"
+#include "qrb_motion_manager/motion_planner/planner.hpp"
 
 namespace qrb
 {
@@ -34,7 +34,6 @@ public:
   void register_motion_end_callback(motion_end_callback_func_t motion_end_cb);
 
   void register_path_callback(path_callback_func_t path_cb);
-
 
 private:
   velocity_callback_func_t vel_cb_;

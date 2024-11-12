@@ -4,12 +4,12 @@
 #ifndef QRB_MOTION_MANAGER__COMMON_HPP_
 #define QRB_MOTION_MANAGER__COMMON_HPP_
 
-#include <iostream>
-#include <thread>
-#include <memory>
-#include <functional>
-#include <mutex>
 #include <cmath>
+#include <functional>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <thread>
 
 namespace qrb
 {
@@ -68,7 +68,8 @@ enum class PATH_TYPE : int
   TRACING_PATH,
 };
 
-class MotionInfo {
+class MotionInfo
+{
 public:
   MOTION_TYPE motion_type;
   VELOCITY_LEVEL velocity_level;
@@ -81,8 +82,7 @@ public:
   double radius;
   double angle;
 
-  void to_string() {
-  }
+  void to_string() {}
 };
 
 class CircleMotionInfo : public qrb::motion_manager::MotionInfo
@@ -92,8 +92,7 @@ public:
   int lap_num;
   bool direction;
 
-  void to_string() {
-  }
+  void to_string() {}
 };
 
 class LineMotionInfo : public qrb::motion_manager::MotionInfo
@@ -101,8 +100,7 @@ class LineMotionInfo : public qrb::motion_manager::MotionInfo
 public:
   double distance;
 
-  void to_string() {
-  }
+  void to_string() {}
 };
 
 class RotationMotionInfo : public qrb::motion_manager::MotionInfo
@@ -110,8 +108,7 @@ class RotationMotionInfo : public qrb::motion_manager::MotionInfo
 public:
   double angle;
 
-  void to_string() {
-  }
+  void to_string() {}
 };
 
 class RectangleMotionInfo : public qrb::motion_manager::MotionInfo
@@ -121,8 +118,7 @@ public:
   double height;
   bool direction;
 
-  void to_string() {
-  }
+  void to_string() {}
 };
 
 class StringUtil
@@ -192,7 +188,7 @@ public:
     return new_angle;
   }
 
-    // convert angle to [-PI ~ PI]
+  // convert angle to [-PI ~ PI]
   static double convert_angle_to_PI(double angle)
   {
     auto new_angle = std::fmod(angle, 2.0f * PI);
@@ -207,10 +203,12 @@ public:
 
 // ================= motion mananger callback ======================
 typedef std::function<void(bool on_motion)> motion_status_callback_func_t;
-typedef std::function<void(int request_id, MOTION_TYPE type, COMMAND_STATUS status)> motion_command_callabck_func_t;
+typedef std::function<void(int request_id, MOTION_TYPE type, COMMAND_STATUS status)>
+    motion_command_callabck_func_t;
 
 // ================= motion machine callback ======================
-typedef std::function<void(int request_id, MOTION_TYPE type, COMMAND_STATUS status)> machine_command_callback_func_t;
+typedef std::function<void(int request_id, MOTION_TYPE type, COMMAND_STATUS status)>
+    machine_command_callback_func_t;
 
 // ================= motion planner callback ======================
 typedef std::function<void(motion_velocity velocity)> velocity_callback_func_t;

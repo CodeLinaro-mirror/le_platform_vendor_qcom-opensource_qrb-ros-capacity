@@ -8,8 +8,7 @@ namespace qrb
 namespace motion_manager
 {
 
-MotionMachine::MotionMachine(std::shared_ptr<PlannerController> planner)
-  : planner_(planner)
+MotionMachine::MotionMachine(std::shared_ptr<PlannerController> planner) : planner_(planner)
 {
   std::cout << "MotionMachine  create" << std::endl;
   init_machine();
@@ -25,8 +24,9 @@ MotionMachine::~MotionMachine()
   }
 }
 
-void MotionMachine::process_motion_start_command(
- std::shared_ptr<MotionInfo> motion_info, int request_id, machine_command_callback_func_t callback)
+void MotionMachine::process_motion_start_command(std::shared_ptr<MotionInfo> motion_info,
+    int request_id,
+    machine_command_callback_func_t callback)
 {
   std::cout << "MotionMachine  process_motion_start_command" << std::endl;
   Message msg;
@@ -81,16 +81,13 @@ void MotionMachine::init_machine()
   current_state_ = MACHINE_STATE::IDLE;
   std::cout << "init machine to IDLE" << std::endl;
   // register planner motion end callback
-  motion_end_callback_func_t end_callback =
-    [&]() {
-    process_motion_end_command();
-  };
+  motion_end_callback_func_t end_callback = [&]() { process_motion_end_command(); };
 
   planner_->register_motion_end_callback(end_callback);
 
   // create/start thread
   machine_thread_ =
-        std::make_shared<std::thread>(std::mem_fn(&MotionMachine::handle_message), this);
+      std::make_shared<std::thread>(std::mem_fn(&MotionMachine::handle_message), this);
 }
 
 void MotionMachine::handle_message()
@@ -118,51 +115,51 @@ bool MotionMachine::update_machine_state(Message message)
 {
   std::cout << "MotionMachine  update_machine_state message.type:" << message.type << std::endl;
 
-  switch (message.type)
-  {
-  case Message::MOTION_START_COMMAND:
-    if(current_state_ == MACHINE_STATE::IDLE) {
-      return enter_on_motion_state(message);
-    } else {
-      if (message.cb != nullptr) {
-        message.cb(message.request_id, (message.motion_info)->motion_type, COMMAND_STATUS::START_FAILED);
+  switch (message.type) {
+    case Message::MOTION_START_COMMAND:
+      if (current_state_ == MACHINE_STATE::IDLE) {
+        return enter_on_motion_state(message);
+      } else {
+        if (message.cb != nullptr) {
+          message.cb(
+              message.request_id, (message.motion_info)->motion_type, COMMAND_STATUS::START_FAILED);
+        }
+        return false;
       }
+      break;
+    case Message::MOTION_STOP_COMMAND:
+      if (current_state_ == MACHINE_STATE::ON_MOTION) {
+        return enter_idle_state();
+      } else {
+        return false;
+      }
+      break;
+    case Message::MOTION_END_COMMAND:
+      if (current_state_ == MACHINE_STATE::ON_MOTION) {
+        return enter_idle_state();
+      } else {
+        return false;
+      }
+      break;
+    case Message::ABNORMAL_COMMAND:
+      if (current_state_ != MACHINE_STATE::ABNORMAL) {
+        return enter_abnormal_state();
+      } else {
+        std::cout << "current state is already ABNORMAL" << std::endl;
+        return false;
+      }
+      break;
+    case Message::NORMAL_COMMAND:
+      if (current_state_ == MACHINE_STATE::ABNORMAL) {
+        return enter_idle_state();
+      } else {
+        return false;
+      }
+      break;
+    default:
+      std::cout << "message type not support" << message.type << std::endl;
       return false;
-    }
-    break;
-  case Message::MOTION_STOP_COMMAND:
-    if (current_state_ == MACHINE_STATE::ON_MOTION) {
-      return enter_idle_state();
-    } else {
-      return false;
-    }
-    break;
-  case Message::MOTION_END_COMMAND:
-    if (current_state_ == MACHINE_STATE::ON_MOTION) {
-      return enter_idle_state();
-    } else {
-      return false;
-    }
-    break;
-  case Message::ABNORMAL_COMMAND:
-    if (current_state_ != MACHINE_STATE::ABNORMAL) {
-      return enter_abnormal_state();
-    } else {
-      std::cout << "current state is already ABNORMAL" << std::endl;
-      return false;
-    }
-    break;
-  case Message::NORMAL_COMMAND:
-    if (current_state_ == MACHINE_STATE::ABNORMAL) {
-      return enter_idle_state();
-    } else {
-      return false;
-    }
-    break;
-  default:
-    std::cout << "message type not support" << message.type << std::endl;
-    return false;
-    break;
+      break;
   }
 }
 
@@ -175,7 +172,8 @@ bool MotionMachine::enter_on_motion_state(Message message)
   if (!result) {
     std::cerr << "create_planner failed" << std::endl;
     if (message.cb) {
-      message.cb(message.request_id, (message.motion_info)->motion_type, COMMAND_STATUS::START_FAILED);
+      message.cb(
+          message.request_id, (message.motion_info)->motion_type, COMMAND_STATUS::START_FAILED);
     }
     return false;
   }
@@ -196,7 +194,6 @@ bool MotionMachine::enter_on_motion_state(Message message)
   return true;
 }
 
-
 bool MotionMachine::enter_idle_state()
 {
   std::cout << "MotionMachine  enter_idle_state" << std::endl;
@@ -212,7 +209,7 @@ bool MotionMachine::enter_idle_state()
     // notify machine_command_callback_func_t
     if (current_motion_message_.cb) {
       current_motion_message_.cb(current_motion_message_.request_id,
-        (current_motion_message_.motion_info)->motion_type, COMMAND_STATUS::END);
+          (current_motion_message_.motion_info)->motion_type, COMMAND_STATUS::END);
     }
   }
 
@@ -240,7 +237,7 @@ bool MotionMachine::enter_abnormal_state()
 
     if (current_motion_message_.cb) {
       current_motion_message_.cb(current_motion_message_.request_id,
-        (current_motion_message_.motion_info)->motion_type, COMMAND_STATUS::END);
+          (current_motion_message_.motion_info)->motion_type, COMMAND_STATUS::END);
     }
   }
 

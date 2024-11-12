@@ -56,8 +56,10 @@ int MotionService::request_arc_motion(VELOCITY_LEVEL velocity, double radius, do
   return motion_manager_->request_arc_motion(velocity, radius, angle);
 }
 
-int MotionService::request_circle_motion(VELOCITY_LEVEL velocity, double radius, int lap_num,
-                                         bool direction)
+int MotionService::request_circle_motion(VELOCITY_LEVEL velocity,
+    double radius,
+    int lap_num,
+    bool direction)
 {
   return motion_manager_->request_circle_motion(velocity, radius, lap_num, direction);
 }
@@ -67,8 +69,10 @@ int MotionService::request_line_motion(VELOCITY_LEVEL velocity, double distance)
   return motion_manager_->request_line_motion(velocity, distance);
 }
 
-int MotionService::request_rectangle_motion(VELOCITY_LEVEL velocity, double width, double height,
-                                            bool direction)
+int MotionService::request_rectangle_motion(VELOCITY_LEVEL velocity,
+    double width,
+    double height,
+    bool direction)
 {
   return motion_manager_->request_rectangle_motion(velocity, width, height, direction);
 }
@@ -118,7 +122,7 @@ void MotionService::init()
   machine_ = std::make_shared<MotionMachine>(planner_);
   status_monitor_ = std::make_shared<StatusMonitor>(machine_);
   motion_manager_ =
-    std::make_shared<MotionManager>(machine_, planner_, status_monitor_, config_manager_);
+      std::make_shared<MotionManager>(machine_, planner_, status_monitor_, config_manager_);
 }
 
 }  // namespace motion_manager

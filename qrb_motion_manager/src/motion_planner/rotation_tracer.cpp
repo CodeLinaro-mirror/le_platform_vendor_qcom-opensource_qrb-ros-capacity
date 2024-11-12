@@ -9,8 +9,8 @@ namespace motion_manager
 {
 
 RotationTracer::RotationTracer(velocity_callback_func_t velocity_cb,
-                               motion_pose pose,
-                               std::shared_ptr<ConfigManager> config_manager)
+    motion_pose pose,
+    std::shared_ptr<ConfigManager> config_manager)
   : velocity_cb_(velocity_cb), config_manager_(config_manager)
 {
   std::cout << "RotationTracer  create" << std::endl;
@@ -30,8 +30,8 @@ void RotationTracer::stop_running()
 }
 
 bool RotationTracer::trace_rotation_motion(double target_angle,
-                                           bool end_path,
-                                           VELOCITY_LEVEL velocity_level)
+    bool end_path,
+    VELOCITY_LEVEL velocity_level)
 {
   std::cout << "RotationTracer  trace_rotation_motion, target_angle:" << target_angle << std::endl;
   motion_pose start_pose = current_pose_;
@@ -41,8 +41,7 @@ bool RotationTracer::trace_rotation_motion(double target_angle,
   motion_velocity velocity;
   velocity.line_velocity = 0.0f;
 
-  while (running_)
-  {
+  while (running_) {
     velocity.angle_velocity = config_manager_->get_angle_velocity(velocity_level);
     bool dirction;
     if (target_angle > 0) {

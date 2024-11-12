@@ -21,9 +21,9 @@ class MotionManager
 {
 public:
   MotionManager(std::shared_ptr<MotionMachine> machine,
-                std::shared_ptr<PlannerController> planner,
-                std::shared_ptr<StatusMonitor> status_monitor,
-                std::shared_ptr<ConfigManager> config_manager);
+      std::shared_ptr<PlannerController> planner,
+      std::shared_ptr<StatusMonitor> status_monitor,
+      std::shared_ptr<ConfigManager> config_manager);
 
   ~MotionManager();
 
@@ -45,13 +45,14 @@ public:
 
   int request_line_motion(VELOCITY_LEVEL velocity, double distance);
 
-  int request_rectangle_motion(VELOCITY_LEVEL velocity, double width, double height,
-                               bool direction);
+  int request_rectangle_motion(VELOCITY_LEVEL velocity,
+      double width,
+      double height,
+      bool direction);
 
   int request_rotation_motion(VELOCITY_LEVEL velocity, double angle);
 
   bool request_stop_motion(int request_id);
-
 
 private:
   int generate_request_id();
@@ -65,7 +66,6 @@ private:
   void receive_state_change(MACHINE_STATE old_state, MACHINE_STATE current_state);
 
   void send_machine_command(int request_id, std::shared_ptr<MotionInfo> motion);
-
 
   std::vector<velocity_callback_func_t> motion_velocity_cb_;
   std::vector<motion_status_callback_func_t> motion_status_cb_;

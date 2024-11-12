@@ -16,17 +16,15 @@ namespace motion_manager
 class PurePursuit
 {
 public:
-
   PurePursuit(bool debug);
 
   ~PurePursuit();
 
-  void set_path(std::vector<motion_pose>& path, double front_distance);
+  void set_path(std::vector<motion_pose> & path, double front_distance);
 
-  int calculate_velocity_from_path(motion_pose pose, motion_velocity& velocity, int scope);
+  int calculate_velocity_from_path(motion_pose pose, motion_velocity & velocity, int scope);
 
 private:
-
   int get_nearest_pose_index(int start_index, motion_pose pose, int scope);
 
   int get_front_pose_index(int start_index, motion_pose pose, int scope);

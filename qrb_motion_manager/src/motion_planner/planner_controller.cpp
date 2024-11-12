@@ -27,8 +27,8 @@ bool PlannerController::create_planner(std::shared_ptr<MotionInfo> motion)
   std::lock_guard<std::mutex> lock(mutex_);
   std::cout << "PlannerController  create_planner" << std::endl;
   if (config_manager_->get_robot_mode() == ROBOT_MODE::DIFFERENTIAL_DRIVE) {
-    current_planner_ = std::shared_ptr<GlobalMotionPlanner>(new GlobalMotionPlanner(
-      vel_cb_, motion_end_cb_, path_cb_, current_pose_, config_manager_));
+    current_planner_ = std::shared_ptr<GlobalMotionPlanner>(
+        new GlobalMotionPlanner(vel_cb_, motion_end_cb_, path_cb_, current_pose_, config_manager_));
     current_planner_->start_motion_planning(motion);
     return true;
   } else {

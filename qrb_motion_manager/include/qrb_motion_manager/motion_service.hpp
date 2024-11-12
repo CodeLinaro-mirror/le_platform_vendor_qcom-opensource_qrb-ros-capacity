@@ -8,10 +8,10 @@
 
 #include "qrb_motion_manager/common/common.hpp"
 #include "qrb_motion_manager/common/config_manager.hpp"
-#include "qrb_motion_manager/motion_manager/motion_manager.hpp"
-#include "qrb_motion_manager/status_monitor/status_monitor.hpp"
 #include "qrb_motion_manager/motion_machine/motion_machine.hpp"
+#include "qrb_motion_manager/motion_manager/motion_manager.hpp"
 #include "qrb_motion_manager/motion_planner/planner_controller.hpp"
+#include "qrb_motion_manager/status_monitor/status_monitor.hpp"
 
 namespace qrb
 {
@@ -41,8 +41,10 @@ public:
 
   int request_line_motion(VELOCITY_LEVEL velocity, double distance);
 
-  int request_rectangle_motion(VELOCITY_LEVEL velocity, double width, double height,
-                               bool direction);
+  int request_rectangle_motion(VELOCITY_LEVEL velocity,
+      double width,
+      double height,
+      bool direction);
 
   int request_rotation_motion(VELOCITY_LEVEL velocity, double angle);
 

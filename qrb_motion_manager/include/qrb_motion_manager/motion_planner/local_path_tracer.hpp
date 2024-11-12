@@ -19,14 +19,15 @@ class LocalPathTracer
 {
 public:
   LocalPathTracer(velocity_callback_func_t velocity_cb,
-                  std::shared_ptr<PurePursuit> pure_pursuit,
-                  motion_pose pose,
-                  std::shared_ptr<ConfigManager> config_manager);
+      std::shared_ptr<PurePursuit> pure_pursuit,
+      motion_pose pose,
+      std::shared_ptr<ConfigManager> config_manager);
 
   ~LocalPathTracer();
 
-  bool trace_local_path(std::vector<motion_pose>& path, bool end_path,
-                        VELOCITY_LEVEL velocity_level);
+  bool trace_local_path(std::vector<motion_pose> & path,
+      bool end_path,
+      VELOCITY_LEVEL velocity_level);
 
   void update_pose(motion_pose pose);
 

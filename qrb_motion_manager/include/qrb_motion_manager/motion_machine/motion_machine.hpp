@@ -24,7 +24,7 @@ enum class MACHINE_STATE : int
 };
 
 typedef std::function<void(MACHINE_STATE old_state, MACHINE_STATE current_state)>
-  state_change_callback_func_t;
+    state_change_callback_func_t;
 
 class MotionMachine
 {
@@ -34,8 +34,8 @@ public:
   ~MotionMachine();
 
   void process_motion_start_command(std::shared_ptr<MotionInfo> motion_info,
-                                    int request_id,
-                                    machine_command_callback_func_t callback);
+      int request_id,
+      machine_command_callback_func_t callback);
 
   void process_motion_stop_command(int request_id);
 
@@ -64,7 +64,6 @@ private:
 
   bool enter_abnormal_state();
 
-
   MACHINE_STATE current_state_;
   MACHINE_STATE old_state_;
   std::vector<state_change_callback_func_t> state_change_cb_;
@@ -77,6 +76,5 @@ private:
 
 }  // namespace motion_manager
 }  // namespace qrb
-
 
 #endif  // QRB_MOTION_MANAGER__MOTION_MACHINE_HPP_

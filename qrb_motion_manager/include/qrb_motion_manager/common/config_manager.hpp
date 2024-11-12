@@ -6,9 +6,9 @@
 
 #define CONFIG_FILE_PATH ("/etc/motion_manager_config.conf")
 
+#include <exception>
 #include <memory>
 #include <string>
-#include <exception>
 
 #include "qrb_motion_manager/common/common.hpp"
 

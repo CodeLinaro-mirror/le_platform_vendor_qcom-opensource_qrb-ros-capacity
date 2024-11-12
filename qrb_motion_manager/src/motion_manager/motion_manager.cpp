@@ -9,15 +9,18 @@ namespace motion_manager
 {
 
 MotionManager::MotionManager(std::shared_ptr<MotionMachine> machine,
-                             std::shared_ptr<PlannerController> planner,
-                             std::shared_ptr<StatusMonitor> status_monitor,
-                             std::shared_ptr<ConfigManager> config_manager)
-  : machine_(machine), planner_(planner), status_monitor_(status_monitor), config_manager_(config_manager)
+    std::shared_ptr<PlannerController> planner,
+    std::shared_ptr<StatusMonitor> status_monitor,
+    std::shared_ptr<ConfigManager> config_manager)
+  : machine_(machine)
+  , planner_(planner)
+  , status_monitor_(status_monitor)
+  , config_manager_(config_manager)
 {
   std::cout << "MotionManager  create" << std::endl;
   // register machine state callback
-  state_change_callback_func_t state_callback =
-    [&](MACHINE_STATE old_state, MACHINE_STATE current_state) {
+  state_change_callback_func_t state_callback = [&](MACHINE_STATE old_state,
+                                                    MACHINE_STATE current_state) {
     receive_state_change(old_state, current_state);
   };
   machine_->register_state_change_callback(state_callback);
@@ -84,8 +87,7 @@ void MotionManager::notify_motion_status(bool on_motion)
   }
 }
 
-void MotionManager::notify_command_status(
-  int request_id, MOTION_TYPE type, COMMAND_STATUS status)
+void MotionManager::notify_command_status(int request_id, MOTION_TYPE type, COMMAND_STATUS status)
 {
   std::cout << "MotionManager  notify_command_status, request_id:" << request_id << std::endl;
 
@@ -104,17 +106,15 @@ void MotionManager::notify_command_status(
 void MotionManager::send_machine_command(int request_id, std::shared_ptr<MotionInfo> motion)
 {
   std::cout << "MotionManager  send_machine_command request_id:" << request_id << std::endl;
-  machine_command_callback_func_t machine_command_callback =
-    [&](int id, MOTION_TYPE type, COMMAND_STATUS status) {
+  machine_command_callback_func_t machine_command_callback = [&](int id, MOTION_TYPE type,
+                                                                 COMMAND_STATUS status) {
     notify_command_status(id, type, status);
   };
   machine_->process_motion_start_command(motion, request_id, machine_command_callback);
 }
 
-
 // ========================== request motion ==========================
-int MotionManager::request_arc_motion(
-  VELOCITY_LEVEL velocity, double radius, double angle)
+int MotionManager::request_arc_motion(VELOCITY_LEVEL velocity, double radius, double angle)
 {
   std::cout << "MotionManager  request_arc_motion" << std::endl;
   // check navigation
@@ -154,8 +154,10 @@ int MotionManager::request_arc_motion(
   return request_id;
 }
 
-int MotionManager::request_circle_motion(
-  VELOCITY_LEVEL velocity, double radius, int lap_num, bool direction)
+int MotionManager::request_circle_motion(VELOCITY_LEVEL velocity,
+    double radius,
+    int lap_num,
+    bool direction)
 {
   std::cout << "MotionManager  request_circle_motion" << std::endl;
 
@@ -200,7 +202,7 @@ int MotionManager::request_circle_motion(
 
 int MotionManager::request_line_motion(VELOCITY_LEVEL velocity, double distance)
 {
-    std::cout << "MotionManager request_line_motion" << std::endl;
+  std::cout << "MotionManager request_line_motion" << std::endl;
   // check navigation
   if (status_monitor_->get_navigation_status()) {
     std::cout << "navigation is running, request motion failed" << std::endl;
@@ -230,8 +232,10 @@ int MotionManager::request_line_motion(VELOCITY_LEVEL velocity, double distance)
   return request_id;
 }
 
-int MotionManager::request_rectangle_motion(VELOCITY_LEVEL velocity, double width,
-                                            double height, bool direction)
+int MotionManager::request_rectangle_motion(VELOCITY_LEVEL velocity,
+    double width,
+    double height,
+    bool direction)
 {
   std::cout << "MotionManager request_rectangle_motion" << std::endl;
   // check navigation
