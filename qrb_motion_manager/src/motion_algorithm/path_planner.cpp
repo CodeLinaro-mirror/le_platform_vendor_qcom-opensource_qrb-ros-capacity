@@ -52,7 +52,7 @@ void PathPlanner::convert_circle_motion_to_path(std::shared_ptr<MotionInfo> moti
   std::shared_ptr<CircleMotionInfo> circle_motion =
       std::dynamic_pointer_cast<CircleMotionInfo>(motion);
   if (circle_motion == nullptr) {
-    std::cerr << "PathPlanner  CircleMotionInfo convert error" << std::endl;
+    std::cerr << "CircleMotionInfo convert error" << std::endl;
     return;
   }
 
@@ -201,8 +201,8 @@ void PathPlanner::convert_line_motion_to_path(std::shared_ptr<MotionInfo> motion
     pose.y = start_pose.y + current_distance * sin(start_pose.angle);
     pose.angle = start_pose.angle;
     if (debug_) {
-      std::cout << "index:" << index << ", pose.x:" << pose.x << ", pose.y:" << pose.y
-                << ", pose.angle:" << pose.angle << std::endl;
+      std::cout << "convert_line_motion_to_path index:" << index << ", pose.x:" << pose.x
+                << ", pose.y:" << pose.y << ", pose.angle:" << pose.angle << std::endl;
     }
     path.push_back(pose);
     index++;
