@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <mutex>
+#include <condition_variable>
 #include <string>
 #include <thread>
 #include <vector>
@@ -44,6 +45,7 @@ private:
   std::vector<std::string> contains_;
   bool running_{ false };
   std::mutex mtx_;
+  std::condition_variable cv_;
   std::shared_ptr<std::thread> thread_;
 };
 

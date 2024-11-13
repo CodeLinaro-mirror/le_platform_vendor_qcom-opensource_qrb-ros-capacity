@@ -6,7 +6,7 @@
 
 namespace qrb::vision_manager
 {
-VideoExecutor::VideoExecutor(std::shared_ptr<CallbackManager>& cb_manager, const uint8_t camera_id)
+VideoExecutor::VideoExecutor(std::shared_ptr<CallbackManager> & cb_manager, const uint8_t camera_id)
   : ExecutorBase(cb_manager, camera_id)
 {
 }
@@ -16,7 +16,7 @@ VideoExecutor::~VideoExecutor()
   status_list_.clear();
 }
 
-bool VideoExecutor::enable(int height, int width, CameraStatus& cam_status)
+bool VideoExecutor::enable(int height, int width, CameraStatus & cam_status)
 {
   std::vector<ComponentInfo> component_infos;
 
@@ -39,9 +39,9 @@ bool VideoExecutor::enable(int height, int width, CameraStatus& cam_status)
     ret = get_resize_node_info(resize_info, height, width);
     if (!ret) {
       cb_manager_->send_task_result({}, {},
-                                    "please add resize config in config file due to camera "
-                                    "resolution can not meet requirement",
-                                    false);
+          "please add resize config in config file due to camera "
+          "resolution can not meet requirement",
+          false);
       return false;
     }
     component_infos.push_back(resize_info);
@@ -51,27 +51,25 @@ bool VideoExecutor::enable(int height, int width, CameraStatus& cam_status)
   ret = get_video_node_info(video_info, height, width);
   if (!ret) {
     cb_manager_->send_task_result({}, {},
-                                  "please add video_info config in config file due to can not meet "
-                                  "requirement",
-                                  false);
+        "please add video_info config in config file due to can not meet "
+        "requirement",
+        false);
     return false;
   }
   component_infos.push_back(video_info);
 
   std::string topic_name;
   int pipeline;
-  ret =
-      cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_CREATE, pipeline_id_,
-                                         component_infos, std::vector<int>(), topic_name, pipeline);
+  ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_CREATE, pipeline_id_,
+      component_infos, std::vector<int>(), topic_name, pipeline);
   std::cout << "[VideoExecutor]: send create pipeline request" << std::endl;
   if (!ret) {
     cb_manager_->send_task_result({}, {}, "create pipeline failed", false);
     return false;
   }
   pipeline_id_ = pipeline;
-  ret =
-      cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_LOAD, pipeline_id_, component_infos,
-                                         std::vector<int>(), topic_name, pipeline);
+  ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_LOAD, pipeline_id_,
+      component_infos, std::vector<int>(), topic_name, pipeline);
   std::cout << "[VideoExecutor]: send pipeline load request" << std::endl;
   if (!ret) {
     cb_manager_->send_task_result({}, {}, "send pipeline request failed", false);
@@ -149,15 +147,15 @@ bool VideoExecutor::stop(int height, int width, bool stop_camera)
   if (height == 0 && width == 0) {
     bool ret;
     if (stop_camera) {
-      ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_DESTROY, pipeline_id_, info,
-                                               ids, topic_name, pipeline);
+      ret = cb_manager_->send_pipeline_request(
+          TaskCommand::PIPELINE_DESTROY, pipeline_id_, info, ids, topic_name, pipeline);
     } else {
       // remove this task 's node in pipeline
       for (auto it = status_list_.begin() + 1; it != status_list_.end(); it++) {
         ids.push_back((*it).unique_id);
       }
-      ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_UNLOAD, pipeline_id_, info,
-                                               ids, topic_name, pipeline);
+      ret = cb_manager_->send_pipeline_request(
+          TaskCommand::PIPELINE_UNLOAD, pipeline_id_, info, ids, topic_name, pipeline);
     }
     if (ret) {
       status_list_.clear();
@@ -182,12 +180,12 @@ bool VideoExecutor::stop(int height, int width, bool stop_camera)
       bool ret;
       // 能够单独停止这个node
       if (status_list_[0].call_number == 1 && stop_camera) {
-        ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_DESTROY, pipeline_id_, info,
-                                                 ids, topic_name, pipeline);
+        ret = cb_manager_->send_pipeline_request(
+            TaskCommand::PIPELINE_DESTROY, pipeline_id_, info, ids, topic_name, pipeline);
       } else {
         ids.push_back((*it).unique_id);
-        ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_UNLOAD, pipeline_id_, info,
-                                                 ids, topic_name, pipeline);
+        ret = cb_manager_->send_pipeline_request(
+            TaskCommand::PIPELINE_UNLOAD, pipeline_id_, info, ids, topic_name, pipeline);
       }
       if (ret) {
         cb_manager_->send_task_result({}, {}, "", true);
@@ -223,9 +221,9 @@ void VideoExecutor::add_new_listener(int height, int width)
 
   if (node_name.empty()) {
     cb_manager_->send_task_result({}, {},
-                                  "There is no node here to meet this requirement, please stop "
-                                  "this camera and start the new one",
-                                  false);
+        "There is no node here to meet this requirement, please stop "
+        "this camera and start the new one",
+        false);
     return;
   }
 

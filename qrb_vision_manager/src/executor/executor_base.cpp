@@ -14,14 +14,15 @@ const std::string ExecutorBase::OBJECT_DETECT = "object_detect";
 const std::string ExecutorBase::IMAGE_SEGEMENT = "image_segement";
 const std::string ExecutorBase::QRCODE_DETECT = "qrcode_detect";
 
-ExecutorBase::ExecutorBase(std::shared_ptr<CallbackManager>& cb_manager, const uint8_t camera_id)
+ExecutorBase::ExecutorBase(std::shared_ptr<CallbackManager> & cb_manager, const uint8_t camera_id)
   : cb_manager_(cb_manager), camera_id_(camera_id)
 {
   parameter_manager_ = ParameterManager::get_instance();
 }
 
-bool ExecutorBase::get_parameter_from_node_info(const std::vector<std::string>& param_name_list,
-                                                const std::string& parameter_name, int& index)
+bool ExecutorBase::get_parameter_from_node_info(const std::vector<std::string> & param_name_list,
+    const std::string & parameter_name,
+    int & index)
 {
   auto it = std::find(param_name_list.begin(), param_name_list.end(), parameter_name);
   if (it == param_name_list.end()) {
@@ -31,9 +32,12 @@ bool ExecutorBase::get_parameter_from_node_info(const std::vector<std::string>& 
   return true;
 }
 
-bool ExecutorBase::get_camera_node_info(ComponentInfo& component_info, bool& need_resize,
-                                        int& camera_height, int& camera_width, int require_height,
-                                        int require_width)
+bool ExecutorBase::get_camera_node_info(ComponentInfo & component_info,
+    bool & need_resize,
+    int & camera_height,
+    int & camera_width,
+    int require_height,
+    int require_width)
 {
   NodeInfo info;
   std::string node_name = "camera";
@@ -55,8 +59,8 @@ bool ExecutorBase::get_camera_node_info(ComponentInfo& component_info, bool& nee
 
   auto param_list = info.parameter_list.find(std::to_string(camera_id_))->second;
 
-  ret = add_parameter_to_component_info(info.parameter_name_list, param_list, "camera_info_path",
-                                        component_info.parameters);
+  ret = add_parameter_to_component_info(
+      info.parameter_name_list, param_list, "camera_info_path", component_info.parameters);
   if (!ret) {
     return false;
   }
@@ -132,8 +136,9 @@ bool ExecutorBase::get_camera_node_info(ComponentInfo& component_info, bool& nee
   return true;
 }
 
-bool ExecutorBase::get_resize_node_info(ComponentInfo& component_info, int require_height,
-                                        int require_width)
+bool ExecutorBase::get_resize_node_info(ComponentInfo & component_info,
+    int require_height,
+    int require_width)
 {
   NodeInfo info;
   bool ret = parameter_manager_->get_node_parameter("resize", info);
@@ -163,7 +168,7 @@ bool ExecutorBase::get_resize_node_info(ComponentInfo& component_info, int requi
   return true;
 }
 
-bool ExecutorBase::get_color_convert_node_info(ComponentInfo& component_info, int require_type)
+bool ExecutorBase::get_color_convert_node_info(ComponentInfo & component_info, int require_type)
 {
   NodeInfo info;
   bool ret = parameter_manager_->get_node_parameter("color_convert", info);
@@ -179,12 +184,12 @@ bool ExecutorBase::get_color_convert_node_info(ComponentInfo& component_info, in
 
   auto param_list = info.parameter_list.begin()->second;
   ret = add_parameter_to_component_info(info.parameter_name_list, param_list, "conversion_type",
-                                        component_info.parameters, require_type);
+      component_info.parameters, require_type);
 
   return ret;
 }
 
-bool ExecutorBase::get_nn_node_info(ComponentInfo& component_info, int require_type)
+bool ExecutorBase::get_nn_node_info(ComponentInfo & component_info, int require_type)
 {
   NodeInfo info;
   bool ret = parameter_manager_->get_node_parameter("nn", info);
@@ -213,12 +218,12 @@ bool ExecutorBase::get_nn_node_info(ComponentInfo& component_info, int require_t
 
   auto param_list = (info.parameter_list.find(type))->second;
 
-  ret = add_parameter_to_component_info(info.parameter_name_list, param_list, "model_path",
-                                        component_info.parameters);
+  ret = add_parameter_to_component_info(
+      info.parameter_name_list, param_list, "model_path", component_info.parameters);
   return ret;
 }
 
-bool ExecutorBase::get_yolo_object_det_post_process_node_info(ComponentInfo& component_info)
+bool ExecutorBase::get_yolo_object_det_post_process_node_info(ComponentInfo & component_info)
 {
   NodeInfo info;
   bool ret = parameter_manager_->get_node_parameter("yolo_object_det_post_process", info);
@@ -235,24 +240,24 @@ bool ExecutorBase::get_yolo_object_det_post_process_node_info(ComponentInfo& com
 
   auto param_list = info.parameter_list.begin()->second;
 
-  ret = add_parameter_to_component_info(info.parameter_name_list, param_list, "label_file",
-                                        component_info.parameters);
+  ret = add_parameter_to_component_info(
+      info.parameter_name_list, param_list, "label_file", component_info.parameters);
   if (!ret) {
     return false;
   }
 
-  ret = add_parameter_to_component_info(info.parameter_name_list, param_list, "score_thres",
-                                        component_info.parameters);
+  ret = add_parameter_to_component_info(
+      info.parameter_name_list, param_list, "score_thres", component_info.parameters);
   if (!ret) {
     return false;
   }
 
-  ret = add_parameter_to_component_info(info.parameter_name_list, param_list, "iou_thres",
-                                        component_info.parameters);
+  ret = add_parameter_to_component_info(
+      info.parameter_name_list, param_list, "iou_thres", component_info.parameters);
   return ret;
 }
 
-bool ExecutorBase::get_yolo_pre_process_node_info(ComponentInfo& component_info)
+bool ExecutorBase::get_yolo_pre_process_node_info(ComponentInfo & component_info)
 {
   NodeInfo info;
   bool ret = parameter_manager_->get_node_parameter("yolo_pre_process", info);
@@ -269,7 +274,7 @@ bool ExecutorBase::get_yolo_pre_process_node_info(ComponentInfo& component_info)
   return true;
 }
 
-bool ExecutorBase::get_yolo_image_seg_post_process_node_info(ComponentInfo& component_info)
+bool ExecutorBase::get_yolo_image_seg_post_process_node_info(ComponentInfo & component_info)
 {
   NodeInfo info;
   bool ret = parameter_manager_->get_node_parameter("yolo_image_seg_post_process", info);
@@ -286,27 +291,28 @@ bool ExecutorBase::get_yolo_image_seg_post_process_node_info(ComponentInfo& comp
 
   auto param_list = info.parameter_list.begin()->second;
 
-  ret = add_parameter_to_component_info(info.parameter_name_list, param_list, "label_file",
-                                        component_info.parameters);
+  ret = add_parameter_to_component_info(
+      info.parameter_name_list, param_list, "label_file", component_info.parameters);
   if (!ret) {
     return false;
   }
 
-  ret = add_parameter_to_component_info(info.parameter_name_list, param_list, "score_thres",
-                                        component_info.parameters);
+  ret = add_parameter_to_component_info(
+      info.parameter_name_list, param_list, "score_thres", component_info.parameters);
   if (!ret) {
     return false;
   }
 
-  ret = add_parameter_to_component_info(info.parameter_name_list, param_list, "iou_thres",
-                                        component_info.parameters);
+  ret = add_parameter_to_component_info(
+      info.parameter_name_list, param_list, "iou_thres", component_info.parameters);
   return ret;
 }
 
-bool ExecutorBase::add_parameter_to_component_info(
-    const std::vector<std::string>& param_name_list,
-    const std::vector<std::vector<std::string>>& param_list, const std::string& param_name,
-    std::vector<std::string>& parameters, int reindex)
+bool ExecutorBase::add_parameter_to_component_info(const std::vector<std::string> & param_name_list,
+    const std::vector<std::vector<std::string>> & param_list,
+    const std::string & param_name,
+    std::vector<std::string> & parameters,
+    int reindex)
 {
   int index;
   bool ret = get_parameter_from_node_info(param_name_list, param_name, index);
@@ -320,10 +326,10 @@ bool ExecutorBase::add_parameter_to_component_info(
   return ret;
 }
 
-bool ExecutorBase::get_parameter_to_component_info(
-    const std::vector<std::string>& param_name_list,
-    const std::vector<std::vector<std::string>>& param_list, const std::string& param_name,
-    std::string& param_output)
+bool ExecutorBase::get_parameter_to_component_info(const std::vector<std::string> & param_name_list,
+    const std::vector<std::vector<std::string>> & param_list,
+    const std::string & param_name,
+    std::string & param_output)
 {
   int index;
   bool ret = get_parameter_from_node_info(param_name_list, param_name, index);
@@ -335,8 +341,9 @@ bool ExecutorBase::get_parameter_to_component_info(
   return ret;
 }
 
-bool ExecutorBase::get_video_node_info(ComponentInfo& component_info, int require_height,
-                                       int require_width)
+bool ExecutorBase::get_video_node_info(ComponentInfo & component_info,
+    int require_height,
+    int require_width)
 {
   NodeInfo info;
   bool ret = parameter_manager_->get_node_parameter("video", info);
