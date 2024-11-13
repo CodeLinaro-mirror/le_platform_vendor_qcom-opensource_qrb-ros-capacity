@@ -4,7 +4,7 @@
 #ifndef QRB_MOTION_MANAGER__CONFIG_MANAGER_HPP_
 #define QRB_MOTION_MANAGER__CONFIG_MANAGER_HPP_
 
-#define CONFIG_FILE_PATH ("/etc/motion_manager_config.conf")
+#define CONFIG_FILE_PATH ("/opt/qcom/qirf-sdk/etc/motion_manager_config.conf")
 
 #include <exception>
 #include <memory>
