@@ -59,16 +59,22 @@ void MotionManager::register_path_callback(path_callback_func_t path_cb)
 // ========================== notify callback==========================
 void MotionManager::receive_state_change(MACHINE_STATE old_state, MACHINE_STATE current_state)
 {
-  std::cout << "MotionManager  receive_state_change old_state:" << (int)old_state
-            << ", current_state:" << (int)current_state << std::endl;
+  std::cout << "MotionManager  receive_state_change old_state:"
+            << StringUtil::machine_state_to_string(old_state)
+            << ", current_state:" << StringUtil::machine_state_to_string(current_state)
+            << std::endl;
 
-  if (current_state == MACHINE_STATE::ON_MOTION) {
-    on_motion_ = true;
+  bool on_motion = false;
+  if (current_state == MACHINE_STATE::IDLE) {
+    machine_on_idle_ = true;
+  } else if (current_state == MACHINE_STATE::ON_MOTION) {
+    machine_on_idle_ = false;
+    on_motion = true;
   } else {
-    on_motion_ = false;
+    machine_on_idle_ = false;
   }
 
-  notify_motion_status(on_motion_);
+  notify_motion_status(on_motion);
 }
 
 void MotionManager::notify_motion_velocity(motion_velocity velocity)
@@ -124,13 +130,18 @@ int MotionManager::request_arc_motion(VELOCITY_LEVEL velocity, double radius, do
   }
 
   // check motion_status
-  if (on_motion_) {
-    std::cout << "motion is running, request motion failed" << std::endl;
+  if (!machine_on_idle_) {
+    std::cout << "machine state is not idle, request motion failed" << std::endl;
     return 0;
   }
 
-  if (std::fabs(angle) > 2 * PI || radius <= 0) {
-    std::cerr << "arc motion parameter error" << std::endl;
+  if (std::fabs(angle) > 2.0f * PI) {
+    angle = std::fmod(angle, 2.0f * PI);
+  }
+  std::cout << "angle:" << angle << std::endl;
+
+  if (radius <= 0) {
+    std::cerr << "arc motion radius parameter error" << std::endl;
     return 0;
   } else {
     auto line_velocity = config_manager_->get_line_velocity(velocity);
@@ -168,14 +179,14 @@ int MotionManager::request_circle_motion(VELOCITY_LEVEL velocity,
   }
 
   // check motion_status
-  if (on_motion_) {
-    std::cout << "motion is running, request motion failed" << std::endl;
+  if (!machine_on_idle_) {
+    std::cout << "machine state is not idle, request motion failed" << std::endl;
     return 0;
   }
 
   // check motion parameters
   if (lap_num <= 0 || radius <= 0) {
-    std::cerr << "arc motion parameter error" << std::endl;
+    std::cerr << "circle motion parameter error" << std::endl;
     return 0;
   } else {
     auto line_velocity = config_manager_->get_line_velocity(velocity);
@@ -210,14 +221,14 @@ int MotionManager::request_line_motion(VELOCITY_LEVEL velocity, double distance)
   }
 
   // check motion_status
-  if (on_motion_) {
-    std::cout << "motion is running, request motion failed" << std::endl;
+  if (!machine_on_idle_) {
+    std::cout << "machine state is not idle, request motion failed" << std::endl;
     return 0;
   }
 
   // check motion parameters
   if (distance <= 0) {
-    std::cerr << "arc motion parameter error" << std::endl;
+    std::cerr << "line motion parameter error" << std::endl;
     return 0;
   }
 
@@ -245,14 +256,14 @@ int MotionManager::request_rectangle_motion(VELOCITY_LEVEL velocity,
   }
 
   // check motion_status
-  if (on_motion_) {
-    std::cout << "motion is running, request motion failed" << std::endl;
+  if (!machine_on_idle_) {
+    std::cout << "machine state is not idle, request motion failed" << std::endl;
     return 0;
   }
 
   // check motion parameters
   if (width <= 0 || height <= 0) {
-    std::cerr << "arc motion parameter error" << std::endl;
+    std::cerr << "rectangle motion parameter error" << std::endl;
     return 0;
   }
 
@@ -280,16 +291,15 @@ int MotionManager::request_rotation_motion(VELOCITY_LEVEL velocity, double angle
   }
 
   // check motion_status
-  if (on_motion_) {
-    std::cout << "motion is running, request motion failed" << std::endl;
+  if (!machine_on_idle_) {
+    std::cout << "machine state is not idle, request motion failed" << std::endl;
     return 0;
   }
 
-  // check motion parameters
-  if (std::fabs(angle) > 2 * PI) {
-    std::cerr << "arc motion parameter error" << std::endl;
-    return 0;
+  if (std::fabs(angle) > 2.0f * PI) {
+    angle = std::fmod(angle, 2.0f * PI);
   }
+  std::cout << "angle:" << angle << std::endl;
 
   auto rotation_motion_info = std::make_shared<RotationMotionInfo>();
   rotation_motion_info->motion_type = MOTION_TYPE::ROTATION_MOTION;

@@ -73,7 +73,7 @@ private:
 
   int request_count_ = 0;
   int current_request_id = 0;
-  bool on_motion_ = false;
+  bool machine_on_idle_ = true;
 
   std::shared_ptr<MotionMachine> machine_;
   std::shared_ptr<PlannerController> planner_;

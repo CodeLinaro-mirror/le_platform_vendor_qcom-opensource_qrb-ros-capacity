@@ -15,14 +15,6 @@ namespace qrb
 {
 namespace motion_manager
 {
-
-enum class MACHINE_STATE : int
-{
-  IDLE = 0,
-  ON_MOTION = 1,
-  ABNORMAL = 2,
-};
-
 typedef std::function<void(MACHINE_STATE old_state, MACHINE_STATE current_state)>
     state_change_callback_func_t;
 

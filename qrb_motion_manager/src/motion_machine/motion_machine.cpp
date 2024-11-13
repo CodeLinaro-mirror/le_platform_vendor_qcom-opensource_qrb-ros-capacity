@@ -108,12 +108,13 @@ void MotionMachine::handle_message()
 
 void MotionMachine::handle_message_failed(Message message)
 {
-  std::cout << "MotionMachine  handle_message_failed message.type:" << message.type << std::endl;
+  std::cout << "MotionMachine  handle_message_failed message.type:"
+            << Message::msg_to_string(message.type) << std::endl;
 }
 
 bool MotionMachine::update_machine_state(Message message)
 {
-  std::cout << "MotionMachine  update_machine_state message.type:" << message.type << std::endl;
+  std::cout << "MotionMachine  message.type:" << Message::msg_to_string(message.type) << std::endl;
 
   switch (message.type) {
     case Message::MOTION_START_COMMAND:
@@ -121,6 +122,7 @@ bool MotionMachine::update_machine_state(Message message)
         return enter_on_motion_state(message);
       } else {
         if (message.cb != nullptr) {
+          std::cout << "current state is not idle, start motion failed" << std::endl;
           message.cb(
               message.request_id, (message.motion_info)->motion_type, COMMAND_STATUS::START_FAILED);
         }
@@ -145,7 +147,7 @@ bool MotionMachine::update_machine_state(Message message)
       if (current_state_ != MACHINE_STATE::ABNORMAL) {
         return enter_abnormal_state();
       } else {
-        std::cout << "current state is already ABNORMAL" << std::endl;
+        std::cout << "MotionMachine  current state is already ABNORMAL" << std::endl;
         return false;
       }
       break;
@@ -157,7 +159,7 @@ bool MotionMachine::update_machine_state(Message message)
       }
       break;
     default:
-      std::cout << "message type not support" << message.type << std::endl;
+      std::cout << "MotionMachine  message type not support" << std::endl;
       return false;
       break;
   }
@@ -170,7 +172,7 @@ bool MotionMachine::enter_on_motion_state(Message message)
   // create planner
   bool result = planner_->create_planner(message.motion_info);
   if (!result) {
-    std::cerr << "create_planner failed" << std::endl;
+    std::cerr << "MotionMachine  create_planner failed" << std::endl;
     if (message.cb) {
       message.cb(
           message.request_id, (message.motion_info)->motion_type, COMMAND_STATUS::START_FAILED);
@@ -181,7 +183,7 @@ bool MotionMachine::enter_on_motion_state(Message message)
   // change state
   old_state_ = current_state_;
   current_state_ = MACHINE_STATE::ON_MOTION;
-  std::cout << "change machine state to ON_MOTION" << std::endl;
+  std::cout << "MotionMachine  change machine state to ON_MOTION" << std::endl;
 
   current_motion_message_ = message;
   // notify machine_command_callback_func_t
@@ -202,7 +204,7 @@ bool MotionMachine::enter_idle_state()
   if (current_state_ == MACHINE_STATE::ON_MOTION) {
     bool result = planner_->destroy_planner();
     if (!result) {
-      std::cerr << "cdestroy planner failed" << std::endl;
+      std::cerr << "MotionMachine  destroy planner failed" << std::endl;
       return false;
     }
 
@@ -216,7 +218,7 @@ bool MotionMachine::enter_idle_state()
   // change state
   old_state_ = current_state_;
   current_state_ = MACHINE_STATE::IDLE;
-  std::cout << "change machine state to IDLE" << std::endl;
+  std::cout << "MotionMachine  change machine state to IDLE" << std::endl;
 
   // notify callback
   notify_state_change(old_state_, current_state_);
@@ -231,7 +233,7 @@ bool MotionMachine::enter_abnormal_state()
   if (current_state_ == MACHINE_STATE::ON_MOTION) {
     bool result = planner_->destroy_planner();
     if (!result) {
-      std::cerr << "cdestroy planner failed" << std::endl;
+      std::cerr << "MotionMachine  destroy planner failed" << std::endl;
       return false;
     }
 
@@ -244,7 +246,7 @@ bool MotionMachine::enter_abnormal_state()
   // change state
   old_state_ = current_state_;
   current_state_ = MACHINE_STATE::ABNORMAL;
-  std::cout << "change machine state to ABNORMAL" << std::endl;
+  std::cout << "MotionMachine  change machine state to ABNORMAL" << std::endl;
 
   // notify callback
   notify_state_change(old_state_, current_state_);

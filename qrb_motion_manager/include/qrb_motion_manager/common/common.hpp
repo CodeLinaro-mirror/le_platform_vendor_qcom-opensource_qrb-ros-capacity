@@ -68,6 +68,13 @@ enum class PATH_TYPE : int
   TRACING_PATH,
 };
 
+enum class MACHINE_STATE : int
+{
+  IDLE = 0,
+  ON_MOTION = 1,
+  ABNORMAL = 2,
+};
+
 class MotionInfo
 {
 public:
@@ -168,6 +175,26 @@ public:
         break;
       default:
         message = "INVAILD";
+        break;
+    }
+    return message;
+  }
+
+  static std::string machine_state_to_string(MACHINE_STATE state)
+  {
+    std::string message;
+    switch (state) {
+      case MACHINE_STATE::IDLE:
+        message = "IDLE";
+        break;
+      case MACHINE_STATE::ON_MOTION:
+        message = "ON_MOTION";
+        break;
+      case MACHINE_STATE::ABNORMAL:
+        message = "ABNORMAL";
+        break;
+      default:
+        message = "Invalid State";
         break;
     }
     return message;
