@@ -18,6 +18,9 @@ SemanticNavigationNode::SemanticNavigationNode(std::string node_name)
   config_file_path_ = this->get_parameter("config_path").as_string();
   this->declare_parameter( "costmap_topic", "/global_costmap/static_costmap" );
   costmap_topic_ = this->get_parameter( "costmap_topic" ).as_string();
+  this->declare_parameter( "log_level", 0 );
+  this->get_parameter( "log_level", log_level_ );
+  this->get_logger().set_level( (rclcpp::Logger::Level)log_level_ );
 
   RCLCPP_INFO(rclcpp::get_logger(node_name), "configuration file path is %s ", config_file_path_.c_str());
   node_name_ = node_name;
@@ -80,8 +83,8 @@ void SemanticNavigationNode::query(const std::shared_ptr<semantic_navigation_ser
                                    std::shared_ptr<semantic_navigation_service_msgs::srv::SemanticNavigation::Response>      response)
 {
   RCLCPP_INFO(rclcpp::get_logger(node_name_), "TEST LOG: TIME---START");
-  RCLCPP_INFO(rclcpp::get_logger(node_name_), "Incoming request: search %ld items", request->item_names.size());
-  RCLCPP_INFO(rclcpp::get_logger(node_name_), "Incoming request: search %s items", request->item_names[0].c_str());
+  //RCLCPP_INFO(rclcpp::get_logger(node_name_), "Incoming request: search %ld items", request->item_names.size());
+  //RCLCPP_INFO(rclcpp::get_logger(node_name_), "Incoming request: search %s items", request->item_names[0].c_str());
   response->item_num = 0;
   response->nav_pos.clear();
 

@@ -32,6 +32,7 @@ public:
           std::shared_ptr<semantic_navigation_service_msgs::srv::SemanticNavigation::Response>      response);
 
 private:
+  int log_level_;
   std::string config_file_path_;
   std::string costmap_topic_;
   std::string node_name_;
