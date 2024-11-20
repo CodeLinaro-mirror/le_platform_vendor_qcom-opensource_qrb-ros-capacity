@@ -19,7 +19,7 @@ def generate_launch_description():
           arguments=['--ros-args', '--log-level', 'FATAL'],
           parameters=[
               {'config_path': semantic_navigation_conf_file},
-              {'costmap_topic': "/global_costmap/costmap"}
+              {'costmap_topic': "/map"}
               ]
    )
 
