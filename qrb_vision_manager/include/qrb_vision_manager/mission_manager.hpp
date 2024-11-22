@@ -17,22 +17,22 @@ namespace qrb::vision_manager
 class MissionManager
 {
 public:
-  MissionManager(std::shared_ptr<CallbackManager>& cb_manager);
+  MissionManager(std::shared_ptr<CallbackManager> & cb_manager);
   ~MissionManager(){};
 
   void start_task(const int type, const uint8_t camera_id, const int height, const int width);
   void stop_task(const int type, const uint8_t camera_id, const int height, const int width);
 
-  void start_qr_case(const int type, const std::vector<std::string>& names);
+  void start_qr_case(const int type, const std::vector<std::string> & names);
   void start_qr_case(const int type, const uint8_t camera_id);
-  void start_qr_case(const int type, const std::string& name);
+  void start_qr_case(const int type, const std::string & name);
 
   bool stop_qr_case(const int type, const uint8_t camera_id);
-  bool stop_qr_case(const int type, const std::string& name);
+  bool stop_qr_case(const int type, const std::string & name);
 
 private:
-  void remove_executor(const std::string& name);
-  std::shared_ptr<ExecutorBase> check_executor_exist(const std::string& name);
+  void remove_executor(const std::string & name);
+  std::shared_ptr<ExecutorBase> check_executor_exist(const std::string & name);
 
   std::shared_ptr<CallbackManager> cb_manager_;
   std::shared_ptr<CameraManager> camera_manager_;

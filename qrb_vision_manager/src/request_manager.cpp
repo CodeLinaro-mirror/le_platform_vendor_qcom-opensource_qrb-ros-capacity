@@ -35,8 +35,10 @@ void RequestManager::register_create_image_sub_callback(CreateImageSubCallback c
   cb_manager_->set_create_image_sub_callback(cb);
 }
 
-void RequestManager::execute_task(const int type, const uint8_t camera_id, const int height,
-                                  const int width)
+void RequestManager::execute_task(const int type,
+    const uint8_t camera_id,
+    const int height,
+    const int width)
 {
   switch (type) {
     case TaskCommand::REGISTER_CAMERA:
@@ -58,7 +60,7 @@ void RequestManager::execute_task(const int type, const uint8_t camera_id, const
 }
 
 // process start file case
-bool RequestManager::execute_qr_case(const int type, const std::vector<std::string>& names)
+bool RequestManager::execute_qr_case(const int type, const std::vector<std::string> & names)
 {
   bool parse_success = false;
   switch (type) {
@@ -67,7 +69,7 @@ bool RequestManager::execute_qr_case(const int type, const std::vector<std::stri
       parse_success = true;
       break;
     default:
-      std::cout << "do not understand this qr case command" << std::endl;
+      std::cout << "do not understand this qr case command: " << type << std::endl;
       break;
   }
   return parse_success;
@@ -87,13 +89,13 @@ bool RequestManager::execute_qr_case(const int type, const uint8_t camera_id)
       parse_success = mission_manager_->stop_qr_case(type, camera_id);
       break;
     default:
-      std::cout << "do not understand this qr case command" << std::endl;
+      std::cout << "do not understand this qr case command: " << type << std::endl;
       break;
   }
   return parse_success;
 }
 
-bool RequestManager::execute_qr_case(const int type, const std::string& name)
+bool RequestManager::execute_qr_case(const int type, const std::string & name)
 {
   bool parse_success = false;
   switch (type) {
@@ -106,7 +108,7 @@ bool RequestManager::execute_qr_case(const int type, const std::string& name)
       parse_success = true;
       break;
     default:
-      std::cout << "do not understand this qr case command" << std::endl;
+      std::cout << "do not understand this qr case command: " << type << std::endl;
       break;
   }
   return parse_success;

@@ -6,8 +6,8 @@
 
 namespace qrb::vision_manager
 {
-ObjectDetectExecutor::ObjectDetectExecutor(std::shared_ptr<CallbackManager>& cb_manager,
-                                           const uint8_t camera_id)
+ObjectDetectExecutor::ObjectDetectExecutor(std::shared_ptr<CallbackManager> & cb_manager,
+    const uint8_t camera_id)
   : ExecutorBase(cb_manager, camera_id)
 {
 }
@@ -17,7 +17,7 @@ ObjectDetectExecutor::~ObjectDetectExecutor()
   status_list_.clear();
 }
 
-bool ObjectDetectExecutor::enable(int height, int width, CameraStatus& cam_status)
+bool ObjectDetectExecutor::enable(int height, int width, CameraStatus & cam_status)
 {
   std::vector<ComponentInfo> component_infos;
 
@@ -38,9 +38,9 @@ bool ObjectDetectExecutor::enable(int height, int width, CameraStatus& cam_statu
   ret = get_resize_node_info(resize_info, 640, 640);
   if (!ret) {
     cb_manager_->send_task_result({}, {},
-                                  "please add resize config in config file due to camera "
-                                  "resolution can not meet requirement",
-                                  false);
+        "please add resize config in config file due to camera "
+        "resolution can not meet requirement",
+        false);
     return false;
   }
   component_infos.push_back(resize_info);
@@ -49,9 +49,9 @@ bool ObjectDetectExecutor::enable(int height, int width, CameraStatus& cam_statu
   ret = get_color_convert_node_info(color_convert_info, 0);
   if (!ret) {
     cb_manager_->send_task_result({}, {},
-                                  "please add color convert config in config file due to image 's "
-                                  "format can not meet requirement",
-                                  false);
+        "please add color convert config in config file due to image 's "
+        "format can not meet requirement",
+        false);
     return false;
   }
   component_infos.push_back(color_convert_info);
@@ -60,9 +60,9 @@ bool ObjectDetectExecutor::enable(int height, int width, CameraStatus& cam_statu
   ret = get_yolo_pre_process_node_info(yolo_preprocess_info);
   if (!ret) {
     cb_manager_->send_task_result({}, {},
-                                  "please add nn config in config file due to object detect need "
-                                  "it",
-                                  false);
+        "please add nn config in config file due to object detect need "
+        "it",
+        false);
     return false;
   }
   component_infos.push_back(yolo_preprocess_info);
@@ -71,9 +71,9 @@ bool ObjectDetectExecutor::enable(int height, int width, CameraStatus& cam_statu
   ret = get_nn_node_info(nn_info, 0);
   if (!ret) {
     cb_manager_->send_task_result({}, {},
-                                  "please add nn config in config file due to object detect need "
-                                  "it",
-                                  false);
+        "please add nn config in config file due to object detect need "
+        "it",
+        false);
     return false;
   }
   component_infos.push_back(nn_info);
@@ -82,27 +82,25 @@ bool ObjectDetectExecutor::enable(int height, int width, CameraStatus& cam_statu
   ret = get_yolo_object_det_post_process_node_info(postprocess_info);
   if (!ret) {
     cb_manager_->send_task_result({}, {},
-                                  "please add nn config in config file due to object detect need "
-                                  "it",
-                                  false);
+        "please add nn config in config file due to object detect need "
+        "it",
+        false);
     return false;
   }
   component_infos.push_back(postprocess_info);
 
   std::string topic_name;
   int pipeline;
-  ret =
-      cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_CREATE, pipeline_id_,
-                                         component_infos, std::vector<int>(), topic_name, pipeline);
+  ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_CREATE, pipeline_id_,
+      component_infos, std::vector<int>(), topic_name, pipeline);
   std::cout << "[ObjectDetectExecutor]: send create pipeline request" << std::endl;
   if (!ret) {
     cb_manager_->send_task_result({}, {}, "create pipeline failed", false);
     return false;
   }
   pipeline_id_ = pipeline;
-  ret =
-      cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_LOAD, pipeline_id_, component_infos,
-                                         std::vector<int>(), topic_name, pipeline);
+  ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_LOAD, pipeline_id_,
+      component_infos, std::vector<int>(), topic_name, pipeline);
   std::cout << "[ObjectDetectExecutor]: send pipeline load request" << std::endl;
   if (!ret) {
     cb_manager_->send_task_result({}, {}, "send pipeline request failed", false);
@@ -188,15 +186,15 @@ bool ObjectDetectExecutor::stop(int height, int width, bool stop_camera)
   if (height == 0 && width == 0) {
     bool ret;
     if (stop_camera) {
-      ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_DESTROY, pipeline_id_, info,
-                                               ids, topic_name, pipeline);
+      ret = cb_manager_->send_pipeline_request(
+          TaskCommand::PIPELINE_DESTROY, pipeline_id_, info, ids, topic_name, pipeline);
     } else {
       // remove this task 's node in pipeline
       for (auto it = status_list_.begin() + 1; it != status_list_.end(); it++) {
         ids.push_back((*it).unique_id);
       }
-      ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_UNLOAD, pipeline_id_, info,
-                                               ids, topic_name, pipeline);
+      ret = cb_manager_->send_pipeline_request(
+          TaskCommand::PIPELINE_UNLOAD, pipeline_id_, info, ids, topic_name, pipeline);
     }
     if (ret) {
       status_list_.clear();
@@ -229,9 +227,9 @@ void ObjectDetectExecutor::add_new_listener(int height, int width)
 
   if (node_name.empty()) {
     cb_manager_->send_task_result({}, {},
-                                  "There is no node here to meet this requirement, please stop "
-                                  "this camera and start the new one",
-                                  false);
+        "There is no node here to meet this requirement, please stop "
+        "this camera and start the new one",
+        false);
     return;
   }
 
