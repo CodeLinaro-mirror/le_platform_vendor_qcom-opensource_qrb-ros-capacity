@@ -1,18 +1,20 @@
 // Copyright (c) 2024 Qualcomm Innovation Center, Inc. All rights reserved.
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
-#include <cstdio>
 #include "pose_compensation/pose_compensation_executor.hpp"
-#include "pcl/io/pcd_io.h"
-#include "opencv2/opencv.hpp"
+
+#include <cstdio>
+
 #include "glog/logging.h"
+#include "opencv2/opencv.hpp"
+#include "pcl/io/pcd_io.h"
 
 namespace qrb
 {
 namespace arm_manager
 {
-inline void PoseCompensationExecutor::publish_feedback_(
-    PoseCompensationState state, std::chrono::time_point<std::chrono::high_resolution_clock> start)
+inline void PoseCompensationExecutor::publish_feedback_(PoseCompensationState state,
+    std::chrono::time_point<std::chrono::high_resolution_clock> start)
 {
   auto end = std::chrono::high_resolution_clock::now();
   this->feedback_.state = state;
@@ -27,8 +29,8 @@ inline void PoseCompensationExecutor::stop_action_()
   this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_ACTION_END, nullptr);
 }
 
-inline void PoseCompensationExecutor::handle_error_(
-    PoseCompensationState state, std::chrono::time_point<std::chrono::high_resolution_clock> start)
+inline void PoseCompensationExecutor::handle_error_(PoseCompensationState state,
+    std::chrono::time_point<std::chrono::high_resolution_clock> start)
 {
   this->publish_feedback_(state, start);
   this->action_response_callback_->publish_result(false);
@@ -36,8 +38,8 @@ inline void PoseCompensationExecutor::handle_error_(
 }
 
 bool PoseCompensationExecutor::load_pose_file_(uint8_t id,
-                                               pcl::PointCloud<pcl::PointXYZ>& point_cloud,
-                                               ManipulatorTcpPose& pose)
+    pcl::PointCloud<pcl::PointXYZ> & point_cloud,
+    ManipulatorTcpPose & pose)
 {
   std::vector<uint8_t> valid_ids;
   if (!this->file_manager_->check_id_file(id, valid_ids) || valid_ids.empty()) {
@@ -71,9 +73,11 @@ bool PoseCompensationExecutor::load_pose_file_(uint8_t id,
   return true;
 }
 
-bool PoseCompensationExecutor::get_pose_error_(pcl::PointCloud<pcl::PointXYZ>& target_point_cloud,
-                                               double& x_err, double& y_err, double& yaw,
-                                               double& score)
+bool PoseCompensationExecutor::get_pose_error_(pcl::PointCloud<pcl::PointXYZ> & target_point_cloud,
+    double & x_err,
+    double & y_err,
+    double & yaw,
+    double & score)
 {
   pcl::PointCloud<pcl::PointXYZ> source_point_cloud;
   if (!this->point_cloud_subscriber_instance_.get_point_cloud(source_point_cloud)) {
@@ -82,8 +86,8 @@ bool PoseCompensationExecutor::get_pose_error_(pcl::PointCloud<pcl::PointXYZ>& t
   }
   Eigen::Matrix3d rotation;
   Eigen::Vector2d translation;
-  if (!this->point_cloud_registration_.icp_estimation(source_point_cloud, target_point_cloud,
-                                                      rotation, translation, score)) {
+  if (!this->point_cloud_registration_.icp_estimation(
+          source_point_cloud, target_point_cloud, rotation, translation, score)) {
     LOG(ERROR) << "icp estimation failed.";
     return false;
   }
@@ -94,7 +98,7 @@ bool PoseCompensationExecutor::get_pose_error_(pcl::PointCloud<pcl::PointXYZ>& t
   return true;
 }
 
-inline bool PoseCompensationExecutor::check_position_reached_(const double& x_err)
+inline bool PoseCompensationExecutor::check_position_reached_(const double & x_err)
 {
   if (std::abs(x_err) < POSITION_REACHED_THRESHOLD) {
     return true;
@@ -102,17 +106,17 @@ inline bool PoseCompensationExecutor::check_position_reached_(const double& x_er
     return false;
   }
 }
-inline bool PoseCompensationExecutor::check_angle_reached_(const double& yaw, const double& score)
+inline bool PoseCompensationExecutor::check_angle_reached_(const double & yaw, const double & score)
 {
   if ((score < REGISTRATION_SCORE_THRESHOLD &&
-       std::abs(yaw / M_PI * 180) < ANGLE_REACHED_THRESHOLD)) {
+          std::abs(yaw / M_PI * 180) < ANGLE_REACHED_THRESHOLD)) {
     return true;
   } else {
     return false;
   }
 }
 
-bool PoseCompensationExecutor::has_obstacle_(const pcl::PointCloud<pcl::PointXYZ>& point_cloud)
+bool PoseCompensationExecutor::has_obstacle_(const pcl::PointCloud<pcl::PointXYZ> & point_cloud)
 {
   for (std::size_t i = 0; i < point_cloud.size(); ++i) {
     double norm =
@@ -124,21 +128,23 @@ bool PoseCompensationExecutor::has_obstacle_(const pcl::PointCloud<pcl::PointXYZ
   return false;
 }
 
-void PoseCompensationExecutor::get_source_arm_pose_(const ManipulatorTcpPose& tcp_pose,
-                                                    Eigen::Matrix3d& R_e1b1,
-                                                    Eigen::Vector3d& T_e1b1)
+void PoseCompensationExecutor::get_source_arm_pose_(const ManipulatorTcpPose & tcp_pose,
+    Eigen::Matrix3d & R_e1b1,
+    Eigen::Vector3d & T_e1b1)
 {
   this->transform_helper_.quaternion2rotation_matrix(
       R_e1b1, std::array<double, 4>{ tcp_pose.orientation_x, tcp_pose.orientation_y,
-                                     tcp_pose.orientation_z, tcp_pose.orientation_w });
+                  tcp_pose.orientation_z, tcp_pose.orientation_w });
   T_e1b1 = { tcp_pose.position_x, tcp_pose.position_y, tcp_pose.position_z };
 }
 
-void PoseCompensationExecutor::get_target_arm_pose_(const double& x_err, const double& y_err,
-                                                    const double& yaw, const double& theta,
-                                                    const Eigen::Matrix3d& R_e1b1,
-                                                    const Eigen::Vector3d& T_e1b1,
-                                                    ManipulatorTcpPose& tcp_pose)
+void PoseCompensationExecutor::get_target_arm_pose_(const double & x_err,
+    const double & y_err,
+    const double & yaw,
+    const double & theta,
+    const Eigen::Matrix3d & R_e1b1,
+    const Eigen::Vector3d & T_e1b1,
+    ManipulatorTcpPose & tcp_pose)
 {
   Eigen::Vector2d t_l2l1 = { x_err, y_err };
   Eigen::Vector3d T_l2l1(t_l2l1(0), t_l2l1(1), 0);
@@ -196,7 +202,7 @@ void PoseCompensationExecutor::start_pose_compensation(
 
   // set manipulator control mode
   ManipulatorSetControlMode set_control_mode{ DEFAULT_MANIPULATOR_ID,
-                                              (int32_t)ManipulatorControlMode::CONTROLLING, false };
+    (int32_t)ManipulatorControlMode::CONTROLLING, false };
   if (!this->manipulator_control_manager_instance_.set_control_mode(set_control_mode) ||
       !set_control_mode.result) {
     LOG(ERROR) << "set control mode to controlling failed.";
@@ -290,7 +296,7 @@ void PoseCompensationExecutor::start_pose_compensation(
 
     if (check_pose_reachable.result) {
       ManipulatorMoveTcpPose move_tcp_pose{ DEFAULT_MANIPULATOR_ID,
-                                            DEFAULT_MANIPULATOR_CONTROL_PARAMS, tcp_pose, false };
+        DEFAULT_MANIPULATOR_CONTROL_PARAMS, tcp_pose, false };
       if (!this->manipulator_control_manager_instance_.move_tcp_pose(move_tcp_pose) ||
           !move_tcp_pose.result) {
         LOG(ERROR) << "move tcp pose failed.";
@@ -319,13 +325,14 @@ void PoseCompensationExecutor::start_pose_compensation(
     // UNREACHABLE
     LOG(INFO) << "target arm tcp pose is unreachable.";
     this->publish_feedback_(PoseCompensationState::UNREACHABLE, start);
+    this->action_response_callback_->publish_result(false);
   } else {
     // DONE
     LOG(INFO) << "pose compensation done ...";
     this->publish_feedback_(PoseCompensationState::DONE, start);
+    this->action_response_callback_->publish_result(true);
   }
 
-  this->action_response_callback_->publish_result(true);
   this->stop_action_();
   return;
 }

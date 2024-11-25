@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 
 #include "system_status_monitor/system_status_monitor.hpp"
+
 #include "glog/logging.h"
 
 namespace qrb
@@ -16,12 +17,12 @@ bool SystemStatusMonitor::handle_amr_status(int amr_status)
       // fall through
     case static_cast<int>(AmrStatus::IDLE):
       // fall through
+    case static_cast<int>(AmrStatus::READY):
+      // fall through
     case static_cast<int>(AmrStatus::ON_ERROR):
       result = this->state_machine_instance_.handle_event(ArmManagerSmEvt::EV_YIELD_STOP, nullptr);
       break;
 
-    case static_cast<int>(AmrStatus::READY):
-      // fall through
     case static_cast<int>(AmrStatus::ON_AE):
       // fall through
     case static_cast<int>(AmrStatus::ON_FOLLOW_PATH):
@@ -45,7 +46,7 @@ bool SystemStatusMonitor::handle_amr_status(int amr_status)
       break;
 
     default:
-      LOG(ERROR) << "invalid state.";
+      // LOG(ERROR) << "invalid state.";
       break;
   }
 
