@@ -6,7 +6,6 @@
 */
 
 #include <Decoder.hpp>
-
 #include <qrb_ros_transport/type/image.hpp>
 #include <sensor_msgs/msg/compressed_image.hpp>
 #include <sensor_msgs/msg/image.hpp>
@@ -31,6 +30,8 @@ public:
     else
       decoder_ = Decoder::create(MIME_H264);
     cb_.reset(this, [](auto * p) {});
+    Format f = this->pixel_format == "p010" ? Format::P010 : Format::NV12;
+    decoder_->configure(Setting::create(f));
     decoder_->setNotifier(cb_);
     decoder_->start();
     RCLCPP_INFO(this->get_logger(), "VideoDecoder has been started.");
