@@ -6,7 +6,6 @@
 */
 
 #include <Encoder.hpp>
-
 #include <array>
 #include <qrb_ros_transport/type/image.hpp>
 #include <sensor_msgs/msg/compressed_image.hpp>
@@ -39,7 +38,7 @@ public:
     else
       encoder_ = Encoder::create(MIME_H264);
 
-    cb_.reset(this, [](auto* p) {});
+    cb_.reset(this, [](auto * p) {});
     encoder_->setNotifier(cb_);
     configure_encoder();
     encoder_->start();
@@ -74,7 +73,7 @@ protected:
   bool handle_message_(const T & msg)
   {
     auto allocation = std::make_shared<Allocation>();
-    allocation->fd = dup(msg.dmabuf->fd());
+    allocation->fd = msg.dmabuf->fd();
     allocation->size = msg.dmabuf->size();
     allocation->flags = Allocation::Usage::DMABUF;
     allocation->offset = 0;
@@ -111,8 +110,8 @@ protected:
     msg->height = view.height;
     auto fd = item->fd();
     size_t image_size = item->size();
-    msg->dmabuf = std::make_shared<lib_mem_dmabuf::DmaBuffer>(dup(fd), image_size);
-    msg->dmabuf->set_destroy_callback(destroy_callback);
+    msg->dmabuf = std::shared_ptr<lib_mem_dmabuf::DmaBuffer>(
+        new lib_mem_dmabuf::DmaBuffer(dup(fd), image_size), destroy_callback);
     msg->encoding = this->format;
     this->publisher->publish(std::move(msg));
     return true;
@@ -132,8 +131,8 @@ protected:
     if (not msg->data.empty())
       msg->data.clear();
     sensor_msgs::msg::CompressedImage::_data_type cache;
-    cache.insert(cache.begin(), static_cast<uint8_t*>(item->data()),
-      static_cast<uint8_t*>(item->data()) + image_size);
+    cache.insert(cache.begin(), static_cast<uint8_t *>(item->data()),
+        static_cast<uint8_t *>(item->data()) + image_size);
     msg->data = cache;
     item->memory->unmap();
     msg->format = this->format;
@@ -290,6 +289,5 @@ private:
 using Encoder = VideoEncoder<qrb_ros::transport::type::Image, sensor_msgs::msg::CompressedImage>;
 }  // namespace video
 }  // namespace qrb_ros
-
 
 RCLCPP_COMPONENTS_REGISTER_NODE(qrb_ros::video::Encoder);
