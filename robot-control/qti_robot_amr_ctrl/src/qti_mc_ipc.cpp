@@ -701,7 +701,7 @@ bool turn_on_robot::init(void) {
   ofs_odom_f_.open("odom.txt", ios::out);
 #endif
 
-  ifs_config_f_.open("/opt/qcom/qirf-sdk/etc/car.conf", ios::in);
+  ifs_config_f_.open("/etc/car.conf", ios::in);
 
   while (ifs_config_f_.is_open() && !ifs_config_f_.eof()) {
     ifs_config_f_.getline(buffer, CAR_CHAR_LEN);
