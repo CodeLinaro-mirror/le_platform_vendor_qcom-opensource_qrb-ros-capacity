@@ -91,8 +91,8 @@ bool ObjectDetectExecutor::enable(int height, int width, CameraStatus & cam_stat
 
   std::string topic_name;
   int pipeline;
-  ret = cb_manager_->send_pipeline_request(TaskCommand::PIPELINE_CREATE, pipeline_id_,
-      component_infos, std::vector<int>(), topic_name, pipeline);
+  ret = cb_manager_->send_pipeline_request(
+      TaskCommand::PIPELINE_CREATE, 1, component_infos, std::vector<int>(), topic_name, pipeline);
   std::cout << "[ObjectDetectExecutor]: send create pipeline request" << std::endl;
   if (!ret) {
     cb_manager_->send_task_result({}, {}, "create pipeline failed", false);
