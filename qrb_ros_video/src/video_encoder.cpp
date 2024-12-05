@@ -173,11 +173,9 @@ private:
     encoder_->configure(s);
   }
 
-  std::map<std::string, uint32_t> avc_profile_map_ = {
-    { "baseline", Profile::AVC_BASELINE },
-    { "main", Profile::AVC_MAIN },
-    { "high", Profile::AVC_HIGH },
-  };
+  std::map<std::string, uint32_t> avc_profile_map_ = { { "baseline", Profile::AVC_BASELINE },
+    { "constrained_baseline", Profile::AVC_CONSTRAINED_BASELINE }, { "main", Profile::AVC_MAIN },
+    { "high", Profile::AVC_HIGH }, { "constrained_high", Profile::AVC_CONSTRAINED_HIGH } };
 
   std::map<std::string, uint32_t> hevc_profile_map_ = {
     { "main", Profile::HEVC_MAIN },
@@ -264,8 +262,11 @@ private:
   {
     Bitrate bitrate = {};
     bitrate.value = std::strtoul(this->bitrate.c_str(), nullptr, 10);
+    bitrate.enable = true;
     if (this->rate_control == "cbr")
       bitrate.mode = Bitrate::CBR;
+    else if (this->rate_control == "off")
+      bitrate.enable = false;
     else
       bitrate.mode = Bitrate::VBR;
     Setting s{ .type = Setting::BITRATE, .data = bitrate };
