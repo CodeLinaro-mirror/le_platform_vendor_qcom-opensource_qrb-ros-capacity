@@ -79,16 +79,31 @@ bool PoseCompensationExecutor::get_pose_error_(pcl::PointCloud<pcl::PointXYZ> & 
     double & yaw,
     double & score)
 {
-  pcl::PointCloud<pcl::PointXYZ> source_point_cloud;
-  if (!this->point_cloud_subscriber_instance_.get_point_cloud(source_point_cloud)) {
-    LOG(ERROR) << "get point cloud failed.";
-    return false;
-  }
   Eigen::Matrix3d rotation;
   Eigen::Vector2d translation;
-  if (!this->point_cloud_registration_.icp_estimation(
-          source_point_cloud, target_point_cloud, rotation, translation, score)) {
-    LOG(ERROR) << "icp estimation failed.";
+
+  int try_num = 1;
+  while (try_num <= 3) {
+    pcl::PointCloud<pcl::PointXYZ> source_point_cloud;
+    if (!this->point_cloud_subscriber_instance_.get_point_cloud(source_point_cloud)) {
+      LOG(ERROR) << "get point cloud failed.";
+      return false;
+    }
+
+    if (!this->point_cloud_registration_.icp_estimation(
+            source_point_cloud, target_point_cloud, rotation, translation, score)) {
+      LOG(ERROR) << "icp estimation failed";
+      return false;
+    } else if (score < REGISTRATION_SCORE_THRESHOLD) {
+      break;
+    } else {
+      LOG(INFO) << "try-" << try_num << ", icp estimation score is: " << score;
+    }
+    try_num++;
+  }
+  if (try_num >= 4) {
+    LOG(ERROR) << "icp estimation failed, score: " << score
+               << " is larger than the threshold: " << REGISTRATION_SCORE_THRESHOLD;
     return false;
   }
   x_err = translation(0);
@@ -106,10 +121,9 @@ inline bool PoseCompensationExecutor::check_position_reached_(const double & x_e
     return false;
   }
 }
-inline bool PoseCompensationExecutor::check_angle_reached_(const double & yaw, const double & score)
+inline bool PoseCompensationExecutor::check_angle_reached_(const double & yaw)
 {
-  if ((score < REGISTRATION_SCORE_THRESHOLD &&
-          std::abs(yaw / M_PI * 180) < ANGLE_REACHED_THRESHOLD)) {
+  if (std::abs(yaw / M_PI * 180) < ANGLE_REACHED_THRESHOLD) {
     return true;
   } else {
     return false;
@@ -153,8 +167,9 @@ void PoseCompensationExecutor::get_target_arm_pose_(const double & x_err,
   R_l2l1 << cos(yaw_l2l1), -sin(yaw_l2l1), 0, sin(yaw_l2l1), cos(yaw_l2l1), 0, 0, 0, 1;  // l2 To l1
 
   Eigen::Matrix3d R_l2b;
-  R_l2b << cos(theta), -sin(theta), 0, sin(theta), cos(theta), 0, 0, 0, 1;  // arm_base To LiDAR
-  Eigen::Vector3d T_l2b(0, -0.25, -0.15);                                   // arm_base To LiDAR
+  R_l2b << cos(theta), -sin(theta), 0, sin(theta), cos(theta), 0, 0, 0,
+      1;                                   // arm_base To LiDAR
+  Eigen::Vector3d T_l2b(0, -0.25, -0.15);  // arm_base To LiDAR
   Eigen::Matrix3d R_b2l = R_l2b.transpose();
   Eigen::Vector3d T_b2l = -R_b2l * T_l2b;
   Eigen::Matrix3d R_l1l2 = R_l2l1.transpose();
@@ -218,6 +233,7 @@ void PoseCompensationExecutor::start_pose_compensation(
   // AMR_ANGLE_ADJUSTING
   LOG(INFO) << "pose compensation angle adjusting ...";
   this->publish_feedback_(PoseCompensationState::AMR_ANGLE_ADJUSTING, start);
+  int try_cnt = 0;
   while (!this->stop_) {
     if (!this->get_pose_error_(target_point_cloud, x_err, y_err, yaw, score)) {
       this->handle_error_(PoseCompensationState::ERROR, start);
@@ -225,25 +241,34 @@ void PoseCompensationExecutor::start_pose_compensation(
     }
     LOG(INFO) << "x_err: " << x_err << ", y_err: " << y_err << ", yaw: " << yaw / M_PI * 180
               << ", score: " << score;
-    if (this->check_angle_reached_(yaw, score)) {
+    if (this->check_angle_reached_(yaw)) {
       break;
     } else {
-      amr_motion_msg = { MOTION_TYPE_ROTATION, MOTION_VELOCITY_LOW, -yaw };
+      if (try_cnt >= 5) {
+        this->handle_error_(PoseCompensationState::ERROR, start);
+        LOG(ERROR) << "adjust angle failed.";
+        return;
+      }
+      amr_motion_msg = { MOTION_TYPE_ROTATION, MOTION_VELOCITY_FAST, -yaw };
       if (!this->amr_motion_controller_instance_.control_amr_motion(amr_motion_msg)) {
         LOG(ERROR) << "control amr rotation failed.";
         break;
       }
     }
+    try_cnt++;
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
   if (this->stop_) {
     this->stop_action_();
     return;
   }
+
   // AMR_POSITION_ADJUSTING
   LOG(INFO) << "pose compensation position adjusting ...";
   this->publish_feedback_(PoseCompensationState::AMR_POSITION_ADJUSTING, start);
+  try_cnt = 0;
   while (!this->stop_) {
-    if (this->check_position_reached_(x_err)) {
+    if (this->check_position_reached_(x_err) || try_cnt >= 5) {
       break;
     } else {
       if (x_err < 0) {
@@ -252,31 +277,37 @@ void PoseCompensationExecutor::start_pose_compensation(
           LOG(ERROR) << "control amr rotation failed.";
           break;
         }
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
       }
       amr_motion_msg = { MOTION_TYPE_LINE, MOTION_VELOCITY_LOW, std::abs(x_err) };
       if (!this->amr_motion_controller_instance_.control_amr_motion(amr_motion_msg)) {
         LOG(ERROR) << "control amr line motion failed.";
         break;
       }
+      std::this_thread::sleep_for(std::chrono::milliseconds(500));
       if (x_err < 0) {
         amr_motion_msg = { MOTION_TYPE_ROTATION, MOTION_VELOCITY_FAST, M_PI };
         if (!this->amr_motion_controller_instance_.control_amr_motion(amr_motion_msg)) {
           LOG(ERROR) << "control amr rotation failed.";
           break;
         }
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
       }
-    }
+    };
     if (!this->get_pose_error_(target_point_cloud, x_err, y_err, yaw, score)) {
       this->handle_error_(PoseCompensationState::ERROR, start);
       return;
     }
     LOG(INFO) << "x_err: " << x_err << ", y_err: " << y_err << ", yaw: " << yaw / M_PI * 180
               << ", score: " << score;
+    try_cnt++;
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
   }
   if (this->stop_) {
     this->stop_action_();
     return;
   }
+
   // ARM_POSE_ADJUSTING
   LOG(INFO) << "pose compensation arm pose adjusting ...";
   this->publish_feedback_(PoseCompensationState::ARM_POSE_ADJUSTING, start);
@@ -285,7 +316,7 @@ void PoseCompensationExecutor::start_pose_compensation(
   this->get_source_arm_pose_(tcp_pose, R_e1b1, T_e1b1);
   this->get_target_arm_pose_(x_err, y_err, yaw, this->theta_, R_e1b1, T_e1b1, tcp_pose);
 
-  int try_cnt = 0;
+  try_cnt = 0;
   while (try_cnt < 3) {
     ManipulatorTargetReachable check_pose_reachable{ DEFAULT_MANIPULATOR_ID, tcp_pose, false };
     if (!this->manipulator_control_manager_instance_.check_target_reachable(check_pose_reachable)) {
