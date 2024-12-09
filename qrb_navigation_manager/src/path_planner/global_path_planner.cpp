@@ -36,6 +36,7 @@ GlobalPathPlanner::GlobalPathPlanner(
   base_stop_moving_duration_ = 0;
   last_update_time_out_of_path_= 0;
   developer_mode_ = false;
+  ignore_adjusting_goal_angle_ = false;
   create_path_planner_msg_thread("STATE_MACHINE_WORKING");
 }
 
@@ -159,6 +160,41 @@ GlobalPathPlanner::request_navigation(geometry_msgs::msg::PoseStamped &pose1,
     RCLCPP_INFO(logger_, "goal is valid");
   }
 
+  send_message(msg);
+  return msg.id;
+}
+
+uint64_t
+GlobalPathPlanner::request_qrb_navigation(geometry_msgs::msg::PoseStamped &pose1,
+                                      point_2d &goal,
+                                      uint8_t type) {
+  RCLCPP_INFO(logger_, "request_qrb_navigation");
+
+  NavigationMsg msg;
+  msg.id = create_message_id();
+  msg.type = NavigationMsg::REQUEST_NAVIGATION;
+  msg.nav_type = type;
+  remove_requst_navigation_message(msg);
+  convert_pose_to_2d_point(pose1, msg.start_point);
+  size_t len = queue_.size();
+  msg.end_point.x = goal.x;
+  msg.end_point.y = goal.y;
+  msg.end_point.angle = goal.angle;
+  RCLCPP_INFO(logger_,
+              "Start qrb P2P navigation from(%.2f,%.2f,%.2f) to (%.2f,%.2f,%.2f),"
+              "queue len = %ld, type = %d",
+              msg.start_point.x, msg.start_point.y, msg.start_point.angle,
+              msg.end_point.x, msg.end_point.y, msg.end_point.angle,
+              len, type);
+
+  if (!confirm_goal_valid(msg.end_point)) {
+    RCLCPP_ERROR(logger_, "request navigation failed");
+    return 0;
+  } else {
+    RCLCPP_INFO(logger_, "goal is valid");
+  }
+
+  ignore_adjusting_goal_angle_ = true;
   send_message(msg);
   return msg.id;
 }
@@ -355,7 +391,7 @@ void GlobalPathPlanner::update_state(NavigationMsg msg) {
       if (current_state_ == NavigationState::NAVIGATING) {
         local_path_planner_->stop_p2p_path_navigation();
         if (nav_type_ != (uint8_t)Navigation_Type::AE) {
-          adjust_odom_after_navigation(final_point_);
+          adjust_odom_after_navigation(final_point_, ignore_adjusting_goal_angle_);
         }
         enter_state(NavigationState::IDLE);
         stop_global_path_navigation();
@@ -376,6 +412,7 @@ void GlobalPathPlanner::update_state(NavigationMsg msg) {
 
 void GlobalPathPlanner::stop_global_path_navigation() {
   is_doing_path_planner = false;
+  ignore_adjusting_goal_angle_ = false;
   stop_publish_real_path();
   stop_navigation();
   destroy_path_planner_thread();

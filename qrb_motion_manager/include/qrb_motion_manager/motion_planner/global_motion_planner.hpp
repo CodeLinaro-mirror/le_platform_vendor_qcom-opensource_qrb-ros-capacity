@@ -4,16 +4,16 @@
 #ifndef QRB_MOTION_MANAGER__GLOBAL_MOTION_PLANNER_HPP_
 #define QRB_MOTION_MANAGER__GLOBAL_MOTION_PLANNER_HPP_
 
-#include <vector>
 #include <map>
+#include <vector>
 
 #include "qrb_motion_manager/common/common.hpp"
 #include "qrb_motion_manager/common/config_manager.hpp"
 #include "qrb_motion_manager/motion_algorithm/motion_splitter.hpp"
 #include "qrb_motion_manager/motion_algorithm/path_planner.hpp"
 #include "qrb_motion_manager/motion_algorithm/pure_pursuit.hpp"
-#include "qrb_motion_manager/motion_planner/planner.hpp"
 #include "qrb_motion_manager/motion_planner/local_path_tracer.hpp"
+#include "qrb_motion_manager/motion_planner/planner.hpp"
 #include "qrb_motion_manager/motion_planner/rotation_tracer.hpp"
 
 namespace qrb
@@ -25,10 +25,10 @@ class GlobalMotionPlanner : public qrb::motion_manager::Planner
 {
 public:
   GlobalMotionPlanner(velocity_callback_func_t velocity_cb,
-                      motion_end_callback_func_t motion_end,
-                      path_callback_func_t path_cb,
-                      motion_pose pose,
-                      std::shared_ptr<ConfigManager> config_manager);
+      motion_end_callback_func_t motion_end,
+      path_callback_func_t path_cb,
+      motion_pose pose,
+      std::shared_ptr<ConfigManager> config_manager);
 
   ~GlobalMotionPlanner();
 
@@ -37,7 +37,6 @@ public:
   void stop_motion_planning() override;
 
   void update_pose(motion_pose pose) override;
-
 
 private:
   void run_global_motion();

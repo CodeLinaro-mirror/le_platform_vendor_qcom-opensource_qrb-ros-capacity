@@ -19,7 +19,7 @@ class ParameterManager
 public:
   static std::shared_ptr<ParameterManager> get_instance();
 
-  bool get_node_parameter(const std::string& name, NodeInfo& node_info) const;
+  bool get_node_parameter(const std::string & name, NodeInfo & node_info) const;
 
 private:
   ParameterManager();

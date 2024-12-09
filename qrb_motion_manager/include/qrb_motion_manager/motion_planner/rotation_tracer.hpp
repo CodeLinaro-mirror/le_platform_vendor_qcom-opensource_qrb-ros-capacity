@@ -18,14 +18,12 @@ class RotationTracer
 {
 public:
   RotationTracer(velocity_callback_func_t velocity_cb,
-                 motion_pose pose,
-                 std::shared_ptr<ConfigManager> config_manager);
+      motion_pose pose,
+      std::shared_ptr<ConfigManager> config_manager);
 
   ~RotationTracer();
 
-  bool trace_rotation_motion(double angle,
-                             bool end_path,
-                             VELOCITY_LEVEL velocity_level);
+  bool trace_rotation_motion(double angle, bool end_path, VELOCITY_LEVEL velocity_level);
 
   void update_pose(motion_pose pose);
 

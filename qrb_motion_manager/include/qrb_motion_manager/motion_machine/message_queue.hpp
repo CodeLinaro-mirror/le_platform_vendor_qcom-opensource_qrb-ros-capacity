@@ -4,11 +4,11 @@
 #ifndef QRB_MOTION_MANAGER__MESSAGE_QUEUE_HPP_
 #define QRB_MOTION_MANAGER__MESSAGE_QUEUE_HPP_
 
-#include <string>
-#include <mutex>
 #include <condition_variable>
-#include <queue>
 #include <memory>
+#include <mutex>
+#include <queue>
+#include <string>
 
 #include "qrb_motion_manager/common/common.hpp"
 #include "qrb_motion_manager/motion_machine/message.hpp"
@@ -20,18 +20,17 @@ namespace motion_manager
 
 class MessageQueue
 {
-
 public:
-  void push(const Message& msg)
+  void push(const Message & msg)
   {
-    std::unique_lock<std::mutex>lck(mtx_);
+    std::unique_lock<std::mutex> lck(mtx_);
     queue_.push(msg);
     cv_.notify_one();
   }
 
-  void wait(Message& msg)
+  void wait(Message & msg)
   {
-    std::unique_lock<std::mutex>lck(mtx_);
+    std::unique_lock<std::mutex> lck(mtx_);
     if (!queue_.size()) {
       cv_.wait(lck);
     }
@@ -41,13 +40,13 @@ public:
 
   size_t size()
   {
-    std::unique_lock<std::mutex>lck(mtx_);
+    std::unique_lock<std::mutex> lck(mtx_);
     return queue_.size();
   }
 
   void notify()
   {
-    std::unique_lock<std::mutex>lck(mtx_);
+    std::unique_lock<std::mutex> lck(mtx_);
     Message msg;
     msg.type = 0;
     queue_.push(msg);

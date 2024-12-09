@@ -19,44 +19,41 @@ MotionSplitter::~MotionSplitter()
 }
 
 void MotionSplitter::split_motion(std::shared_ptr<MotionInfo> global_motion,
-                                  motion_pose start_pose,
-                                  std::map<int, std::shared_ptr<MotionInfo>>& local_motions,
-                                  std::map<int, motion_pose>& local_start_pose)
+    motion_pose start_pose,
+    std::map<int, std::shared_ptr<MotionInfo>> & local_motions,
+    std::map<int, motion_pose> & local_start_pose)
 {
   std::cout << "MotionSplitter split_motion" << std::endl;
-  switch (global_motion->motion_type)
-  {
-  case MOTION_TYPE::ARC_MOTION:
-    handle_motion_no_split(global_motion, start_pose, local_motions, local_start_pose);
-    break;
-  case MOTION_TYPE::CIRCLE_MOTION:
-    handle_motion_no_split(global_motion, start_pose, local_motions, local_start_pose);
-    break;
-  case MOTION_TYPE::LINE_MOTION:
-    handle_motion_no_split(global_motion, start_pose, local_motions, local_start_pose);
-    break;
-  case MOTION_TYPE::RECTANGLE_MOTION:
-    handle_rectangle_motion_split(global_motion, start_pose, local_motions, local_start_pose);
-    break;
-  case MOTION_TYPE::ROTATION_MOTION:
-    handle_motion_no_split(global_motion, start_pose, local_motions, local_start_pose);
-    break;
-  default:
-    break;
+  switch (global_motion->motion_type) {
+    case MOTION_TYPE::ARC_MOTION:
+      handle_motion_no_split(global_motion, start_pose, local_motions, local_start_pose);
+      break;
+    case MOTION_TYPE::CIRCLE_MOTION:
+      handle_motion_no_split(global_motion, start_pose, local_motions, local_start_pose);
+      break;
+    case MOTION_TYPE::LINE_MOTION:
+      handle_motion_no_split(global_motion, start_pose, local_motions, local_start_pose);
+      break;
+    case MOTION_TYPE::RECTANGLE_MOTION:
+      handle_rectangle_motion_split(global_motion, start_pose, local_motions, local_start_pose);
+      break;
+    case MOTION_TYPE::ROTATION_MOTION:
+      handle_motion_no_split(global_motion, start_pose, local_motions, local_start_pose);
+      break;
+    default:
+      break;
   }
 }
 
-void MotionSplitter::handle_motion_no_split(
-  std::shared_ptr<MotionInfo> global_motion,
-  motion_pose start_pose,
-  std::map<int, std::shared_ptr<MotionInfo>>& local_motions,
-  std::map<int, motion_pose>& local_start_pose)
+void MotionSplitter::handle_motion_no_split(std::shared_ptr<MotionInfo> global_motion,
+    motion_pose start_pose,
+    std::map<int, std::shared_ptr<MotionInfo>> & local_motions,
+    std::map<int, motion_pose> & local_start_pose)
 {
   std::cout << "MotionSplitter handle_motion_no_split" << std::endl;
   local_motions[0] = global_motion;
   local_start_pose[0] = start_pose;
 }
-
 
 /*
 RectanglleMotion Split:
@@ -81,15 +78,14 @@ local motion 7: ine motion: height
 local motion 8: Rotation motion: PI/2
 */
 
-void MotionSplitter::handle_rectangle_motion_split(
-  std::shared_ptr<MotionInfo> global_motion,
-  motion_pose start_pose,
-  std::map<int, std::shared_ptr<MotionInfo>>& local_motions,
-  std::map<int, motion_pose>& local_start_pose)
+void MotionSplitter::handle_rectangle_motion_split(std::shared_ptr<MotionInfo> global_motion,
+    motion_pose start_pose,
+    std::map<int, std::shared_ptr<MotionInfo>> & local_motions,
+    std::map<int, motion_pose> & local_start_pose)
 {
   std::cout << "MotionSplitter handle_rectangle_motion_split" << std::endl;
-  std::shared_ptr<RectangleMotionInfo> motion
-      = std::dynamic_pointer_cast<RectangleMotionInfo>(global_motion);
+  std::shared_ptr<RectangleMotionInfo> motion =
+      std::dynamic_pointer_cast<RectangleMotionInfo>(global_motion);
 
   if (motion == nullptr) {
     std::cerr << "MotionSplitter rectangle motion convert error" << std::endl;
@@ -98,8 +94,7 @@ void MotionSplitter::handle_rectangle_motion_split(
 
   // path 1 Line Motion
   // LineMotionInfo motion1;
-  std::shared_ptr<LineMotionInfo> motion1
-      = std::make_shared<LineMotionInfo>();
+  std::shared_ptr<LineMotionInfo> motion1 = std::make_shared<LineMotionInfo>();
   motion1->motion_type = MOTION_TYPE::LINE_MOTION;
   motion1->velocity_level = motion->velocity_level;
   motion1->distance = motion->width;
@@ -108,14 +103,13 @@ void MotionSplitter::handle_rectangle_motion_split(
 
   // path 2 Rotation Motion
   // RotationMotionInfo motion2;
-  std::shared_ptr<RotationMotionInfo> motion2
-      = std::make_shared<RotationMotionInfo>();
+  std::shared_ptr<RotationMotionInfo> motion2 = std::make_shared<RotationMotionInfo>();
   motion2->motion_type = MOTION_TYPE::ROTATION_MOTION;
   motion2->velocity_level = motion->velocity_level;
   if (motion->direction) {
     motion2->angle = PI / 2.0f;
   } else {
-    motion2->angle = - PI / 2.0f;
+    motion2->angle = -PI / 2.0f;
   }
 
   motion_pose start_pose2;
@@ -128,8 +122,7 @@ void MotionSplitter::handle_rectangle_motion_split(
 
   // path 3 Line Motion
   // LineMotionInfo motion3;
-  std::shared_ptr<LineMotionInfo> motion3
-      = std::make_shared<LineMotionInfo>();
+  std::shared_ptr<LineMotionInfo> motion3 = std::make_shared<LineMotionInfo>();
   motion3->motion_type = MOTION_TYPE::LINE_MOTION;
   motion3->velocity_level = motion->velocity_level;
   motion3->distance = motion->height;
@@ -151,14 +144,13 @@ void MotionSplitter::handle_rectangle_motion_split(
 
   // path 4 Rotation Motion
   // RotationMotionInfo motion4;
-  std::shared_ptr<RotationMotionInfo> motion4
-      = std::make_shared<RotationMotionInfo>();
+  std::shared_ptr<RotationMotionInfo> motion4 = std::make_shared<RotationMotionInfo>();
   motion4->motion_type = MOTION_TYPE::ROTATION_MOTION;
   motion4->velocity_level = motion->velocity_level;
   if (motion->direction) {
     motion4->angle = PI / 2.0f;
   } else {
-    motion4->angle = - PI / 2.0f;
+    motion4->angle = -PI / 2.0f;
   }
 
   motion_pose start_pose4;
@@ -171,8 +163,7 @@ void MotionSplitter::handle_rectangle_motion_split(
 
   // path 5 Line Motion
   // LineMotionInfo motion5;
-  std::shared_ptr<LineMotionInfo> motion5
-      = std::make_shared<LineMotionInfo>();
+  std::shared_ptr<LineMotionInfo> motion5 = std::make_shared<LineMotionInfo>();
   motion5->motion_type = MOTION_TYPE::LINE_MOTION;
   motion5->velocity_level = motion->velocity_level;
   motion5->distance = motion->width;
@@ -194,14 +185,13 @@ void MotionSplitter::handle_rectangle_motion_split(
 
   // path 6 Rotation Motion
   // RotationMotionInfo motion6;
-  std::shared_ptr<RotationMotionInfo> motion6
-      = std::make_shared<RotationMotionInfo>();
+  std::shared_ptr<RotationMotionInfo> motion6 = std::make_shared<RotationMotionInfo>();
   motion6->motion_type = MOTION_TYPE::ROTATION_MOTION;
   motion6->velocity_level = motion->velocity_level;
   if (motion->direction) {
     motion6->angle = PI / 2.0f;
   } else {
-    motion6->angle = - PI / 2.0f;
+    motion6->angle = -PI / 2.0f;
   }
 
   motion_pose start_pose6;
@@ -214,8 +204,7 @@ void MotionSplitter::handle_rectangle_motion_split(
 
   // path 7 Line Motion
   // LineMotionInfo motion7;
-  std::shared_ptr<LineMotionInfo> motion7
-      = std::make_shared<LineMotionInfo>();
+  std::shared_ptr<LineMotionInfo> motion7 = std::make_shared<LineMotionInfo>();
   motion7->motion_type = MOTION_TYPE::LINE_MOTION;
   motion7->velocity_level = motion->velocity_level;
   motion7->distance = motion->height;
@@ -237,14 +226,13 @@ void MotionSplitter::handle_rectangle_motion_split(
 
   // path 8 Rotation Motion
   // RotationMotionInfo motion8;
-  std::shared_ptr<RotationMotionInfo> motion8
-      = std::make_shared<RotationMotionInfo>();
+  std::shared_ptr<RotationMotionInfo> motion8 = std::make_shared<RotationMotionInfo>();
   motion8->motion_type = MOTION_TYPE::ROTATION_MOTION;
   motion8->velocity_level = motion->velocity_level;
   if (motion->direction) {
     motion8->angle = PI / 2.0f;
   } else {
-    motion8->angle = - PI / 2.0f;
+    motion8->angle = -PI / 2.0f;
   }
 
   motion_pose start_pose8;

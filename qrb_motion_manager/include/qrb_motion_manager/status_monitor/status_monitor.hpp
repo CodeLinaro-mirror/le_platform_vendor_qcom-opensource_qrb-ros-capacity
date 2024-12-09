@@ -4,8 +4,8 @@
 #ifndef QRB_MOTION_MANAGER__STATUS_MONITOR_HPP_
 #define QRB_MOTION_MANAGER__STATUS_MONITOR_HPP_
 
-#include <vector>
 #include <mutex>
+#include <vector>
 
 #include "qrb_motion_manager/common/common.hpp"
 #include "qrb_motion_manager/motion_machine/motion_machine.hpp"
@@ -31,7 +31,6 @@ public:
   void update_diagnostic_status(bool status);
 
   bool get_navigation_status();
-
 
 private:
   void update_abnormal_status(ABNORMAL_TYPE type, bool status);

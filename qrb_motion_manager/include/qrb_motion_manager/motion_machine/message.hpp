@@ -30,7 +30,7 @@ public:
   static std::string msg_to_string(int msg)
   {
     std::string message;
-    switch(msg) {
+    switch (msg) {
       case MOTION_START_COMMAND:
         message = "MOTION_START_COMMAND";
         break;

@@ -20,13 +20,12 @@ PathPlanner::~PathPlanner()
 }
 
 void PathPlanner::convert_motion_to_path(std::shared_ptr<MotionInfo> motion,
-                                         motion_pose& start_pose,
-                                         double unit,
-                                         std::vector<motion_pose>& path)
+    motion_pose & start_pose,
+    double unit,
+    std::vector<motion_pose> & path)
 {
   std::cout << "PathPlanner  convert_motion_to_path" << std::endl;
-  switch (motion->motion_type)
-  {
+  switch (motion->motion_type) {
     case MOTION_TYPE::ARC_MOTION:
       convert_arc_motion_to_path(motion, start_pose, unit, path);
       break;
@@ -43,18 +42,17 @@ void PathPlanner::convert_motion_to_path(std::shared_ptr<MotionInfo> motion,
 }
 
 void PathPlanner::convert_circle_motion_to_path(std::shared_ptr<MotionInfo> motion,
-                                                motion_pose& start_pose,
-                                                double unit,
-                                                std::vector<motion_pose>& path)
+    motion_pose & start_pose,
+    double unit,
+    std::vector<motion_pose> & path)
 {
-
   std::string type = StringUtil::motion_type_to_string(motion->motion_type).c_str();
   std::cout << "PathPlanner  convert_circle_motion_to_path, type:" << type << std::endl;
 
-  std::shared_ptr<CircleMotionInfo> circle_motion
-    = std::dynamic_pointer_cast<CircleMotionInfo>(motion);
+  std::shared_ptr<CircleMotionInfo> circle_motion =
+      std::dynamic_pointer_cast<CircleMotionInfo>(motion);
   if (circle_motion == nullptr) {
-    std::cerr << "PathPlanner  CircleMotionInfo convert error" << std::endl;
+    std::cerr << "CircleMotionInfo convert error" << std::endl;
     return;
   }
 
@@ -86,8 +84,7 @@ void PathPlanner::convert_circle_motion_to_path(std::shared_ptr<MotionInfo> moti
 
   int index = 0;
   bool planning_end = false;
-  while (!planning_end)
-  {
+  while (!planning_end) {
     motion_pose pose;
     pose.x = center_point_x + circle_motion->radius * cos(current_angle);
     pose.y = center_point_y + circle_motion->radius * sin(current_angle);
@@ -113,15 +110,14 @@ void PathPlanner::convert_circle_motion_to_path(std::shared_ptr<MotionInfo> moti
 }
 
 void PathPlanner::convert_arc_motion_to_path(std::shared_ptr<MotionInfo> motion,
-                                             motion_pose& start_pose,
-                                             double unit,
-                                             std::vector<motion_pose>& path)
+    motion_pose & start_pose,
+    double unit,
+    std::vector<motion_pose> & path)
 {
   std::string type = StringUtil::motion_type_to_string(motion->motion_type).c_str();
   std::cout << "PathPlanner  convert_arc_motion_to_path, type:" << type << std::endl;
 
-  std::shared_ptr<ArcMotionInfo> arc_motion
-      = std::dynamic_pointer_cast<ArcMotionInfo>(motion);
+  std::shared_ptr<ArcMotionInfo> arc_motion = std::dynamic_pointer_cast<ArcMotionInfo>(motion);
   if (arc_motion == nullptr) {
     std::cerr << "ArcMotionInfo convert error" << std::endl;
     return;
@@ -152,8 +148,7 @@ void PathPlanner::convert_arc_motion_to_path(std::shared_ptr<MotionInfo> motion,
 
   int index = 0;
   bool planning_end = false;
-  while (!planning_end)
-  {
+  while (!planning_end) {
     motion_pose pose;
     pose.x = center_point_x + arc_motion->radius * cos(current_angle);
     pose.y = center_point_y + arc_motion->radius * sin(current_angle);
@@ -179,15 +174,14 @@ void PathPlanner::convert_arc_motion_to_path(std::shared_ptr<MotionInfo> motion,
 }
 
 void PathPlanner::convert_line_motion_to_path(std::shared_ptr<MotionInfo> motion,
-                                              motion_pose& start_pose,
-                                              double unit,
-                                              std::vector<motion_pose>& path)
+    motion_pose & start_pose,
+    double unit,
+    std::vector<motion_pose> & path)
 {
   std::string type = StringUtil::motion_type_to_string(motion->motion_type).c_str();
   std::cout << "PathPlanner  convert_line_motion_to_path, type:" << type << std::endl;
 
-  std::shared_ptr<LineMotionInfo> line_motion
-      = std::dynamic_pointer_cast<LineMotionInfo>(motion);
+  std::shared_ptr<LineMotionInfo> line_motion = std::dynamic_pointer_cast<LineMotionInfo>(motion);
   if (line_motion == nullptr) {
     std::cerr << "LineMotionInfo convert error" << std::endl;
     return;
@@ -196,20 +190,19 @@ void PathPlanner::convert_line_motion_to_path(std::shared_ptr<MotionInfo> motion
   double current_distance = 0;
   int index = 0;
   if (debug_) {
-    std::cout << "distance:" << line_motion->distance << ", unit:" << unit << ", start_x:"
-              << start_pose.x << ", start_y:" << start_pose.y << ", start_angle: "
-              << start_pose.angle << std::endl;
+    std::cout << "distance:" << line_motion->distance << ", unit:" << unit
+              << ", start_x:" << start_pose.x << ", start_y:" << start_pose.y
+              << ", start_angle: " << start_pose.angle << std::endl;
   }
 
-  while (current_distance <= line_motion->distance)
-  {
+  while (current_distance <= line_motion->distance) {
     motion_pose pose;
     pose.x = start_pose.x + current_distance * cos(start_pose.angle);
     pose.y = start_pose.y + current_distance * sin(start_pose.angle);
     pose.angle = start_pose.angle;
     if (debug_) {
-      std::cout << "index:" << index << ", pose.x:" << pose.x << ", pose.y:" << pose.y
-                << ", pose.angle:" << pose.angle << std::endl;
+      std::cout << "convert_line_motion_to_path index:" << index << ", pose.x:" << pose.x
+                << ", pose.y:" << pose.y << ", pose.angle:" << pose.angle << std::endl;
     }
     path.push_back(pose);
     index++;

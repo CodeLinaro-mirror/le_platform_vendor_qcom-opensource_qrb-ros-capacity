@@ -153,6 +153,14 @@ NavigationService::request_navigation(geometry_msgs::msg::PoseStamped &pose1,
   return global_path_planner_->request_navigation(pose1, pose2, type);
 }
 
+uint64_t
+NavigationService::request_qrb_navigation(geometry_msgs::msg::PoseStamped &pose1,
+                                      point_2d &goal,
+                                      uint8_t type) {
+  RCLCPP_INFO(logger_, "request_qrb_navigation");
+  return global_path_planner_->request_qrb_navigation(pose1, goal, type);
+}
+
 void NavigationService::register_publish_real_path_callback(
     publish_real_path_func_t cb) {
   global_path_planner_->register_publish_real_path_callback(cb);

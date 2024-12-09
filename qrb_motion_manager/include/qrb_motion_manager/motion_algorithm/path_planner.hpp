@@ -21,25 +21,25 @@ public:
   ~PathPlanner();
 
   void convert_motion_to_path(std::shared_ptr<MotionInfo> motion,
-                              motion_pose& start_pose,
-                              double unit,
-                              std::vector<motion_pose>& path);
+      motion_pose & start_pose,
+      double unit,
+      std::vector<motion_pose> & path);
 
 private:
   void convert_circle_motion_to_path(std::shared_ptr<MotionInfo> motion,
-                                     motion_pose& start_pose,
-                                     double unit,
-                                     std::vector<motion_pose>& path);
+      motion_pose & start_pose,
+      double unit,
+      std::vector<motion_pose> & path);
 
   void convert_arc_motion_to_path(std::shared_ptr<MotionInfo> motion,
-                                  motion_pose& start_pose,
-                                  double unit,
-                                  std::vector<motion_pose>& path);
+      motion_pose & start_pose,
+      double unit,
+      std::vector<motion_pose> & path);
 
   void convert_line_motion_to_path(std::shared_ptr<MotionInfo> motion,
-                                   motion_pose& start_pose,
-                                   double unit,
-                                   std::vector<motion_pose>& path);
+      motion_pose & start_pose,
+      double unit,
+      std::vector<motion_pose> & path);
 
   bool debug_;
 };

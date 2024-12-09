@@ -75,6 +75,9 @@ public:
   uint64_t request_navigation(geometry_msgs::msg::PoseStamped &pose1,
                               geometry_msgs::msg::PoseStamped &pose2,
                               uint8_t type);
+  uint64_t request_qrb_navigation(geometry_msgs::msg::PoseStamped &pose1,
+                              point_2d &goal,
+                              uint8_t type);
   void
   add_node(std::shared_ptr<rclcpp::executors::MultiThreadedExecutor> &executor);
   bool request_stop_p2p_navigation();

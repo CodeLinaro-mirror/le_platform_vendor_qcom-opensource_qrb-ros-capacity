@@ -9,9 +9,9 @@ namespace motion_manager
 {
 
 LocalPathTracer::LocalPathTracer(velocity_callback_func_t velocity_cb,
-                                 std::shared_ptr<PurePursuit> pure_pursuit,
-                                 motion_pose pose,
-                                 std::shared_ptr<ConfigManager> config_manager)
+    std::shared_ptr<PurePursuit> pure_pursuit,
+    motion_pose pose,
+    std::shared_ptr<ConfigManager> config_manager)
   : velocity_cb_(velocity_cb), pure_pursuit_(pure_pursuit), config_manager_(config_manager)
 {
   std::cout << "LocalPathTracer  create" << std::endl;
@@ -31,8 +31,9 @@ void LocalPathTracer::stop_running()
 }
 
 // Trace the local path
-bool LocalPathTracer::trace_local_path(std::vector<motion_pose>& path, bool end_path,
-                                       VELOCITY_LEVEL velocity_level)
+bool LocalPathTracer::trace_local_path(std::vector<motion_pose> & path,
+    bool end_path,
+    VELOCITY_LEVEL velocity_level)
 {
   std::cout << "LocalPathTracer  trace_local_path" << std::endl;
   pure_pursuit_->set_path(path, config_manager_->get_front_distance(velocity_level));
@@ -40,17 +41,16 @@ bool LocalPathTracer::trace_local_path(std::vector<motion_pose>& path, bool end_
   int path_size = path.size();
   int index = 0;
   motion_velocity velocity;
-  std::cout << "path_size:" << path_size << ", velocity.line_velocity"
-            << velocity.line_velocity << std::endl;
+  std::cout << "path_size:" << path_size << ", velocity.line_velocity" << velocity.line_velocity
+            << std::endl;
 
-  while (running_)
-  {
+  while (running_) {
     velocity.line_velocity = config_manager_->get_line_velocity(velocity_level);
     if (log_debug_) {
       std::cout << "index:" << index << std::endl;
     }
     // trace to end pose
-    if (index == path_size -1) {
+    if (index == path_size - 1) {
       velocity.line_velocity = 0.0f;
       velocity.angle_velocity = 0.0f;
       if (velocity_cb_ != nullptr) {

@@ -29,7 +29,7 @@ ParameterManager::ParameterManager()
   inited_ = init();
 }
 
-bool ParameterManager::get_node_parameter(const string& name, NodeInfo& node_info) const
+bool ParameterManager::get_node_parameter(const string & name, NodeInfo & node_info) const
 {
   if (!inited_) {
     return false;

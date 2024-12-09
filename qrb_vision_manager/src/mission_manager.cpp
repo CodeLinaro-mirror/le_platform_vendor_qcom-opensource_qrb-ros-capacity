@@ -12,15 +12,17 @@
 
 namespace qrb::vision_manager
 {
-MissionManager::MissionManager(std::shared_ptr<CallbackManager>& cb_manager)
+MissionManager::MissionManager(std::shared_ptr<CallbackManager> & cb_manager)
   : cb_manager_(cb_manager)
 {
   param_manager_ = ParameterManager::get_instance();
   camera_manager_ = CameraManager::get_instance();
 }
 
-void MissionManager::start_task(const int type, const uint8_t camera_id, const int height,
-                                const int width)
+void MissionManager::start_task(const int type,
+    const uint8_t camera_id,
+    const int height,
+    const int width)
 {
   std::cout << "receive start task" << std::endl;
 
@@ -68,8 +70,10 @@ void MissionManager::start_task(const int type, const uint8_t camera_id, const i
   }
 }
 
-void MissionManager::stop_task(const int type, const uint8_t camera_id, const int height,
-                               const int width)
+void MissionManager::stop_task(const int type,
+    const uint8_t camera_id,
+    const int height,
+    const int width)
 {
   std::cout << "receive stop task" << std::endl;
   std::string task_name = "";
@@ -105,7 +109,7 @@ void MissionManager::stop_task(const int type, const uint8_t camera_id, const in
 }
 
 // file只支持同时处理一个
-void MissionManager::start_qr_case(const int type, const std::vector<std::string>& names)
+void MissionManager::start_qr_case(const int type, const std::vector<std::string> & names)
 {
   std::string task_name = ExecutorBase::QRCODE_DETECT + "_files";
 
@@ -128,8 +132,8 @@ void MissionManager::start_qr_case(const int type, const uint8_t camera_id)
 
   bool camera_available = camera_manager_->camera_available(camera_id);
   if (!camera_available) {
-    cb_manager_->send_qrcode_result({}, camera_id + " is not available", false,
-                                    "camera-" + std::to_string(camera_id));
+    cb_manager_->send_qrcode_result(
+        {}, camera_id + " is not available", false, "camera-" + std::to_string(camera_id));
     return;
   }
 
@@ -175,10 +179,10 @@ bool MissionManager::stop_qr_case(const int type, const uint8_t camera_id)
   return ret;
 }
 
-std::shared_ptr<ExecutorBase> MissionManager::check_executor_exist(const std::string& name)
+std::shared_ptr<ExecutorBase> MissionManager::check_executor_exist(const std::string & name)
 {
   std::unique_lock<std::mutex> lock(mtx_);
-  for (auto& it : executor_maps_) {
+  for (auto & it : executor_maps_) {
     if (it.first == name) {
       // executing this case
       return it.second;
@@ -187,13 +191,13 @@ std::shared_ptr<ExecutorBase> MissionManager::check_executor_exist(const std::st
   return nullptr;
 }
 
-void MissionManager::remove_executor(const std::string& name)
+void MissionManager::remove_executor(const std::string & name)
 {
   std::unique_lock<std::mutex> lock(mtx_);
   executor_maps_.erase(name);
 }
 
-void MissionManager::start_qr_case(const int type, const std::string& name)
+void MissionManager::start_qr_case(const int type, const std::string & name)
 {
   std::string task_name = ExecutorBase::QRCODE_DETECT + "-" + name + "_topic";
 
@@ -205,7 +209,7 @@ void MissionManager::start_qr_case(const int type, const std::string& name)
   executor_maps_.insert(make_pair(task_name, base));
 }
 
-bool MissionManager::stop_qr_case(const int type, const std::string& name)
+bool MissionManager::stop_qr_case(const int type, const std::string & name)
 {
   std::cout << "receive remove qr case request" << std::endl;
   std::string task_name = ExecutorBase::QRCODE_DETECT + "-" + name + "_topic";

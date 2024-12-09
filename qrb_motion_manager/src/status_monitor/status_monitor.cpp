@@ -8,8 +8,7 @@ namespace qrb
 namespace motion_manager
 {
 
-StatusMonitor::StatusMonitor(std::shared_ptr<MotionMachine> machine)
-  : machine_(machine)
+StatusMonitor::StatusMonitor(std::shared_ptr<MotionMachine> machine) : machine_(machine)
 {
   std::cout << "StatusMonitor  create" << std::endl;
 }
@@ -21,7 +20,7 @@ StatusMonitor::~StatusMonitor()
 
 void StatusMonitor::update_abnormal_status(ABNORMAL_TYPE type, bool status)
 {
-  std::unique_lock<std::mutex>lck(status_mtx_);
+  std::unique_lock<std::mutex> lck(status_mtx_);
   std::cout << "StatusMonitor  update_abnormal_status, type:"
             << StringUtil::abnormal_type_to_string(type) << ", status:" << status << std::endl;
 
@@ -64,7 +63,7 @@ void StatusMonitor::update_diagnostic_status(bool status)
 
 bool StatusMonitor::get_navigation_status()
 {
-  std::unique_lock<std::mutex>lck(status_mtx_);
+  std::unique_lock<std::mutex> lck(status_mtx_);
   return status_map[ABNORMAL_TYPE::NAVIGATION];
 }
 
@@ -74,7 +73,7 @@ bool StatusMonitor::get_abnormal_status()
   std::map<ABNORMAL_TYPE, bool>::iterator iter;
   for (iter = status_map.begin(); iter != status_map.end(); ++iter) {
     if (iter->second) {
-        return true;
+      return true;
     }
   }
   return false;
@@ -82,4 +81,3 @@ bool StatusMonitor::get_abnormal_status()
 
 }  // namespace motion_manager
 }  // namespace qrb
-

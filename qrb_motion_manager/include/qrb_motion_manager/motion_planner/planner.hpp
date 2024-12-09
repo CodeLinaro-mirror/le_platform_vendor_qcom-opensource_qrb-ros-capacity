@@ -18,16 +18,16 @@ class Planner
 {
 public:
   Planner(velocity_callback_func_t velocity_cb,
-          motion_end_callback_func_t motion_end,
-          path_callback_func_t path_cb);
+      motion_end_callback_func_t motion_end,
+      path_callback_func_t path_cb);
 
   ~Planner();
 
-  virtual  void start_motion_planning(std::shared_ptr<MotionInfo> global_motion);
+  virtual void start_motion_planning(std::shared_ptr<MotionInfo> global_motion);
 
-  virtual  void stop_motion_planning();
+  virtual void stop_motion_planning();
 
-  virtual  void update_pose(motion_pose pose);
+  virtual void update_pose(motion_pose pose);
 
 protected:
   velocity_callback_func_t velocity_cb_;

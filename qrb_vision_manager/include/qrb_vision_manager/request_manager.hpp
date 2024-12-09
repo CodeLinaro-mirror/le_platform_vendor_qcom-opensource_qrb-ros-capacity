@@ -18,8 +18,8 @@ public:
   RequestManager();
 
   void execute_task(const int type, const uint8_t camera_id, const int height, const int width);
-  bool execute_qr_case(const int type, const std::vector<std::string>& file_path);
-  bool execute_qr_case(const int type, const std::string& name);
+  bool execute_qr_case(const int type, const std::vector<std::string> & file_path);
+  bool execute_qr_case(const int type, const std::string & name);
   bool execute_qr_case(const int type, const uint8_t camera_id);
 
   void register_qrcode_result_callback(QRCodeResultCallback cb);

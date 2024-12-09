@@ -19,7 +19,7 @@ PurePursuit::~PurePursuit()
   std::cout << "PurePursuit  destroy" << std::endl;
 }
 
-void PurePursuit::set_path(std::vector<motion_pose>& path, double front_distance)
+void PurePursuit::set_path(std::vector<motion_pose> & path, double front_distance)
 {
   std::cout << "PurePursuit  set_path" << std::endl;
   path_ = path;
@@ -28,8 +28,8 @@ void PurePursuit::set_path(std::vector<motion_pose>& path, double front_distance
 }
 
 int PurePursuit::calculate_velocity_from_path(motion_pose pose,
-                                              motion_velocity & velocity,
-                                              int index_offset_range)
+    motion_velocity & velocity,
+    int index_offset_range)
 {
   if (debug_) {
     std::cout << "PurePursuit  calculate_velocity_from_path" << std::endl;
@@ -47,7 +47,7 @@ int PurePursuit::calculate_velocity_from_path(motion_pose pose,
   }
 
   // calcute velocity
-  bool result  = calculate_vel(pose, target_index, velocity);
+  bool result = calculate_vel(pose, target_index, velocity);
   if (result) {
     return nearest_index;
   } else {
@@ -80,8 +80,8 @@ int PurePursuit::get_nearest_pose_index(int start_index, motion_pose pose, int i
     }
   }
   if (debug_) {
-    std::cout << "start_index:" << start_index << ", min_distance_index" << min_distance_index
-              << ", min_distance" << min_distance << std::endl;
+    std::cout << "start_index:" << start_index << ", min_distance_index:" << min_distance_index
+              << ", min_distance:" << min_distance << std::endl;
   }
   next_index_ = min_distance_index + 1;
   return min_distance_index;
@@ -108,8 +108,8 @@ int PurePursuit::get_front_pose_index(int start_index, motion_pose pose, int ind
     double distance = calculate_pose_distance(pose, path_[i]);
     if (distance >= front_distance_) {
       if (debug_) {
-        std::cout << "start_index:" << start_index << ", front_pose_index" << i
-                  << ", distance" << distance << std::endl;
+        std::cout << "start_index:" << start_index << ", front_pose_index:" << i
+                  << ", distance:" << distance << std::endl;
       }
       return i;
     }
@@ -125,14 +125,15 @@ int PurePursuit::get_front_pose_index(int start_index, motion_pose pose, int ind
 
 // According to robot current position and the front pose,
 // calculate the angle velocity and line velocity of the robot performing the arc motion.
-bool PurePursuit::calculate_vel(motion_pose pose, int target_index, motion_velocity& velcoity)
+bool PurePursuit::calculate_vel(motion_pose pose, int target_index, motion_velocity & velcoity)
 {
   motion_pose target_pose = path_[target_index];
   if (debug_) {
-    std::cout << "PurePursuit  calculate_vel target_index:" << target_index <<std::endl;
-    std::cout << "current x:" << pose.x << ", y:" << pose.y << ", angle:" << pose.angle << std::endl;
-    std::cout << "target x:" << target_pose.x << ", y:" << target_pose.y << ", angle:"
-              << target_pose.angle << std::endl;
+    std::cout << "PurePursuit  calculate_vel target_index:" << target_index << std::endl;
+    std::cout << "current pose: (x:" << pose.x << ", y:" << pose.y << ", angle:" << pose.angle
+              << ")" << std::endl;
+    std::cout << "target pose: (x:" << target_pose.x << ", y:" << target_pose.y
+              << ", angle:" << target_pose.angle << ")" << std::endl;
   }
 
   // calculate angle between target_pose and robot
@@ -140,8 +141,8 @@ bool PurePursuit::calculate_vel(motion_pose pose, int target_index, motion_veloc
   double angle = AngleUtil::convert_angle_to_PI(tagert_pose_angle - pose.angle);
   double distance = calculate_pose_distance(pose, target_pose);
   if (debug_) {
-    std::cout << "calculate_vel target_angle:" << tagert_pose_angle << ", pose_angle:"
-              << pose.angle << ", angle:" << angle << ", distance:" << distance << std::endl;
+    std::cout << "calculate_vel target_angle:" << tagert_pose_angle << ", pose_angle:" << pose.angle
+              << ", angle:" << angle << ", distance:" << distance << std::endl;
   }
 
   if (distance > 5) {
@@ -175,8 +176,8 @@ bool PurePursuit::calculate_vel(motion_pose pose, int target_index, motion_veloc
   double angle_velocity = velcoity.line_velocity / radius;
   velcoity.angle_velocity = angle_velocity;
   if (debug_) {
-    std::cout << "radius:" << radius << ", line_v:" << velcoity.line_velocity << ", angle_v:"
-              << velcoity.angle_velocity << std::endl;
+    std::cout << "radius:" << radius << ", line_v:" << velcoity.line_velocity
+              << ", angle_v:" << velcoity.angle_velocity << std::endl;
   }
   return true;
 }
@@ -184,13 +185,13 @@ bool PurePursuit::calculate_vel(motion_pose pose, int target_index, motion_veloc
 // calculate the distance between two poses.
 double PurePursuit::calculate_pose_distance(motion_pose pose1, motion_pose pose2)
 {
-  return sqrt(pow((pose2.x- pose1.x), 2) + pow((pose2.y- pose1.y), 2));
+  return sqrt(pow((pose2.x - pose1.x), 2) + pow((pose2.y - pose1.y), 2));
 }
 
 // calculate the angle between two poses.
 double PurePursuit::calculate_pose_angle(motion_pose pose1, motion_pose pose2)
 {
-  return atan2(pose2.y-pose1.y, pose2.x-pose1.x);
+  return atan2(pose2.y - pose1.y, pose2.x - pose1.x);
 }
 
 }  // namespace motion_manager

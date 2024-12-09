@@ -56,7 +56,7 @@ public:
 
   void adjust_angle(point_2d &first_point, point_2d &second_point);
 
-  void adjust_odom_after_navigation(point_2d &final_point);
+  void adjust_odom_after_navigation(point_2d &final_point, bool ignore);
 
   bool change_mode(uint8_t mode);
 

@@ -33,11 +33,11 @@ public:
 
   bool can_stop_camera(const uint8_t camera_id);
 
-  void notify_camera_start(const CameraStatus& camera);
+  void notify_camera_start(const CameraStatus & camera);
 
   void notify_camera_stop(const uint8_t camera_id);
 
-  bool get_camera_status(const uint8_t camera_id, CameraStatus& status);
+  bool get_camera_status(const uint8_t camera_id, CameraStatus & status);
 
 private:
   CameraManager();

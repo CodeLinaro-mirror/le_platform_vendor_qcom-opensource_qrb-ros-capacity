@@ -14,9 +14,7 @@ std::shared_ptr<CameraManager> CameraManager::get_instance()
   return singleton;
 }
 
-CameraManager::CameraManager()
-{
-}
+CameraManager::CameraManager() {}
 
 bool CameraManager::camera_available(const uint8_t camera_id)
 {
@@ -44,7 +42,7 @@ bool CameraManager::can_stop_camera(const uint8_t camera_id)
   return ret;
 }
 
-void CameraManager::notify_camera_start(const CameraStatus& camera)
+void CameraManager::notify_camera_start(const CameraStatus & camera)
 {
   std::unique_lock<std::mutex> lock(mtx_);
   // search for the camera status
@@ -58,7 +56,7 @@ void CameraManager::notify_camera_start(const CameraStatus& camera)
   cam_status_list_.emplace_back(camera);
 }
 
-bool CameraManager::get_camera_status(const uint8_t camera_id, CameraStatus& status)
+bool CameraManager::get_camera_status(const uint8_t camera_id, CameraStatus & status)
 {
   for (auto it : cam_status_list_) {
     if (camera_id == it.camera_id) {
