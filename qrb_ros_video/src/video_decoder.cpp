@@ -43,7 +43,8 @@ public:
 
   bool onBufferAvailable(const std::shared_ptr<Buffer> & item) override
   {
-    RCLCPP_INFO(this->get_logger(), "received output buffer: [%d]", item->index);
+    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+        "received output buffer: [%ld]", item->index);
     publish_message_<Type>(item);
     return true;
   }
@@ -51,7 +52,8 @@ public:
 protected:
   bool handle_message(const InputMessageT & msg) override
   {
-    RCLCPP_INFO(this->get_logger(), "I heard: [%s]", typeid(InputMessageT).name());
+    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO, "handling: [%s]",
+        typeid(InputMessageT).name());
     bool ret = this->handle_message_(msg);
     return ret;
   }
@@ -69,7 +71,6 @@ protected:
     allocation->view.height = msg.height;
     allocation->view.num_planes = 1;
     auto buffer = Buffer::create(allocation);
-    buffer->sequence = msg.header.frame_id;
     timeval timestamp = {};
     timestamp.tv_sec = msg.header.stamp.sec;
     timestamp.tv_usec = msg.header.stamp.nanosec / 1000L;
@@ -77,6 +78,12 @@ protected:
     buffer->bytesused = msg.dmabuf->size();
     buffer->offset = 0;
     decoder_->queueBuffer(buffer);
+    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+        "[%s]: transport::type::Image, ts [%ld.%ld], fd %d, size %zd, flags %x, format %x, width "
+        "%d, height %d",
+        __func__, timestamp.tv_sec, timestamp.tv_usec, allocation->fd, allocation->size,
+        allocation->flags, allocation->view.pixelfmt, allocation->view.width,
+        allocation->view.height);
     return true;
   }
 
@@ -85,6 +92,7 @@ protected:
   bool handle_message_(const T & msg)
   {
     auto buffer = decoder_->acquireBuffer();
+    timeval timestamp = {};
     if (!buffer) {
       RCLCPP_ERROR(this->get_logger(), "Failed to acquire buffer");
       return false;
@@ -97,7 +105,6 @@ protected:
     if (msg.data.size() == 0) {
       buffer->setEOS();
     } else {
-      timeval timestamp = {};
       timestamp.tv_sec = msg.header.stamp.sec;
       timestamp.tv_usec = msg.header.stamp.nanosec / 1000L;
       buffer->setTimestamp(timestamp);
@@ -111,7 +118,9 @@ protected:
     }
 
     decoder_->queueBuffer(buffer);
-    RCLCPP_INFO(this->get_logger(), "queued buffer size %lu", buffer->bytesused);
+    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+        "[%s]: transport::type::CompressedImage, ts [%ld.%ld], format %s size %zd", __func__,
+        timestamp.tv_sec, timestamp.tv_usec, msg.format.c_str(), buffer->bytesused);
     return false;
   }
 
@@ -135,6 +144,10 @@ protected:
         new lib_mem_dmabuf::DmaBuffer(dup(fd), image_size), destroy_callback);
     msg->encoding = this->pixel_format;
     this->publisher->publish(std::move(msg));
+    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+        "[%s]: transport::type::Image, ts [%ld.%ld], fd %d, format %s size %zd", __func__,
+        item->timestamp.tv_sec, item->timestamp.tv_usec, fd, this->pixel_format.c_str(),
+        image_size);
     return true;
   }
 
