@@ -13,6 +13,13 @@ namespace qrb
 namespace motion_manager
 {
 
+enum class CALCULATE_STATUS : int
+{
+  END_PATH = 0,
+  ON_RUNNING,
+  ERROR,
+};
+
 class PurePursuit
 {
 public:
@@ -29,7 +36,7 @@ private:
 
   int get_front_pose_index(int start_index, motion_pose pose, int scope);
 
-  bool calculate_vel(motion_pose pose, int target_index, motion_velocity & velocity);
+  CALCULATE_STATUS calculate_vel(motion_pose pose, int target_index, motion_velocity & velocity);
 
   double calculate_pose_distance(motion_pose pose1, motion_pose pose2);
 
