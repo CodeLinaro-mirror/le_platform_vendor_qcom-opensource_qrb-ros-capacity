@@ -52,14 +52,11 @@ public:
 protected:
   bool handle_message(const InputMessageT & msg) override
   {
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO, "handling: [%s]",
-        typeid(InputMessageT).name());
     bool ret = this->handle_message_(msg);
     return ret;
   }
 
-  template <typename T, std::enable_if_t<std::is_same_v<transport::type::Image, T>, bool> = true>
-  bool handle_message_(const T & msg)
+  virtual bool handle_message_(const transport::type::Image & msg)
   {
     auto allocation = std::make_shared<Allocation>();
     allocation->fd = dup(msg.dmabuf->fd());
@@ -87,9 +84,7 @@ protected:
     return true;
   }
 
-  template <typename T,
-      std::enable_if_t<std::is_same_v<sensor_msgs::msg::CompressedImage, T>, bool> = true>
-  bool handle_message_(const T & msg)
+  virtual bool handle_message_(const sensor_msgs::msg::CompressedImage & msg)
   {
     auto buffer = decoder_->acquireBuffer();
     timeval timestamp = {};
@@ -157,7 +152,42 @@ private:
 };
 
 using Decoder = VideoDecoder<sensor_msgs::msg::CompressedImage, qrb_ros::transport::type::Image>;
+
+template <typename InputMessageT, typename OutputMessageT = InputMessageT>
+class PerfVideoDecoder : public VideoDecoder<InputMessageT, OutputMessageT>, public Stats
+{
+  using Super = VideoDecoder<InputMessageT, OutputMessageT>;
+
+public:
+  explicit PerfVideoDecoder(const rclcpp::NodeOptions & options)
+    : Super(options), Stats(this->shared_from_this())
+  {
+    interval_ = this->declare_parameter("interval", 2000);
+  }
+
+  ~PerfVideoDecoder() override = default;
+
+  bool onBufferAvailable(const std::shared_ptr<Buffer> & item) override
+  {
+    timeval t = item->timestamp;
+    auto size = item->bytesused;
+    Super::template publish_message_<OutputMessageT>(item);
+    queue_fbd(t, size);
+    return true;
+  }
+
+protected:
+  bool handle_message_(const sensor_msgs::msg::CompressedImage & msg) override
+  {
+    queue_etb({ msg.header.stamp.sec, msg.header.stamp.nanosec / 1000 }, msg.data.size());
+    return Super::handle_message_(msg);
+  }
+};
+
+using PerfDecoder =
+    PerfVideoDecoder<sensor_msgs::msg::CompressedImage, qrb_ros::transport::type::Image>;
 }  // namespace video
 }  // namespace qrb_ros
 
 RCLCPP_COMPONENTS_REGISTER_NODE(qrb_ros::video::Decoder);
+RCLCPP_COMPONENTS_REGISTER_NODE(qrb_ros::video::PerfDecoder)
