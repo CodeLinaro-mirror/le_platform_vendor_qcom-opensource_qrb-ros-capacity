@@ -280,12 +280,21 @@ private:
     encoder_->configure(s);
   }
 
-  std::array<std::function<void()>, 5> settings = {
+  void configure_framerate() const
+  {
+    Framerate framerate = {};
+    framerate.value = std::strtoul(this->framerate.c_str(), nullptr, 10);
+    Setting s = { .type = Setting::FRAMERATE, .data = framerate };
+    encoder_->configure(s);
+  }
+
+  std::array<std::function<void()>, 6> settings = {
     [this] { configure_pixel_format(); },
     [this] { configure_resolution(); },
     [this] { configure_profile(); },
     [this] { configure_level(); },
     [this] { configure_bitrate(); },
+    [this] { configure_framerate(); },
   };
 
   void configure_encoder()
