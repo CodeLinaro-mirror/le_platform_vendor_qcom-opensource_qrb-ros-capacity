@@ -1,0 +1,35 @@
+release_joints:
+  joint1: 0.10859135086536408
+  joint2: 0.8931258861541748
+  joint3: -2.361037241363525
+  joint4: -0.010347849908471108
+  joint5: -1.5622287170410156
+  joint6: -0.005008150008320809
+standby_joints:
+  joint1: 0.031305300515890123
+  joint2: 0.7252045169830322
+  joint3: -1.6042133861541747
+  joint4: -0.008375999812781811
+  joint5: -1.8165275329589845
+  joint6: -0.0002966500161215663
+scan_first_floor_joints:
+  joint1: 0.0
+  joint2: 1.656615707
+  joint3: -2.973427705
+  joint4: -0.0369241989
+  joint5: -0.362541184
+  joint6: -0.0001047
+scan_second_floor_joints:
+  joint1: 0.0
+  joint2: 1.2967269
+  joint3: -1.8044695
+  joint4: -0.0600454
+  joint5: -1.092387480
+  joint6: 0.0157049996
+scan_third_floor_joints:
+  joint1: 0.0
+  joint2: 0.0
+  joint3: 0.0
+  joint4: 0.0
+  joint5: 0.0
+  joint6: 0.0
