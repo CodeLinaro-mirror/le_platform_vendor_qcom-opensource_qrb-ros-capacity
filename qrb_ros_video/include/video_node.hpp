@@ -25,17 +25,35 @@ public:
     , pixel_format(declare_parameter<std::string>("pixel-format", "nv12"))
     , format(declare_parameter<std::string>("format", "h264"))
   {
-    RCLCPP_INFO(get_logger(), "VideoNode has been started.");
+    RCLCPP_INFO(get_logger(), "VideoNode %s has been started.", node_name.c_str());
 
     subscription = this->template create_subscription<InputMessageT>(
         "input", 10, [this](const InputMessageT & msg) { handle_message(msg); });
 
     publisher = this->create_publisher<OutputMessageT>("output", 10);
+
+    // format: ROS_VIDEO_DEBUG=<node_name1>:<debug_level>,<node_name2>:<debug_level>
+    debug_level = ERROR;
+    char * level = getenv("ROS_VIDEO_DEBUG");
+    if (level != nullptr) {
+      char * token = strtok(level, ",");
+      while (token != nullptr) {
+        if (strncmp(node_name.c_str(), token, node_name.size()) == 0) {
+          debug_level = strtoul(token + node_name.size() + 1, nullptr, 16);
+        }
+        token = strtok(nullptr, ",");
+      }
+    }
   }
 
 protected:
   std::string pixel_format;
   std::string format;
+  uint32_t debug_level;
+
+  constexpr static uint32_t ERROR = 0x1;
+  constexpr static uint32_t WARNING = 0x2;
+  constexpr static uint32_t INFO = 0x4;
 
   typename rclcpp::Subscription<InputMessageT>::SharedPtr subscription;
   typename rclcpp::Publisher<OutputMessageT>::SharedPtr publisher;

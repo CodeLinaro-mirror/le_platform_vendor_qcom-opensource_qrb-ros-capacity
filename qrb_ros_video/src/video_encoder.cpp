@@ -64,7 +64,8 @@ public:
 protected:
   bool handle_message(const InputMessageT & msg) override
   {
-    RCLCPP_INFO(this->get_logger(), "I heard: [%s]", __func__);
+    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO, "handling: [%s]",
+        typeid(InputMessageT).name());
     bool ret = this->handle_message_(msg);
     return ret;
   }
@@ -83,8 +84,16 @@ protected:
     allocation->view.num_planes = 1;
     allocation->view.planes[0].size = allocation->size;
     auto buffer = Buffer::create(allocation);
+    timeval timestamp = {};
+    timestamp.tv_sec = msg.header.stamp.sec;
+    timestamp.tv_usec = msg.header.stamp.nanosec / 1000L;
+    buffer->setTimestamp(timestamp);
     buffer->bytesused = allocation->size;
     encoder_->queueBuffer(buffer);
+    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+        "[%s]: transport::type::Image, fd %d, size %zd, flags %x, format %x, width %d, height %d",
+        __func__, allocation->fd, allocation->size, allocation->flags, allocation->view.pixelfmt,
+        allocation->view.width, allocation->view.height);
     return true;
   }
 
@@ -121,7 +130,6 @@ protected:
       std::enable_if_t<std::is_same_v<sensor_msgs::msg::CompressedImage, T>, bool> = true>
   bool publish_message_(std::shared_ptr<Buffer> item)
   {
-    RCLCPP_INFO(this->get_logger(), "[%s]: sensor_msgs::msg::CompressedImage", __func__);
     auto msg = std::make_unique<sensor_msgs::msg::CompressedImage>();
     msg->header.stamp.sec = item->timestamp.tv_sec;
     msg->header.stamp.nanosec = item->timestamp.tv_usec * 1000L;
@@ -137,6 +145,9 @@ protected:
     item->memory->unmap();
     msg->format = this->format;
     this->publisher->publish(std::move(msg));
+    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+        "[%s]: sensor_msgs::msg::CompressedImage, format[%d] size[%zd] ts[%ld.%ld]", __func__,
+        this->format, image_size, item->timestamp.tv_sec, item->timestamp.tv_sec);
     return true;
   }
 
@@ -173,11 +184,9 @@ private:
     encoder_->configure(s);
   }
 
-  std::map<std::string, uint32_t> avc_profile_map_ = {
-    { "baseline", Profile::AVC_BASELINE },
-    { "main", Profile::AVC_MAIN },
-    { "high", Profile::AVC_HIGH },
-  };
+  std::map<std::string, uint32_t> avc_profile_map_ = { { "baseline", Profile::AVC_BASELINE },
+    { "constrained_baseline", Profile::AVC_CONSTRAINED_BASELINE }, { "main", Profile::AVC_MAIN },
+    { "high", Profile::AVC_HIGH }, { "constrained_high", Profile::AVC_CONSTRAINED_HIGH } };
 
   std::map<std::string, uint32_t> hevc_profile_map_ = {
     { "main", Profile::HEVC_MAIN },
@@ -264,8 +273,11 @@ private:
   {
     Bitrate bitrate = {};
     bitrate.value = std::strtoul(this->bitrate.c_str(), nullptr, 10);
+    bitrate.enable = true;
     if (this->rate_control == "cbr")
       bitrate.mode = Bitrate::CBR;
+    else if (this->rate_control == "off")
+      bitrate.enable = false;
     else
       bitrate.mode = Bitrate::VBR;
     Setting s{ .type = Setting::BITRATE, .data = bitrate };
