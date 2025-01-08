@@ -34,7 +34,14 @@ int PurePursuit::calculate_velocity_from_path(motion_pose pose,
   if (debug_) {
     std::cout << "PurePursuit  calculate_velocity_from_path" << std::endl;
   }
-  // get nearest_index
+
+  // checkeck to path end
+  if (next_index_ >= path_.size() - 1) {
+    std::cout << "PurePursuit  path index to end" << std::endl;
+    return path_.size() - 1;
+  }
+
+  // get nearest pose index
   int nearest_index = get_nearest_pose_index(next_index_, pose, index_offset_range);
   if (nearest_index == -1) {
     return -1;
@@ -47,9 +54,11 @@ int PurePursuit::calculate_velocity_from_path(motion_pose pose,
   }
 
   // calcute velocity
-  bool result = calculate_vel(pose, target_index, velocity);
-  if (result) {
+  CALCULATE_STATUS result = calculate_vel(pose, target_index, velocity);
+  if (result == CALCULATE_STATUS::ON_RUNNING) {
     return nearest_index;
+  } else if (result == CALCULATE_STATUS::END_PATH) {
+    return path_.size() - 1;
   } else {
     return -1;
   }
@@ -125,7 +134,9 @@ int PurePursuit::get_front_pose_index(int start_index, motion_pose pose, int ind
 
 // According to robot current position and the front pose,
 // calculate the angle velocity and line velocity of the robot performing the arc motion.
-bool PurePursuit::calculate_vel(motion_pose pose, int target_index, motion_velocity & velcoity)
+CALCULATE_STATUS PurePursuit::calculate_vel(motion_pose pose,
+    int target_index,
+    motion_velocity & velcoity)
 {
   motion_pose target_pose = path_[target_index];
   if (debug_) {
@@ -149,27 +160,27 @@ bool PurePursuit::calculate_vel(motion_pose pose, int target_index, motion_veloc
     std::cerr << "calculate_vel error, distance > 5" << std::endl;
     velcoity.line_velocity = 0;
     velcoity.angle_velocity = 0;
-    return false;
+    return CALCULATE_STATUS::ERROR;
   }
 
-  // to path end
-  if (distance < 0.01) {
+  // move to end position of path
+  if ((distance < 0.01 + velcoity.line_velocity * 0.05f) && (target_index == path_.size() - 1)) {
     std::cout << "path end" << std::endl;
     velcoity.line_velocity = 0;
     velcoity.angle_velocity = 0;
-    return true;
+    return CALCULATE_STATUS::END_PATH;
   }
 
   // check angle
   if (angle == 0) {
     velcoity.angle_velocity = 0;
-    return true;
+    return CALCULATE_STATUS::ON_RUNNING;
   }
   if (std::fabs(angle) > (PI / 2.0f)) {
     std::cout << "angle to big, angle:" << angle << std::endl;
     velcoity.line_velocity = 0;
     velcoity.angle_velocity = 0;
-    return false;
+    return CALCULATE_STATUS::ERROR;
   }
 
   double radius = (distance / 2.0f) / sin(angle);
@@ -179,7 +190,7 @@ bool PurePursuit::calculate_vel(motion_pose pose, int target_index, motion_veloc
     std::cout << "radius:" << radius << ", line_v:" << velcoity.line_velocity
               << ", angle_v:" << velcoity.angle_velocity << std::endl;
   }
-  return true;
+  return CALCULATE_STATUS::ON_RUNNING;
 }
 
 // calculate the distance between two poses.

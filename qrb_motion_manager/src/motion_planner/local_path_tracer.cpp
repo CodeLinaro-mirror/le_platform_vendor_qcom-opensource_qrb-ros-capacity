@@ -77,17 +77,23 @@ bool LocalPathTracer::trace_local_path(std::vector<motion_pose> & path,
     index = pure_pursuit_->calculate_velocity_from_path(get_pose(), velocity, index_offset_range_);
     if (log_debug_) {
       std::cout << "calculate vel, index:" << index << ", line_v:" << velocity.line_velocity
-                << ", angle_v" << velocity.angle_velocity << std::endl;
+                << ", angle_v:" << velocity.angle_velocity << std::endl;
     }
 
-    if (index == -1) {
-      std::cerr << "calcute velocity error" << std::endl;
+    if (index == -1 || index == path_size - 1) {
       velocity.line_velocity = 0.0f;
       velocity.angle_velocity = 0.0f;
       if (velocity_cb_ != nullptr) {
         velocity_cb_(velocity);
       }
-      return false;
+
+      if (index == -1) {
+        std::cerr << "calcute velocity error" << std::endl;
+        return false;
+      } else {
+        std::cerr << "locat path end" << std::endl;
+        return true;
+      }
     }
 
     // TODO -- check angle_velocity min velocity
