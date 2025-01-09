@@ -11,7 +11,6 @@ int main(int argc, char *argv[])
 {
     rclcpp::init(argc, argv);
 
-    // 创建一个带有自定义名称的节点
     // auto node = std::make_shared<RetailManipulator>();
     auto node = std::make_shared<rclcpp::Node>("object_manipulation_service");
 
