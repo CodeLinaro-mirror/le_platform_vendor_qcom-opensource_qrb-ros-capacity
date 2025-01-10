@@ -87,7 +87,7 @@ protected:
     buffer->setTimestamp(timestamp);
     buffer->bytesused = allocation->size;
     encoder_->queueBuffer(buffer);
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+    RCLCPP_DEBUG(this->get_logger(),
         "[%s]: transport::type::Image, fd %d, size %zd, flags %x, format %x, width %d, height %d",
         __func__, allocation->fd, allocation->size, allocation->flags, allocation->view.pixelfmt,
         allocation->view.width, allocation->view.height);
@@ -141,7 +141,7 @@ protected:
     item->memory->unmap();
     msg->format = this->format;
     this->publisher->publish(std::move(msg));
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+    RCLCPP_DEBUG(this->get_logger(),
         "[%s]: sensor_msgs::msg::CompressedImage, format[%d] size[%zd] ts[%ld.%ld]", __func__,
         this->format, image_size, item->timestamp.tv_sec, item->timestamp.tv_sec);
     return true;
@@ -314,7 +314,7 @@ public:
   {
     timeval t = item->timestamp;
     auto size = item->bytesused;
-    Super::template publish_message_<OutputMessageT>(item);
+    Super::onBufferAvailable(item);
     queue_fbd(t, size);
     return true;
   }

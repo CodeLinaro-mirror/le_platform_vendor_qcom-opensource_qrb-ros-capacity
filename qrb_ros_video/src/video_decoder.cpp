@@ -43,9 +43,9 @@ public:
 
   bool onBufferAvailable(const std::shared_ptr<Buffer> & item) override
   {
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
-        "received output buffer: [%ld]", item->index);
+    RCLCPP_DEBUG(this->get_logger(), "received output buffer: [%ld]", item->index);
     publish_message_<Type>(item);
+    RCLCPP_DEBUG(this->get_logger(), "output buffer: [%ld] publish completed", item->index);
     return true;
   }
 
@@ -75,7 +75,7 @@ protected:
     buffer->bytesused = msg.dmabuf->size();
     buffer->offset = 0;
     decoder_->queueBuffer(buffer);
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+    RCLCPP_DEBUG(this->get_logger(),
         "[%s]: transport::type::Image, ts [%ld.%ld], fd %d, size %zd, flags %x, format %x, width "
         "%d, height %d",
         __func__, timestamp.tv_sec, timestamp.tv_usec, allocation->fd, allocation->size,
@@ -113,7 +113,7 @@ protected:
     }
 
     decoder_->queueBuffer(buffer);
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+    RCLCPP_DEBUG(this->get_logger(),
         "[%s]: transport::type::CompressedImage, ts [%ld.%ld], format %s size %zd", __func__,
         timestamp.tv_sec, timestamp.tv_usec, msg.format.c_str(), buffer->bytesused);
     return false;
@@ -139,7 +139,7 @@ protected:
         new lib_mem_dmabuf::DmaBuffer(dup(fd), image_size), destroy_callback);
     msg->encoding = this->pixel_format;
     this->publisher->publish(std::move(msg));
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+    RCLCPP_DEBUG(this->get_logger(),
         "[%s]: transport::type::Image, ts [%ld.%ld], fd %d, format %s size %zd", __func__,
         item->timestamp.tv_sec, item->timestamp.tv_usec, fd, this->pixel_format.c_str(),
         image_size);
@@ -171,7 +171,7 @@ public:
   {
     timeval t = item->timestamp;
     auto size = item->bytesused;
-    Super::template publish_message_<OutputMessageT>(item);
+    Super::onBufferAvailable(item);
     queue_fbd(t, size);
     return true;
   }
