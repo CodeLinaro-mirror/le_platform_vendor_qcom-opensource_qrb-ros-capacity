@@ -795,10 +795,11 @@ bool RetailManipulator::cartesianPathPlanRes(geometry_msgs::msg::Pose goal)
     int attempts = 0;
     auto begin_time = std::chrono::steady_clock::now();
     std::chrono::seconds::rep elapsed_seconds = 0;
-    moveit::core::RobotStatePtr current_state = move_group_->getCurrentState(3.0);
-    const moveit::core::JointModelGroup* joint_model_group = current_state->getJointModelGroup("arm");
-    current_state->setFromIK(joint_model_group, waypoints[0]);
-    move_group_->setStartState(*current_state);
+    moveit::core::RobotModelConstPtr kinematic_model_const = kinematic_model_;
+    robot_trajectory::RobotTrajectory robot_trajectory(kinematic_model_const, "arm");
+    // const moveit::core::JointModelGroup* joint_model_group = current_state->getJointModelGroup("arm");
+    // current_state->setFromIK(joint_model_group, waypoints[0]);
+    // move_group_->setStartState(*current_state);
     while(fraction < 1.0 && attempts < maxtries && elapsed_seconds < max_plan_time_)
     {
         // fraction = move_group_->computeCartesianPath(waypoints, eef_step, jump_threshold, trajectory, false);
@@ -866,10 +867,30 @@ bool RetailManipulator::cartesianPathPlanRes(geometry_msgs::msg::Pose goal)
         RCLCPP_INFO(node_->get_logger(), "target_pose position x is %f, y is %f, z is %f, orientation x is %f, y is %f, z is %f, w is %f", target_pose.position.x,
                     target_pose.position.y, target_pose.position.z, target_pose.orientation.x, target_pose.orientation.y, target_pose.orientation.z, target_pose.orientation.w);
         waypoints.push_back(target_pose);
-        moveit::core::RobotStatePtr current_state = move_group_->getCurrentState(3.0);
-        const moveit::core::JointModelGroup* joint_model_group = current_state->getJointModelGroup("arm");
-        current_state->setFromIK(joint_model_group, waypoints[0]);
-        move_group_->setStartState(*current_state);
+        // moveit::core::RobotStatePtr current_state = move_group_->getCurrentState(3.0);
+        // const moveit::core::JointModelGroup* joint_model_group = current_state->getJointModelGroup("arm");
+        // current_state->setFromIK(joint_model_group, waypoints[0]);
+        moveit::core::RobotStatePtr reference_state = move_group_->getCurrentState(3.0);
+        robot_trajectory.setRobotTrajectoryMsg(*reference_state, trajectory);
+        RCLCPP_INFO(node_->get_logger(), "Sucessfully get robot_trajectory");
+        if (robot_trajectory.empty())
+        {
+            RCLCPP_ERROR(node_->get_logger(), "Robot trajectory is empty");
+        }
+        else
+        {
+            try{
+                // current_state = robot_trajectory.getLastWayPointPtr();
+                auto current_state = robot_trajectory.getLastWayPoint();
+                // moveit::core::RobotStatePtr current_state(new moveit::core::RobotState(robot_trajectory.getLastWayPoint()));
+                RCLCPP_INFO(node_->get_logger(), "new robot state");
+                move_group_->setStartState(current_state);
+                RCLCPP_INFO(node_->get_logger(), "set robot state");
+            }
+            catch (const std::exception& e) {
+                std::cerr << "Exception caught: " << e.what() << std::endl;
+            }
+        }
         moveit_msgs::msg::RobotTrajectory trajectory2;
         begin_time = std::chrono::steady_clock::now();
         while(fraction < 1.0 && attempts < maxtries && elapsed_seconds < max_plan_time_)
@@ -938,10 +959,28 @@ bool RetailManipulator::cartesianPathPlanRes(geometry_msgs::msg::Pose goal)
             waypoints.push_back(target_pose);
             moveit_msgs::msg::RobotTrajectory trajectory3;
             begin_time = std::chrono::steady_clock::now();
-            moveit::core::RobotStatePtr current_state = move_group_->getCurrentState(3.0);
-            const moveit::core::JointModelGroup* joint_model_group = current_state->getJointModelGroup("arm");
-            current_state->setFromIK(joint_model_group, waypoints[0]);
-            move_group_->setStartState(*current_state);
+            // moveit::core::RobotStatePtr current_state = move_group_->getCurrentState(3.0);
+            // const moveit::core::JointModelGroup* joint_model_group = current_state->getJointModelGroup("arm");
+            // current_state->setFromIK(joint_model_group, waypoints[0]);
+            robot_trajectory.clear();
+            robot_trajectory.setRobotTrajectoryMsg(*reference_state, trajectory2);
+            RCLCPP_INFO(node_->get_logger(), "Sucessfully get robot_trajectory");
+            if (robot_trajectory.empty())
+            {
+                RCLCPP_ERROR(node_->get_logger(), "Robot trajectory is empty");
+            }
+            else
+            {
+                try{
+                    auto current_state2 = robot_trajectory.getLastWayPoint();
+                    RCLCPP_INFO(node_->get_logger(), "new robot state");
+                    move_group_->setStartState(current_state2);
+                    RCLCPP_INFO(node_->get_logger(), "set robot state");
+                }
+                catch (const std::exception& e) {
+                    std::cerr << "Exception caught: " << e.what() << std::endl;
+                }
+            }
             while(fraction < 1.0 && attempts < maxtries && elapsed_seconds < max_plan_time_)
             {
                 // fraction = move_group_->computeCartesianPath(waypoints, eef_step, jump_threshold, trajectory, false);
