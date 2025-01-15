@@ -24,6 +24,7 @@ public:
     : Node(node_name, options)
     , pixel_format(declare_parameter<std::string>("pixel-format", "nv12"))
     , format(declare_parameter<std::string>("format", "h264"))
+    , log_level(declare_parameter<std::string>("log-level", "info"))
   {
     RCLCPP_INFO(get_logger(), "VideoNode %s has been started.", node_name.c_str());
 
@@ -32,28 +33,23 @@ public:
 
     publisher = this->create_publisher<OutputMessageT>("output", 10);
 
-    // format: ROS_VIDEO_DEBUG=<node_name1>:<debug_level>,<node_name2>:<debug_level>
-    debug_level = ERROR;
-    char * level = getenv("ROS_VIDEO_DEBUG");
-    if (level != nullptr) {
-      char * token = strtok(level, ",");
-      while (token != nullptr) {
-        if (strncmp(node_name.c_str(), token, node_name.size()) == 0) {
-          debug_level = strtoul(token + node_name.size() + 1, nullptr, 16);
-        }
-        token = strtok(nullptr, ",");
-      }
+    auto new_level = rclcpp::Logger::Level::Warn;
+    if (log_level == "warn") {
+      new_level = rclcpp::Logger::Level::Warn;
+    } else if (log_level == "info") {
+      new_level = rclcpp::Logger::Level::Info;
+    } else if (log_level == "debug") {
+      new_level = rclcpp::Logger::Level::Debug;
+    } else if (log_level == "error") {
+      new_level = rclcpp::Logger::Level::Error;
     }
+    this->get_logger().set_level(new_level);
   }
 
 protected:
   std::string pixel_format;
   std::string format;
-  uint32_t debug_level;
-
-  constexpr static uint32_t ERROR = 0x1;
-  constexpr static uint32_t WARNING = 0x2;
-  constexpr static uint32_t INFO = 0x4;
+  std::string log_level;
 
   typename rclcpp::Subscription<InputMessageT>::SharedPtr subscription;
   typename rclcpp::Publisher<OutputMessageT>::SharedPtr publisher;
@@ -96,12 +92,14 @@ protected:
     average_latency[etb] = total_latency_[etb] / counter_[etb];
     average_latency[fbd] = total_latency_[fbd] / counter_[fbd];
 
-    size_t num = latency_.size();
+    size_t num[2] = { latency_.size(), latency_.size() };
     uint64_t cycle_latency[2] = { 0, 0 };
     uint64_t cycle_average_latency[2] = { 0, 0 };
     float cycle_fps[2];
+    std::vector<uint64_t> to_remove;
     std::for_each(latency_.begin(), latency_.end(), [&](auto & sample) {
-      if (sample.second[etb] == 0 || sample.second[fbd] == 0) {
+      if (sample.second[fbd] == 0) {
+        num[fbd]--;
         return;
       }
       uint64_t input_latency = sample.second[etb] - sample.first;
@@ -116,12 +114,14 @@ protected:
       }
       cycle_latency[etb] += input_latency;
       cycle_latency[fbd] += encode_latency;
+      to_remove.push_back(sample.first);
     });
-    cycle_fps[etb] = num / (static_cast<float>(interval_) / 1000);
-    cycle_fps[fbd] = num / (static_cast<float>(interval_) / 1000);
-    cycle_average_latency[etb] = cycle_latency[etb] / num;
-    cycle_average_latency[fbd] = cycle_latency[fbd] / num;
-    latency_.clear();
+    cycle_fps[etb] = num[etb] / (static_cast<float>(interval_) / 1000);
+    cycle_fps[fbd] = num[fbd] / (static_cast<float>(interval_) / 1000);
+    cycle_average_latency[etb] = cycle_latency[etb] / num[etb];
+    cycle_average_latency[fbd] = cycle_latency[fbd] / num[fbd];
+    std::for_each(
+        to_remove.begin(), to_remove.end(), [&](auto & sample) { latency_.erase(sample); });
     uint64_t cycle_bitrate[2] = { 0, 0 };
     uint64_t cycle_byte_size[2] = { 0, 0 };
     uint64_t bitrate[2] = { 0, 0 };
@@ -169,7 +169,7 @@ protected:
     auto now = get_now();
     uint64_t ts = timeval_to_uint64(timestamp);
     total_latency_[etb] += now - ts;
-    latency_[ts] = { now, now };
+    latency_[ts] = { now, 0 };
     counter_[etb] += 1;
     byte_size_[etb].push_back(size);
   }
@@ -185,7 +185,16 @@ protected:
       counter_[fbd] += 1;
       byte_size_[fbd].push_back(size);
     } else {
-      RCLCPP_INFO(node_->get_logger(), "fbd unmatched ts %lu", ts);
+      int64_t min_diff = INT64_MAX;
+      uint64_t closest = ts;
+      std::for_each(latency_.begin(), latency_.end(), [&](auto & sample) {
+        int64_t sample_diff = ts < sample.first ? sample.first - ts : ts - sample.first;
+        if (min_diff > sample_diff) {
+          min_diff = sample_diff;
+          closest = sample.first;
+        }
+      });
+      RCLCPP_INFO(node_->get_logger(), "fbd unmatched ts %lu, closest ts %lu", ts, closest);
     }
   }
 

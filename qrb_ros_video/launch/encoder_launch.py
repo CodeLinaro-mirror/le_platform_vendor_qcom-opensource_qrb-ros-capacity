@@ -33,6 +33,7 @@ def generate_launch_description():
                     'height': 1080,
                     'cameraId': 1,
                 }],
+                extra_arguments=[{"use_intra_process_comms": True}],
                 remappings=[('image', 'encoder_node/input')],
             ),
             ComposableNode(
@@ -51,6 +52,7 @@ def generate_launch_description():
                     'profile': "high",
                     'level': "4.1",
                 }],
+                extra_arguments=[{"use_intra_process_comms": True}],
                 remappings=[("input", "encoder_node/input"),
                             ("output", "writer_node/compressed_image")
                             ]
@@ -64,6 +66,7 @@ def generate_launch_description():
                     'url': "/data/1920_1080_nv12.h264",
                     'format': "h264",
                 }],
+                extra_arguments=[{"use_intra_process_comms": True}],
                 remappings=[("input", "writer_node/compressed_image"),
                             ]
             )

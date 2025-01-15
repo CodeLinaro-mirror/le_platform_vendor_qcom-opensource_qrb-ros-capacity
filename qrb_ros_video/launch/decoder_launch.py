@@ -23,6 +23,7 @@ def generate_launch_description():
                     'format': "h264",
                     'pixel-format': "nv12",
                 }],
+                extra_arguments=[{"use_intra_process_comms": True}],
                 remappings=[("input", "decoder_node/input"),
                     ("output", "writer_node/raw_image")]
             ),
@@ -35,6 +36,7 @@ def generate_launch_description():
                     'url': "/data/1920_1080_nv12.yuv",
                     'format': 'mp4',
                 }],
+                extra_arguments=[{"use_intra_process_comms": True}],
                 remappings=[("input", "writer_node/raw_image")]
             ),
             ComposableNode(
@@ -49,6 +51,7 @@ def generate_launch_description():
                     'hight': "1080",
                     'framerate': "30",
                 }],
+                extra_arguments=[{"use_intra_process_comms": True}],
                 remappings=[("output", "decoder_node/input")]
             ),
         ],
