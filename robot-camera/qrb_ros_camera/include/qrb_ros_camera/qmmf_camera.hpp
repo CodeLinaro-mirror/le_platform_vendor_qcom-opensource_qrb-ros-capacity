@@ -101,7 +101,6 @@ using namespace android;
     qmmf::BufferMeta meta_buffer_;
     CameraMetadata frame_info_metadata_;
     uint32_t camera_id_;
-    uint32_t session_id_;
     uint32_t track_id_;
     FrameType type_;
     uint32_t buf_id_;
@@ -113,27 +112,18 @@ using namespace android;
     virtual ~qmmfCameraFrame();
     virtual uint32_t acquire_ref();
     virtual uint32_t release_ref();
-    // static void dispatch_frame(std::vector<ICameraListener *> listeners,
-    //                               qmmf::recorder::Recorder *recorder,
-    //                               std::vector<BufferDescriptor> &buffers,
-    //                               std::vector<qmmf::BufferMeta> &meta_buffers,
-    //                               CameraMetadata &frameMetadata,
-    //                               uint32_t  camera_id,
-    //                               uint32_t  session_id, uint32_t  track_id);
     static void dispatch_frame(std::vector<ICameraListener *> listeners,
                                qmmf::recorder::Recorder *recorder,
                                BufferDescriptor &buffers,
                                qmmf::BufferMeta &meta_buffers,
                                CameraMetadata &frameMetadata,
-                               uint32_t camera_id,
-                               uint32_t session_id, uint32_t track_id);
+                               uint32_t camera_id,uint32_t track_id);
     static void dispatch_frame(std::vector<ICameraListener *> listeners,
                                qmmf::recorder::Recorder *recorder,
                                std::vector<qmmf::BufferDescriptor> &buffers,
                                std::vector<qmmf::BufferMeta> &meta_buffers,
                                CameraMetadata &frameMetadata,
                                uint32_t camera_id,
-                               uint32_t session_id,
                                uint32_t track_id);
     virtual CameraMetadata *get_frame_info_metadata_ptr()
     {
@@ -146,7 +136,7 @@ using namespace android;
   {
   private:
     uint32_t track_id_;
-    uint32_t session_id_;
+    std::unordered_set<uint32_t> track_ids;
     VideoTrackParam track_params_;
     Recorder *recorder_ptr_;
     qmmfCAMERA *qmmf_camera_ptr_;
@@ -154,9 +144,8 @@ using namespace android;
     status_t create_qmmf_track();
     status_t delete_qmmf_track();
     QMMFTrack();
-    int init(qmmfCAMERA *qmmf_camera_ptr,
-             Recorder *recorder_ptr, uint32_t camera_id,
-             uint32_t session_id, uint32_t track_id,
+    int init(qmmfCAMERA *qmmf_camera_ptr,Recorder *recorder_ptr,
+            uint32_t camera_id, uint32_t track_id,
              VideoTrackParam **track_params_ptr);
   };
   class qmmfCAMERA : public ICameraDevice
@@ -171,12 +160,6 @@ using namespace android;
     status_t qmmf_stop_camera();
     void camera_metadata_cb(uint32_t camera_id,
                             const CameraMetadata &result);
-    status_t qmmf_create_session();
-    status_t qmmf_delete_session();
-    status_t qmmf_start_session();
-    status_t qmmf_stop_session();
-    status_t qmmf_pause_session();
-    status_t qmmf_resume_session();
     void session_callback_handler(EventType event_type,
                                   void *event_data, size_t event_data_size);
     status_t qmmf_start_track(FrameType trackType);
@@ -184,15 +167,9 @@ using namespace android;
     Recorder recorder_;
     QMMFCameraParams qmmf_camera_params_;
     uint32_t camera_id_;
-    uint32_t session_id_;
-    bool is_session_enabled_;
     QMMFTrack qmmfTrackArray_[CAMERA_QMMF_TRACK_MAX];
     std::map<uint64_t, CameraMetadata> result_metadata_cache_;
     std::mutex result_metadata_cache_mutex_;
-    /* Cannot use mutex because:
-       Trackdata callback can occur during stop session.
-       And stop session will wait for all buffers to be released */
-    bool release_new_frame_in_progress_flag_;
   public:
     qmmfCAMERA();
     virtual ~qmmfCAMERA();
