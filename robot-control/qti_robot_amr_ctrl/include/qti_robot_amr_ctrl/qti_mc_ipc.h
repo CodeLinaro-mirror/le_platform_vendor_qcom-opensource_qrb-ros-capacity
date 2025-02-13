@@ -16,7 +16,8 @@
 #include <fstream>
 #include <stdio.h>
 #include <unistd.h>
-#include <fcntl.h> 
+#include <fcntl.h>
+#include <cstdint>
 
 #define STANDARD_FRAME_HEADER (0X7B)
 #define STANDARD_FRAME_TRAILER (0X7D)
