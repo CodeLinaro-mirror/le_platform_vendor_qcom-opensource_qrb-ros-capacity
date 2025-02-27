@@ -219,13 +219,13 @@ audio_stream_info AudioCommonNode::parse_stream_info(
   if (goal->audio_info.channels)
     stream_info.channels = goal->audio_info.channels;
 
+  if (goal->audio_info.sample_format)
+    stream_info.format = goal->audio_info.sample_format;
+
   if (goal->volume == 0)
     stream_info.volume = DEFAULT_VOLUME;
   else
     stream_info.volume = goal->volume;
-
-  if (!(goal->audio_info.sample_format))
-    stream_info.format = goal->audio_info.sample_format;
 
   if (goal->need_timestamp)
     stream_info.need_timestamp = goal->need_timestamp;
@@ -236,7 +236,7 @@ audio_stream_info AudioCommonNode::parse_stream_info(
   if (!(goal->file_path.empty()))
     stream_info.file_path = goal->file_path;
 
-  if (goal->pub_pcm) {
+  if (goal->pub_pcm || (!goal->topic_name.empty())) {
     stream_info.pcm_mode = true;
     need_topic_ = true;
     if (!goal->topic_name.empty())
@@ -299,11 +299,10 @@ void AudioCommonNode::create_topic()
     if (stream_type_ == StreamPlayback) {
       rclcpp::SubscriptionOptions sub_options;
       sub_options.use_intra_process_comm = rclcpp::IntraProcessSetting::Enable;
-      audio_data_sub_ =
-          this->create_subscription<qrb_ros_audio_common_msgs::msg::AudioData>(topic_name_.c_str(),
-              10, std::bind(&AudioCommonNode::on_audio_data, this, std::placeholders::_1), sub_options);
-    }
-    else if (stream_type_ == StreamCapture) {
+      audio_data_sub_ = this->create_subscription<qrb_ros_audio_common_msgs::msg::AudioData>(
+          topic_name_.c_str(), 10,
+          std::bind(&AudioCommonNode::on_audio_data, this, std::placeholders::_1), sub_options);
+    } else if (stream_type_ == StreamCapture) {
       rclcpp::PublisherOptions pub_options;
       pub_options.use_intra_process_comm = rclcpp::IntraProcessSetting::Enable;
       audio_data_pub_ = this->create_publisher<qrb_ros_audio_common_msgs::msg::AudioData>(

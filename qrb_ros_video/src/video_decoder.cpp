@@ -43,23 +43,20 @@ public:
 
   bool onBufferAvailable(const std::shared_ptr<Buffer> & item) override
   {
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
-        "received output buffer: [%ld]", item->index);
+    RCLCPP_DEBUG(this->get_logger(), "received output buffer: [%ld]", item->index);
     publish_message_<Type>(item);
+    RCLCPP_DEBUG(this->get_logger(), "output buffer: [%ld] publish completed", item->index);
     return true;
   }
 
 protected:
   bool handle_message(const InputMessageT & msg) override
   {
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO, "handling: [%s]",
-        typeid(InputMessageT).name());
     bool ret = this->handle_message_(msg);
     return ret;
   }
 
-  template <typename T, std::enable_if_t<std::is_same_v<transport::type::Image, T>, bool> = true>
-  bool handle_message_(const T & msg)
+  virtual bool handle_message_(const transport::type::Image & msg)
   {
     auto allocation = std::make_shared<Allocation>();
     allocation->fd = dup(msg.dmabuf->fd());
@@ -78,7 +75,7 @@ protected:
     buffer->bytesused = msg.dmabuf->size();
     buffer->offset = 0;
     decoder_->queueBuffer(buffer);
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+    RCLCPP_DEBUG(this->get_logger(),
         "[%s]: transport::type::Image, ts [%ld.%ld], fd %d, size %zd, flags %x, format %x, width "
         "%d, height %d",
         __func__, timestamp.tv_sec, timestamp.tv_usec, allocation->fd, allocation->size,
@@ -87,9 +84,7 @@ protected:
     return true;
   }
 
-  template <typename T,
-      std::enable_if_t<std::is_same_v<sensor_msgs::msg::CompressedImage, T>, bool> = true>
-  bool handle_message_(const T & msg)
+  virtual bool handle_message_(const sensor_msgs::msg::CompressedImage & msg)
   {
     auto buffer = decoder_->acquireBuffer();
     timeval timestamp = {};
@@ -118,7 +113,7 @@ protected:
     }
 
     decoder_->queueBuffer(buffer);
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+    RCLCPP_DEBUG(this->get_logger(),
         "[%s]: transport::type::CompressedImage, ts [%ld.%ld], format %s size %zd", __func__,
         timestamp.tv_sec, timestamp.tv_usec, msg.format.c_str(), buffer->bytesused);
     return false;
@@ -144,7 +139,7 @@ protected:
         new lib_mem_dmabuf::DmaBuffer(dup(fd), image_size), destroy_callback);
     msg->encoding = this->pixel_format;
     this->publisher->publish(std::move(msg));
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+    RCLCPP_DEBUG(this->get_logger(),
         "[%s]: transport::type::Image, ts [%ld.%ld], fd %d, format %s size %zd", __func__,
         item->timestamp.tv_sec, item->timestamp.tv_usec, fd, this->pixel_format.c_str(),
         image_size);
@@ -157,7 +152,42 @@ private:
 };
 
 using Decoder = VideoDecoder<sensor_msgs::msg::CompressedImage, qrb_ros::transport::type::Image>;
+
+template <typename InputMessageT, typename OutputMessageT = InputMessageT>
+class PerfVideoDecoder : public VideoDecoder<InputMessageT, OutputMessageT>, public Stats
+{
+  using Super = VideoDecoder<InputMessageT, OutputMessageT>;
+
+public:
+  explicit PerfVideoDecoder(const rclcpp::NodeOptions & options)
+    : Super(options), Stats(this->shared_from_this())
+  {
+    interval_ = this->declare_parameter("interval", 2000);
+  }
+
+  ~PerfVideoDecoder() override = default;
+
+  bool onBufferAvailable(const std::shared_ptr<Buffer> & item) override
+  {
+    timeval t = item->timestamp;
+    auto size = item->bytesused;
+    Super::onBufferAvailable(item);
+    queue_fbd(t, size);
+    return true;
+  }
+
+protected:
+  bool handle_message_(const sensor_msgs::msg::CompressedImage & msg) override
+  {
+    queue_etb({ msg.header.stamp.sec, msg.header.stamp.nanosec / 1000 }, msg.data.size());
+    return Super::handle_message_(msg);
+  }
+};
+
+using PerfDecoder =
+    PerfVideoDecoder<sensor_msgs::msg::CompressedImage, qrb_ros::transport::type::Image>;
 }  // namespace video
 }  // namespace qrb_ros
 
 RCLCPP_COMPONENTS_REGISTER_NODE(qrb_ros::video::Decoder);
+RCLCPP_COMPONENTS_REGISTER_NODE(qrb_ros::video::PerfDecoder)

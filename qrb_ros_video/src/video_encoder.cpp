@@ -57,21 +57,18 @@ public:
 
   bool onBufferAvailable(const std::shared_ptr<Buffer> & item) override
   {
-    publish_message_<OType>(item);
+    publish_message_<OutputMessageT>(item);
     return true;
   }
 
 protected:
   bool handle_message(const InputMessageT & msg) override
   {
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO, "handling: [%s]",
-        typeid(InputMessageT).name());
     bool ret = this->handle_message_(msg);
     return ret;
   }
 
-  template <typename T, std::enable_if_t<std::is_same_v<transport::type::Image, T>, bool> = true>
-  bool handle_message_(const T & msg)
+  virtual bool handle_message_(const transport::type::Image & msg)
   {
     auto allocation = std::make_shared<Allocation>();
     allocation->fd = msg.dmabuf->fd();
@@ -90,15 +87,14 @@ protected:
     buffer->setTimestamp(timestamp);
     buffer->bytesused = allocation->size;
     encoder_->queueBuffer(buffer);
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+    RCLCPP_DEBUG(this->get_logger(),
         "[%s]: transport::type::Image, fd %d, size %zd, flags %x, format %x, width %d, height %d",
         __func__, allocation->fd, allocation->size, allocation->flags, allocation->view.pixelfmt,
         allocation->view.width, allocation->view.height);
     return true;
   }
 
-  template <typename T, std::enable_if_t<std::is_same_v<sensor_msgs::msg::Image, T>, bool> = true>
-  bool handle_message_(const T & msg)
+  virtual bool handle_message_(const sensor_msgs::msg::Image & msg)
   {
     RCLCPP_ERROR(this->get_logger(), "[%s]: sensor_msgs::msg::Image not supported yet ", __func__);
     return false;
@@ -110,7 +106,7 @@ protected:
     auto destroy_callback = [buf = item](std::shared_ptr<lib_mem_dmabuf::DmaBuffer> item) {
       // in case of destroying DmaBuffer, VideoCodec buffer is returned.
     };
-    auto msg = std::make_unique<OType>();
+    auto msg = std::make_unique<transport::type::Image>();
     msg->header.stamp.sec = item->timestamp.tv_sec;
     msg->header.stamp.nanosec = item->timestamp.tv_usec * 1000L;
     // msg->header.set__frame_id(item->sequence);
@@ -145,7 +141,7 @@ protected:
     item->memory->unmap();
     msg->format = this->format;
     this->publisher->publish(std::move(msg));
-    RCLCPP_INFO_EXPRESSION(this->get_logger(), this->debug_level & this->INFO,
+    RCLCPP_DEBUG(this->get_logger(),
         "[%s]: sensor_msgs::msg::CompressedImage, format[%d] size[%zd] ts[%ld.%ld]", __func__,
         this->format, image_size, item->timestamp.tv_sec, item->timestamp.tv_sec);
     return true;
@@ -284,12 +280,21 @@ private:
     encoder_->configure(s);
   }
 
-  std::array<std::function<void()>, 5> settings = {
+  void configure_framerate() const
+  {
+    Framerate framerate = {};
+    framerate.value = std::strtoul(this->framerate.c_str(), nullptr, 10);
+    Setting s = { .type = Setting::FRAMERATE, .data = framerate };
+    encoder_->configure(s);
+  }
+
+  std::array<std::function<void()>, 6> settings = {
     [this] { configure_pixel_format(); },
     [this] { configure_resolution(); },
     [this] { configure_profile(); },
     [this] { configure_level(); },
     [this] { configure_bitrate(); },
+    [this] { configure_framerate(); },
   };
 
   void configure_encoder()
@@ -299,7 +304,43 @@ private:
 };
 
 using Encoder = VideoEncoder<qrb_ros::transport::type::Image, sensor_msgs::msg::CompressedImage>;
+
+template <typename InputMessageT, typename OutputMessageT = InputMessageT>
+class PerfVideoEncoder : public VideoEncoder<InputMessageT, OutputMessageT>, public Stats
+{
+  using Super = VideoEncoder<InputMessageT, OutputMessageT>;
+
+public:
+  explicit PerfVideoEncoder(const rclcpp::NodeOptions & options)
+    : Super(options), Stats(this->shared_from_this())
+  {
+    interval_ = (this->declare_parameter("interval", 2000));
+  }
+
+  ~PerfVideoEncoder() override = default;
+
+  bool onBufferAvailable(const std::shared_ptr<Buffer> & item) override
+  {
+    timeval t = item->timestamp;
+    auto size = item->bytesused;
+    Super::onBufferAvailable(item);
+    queue_fbd(t, size);
+    return true;
+  }
+
+protected:
+  bool handle_message_(const transport::type::Image & msg) override
+  {
+    queue_etb({ msg.header.stamp.sec, msg.header.stamp.nanosec / 1000 }, msg.dmabuf->size());
+    return Super::handle_message_(msg);
+  }
+};
+
+using PerfEncoder =
+    PerfVideoEncoder<qrb_ros::transport::type::Image, sensor_msgs::msg::CompressedImage>;
+
 }  // namespace video
 }  // namespace qrb_ros
 
 RCLCPP_COMPONENTS_REGISTER_NODE(qrb_ros::video::Encoder);
+RCLCPP_COMPONENTS_REGISTER_NODE(qrb_ros::video::PerfEncoder);
