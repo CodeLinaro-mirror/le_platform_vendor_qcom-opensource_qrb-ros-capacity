@@ -85,6 +85,8 @@ void turn_on_robot::parse_mcb_time_loop_(uint8_t *buff)
             is_time_syncing_ = false;
             //RCLCPP_INFO(this->get_logger(), "Get link time %f \n",link_time_);
             this->send_time_to_mcb_();
+            std::this_thread::sleep_for(std::chrono::seconds(1)); // wait time sync
+            time_sync_done_ = true;
         }
 
         else

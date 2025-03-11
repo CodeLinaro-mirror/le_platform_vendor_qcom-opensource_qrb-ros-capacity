@@ -285,5 +285,8 @@ class turn_on_robot : public rclcpp::Node
         bool send_mode_switch_to_mcb_(int mode);
         bool send_pos_distance_to_mcb_(float pos_x);
         bool send_pos_angle_to_mcb_(float pos_z);
+
+        /* flag for time sync  */
+        bool time_sync_done_ = false;
 };
 #endif
