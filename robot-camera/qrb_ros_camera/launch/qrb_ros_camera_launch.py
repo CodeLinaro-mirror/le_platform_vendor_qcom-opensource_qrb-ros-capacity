@@ -30,7 +30,7 @@ def generate_launch_description():
             'fps': 30,
             'width': 1920,
             'height': 1080,
-            'cameraId': 0,
+            'cameraId': 1,
             'publish_latency_type': 1,
         }]
         ),
