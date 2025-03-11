@@ -113,6 +113,12 @@ void turn_on_robot::cmd_vel_callback_(const geometry_msgs::msg::Twist::SharedPtr
     //The target velocity of the X-axis of the robot
     //The target angular velocity of the robot's Z axis
     //linear and angular is float64 type.
+
+    if (!time_sync_done_)
+    {
+        return;
+    }
+
     this->send_speed_to_mcb_(twist_aux->linear.x,twist_aux->angular.z);
 }
 
@@ -191,6 +197,12 @@ void turn_on_robot::publish_odom_velocity_mode_(float vx, float vz, double times
 {
     float angle;
     float sampling_time;
+
+    if (!time_sync_done_)
+    {
+        robot_pos_.timestamp = rclcpp::Node::now().seconds();
+        return;
+    }
 
     //geometry_msgs::msg::TransformStamped tf_odom_update;
     auto tf_odom_update = std::make_unique<geometry_msgs::msg::TransformStamped>();
