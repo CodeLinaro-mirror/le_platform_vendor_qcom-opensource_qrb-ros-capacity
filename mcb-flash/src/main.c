@@ -24,7 +24,7 @@ int fd_qrc_g;
 static int pthread_count = 0;
 static pthread_t flash_id;
 
-#define MCB_FLASH_RETRY (1)
+#define MCB_FLASH_RETRY (3)
 
 static void * thread_callback_flash(void * arg)
 {
@@ -47,7 +47,7 @@ static int do_flash_pthread(void * p)
   fd_qrc_g = mcb_qrc_open(QRC_DEV);
 
   if (fd_qrc_g <= 0) {
-    printf("open qrc device falied %s\n", QRC_DEV);
+    printf("open qrc device failed %s\n", QRC_DEV);
     mcb_qrc_close(fd_qrc_g);
     return -1;
   }
@@ -62,11 +62,10 @@ static int do_flash_pthread(void * p)
   /* check if count added. */
 
   while (retry > 0) {
-    chunk_count = pthread_count;
     if (chunk_count < 200)
       sleep(19);  // check every 19s
     else
-      sleep(2);
+      sleep(3);
 
     kill_rc = pthread_kill(flash_id, 0);  // send check signal.
     /* check flash status */
@@ -74,26 +73,31 @@ static int do_flash_pthread(void * p)
       printf("thread already quit\n\n");
       mcb_qrc_close(fd_qrc_g);
       return 0;
-    } else if (kill_rc == EINVAL)
-      printf("signal invalid\n\n");
+    }
+
+    if  (kill_rc != 0 || pthread_count == FLASH_COUNT_DONE) {
+      printf("signal = %d, flash thread exit\n\n",kill_rc);
+      return 0;
+    }
 
     if (pthread_count > chunk_count) {
       /* flash thread is alive */
       chunk_count = pthread_count;
-    } else {
-      retry--;
-      /* recreate flash thread */
-      // exit present thread.
-      pthread_cancel(flash_id);
-      pthread_count = 0;
-      if (retry > 0 && pthread_create(&flash_id, NULL, thread_callback_flash, (void *)&fd_qrc_g)) {
-        printf("create flash thread error\n");
-        mcb_qrc_close(fd_qrc_g);
-        return -1;
-      }
+      printf("\n\n main thread count  = %d\n", chunk_count);
+      continue;
     }
 
-    printf("\n\n main thread count  = %d\n", chunk_count);
+    retry--;
+    /* recreate flash thread */
+    // exit present thread.
+    pthread_cancel(flash_id);
+    pthread_count = 0;
+    chunk_count = 0;
+    if (retry > 0 && pthread_create(&flash_id, NULL, thread_callback_flash, (void *)&fd_qrc_g)) {
+      printf("create flash thread error\n");
+      mcb_qrc_close(fd_qrc_g);
+      return -1;
+    }
   }
 
   mcb_qrc_close(fd_qrc_g);
