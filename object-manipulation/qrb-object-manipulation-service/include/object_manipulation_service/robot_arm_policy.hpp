@@ -25,7 +25,7 @@ public:
         (void)uuid;
         RCLCPP_INFO(node->get_logger(), "Received goal request, need to grasp %s, count is %d", goal->obj_type.c_str(), goal->obj_num);
 
-        if (goal->obj_num == 0)
+        if (goal->obj_num <= 0)
         {
             return rclcpp_action::GoalResponse::REJECT;
         }
