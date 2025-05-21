@@ -20,7 +20,7 @@
 
 #define VERSION_STR ("v1.0\n")
 
-#define NUTTX_BIN "/opt/qcom/qirf-sdk/data/misc/mcb/nuttx.bin"
+#define NUTTX_BIN "/data/misc/mcb/nuttx.bin"
 
 #define CMD_FLASH '1'
 #define CMD_BOOT '2'
@@ -30,7 +30,7 @@
 int mcb_qrc_open(char * dev_path)
 {
 #ifdef QRC_USER_DRIVER
-  return qrc_udriver_open(dev_path);
+  return qrc_udriver_open();
 #else
   return open(dev_path, O_RDWR);
 #endif
@@ -119,7 +119,7 @@ int mcb_reboot(int fd)
   }
 
 #ifdef QRC_USER_DRIVER
-  if (qrc_mcb_reset(QRC_GPIOCHIP, QRC_RESETGPIO) < 0)
+  if (qrc_mcb_reset() < 0)
 #else
   if (ioctl(fd, QRC_REBOOT) < 0)
 #endif
@@ -305,6 +305,7 @@ int do_flash(void * p, int * p_count)
 
     if (!bootloader_flash(fd, bin_arr, bin_size, p_count)) {
       printf(" failed flash  nuttx.bin \n");
+      *p_count = FLASH_COUNT_ERROR;
       goto err_return;
     }
     printf(" flash nuttx.bin successed !\n");
@@ -318,6 +319,7 @@ int do_flash(void * p, int * p_count)
   usleep(300000);
   mcb_reboot(fd);
   printf(" Reboot MCB done !\n");
+  *p_count = FLASH_COUNT_DONE; //finish flash
 err_return:
   free(bin_arr);
   fclose(bin_file);

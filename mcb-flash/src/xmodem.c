@@ -14,7 +14,7 @@
 
 #define XMODEM_PACKET_TIMEOUT 1000
 
-#define XMODEM_MAX_ERRORS 3
+#define XMODEM_MAX_ERRORS 5
 
 #define X_PACKET_NUMBER_SIZE ((uint16_t)2u)
 #define X_PACKET_128_SIZE ((uint16_t)128u)
@@ -87,8 +87,10 @@ bool xmodem_send(int fd, char * bin_arr, size_t bin_size, int * p_count)
     try = XMODEM_MAX_ERRORS;
     while (try--) {
       usleep(20000);
-      while (!mcb_qrc_read(fd, &rec_ack, 1))
-        ;
+      while (mcb_qrc_read(fd, &rec_ack, 1) != 1)
+      {
+	usleep(1000);
+      }
       // printf("receive ack =%d\n",rec_ack);
       if (rec_ack == X_ACK)
         break;
