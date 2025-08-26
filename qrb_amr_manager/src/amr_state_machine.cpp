@@ -16,6 +16,7 @@ AMRStateMachine::AMRStateMachine() {
       std::mem_fn(&AMRStateMachine::handle_msg), this);
   send_mapper_cmd_ = false;
   send_navigator_cmd_ = false;
+  has_map_ = false;
 }
 
 AMRStateMachine::~AMRStateMachine() {
